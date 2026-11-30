@@ -6,6 +6,25 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [1.7.0] — 2026-11-30
+### Refonte complète de la page d'accueil & Navigation unifiée en 5 onglets
+- **Fin de la colonne latérale étroite** : passage à un **studio pleine largeur** guidé par une **barre principale de 5 onglets logiques** (`index.html`, `layout.css`, `components.css`, `app.js`, `bookingLinks.js`) :
+  1. **1. Préparer & Générer** — dédié à la préparation du projet et à la génération du voyage.
+  2. **2. Voyage & Itinéraire** — les 3 circuits obtenus, météo, risques pays, carte interactive et programme jour par jour.
+  3. **3. Comparatifs** — comparatif avec 6+ circuits organisés voyagistes et liens directs.
+  4. **4. Transport** (*Vols & Voiture*, *Train & Liaisons*, *Route & Trajet*, *Croisière & Mer* ou *Transport & Liaisons*).
+  5. **5. Synthèse & Export** — budget détaillé, checklist interactive, sauvegarde, Word (`.docx`) et PDF.
+- **Suite logique de préparation en 5 cartes distinctes** dans l'onglet 1 (avec bandeau héro, fil d'Ariane cliquable et grille 2 colonnes aérée) :
+  - **01 — Destination, dates & voyageurs** (+ envies libres).
+  - **02 — Trajet, transport & étapes majeures** (modes de transport sur toute la largeur + ville d'origine / rayon aéroports + étapes imposées).
+  - **03 — Hébergement & gamme d'hôtels** (types de logements + standings Basique, Confort, Charme/4★, Luxe, Écologique, Boutique, Insolite, Tout-inclus).
+  - **04 — Visites, rythme & attentes du parcours** (rythme, slider planning, guide sur place + « ✨ Laisse la magie opérer » et 12 attentes prioritaires).
+  - **05 — Budget, comparatifs & options** (budget, comparatif multi-budgets et option « 🌿 Voyage éco-responsable »).
+- **Bandeau de lancement mis en valeur (`.generate-launchpad`)** : barre flottante en bas d'écran avec **récapitulatif dynamique en direct** de vos choix (`formController.js`) et bouton principal **« Créer mon voyage »** très visible.
+- **Aide intégrée & impression PDF (`print.css`)** mises à jour pour la nouvelle architecture 5 onglets + regénération de l'exécutable portable autonome `v1.7.0`.
+
+---
+
 ## [1.6.0] — 2026-11-30
 ### Ajouts & Correctifs (Liens directs voyagistes, Gammes d'hôtels & Attentes parcours)
 - **Correction des liens vers les circuits organisés (`bookingLinks.js`, `circuitsView.js`, `geminiApi.js`)** :

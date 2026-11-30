@@ -24,6 +24,14 @@ import { renderSummaryTab } from './ui/summaryView.js';
 class VacancesApp {
   constructor() {
     this.els = {
+      tabPrepare: document.getElementById('tabPrepare'),
+      resultsArea: document.getElementById('resultsArea'),
+      activeTripJumpBar: document.getElementById('activeTripJumpBar'),
+      activeTripJumpTitle: document.getElementById('activeTripJumpTitle'),
+      btnReturnToActiveTrip: document.getElementById('btnReturnToActiveTrip'),
+      btnBackToPrepare: document.getElementById('btnBackToPrepare'),
+      btnAdjustTrip: document.getElementById('btnAdjustTrip'),
+      prepStepper: document.getElementById('prepStepper'),
       emptyState: document.getElementById('emptyState'),
       loadingState: document.getElementById('loadingState'),
       loadingTitle: document.getElementById('loadingTitle'),
@@ -126,6 +134,8 @@ class VacancesApp {
     this.initThemeManager();
     this.initSplashScreen();
     this.bindGlobalEvents();
+    this.syncTripTabsAvailability();
+    this.switchTab('prepare', { scrollTop: false });
   }
 
   /**
@@ -258,12 +268,41 @@ class VacancesApp {
       btn.addEventListener('click', () => this.launchDemoExample(btn.dataset.demoKey));
     });
 
-    // Navigation entre les 3 onglets
+    // Navigation entre les 5 onglets principaux
     this.els.tabButtons.forEach((btn) => {
       btn.addEventListener('click', () => {
         this.switchTab(btn.dataset.tab);
       });
     });
+
+    if (this.els.btnBackToPrepare) {
+      this.els.btnBackToPrepare.addEventListener('click', () => {
+        this.switchTab('prepare');
+      });
+    }
+
+    if (this.els.btnReturnToActiveTrip) {
+      this.els.btnReturnToActiveTrip.addEventListener('click', () => {
+        this.switchTab('circuits');
+      });
+    }
+
+    // Fil d'Ariane des 5 étapes de préparation (défilement fluide + état actif)
+    if (this.els.prepStepper) {
+      this.els.prepStepper.addEventListener('click', (e) => {
+        const link = e.target.closest('.prep-stepper-item');
+        if (!link) return;
+        e.preventDefault();
+        const targetId = link.dataset.stepTarget;
+        const section = targetId ? document.getElementById(targetId) : null;
+        this.els.prepStepper.querySelectorAll('.prep-stepper-item').forEach((item) => {
+          item.classList.toggle('active', item === link);
+        });
+        if (section) {
+          section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      });
+    }
 
     // Recentrer la carte Leaflet
     this.els.btnRecenterMap.addEventListener('click', () => {
@@ -495,9 +534,32 @@ class VacancesApp {
   }
 
   /**
-   * Change l'onglet actif (circuits / flights / summary) et recalcule la carte si besoin.
+   * Synchronise l'état visuel des onglets 2 à 5 selon qu'un voyage actif est chargé ou non.
    */
-  switchTab(tabName) {
+  syncTripTabsAvailability() {
+    const hasTrip = Boolean(store.plan);
+    this.els.tabButtons.forEach((btn) => {
+      if (btn.classList.contains('tab-btn--needs-trip')) {
+        btn.classList.toggle('is-locked', !hasTrip);
+      }
+    });
+    if (this.els.btnAdjustTrip) {
+      this.els.btnAdjustTrip.hidden = !hasTrip;
+    }
+    if (this.els.activeTripJumpBar) {
+      this.els.activeTripJumpBar.hidden = !hasTrip;
+      if (hasTrip && this.els.activeTripJumpTitle) {
+        const circuit = store.getSelectedCircuit();
+        const dur = store.criteria?.durationDays ? ` (${store.criteria.durationDays} j)` : '';
+        this.els.activeTripJumpTitle.textContent = `${store.plan.destination}${circuit ? ` — ${circuit.title}` : ''}${dur}`;
+      }
+    }
+  }
+
+  /**
+   * Change l'onglet actif (prepare / circuits / tours / flights / summary) et recalcule la carte si besoin.
+   */
+  switchTab(tabName, { scrollTop = true } = {}) {
     store.activeTab = tabName;
 
     this.els.tabButtons.forEach((btn) => {
@@ -506,23 +568,44 @@ class VacancesApp {
       btn.setAttribute('aria-selected', String(active));
     });
 
-    this.els.tabCircuits.hidden = tabName !== 'circuits';
-    this.els.tabFlights.hidden = tabName !== 'flights';
-    this.els.tabTours.hidden = tabName !== 'tours';
-    this.els.tabSummary.hidden = tabName !== 'summary';
+    const isPrepare = tabName === 'prepare';
+    if (this.els.tabPrepare) {
+      this.els.tabPrepare.hidden = !isPrepare;
+    }
+    if (this.els.resultsArea) {
+      this.els.resultsArea.hidden = isPrepare;
+    }
 
-    if (tabName === 'circuits') {
-      this.mapController.invalidateSize();
+    if (!isPrepare) {
+      if (!store.plan) {
+        this.showViewState('empty');
+      } else {
+        this.showViewState('results');
+        this.els.tabCircuits.hidden = tabName !== 'circuits';
+        this.els.tabTours.hidden = tabName !== 'tours';
+        this.els.tabFlights.hidden = tabName !== 'flights';
+        this.els.tabSummary.hidden = tabName !== 'summary';
+
+        if (tabName === 'circuits') {
+          this.mapController.invalidateSize();
+        }
+      }
+    }
+
+    if (scrollTop) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   }
 
   /**
-   * Met à jour le rendu complet des 3 onglets et de la carte Leaflet pour le plan actif.
+   * Met à jour le rendu complet des onglets de résultats et de la carte Leaflet pour le plan actif.
    */
   renderCurrentResults() {
     const { criteria, plan, sourceMode } = store;
     const selectedCircuit = store.getSelectedCircuit();
     if (!criteria || !plan || !selectedCircuit) return;
+
+    this.syncTripTabsAvailability();
 
     // Met à jour le libellé et l'icône SVG de l'onglet 2 selon le mode de transport choisi
     const mode = criteria.transportMode || 'flight';

@@ -47,7 +47,7 @@
           </svg>
         </div>
         <div class="splash-titles">
-          <span class="splash-version-pill">Version 1.6.0 • Application Bureau Windows</span>
+          <span class="splash-version-pill">Version 1.7.0 • Application Bureau Windows</span>
           <h1 id="splashTitle">Cap &amp; Escales</h1>
           <p class="splash-tagline">Assistant de planification de vacances, circuits IA &amp; recherche de transports</p>
           <p class="splash-author">Conçu et édité par <strong>Arnaud</strong> • © 2026 Arnaud — Tous droits réservés</p>
@@ -173,522 +173,757 @@
     </div>
   </header>
 
-  <!-- Conteneur principal (Vue divisée : Critères à gauche, Résultats à droite) -->
+  <!-- Conteneur principal pleine largeur organisé en 5 onglets logiques -->
   <main class="app-shell">
-    <!-- Panneau de paramètres (Formulaire principal) -->
-    <aside class="sidebar-panel no-print" aria-label="Critères de voyage">
-      <form id="tripForm" class="card form-card" novalidate>
-        <div class="form-card-header">
-          <h2>Votre projet de voyage</h2>
-          <span class="form-hint">Renseignez vos envies pour générer 3 circuits sur mesure</span>
-        </div>
+    <!-- Barre de navigation principale (5 onglets : Préparation -> Voyage -> Comparatifs -> Transport -> Synthèse) -->
+    <nav id="mainTabsBar" class="tabs-bar main-tabs-bar no-print" role="tablist" aria-label="Étapes de votre voyage">
+      <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="prepare">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z" />
+        </svg>
+        <span>1. Préparer &amp; Générer</span>
+      </button>
 
-        <!-- 1. Destination(s) & Envies prioritaires -->
-        <div class="field-group">
-          <label for="inputDestination" class="field-label">Destination(s) (un ou plusieurs pays / régions)</label>
-          <div class="input-with-icon">
-            <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-              <circle cx="12" cy="10" r="3" />
-            </svg>
-            <input
-              type="text"
-              id="inputDestination"
-              name="destination"
-              list="destinationsList"
-              placeholder="Ex : Tanzanie & Kenya, Islande, Japon..."
-              autocomplete="off"
-              required
-            />
-            <datalist id="destinationsList"></datalist>
-          </div>
-          <div class="quick-chips" id="quickDestinations" aria-label="Suggestions rapides">
-            <button type="button" class="mini-chip" data-dest="Islande">Islande</button>
-            <button type="button" class="mini-chip" data-dest="Costa Rica">Costa Rica</button>
-            <button type="button" class="mini-chip" data-dest="Tanzanie et Kenya">Tanzanie &amp; Kenya</button>
-            <button type="button" class="mini-chip" data-dest="Japon">Japon</button>
-            <button type="button" class="mini-chip" data-dest="Norvège">Norvège</button>
-          </div>
-        </div>
+      <button type="button" class="tab-btn tab-btn--needs-trip" role="tab" aria-selected="false" data-tab="circuits">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6" />
+          <line x1="8" y1="2" x2="8" y2="18" />
+          <line x1="16" y1="6" x2="16" y2="22" />
+        </svg>
+        <span>2. Voyage &amp; Itinéraire</span>
+      </button>
 
-        <div class="field-group">
-          <label for="inputTravelWishes" class="field-label">
-            Envies, étapes prioritaires &amp; consignes
-            <span class="optional-tag">optionnel</span>
-          </label>
-          <textarea
-            id="inputTravelWishes"
-            name="wishes"
-            class="form-textarea"
-            rows="3"
-            placeholder="Ex : Voir en priorité le Serengeti, le Ngorongoro, le Masaï Mara et finir 3 jours à Zanzibar. Inclure un vol en montgolfière, éviter les trajets de plus de 5h..."
-          ></textarea>
-        </div>
+      <button type="button" class="tab-btn tab-btn--needs-trip" role="tab" aria-selected="false" data-tab="tours">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
+          <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
+        </svg>
+        <span>3. Comparatifs</span>
+        <span id="toursTabCount" class="tab-count-pill" hidden>6</span>
+      </button>
 
-        <!-- 2. Mode de transport principal -->
-        <div class="field-group">
-          <span class="field-label">Moyen de transport principal</span>
-          <div class="transport-modes-grid" id="transportModeControl" role="radiogroup" aria-label="Moyen de transport principal">
-            <button type="button" class="transport-btn active" data-transport="flight">
-              <svg class="transport-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />
-              </svg>
-              <span>Avion</span>
-            </button>
-            <button type="button" class="transport-btn" data-transport="train">
-              <svg class="transport-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="4" y="3" width="16" height="14" rx="3" />
-                <path d="M4 11h16" />
-                <path d="M12 3v8" />
-                <path d="m8 19-2 3" />
-                <path d="m16 19 2 3" />
-                <circle cx="8.5" cy="14.5" r="1" fill="currentColor" />
-                <circle cx="15.5" cy="14.5" r="1" fill="currentColor" />
-              </svg>
-              <span>Train</span>
-            </button>
-            <button type="button" class="transport-btn" data-transport="car">
-              <svg class="transport-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9L18 10l-2-4H8L6 10l-2.5 1.1C2.7 11.3 2 12.1 2 13v3c0 .6.4 1 1 1h2" />
-                <circle cx="7" cy="17" r="2" />
-                <path d="M9 17h6" />
-                <circle cx="17" cy="17" r="2" />
-              </svg>
-              <span>Voiture</span>
-            </button>
-            <button type="button" class="transport-btn" data-transport="cruise">
-              <svg class="transport-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M2 20c1.5 1 3 1 4.5 0s3-1 4.5 0 3 1 4.5 0 3-1 4.5 0" />
-                <path d="M4 17 2.5 11.5 12 8l9.5 3.5L20 17" />
-                <path d="M12 8V4" />
-                <path d="M8 9.5V5h8v4.5" />
-              </svg>
-              <span>Croisière</span>
-            </button>
-            <button type="button" class="transport-btn" data-transport="mixed">
-              <svg class="transport-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="6" cy="19" r="3" />
-                <path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15" />
-                <circle cx="18" cy="5" r="3" />
-              </svg>
-              <span>Mixte</span>
-            </button>
-          </div>
-        </div>
+      <button type="button" class="tab-btn tab-btn--needs-trip" role="tab" aria-selected="false" data-tab="flights">
+        <span id="tabTransportIcon" class="tab-icon-wrap" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />
+          </svg>
+        </span>
+        <span id="tabTransportLabel">4. Vols &amp; Voiture</span>
+      </button>
 
-        <!-- 2b. Ville de résidence & rayon aéroports (modes Avion / Mixte) -->
-        <div class="field-group" id="homeRadiusFieldGroup">
-          <span class="field-label">Votre ville d'origine &amp; rayon aéroports</span>
-          <div class="dates-grid">
-            <div class="sub-field">
-              <label for="inputHomeCity">Ville où vous habitez</label>
-              <input
-                type="text"
-                id="inputHomeCity"
-                name="homeCity"
-                list="homeCitiesList"
-                value="Lyon"
-                placeholder="Ex : Lyon, Grenoble, Annecy..."
-                autocomplete="off"
-              />
-              <datalist id="homeCitiesList"></datalist>
-            </div>
-            <div class="sub-field">
-              <label for="inputMaxAirportDistance">Distance max (km)</label>
-              <input type="number" id="inputMaxAirportDistance" name="maxAirportDistanceKm" min="30" max="1000" step="25" value="200" />
-            </div>
-          </div>
-          <div class="quick-chips" id="quickRadiusChips" aria-label="Rayons rapides">
-            <button type="button" class="mini-chip" data-radius="100">100 km</button>
-            <button type="button" class="mini-chip active" data-radius="200">200 km</button>
-            <button type="button" class="mini-chip" data-radius="350">350 km</button>
-            <button type="button" class="mini-chip" data-radius="500">500 km</button>
-          </div>
-          <p class="field-meta" id="nearbyAirportsMeta">Aéroports détectés dans un rayon de 200 km…</p>
-        </div>
+      <button type="button" class="tab-btn tab-btn--needs-trip" role="tab" aria-selected="false" data-tab="summary">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M9 11l3 3L22 4" />
+          <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+        </svg>
+        <span>5. Synthèse &amp; Export</span>
+      </button>
 
-        <!-- 3. Point de départ (adaptatif : aéroport, gare, ville ou port) -->
-        <div class="field-group">
-          <label for="inputOriginAirport" id="originFieldLabel" class="field-label">Aéroport de départ</label>
-          <div class="input-with-icon">
-            <span id="originFieldIcon" class="input-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />
-              </svg>
-            </span>
-            <input
-              type="text"
-              id="inputOriginAirport"
-              name="originAirport"
-              list="airportsList"
-              value="LYS — Lyon-Saint Exupéry"
-              placeholder="Code IATA ou ville (ex : LYS, CDG)"
-              autocomplete="off"
-              required
-            />
-            <datalist id="airportsList"></datalist>
-          </div>
-          <div class="quick-chips" id="quickAirports" aria-label="Points de départ fréquents">
-            <button type="button" class="mini-chip active" data-iata="LYS">LYS</button>
-            <button type="button" class="mini-chip" data-iata="CDG">CDG</button>
-            <button type="button" class="mini-chip" data-iata="ORY">ORY</button>
-            <button type="button" class="mini-chip" data-iata="MRS">MRS</button>
-            <button type="button" class="mini-chip" data-iata="NCE">NCE</button>
-            <button type="button" class="mini-chip" data-iata="GVA">GVA</button>
-          </div>
-        </div>
+      <button type="button" id="btnAdjustTrip" class="btn btn-coral btn-sm tab-adjust-btn" hidden title="Changer les dates, la durée, les voyageurs ou adapter une étape sans tout recommencer">
+        <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M12 20h9" />
+          <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+        </svg>
+        <span>Modifier ce voyage</span>
+      </button>
+    </nav>
 
-        <!-- 3a. Aéroport de retour (affiché en mode Avion / Mixte) -->
-        <div class="field-group" id="flightReturnAirportGroup">
-          <span class="field-label">Aéroport du vol retour</span>
-          <div class="segmented-control" id="returnAirportModeControl" role="group" aria-label="Choix de l'aéroport de retour">
-            <button type="button" class="seg-btn active" data-return-mode="auto">Au mieux</button>
-            <button type="button" class="seg-btn" data-return-mode="same">Même aéroport</button>
-            <button type="button" class="seg-btn" data-return-mode="different">Aéroport différent</button>
-          </div>
-          <p class="field-meta" id="flightReturnModeHint">
-            L'assistant choisit librement entre un Aller-Retour classique ou un vol multi-destinations selon le circuit.
+    <!-- ======================================================================
+         ONGLET 1 : Préparation logique & Génération du voyage (pleine largeur)
+         ====================================================================== -->
+    <section id="tabPrepare" class="tab-panel active prepare-workspace no-print" role="tabpanel" aria-label="Préparation et génération du voyage">
+      <!-- Bandeau Héro d'accueil -->
+      <div class="card prepare-hero">
+        <div class="prepare-hero-content">
+          <span class="prepare-hero-badge">Studio de préparation • Multi-IA gratuit &amp; comparateur</span>
+          <h2>Préparez votre prochain voyage étape par étape</h2>
+          <p>
+            Configurez votre projet en <strong>5 étapes claires</strong> pour obtenir <strong>3 circuits personnalisés</strong>
+            avec carte interactive, comparatif de voyagistes, vols / trajets et carnet Word / PDF.
           </p>
         </div>
-
-        <!-- 3b. Ville d'arrivée (affichée en mode Voiture) -->
-        <div class="field-group" id="carArrivalFieldGroup" hidden>
-          <label for="inputCarArrivalCity" class="field-label">
-            Ville d'arrivée (route)
-            <span class="optional-tag">optionnel — vide = boucle retour</span>
-          </label>
-          <div class="input-with-icon">
-            <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
-              <line x1="4" y1="22" x2="4" y2="15" />
-            </svg>
-            <input
-              type="text"
-              id="inputCarArrivalCity"
-              name="arrivalCity"
-              placeholder="Ex : Nice, Venise, Barcelone (laisser vide = retour au départ)"
-              autocomplete="off"
-            />
+        <div class="prepare-hero-actions">
+          <button type="button" id="btnOpenDirectJsonImport" class="btn btn-hero-ghost">
+            <span>Importer un voyage déjà préparé</span>
+          </button>
+          <div class="prepare-hero-demos">
+            <span>Exemples rapides :</span>
+            <button type="button" id="btnQuickDemoIceland" class="hero-demo-chip">Islande (10j)</button>
+            <button type="button" id="btnQuickDemoCostaRica" class="hero-demo-chip">Costa Rica (12j)</button>
           </div>
         </div>
+      </div>
 
-        <!-- 3c. Étapes / Villes majeures à inclure (+ nb de jours sur place) -->
-        <div class="field-group">
-          <div class="field-label-row">
-            <span class="field-label">
-              Villes / Étapes majeures à inclure
-              <span class="optional-tag">optionnel</span>
-            </span>
-            <button type="button" id="btnAddMajorStop" class="btn btn-secondary btn-xs">+ Ajouter une étape</button>
-          </div>
-          <div id="majorStopsList" class="major-stops-list"></div>
-          <p class="field-meta" id="majorStopsMeta">Ajoutez autant d'étapes que souhaité avec la durée sur place (en jours).</p>
+      <!-- Rappel discret lorsqu'un voyage est déjà ouvert dans les onglets 2 à 5 -->
+      <div id="activeTripJumpBar" class="card active-trip-jump-bar" hidden>
+        <div class="active-trip-jump-info">
+          <span class="tag tag-lagoon">Voyage actif</span>
+          <strong id="activeTripJumpTitle">—</strong>
         </div>
+        <button type="button" id="btnReturnToActiveTrip" class="btn btn-secondary btn-sm">
+          <span>Afficher mon voyage →</span>
+        </button>
+      </div>
 
-        <!-- 3. Dates et durée -->
-        <div class="field-group">
-          <div class="field-label-row">
-            <span class="field-label">Dates &amp; durée</span>
-            <div class="date-mode-toggle" role="tablist" aria-label="Mode de saisie des dates">
-              <button type="button" class="toggle-btn active" data-date-mode="duration">Départ + durée</button>
-              <button type="button" class="toggle-btn" data-date-mode="range">Dates exactes</button>
-            </div>
-          </div>
+      <!-- Fil d'Ariane / Navigation rapide des 5 étapes de préparation -->
+      <div class="prep-stepper" id="prepStepper" role="navigation" aria-label="Étapes de préparation">
+        <a href="#prepStepDestination" class="prep-stepper-item active" data-step-target="prepStepDestination">
+          <span class="prep-step-num">1</span>
+          <span>Destination &amp; Dates</span>
+        </a>
+        <span class="prep-stepper-arrow" aria-hidden="true">›</span>
+        <a href="#prepStepTrajet" class="prep-stepper-item" data-step-target="prepStepTrajet">
+          <span class="prep-step-num">2</span>
+          <span>Trajet &amp; Étapes</span>
+        </a>
+        <span class="prep-stepper-arrow" aria-hidden="true">›</span>
+        <a href="#prepStepHebergement" class="prep-stepper-item" data-step-target="prepStepHebergement">
+          <span class="prep-step-num">3</span>
+          <span>Hébergement</span>
+        </a>
+        <span class="prep-stepper-arrow" aria-hidden="true">›</span>
+        <a href="#prepStepVisites" class="prep-stepper-item" data-step-target="prepStepVisites">
+          <span class="prep-step-num">4</span>
+          <span>Visites &amp; Attentes</span>
+        </a>
+        <span class="prep-stepper-arrow" aria-hidden="true">›</span>
+        <a href="#prepStepOptions" class="prep-stepper-item" data-step-target="prepStepOptions">
+          <span class="prep-step-num">5</span>
+          <span>Budget &amp; Options</span>
+        </a>
+      </div>
 
-          <div class="dates-grid">
-            <div class="sub-field">
-              <label for="inputStartDate">Départ</label>
-              <input type="date" id="inputStartDate" name="startDate" required />
-            </div>
-
-            <div class="sub-field" id="durationFieldWrapper">
-              <label for="inputDuration">Durée (jours)</label>
-              <input type="number" id="inputDuration" name="duration" min="3" max="45" value="10" required />
-            </div>
-
-            <div class="sub-field" id="endDateFieldWrapper" hidden>
-              <label for="inputEndDate">Retour</label>
-              <input type="date" id="inputEndDate" name="endDate" />
-            </div>
-          </div>
-          <p class="field-meta" id="dateSummaryMeta">Retour estimé le ...</p>
-        </div>
-
-        <!-- 4. Voyageurs -->
-        <div class="field-group">
-          <span class="field-label">Voyageurs</span>
-          <div class="travelers-row">
-            <div class="stepper-card">
-              <div class="stepper-info">
-                <strong>Adultes</strong>
-                <small>18 ans et +</small>
-              </div>
-              <div class="stepper-controls">
-                <button type="button" class="stepper-btn" id="btnAdultsMinus" aria-label="Retirer un adulte">−</button>
-                <span id="adultsCount" class="stepper-val">2</span>
-                <button type="button" class="stepper-btn" id="btnAdultsPlus" aria-label="Ajouter un adulte">+</button>
-              </div>
-            </div>
-
-            <div class="stepper-card">
-              <div class="stepper-info">
-                <strong>Enfants</strong>
-                <small>0 à 17 ans</small>
-              </div>
-              <div class="stepper-controls">
-                <button type="button" class="stepper-btn" id="btnChildrenMinus" aria-label="Retirer un enfant">−</button>
-                <span id="childrenCount" class="stepper-val">0</span>
-                <button type="button" class="stepper-btn" id="btnChildrenPlus" aria-label="Ajouter un enfant">+</button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Sélecteurs d'âge dynamiques des enfants -->
-          <div id="childrenAgesContainer" class="children-ages" hidden>
-            <span class="sub-label">Âge des enfants (adapte le rythme &amp; les billets d'avion)</span>
-            <div id="childrenAgesGrid" class="children-ages-grid"></div>
-          </div>
-        </div>
-
-        <!-- 5. Type d'hébergement & gamme d'hôtels -->
-        <div class="field-group">
-          <span class="field-label">Type d'hébergement</span>
-          <div class="chips-grid" id="accommodationChips" role="group" aria-label="Types d'hébergement">
-            <button type="button" class="choice-chip active" data-accom="Hôtel">Hôtel</button>
-            <button type="button" class="choice-chip" data-accom="Gîte / Appartement">Gîte / Appart</button>
-            <button type="button" class="choice-chip" data-accom="Chambre d'hôtes">Chambre d'hôtes</button>
-            <button type="button" class="choice-chip" data-accom="Lodge / Écolodge">Lodge / Écolodge</button>
-            <button type="button" class="choice-chip" data-accom="Camping / Van">Camping / Van</button>
-            <button type="button" class="choice-chip" data-accom="Auberge / Guesthouse">Auberge</button>
-            <button type="button" class="choice-chip" data-accom="Resort / Club">Resort / Club</button>
-            <button type="button" class="choice-chip" data-accom="Mixte">Mixte</button>
-          </div>
-        </div>
-
-        <!-- 5b. Gamme / Standing des hôtels & hébergements -->
-        <div class="field-group">
-          <span class="field-label">
-            Gamme d'hôtel &amp; standing
-            <span class="optional-tag">choix multiple</span>
-          </span>
-          <div class="chips-grid" id="hotelStandingChips" role="group" aria-label="Gamme et standing d'hôtels">
-            <button type="button" class="choice-chip" data-standing="Basique / Éco (1–2★)">Basique (1–2★)</button>
-            <button type="button" class="choice-chip active" data-standing="Confort (3★)">Confort (3★)</button>
-            <button type="button" class="choice-chip" data-standing="Charme / Supérieur (4★)">Charme / 4★</button>
-            <button type="button" class="choice-chip" data-standing="Luxe / Palace (5★)">Luxe (5★)</button>
-            <button type="button" class="choice-chip" data-standing="Écologique / Labellisé">🌿 Écologique</button>
-            <button type="button" class="choice-chip" data-standing="Boutique / Design">Boutique / Design</button>
-            <button type="button" class="choice-chip" data-standing="Insolite / Nature">Insolite</button>
-            <button type="button" class="choice-chip" data-standing="Tout-inclus / Spa">Tout-inclus / Spa</button>
-          </div>
-          <p class="field-meta">Sélectionnez une ou plusieurs gammes pour orienter les adresses d'hôtels proposées.</p>
-        </div>
-
-        <!-- 6. Rythme souhaité -->
-        <div class="field-group">
-          <span class="field-label">Rythme souhaité</span>
-          <div class="segmented-control" id="paceControl" role="radiogroup" aria-label="Rythme souhaité">
-            <button type="button" class="seg-btn" data-pace="Tranquille">Tranquille</button>
-            <button type="button" class="seg-btn active" data-pace="Équilibré">Équilibré</button>
-            <button type="button" class="seg-btn" data-pace="Soutenu">Soutenu</button>
-          </div>
-        </div>
-
-        <!-- 6b. Niveau de détail du planning quotidien (slider) -->
-        <div class="field-group">
-          <div class="field-label-row">
-            <label for="inputPlanningDetail" class="field-label">Détail du planning quotidien</label>
-            <span id="planningDetailLabel" class="tag tag-ocean">3/5 • Équilibré</span>
-          </div>
-          <div class="detail-slider-wrap">
-            <input
-              type="range"
-              id="inputPlanningDetail"
-              class="detail-slider-input"
-              min="1"
-              max="5"
-              step="1"
-              value="3"
-              aria-label="Niveau de détail du planning quotidien de 1 (journée libre) à 5 (entièrement détaillé)"
-            />
-            <div class="detail-slider-scale" aria-hidden="true">
-              <span>Journée libre</span>
-              <span>Équilibré</span>
-              <span>Très détaillé</span>
-            </div>
-          </div>
-          <p class="field-meta" id="planningDetailHint">
-            2 à 3 visites clés par jour avec du temps libre pour flâner.
-          </p>
-        </div>
-
-        <!-- 6c. Guide local sur place -->
-        <div class="field-group">
-          <span class="field-label">Guide sur place</span>
-          <div class="segmented-control" id="localGuideControl" role="radiogroup" aria-label="Souhait d'un guide sur place">
-            <button type="button" class="seg-btn active" data-guide-mode="none">Sans guide</button>
-            <button type="button" class="seg-btn" data-guide-mode="optional">Visites clés</button>
-            <button type="button" class="seg-btn" data-guide-mode="dedicated">Guide dédié</button>
-          </div>
-          <p class="field-meta" id="localGuideHint">
-            Découverte 100 % en autonomie (sauf sites où un guide officiel est obligatoire).
-          </p>
-        </div>
-
-        <!-- 6d. Option Voyage éco-responsable -->
-        <div class="field-group">
-          <label class="eco-option-card" for="chkEcoResponsible">
-            <input type="checkbox" id="chkEcoResponsible" />
+      <!-- Formulaire principal structuré en 5 blocs distincts -->
+      <form id="tripForm" class="prep-form" novalidate>
+        <!-- ÉTAPE 1 : Destination, Dates & Voyageurs -->
+        <section id="prepStepDestination" class="card prep-step-card">
+          <div class="prep-step-header">
+            <div class="prep-step-badge">01</div>
             <div>
-              <strong>🌿 Voyage éco-responsable</strong>
-              <small>Mobilités douces / bas-carbone, hébergements engagés (écolodges, labels verts), cuisine locale &amp; circuits hors surtourisme.</small>
-            </div>
-          </label>
-        </div>
-
-        <!-- 7. Budget estimé -->
-        <div class="field-group">
-          <span class="field-label">Niveau de budget <span class="optional-tag">optionnel</span></span>
-          <div class="segmented-control" id="budgetControl" role="radiogroup" aria-label="Niveau de budget">
-            <button type="button" class="seg-btn" data-budget="Économique">Économique</button>
-            <button type="button" class="seg-btn active" data-budget="Moyen">Moyen</button>
-            <button type="button" class="seg-btn" data-budget="Confort / Premium">Confort</button>
-          </div>
-          <div class="budget-cap-row">
-            <label for="inputBudgetCap">Plafond souhaité (€ total, facultatif)</label>
-            <input type="number" id="inputBudgetCap" min="300" step="100" placeholder="Ex : 4500" />
-          </div>
-          <div class="organized-budget-box">
-            <label class="checkbox-row checkbox-row--strong">
-              <input type="checkbox" id="chkCompareMultiBudgets" checked />
-              <span>Comparer les tour-opérateurs sur différents budgets (6+ circuits)</span>
-            </label>
-            <div class="budget-checkboxes-grid" id="organizedBudgetCheckboxes" role="group" aria-label="Tranches de budget des circuits organisés">
-              <label class="mini-check-pill">
-                <input type="checkbox" value="eco" checked />
-                <span>Éco (&lt; 2 000 €)</span>
-              </label>
-              <label class="mini-check-pill">
-                <input type="checkbox" value="mid" checked />
-                <span>Moyen (2 000–3 500 €)</span>
-              </label>
-              <label class="mini-check-pill">
-                <input type="checkbox" value="comfort" checked />
-                <span>Confort (3 500–5 000 €)</span>
-              </label>
-              <label class="mini-check-pill">
-                <input type="checkbox" value="luxury" checked />
-                <span>Luxe (&gt; 5 000 €)</span>
-              </label>
+              <h3>Destination, dates &amp; voyageurs</h3>
+              <p>Où souhaitez-vous partir, à quelles dates et avec qui ?</p>
             </div>
           </div>
-        </div>
 
-        <!-- 8. Ce que vous attendez le plus du parcours (optionnel + Laisse la magie opérer) -->
-        <div class="field-group">
-          <span class="field-label">
-            Ce que vous attendez le plus du parcours
-            <span class="optional-tag">optionnel</span>
-          </span>
+          <div class="prep-grid-2">
+            <!-- Colonne gauche : Destination + Dates -->
+            <div class="prep-col">
+              <div class="field-group">
+                <label for="inputDestination" class="field-label">Destination(s) (un ou plusieurs pays / régions)</label>
+                <div class="input-with-icon">
+                  <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                    <circle cx="12" cy="10" r="3" />
+                  </svg>
+                  <input
+                    type="text"
+                    id="inputDestination"
+                    name="destination"
+                    list="destinationsList"
+                    placeholder="Ex : Tanzanie & Kenya, Islande, Japon..."
+                    autocomplete="off"
+                    required
+                  />
+                  <datalist id="destinationsList"></datalist>
+                </div>
+                <div class="quick-chips" id="quickDestinations" aria-label="Suggestions rapides">
+                  <button type="button" class="mini-chip" data-dest="Islande">Islande</button>
+                  <button type="button" class="mini-chip" data-dest="Costa Rica">Costa Rica</button>
+                  <button type="button" class="mini-chip" data-dest="Tanzanie et Kenya">Tanzanie &amp; Kenya</button>
+                  <button type="button" class="mini-chip" data-dest="Japon">Japon</button>
+                  <button type="button" class="mini-chip" data-dest="Norvège">Norvège</button>
+                </div>
+              </div>
 
-          <label class="magic-option-card" for="chkMagicOpere">
-            <input type="checkbox" id="chkMagicOpere" checked />
+              <div class="field-group">
+                <div class="field-label-row">
+                  <span class="field-label">Dates &amp; durée</span>
+                  <div class="date-mode-toggle" role="tablist" aria-label="Mode de saisie des dates">
+                    <button type="button" class="toggle-btn active" data-date-mode="duration">Départ + durée</button>
+                    <button type="button" class="toggle-btn" data-date-mode="range">Dates exactes</button>
+                  </div>
+                </div>
+
+                <div class="dates-grid">
+                  <div class="sub-field">
+                    <label for="inputStartDate">Départ</label>
+                    <input type="date" id="inputStartDate" name="startDate" required />
+                  </div>
+
+                  <div class="sub-field" id="durationFieldWrapper">
+                    <label for="inputDuration">Durée (jours)</label>
+                    <input type="number" id="inputDuration" name="duration" min="3" max="45" value="10" required />
+                  </div>
+
+                  <div class="sub-field" id="endDateFieldWrapper" hidden>
+                    <label for="inputEndDate">Retour</label>
+                    <input type="date" id="inputEndDate" name="endDate" />
+                  </div>
+                </div>
+                <p class="field-meta" id="dateSummaryMeta">Retour estimé le ...</p>
+              </div>
+            </div>
+
+            <!-- Colonne droite : Voyageurs + Envies libres -->
+            <div class="prep-col">
+              <div class="field-group">
+                <span class="field-label">Voyageurs</span>
+                <div class="travelers-row">
+                  <div class="stepper-card">
+                    <div class="stepper-info">
+                      <strong>Adultes</strong>
+                      <small>18 ans et +</small>
+                    </div>
+                    <div class="stepper-controls">
+                      <button type="button" class="stepper-btn" id="btnAdultsMinus" aria-label="Retirer un adulte">−</button>
+                      <span id="adultsCount" class="stepper-val">2</span>
+                      <button type="button" class="stepper-btn" id="btnAdultsPlus" aria-label="Ajouter un adulte">+</button>
+                    </div>
+                  </div>
+
+                  <div class="stepper-card">
+                    <div class="stepper-info">
+                      <strong>Enfants</strong>
+                      <small>0 à 17 ans</small>
+                    </div>
+                    <div class="stepper-controls">
+                      <button type="button" class="stepper-btn" id="btnChildrenMinus" aria-label="Retirer un enfant">−</button>
+                      <span id="childrenCount" class="stepper-val">0</span>
+                      <button type="button" class="stepper-btn" id="btnChildrenPlus" aria-label="Ajouter un enfant">+</button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Sélecteurs d'âge dynamiques des enfants -->
+                <div id="childrenAgesContainer" class="children-ages" hidden>
+                  <span class="sub-label">Âge des enfants (adapte le rythme &amp; les billets d'avion)</span>
+                  <div id="childrenAgesGrid" class="children-ages-grid"></div>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label for="inputTravelWishes" class="field-label">
+                  Envies particulières &amp; consignes libres
+                  <span class="optional-tag">optionnel</span>
+                </label>
+                <textarea
+                  id="inputTravelWishes"
+                  name="wishes"
+                  class="form-textarea"
+                  rows="3"
+                  placeholder="Ex : Voir en priorité le Serengeti, le Ngorongoro, le Masaï Mara et finir 3 jours à Zanzibar. Inclure un vol en montgolfière, éviter les trajets de plus de 5h..."
+                ></textarea>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ÉTAPE 2 : Trajet, Transport & Étapes -->
+        <section id="prepStepTrajet" class="card prep-step-card">
+          <div class="prep-step-header">
+            <div class="prep-step-badge">02</div>
             <div>
-              <strong>✨ Laisse la magie opérer</strong>
-              <small>L'assistant imagine librement le meilleur équilibre d'expériences selon votre destination et vos dates.</small>
+              <h3>Trajet, transport &amp; étapes majeures</h3>
+              <p>Choisissez votre moyen de transport principal, votre point de départ et les étapes incontournables.</p>
             </div>
-          </label>
-
-          <div class="expectations-grid" id="tripExpectationsCheckboxes" role="group" aria-label="Attentes prioritaires pour la construction des parcours">
-            <label class="expectation-pill">
-              <input type="checkbox" value="Culture, histoire &amp; patrimoine" />
-              <span>🏛️ Culture &amp; patrimoine</span>
-            </label>
-            <label class="expectation-pill">
-              <input type="checkbox" value="Grands paysages &amp; nature" />
-              <span>🏞️ Nature &amp; paysages</span>
-            </label>
-            <label class="expectation-pill">
-              <input type="checkbox" value="Randonnée &amp; plein air" />
-              <span>🥾 Randonnée &amp; plein air</span>
-            </label>
-            <label class="expectation-pill">
-              <input type="checkbox" value="Plages, baignade &amp; farniente" />
-              <span>🏖️ Plages &amp; farniente</span>
-            </label>
-            <label class="expectation-pill">
-              <input type="checkbox" value="Gastronomie, spécialités &amp; marchés locaux" />
-              <span>🍽️ Gastronomie &amp; marchés</span>
-            </label>
-            <label class="expectation-pill">
-              <input type="checkbox" value="Hors des sentiers battus &amp; lieux secrets" />
-              <span>🧭 Hors sentiers battus</span>
-            </label>
-            <label class="expectation-pill">
-              <input type="checkbox" value="Observation de la faune sauvage" />
-              <span>🦁 Faune sauvage</span>
-            </label>
-            <label class="expectation-pill">
-              <input type="checkbox" value="Bien-être, thermes &amp; spa" />
-              <span>💆 Bien-être &amp; spa</span>
-            </label>
-            <label class="expectation-pill">
-              <input type="checkbox" value="Activités familiales &amp; ludiques" />
-              <span>👨‍👩‍👧‍👦 Activités famille</span>
-            </label>
-            <label class="expectation-pill">
-              <input type="checkbox" value="Spots photo &amp; panoramas mémorables" />
-              <span>📸 Panoramas &amp; photo</span>
-            </label>
-            <label class="expectation-pill">
-              <input type="checkbox" value="Vie locale, quartiers animés &amp; shopping" />
-              <span>🏙️ Vie locale &amp; shopping</span>
-            </label>
-            <label class="expectation-pill">
-              <input type="checkbox" value="Aventure, sports &amp; sensations" />
-              <span>🎢 Aventure &amp; sport</span>
-            </label>
           </div>
-          <p class="field-meta" id="tripExpectationsHint">
-            Mode carte blanche activé : l'assistant choisira librement les plus belles expériences du pays.
-          </p>
-        </div>
+
+          <!-- Sélecteur horizontal des 5 modes de transport -->
+          <div class="field-group">
+            <span class="field-label">Moyen de transport principal</span>
+            <div class="transport-modes-grid transport-modes-grid--wide" id="transportModeControl" role="radiogroup" aria-label="Moyen de transport principal">
+              <button type="button" class="transport-btn active" data-transport="flight">
+                <svg class="transport-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />
+                </svg>
+                <span>Avion</span>
+              </button>
+              <button type="button" class="transport-btn" data-transport="train">
+                <svg class="transport-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="4" y="3" width="16" height="14" rx="3" />
+                  <path d="M4 11h16" />
+                  <path d="M12 3v8" />
+                  <path d="m8 19-2 3" />
+                  <path d="m16 19 2 3" />
+                  <circle cx="8.5" cy="14.5" r="1" fill="currentColor" />
+                  <circle cx="15.5" cy="14.5" r="1" fill="currentColor" />
+                </svg>
+                <span>Train</span>
+              </button>
+              <button type="button" class="transport-btn" data-transport="car">
+                <svg class="transport-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9L18 10l-2-4H8L6 10l-2.5 1.1C2.7 11.3 2 12.1 2 13v3c0 .6.4 1 1 1h2" />
+                  <circle cx="7" cy="17" r="2" />
+                  <path d="M9 17h6" />
+                  <circle cx="17" cy="17" r="2" />
+                </svg>
+                <span>Voiture</span>
+              </button>
+              <button type="button" class="transport-btn" data-transport="cruise">
+                <svg class="transport-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M2 20c1.5 1 3 1 4.5 0s3-1 4.5 0 3 1 4.5 0 3-1 4.5 0" />
+                  <path d="M4 17 2.5 11.5 12 8l9.5 3.5L20 17" />
+                  <path d="M12 8V4" />
+                  <path d="M8 9.5V5h8v4.5" />
+                </svg>
+                <span>Croisière</span>
+              </button>
+              <button type="button" class="transport-btn" data-transport="mixed">
+                <svg class="transport-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="6" cy="19" r="3" />
+                  <path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15" />
+                  <circle cx="18" cy="5" r="3" />
+                </svg>
+                <span>Mixte</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="prep-grid-2">
+            <!-- Colonne gauche : Départ, rayon aéroports & retour -->
+            <div class="prep-col">
+              <div class="field-group" id="homeRadiusFieldGroup">
+                <span class="field-label">Votre ville d'origine &amp; rayon aéroports</span>
+                <div class="dates-grid">
+                  <div class="sub-field">
+                    <label for="inputHomeCity">Ville où vous habitez</label>
+                    <input
+                      type="text"
+                      id="inputHomeCity"
+                      name="homeCity"
+                      list="homeCitiesList"
+                      value="Lyon"
+                      placeholder="Ex : Lyon, Grenoble, Annecy..."
+                      autocomplete="off"
+                    />
+                    <datalist id="homeCitiesList"></datalist>
+                  </div>
+                  <div class="sub-field">
+                    <label for="inputMaxAirportDistance">Distance max (km)</label>
+                    <input type="number" id="inputMaxAirportDistance" name="maxAirportDistanceKm" min="30" max="1000" step="25" value="200" />
+                  </div>
+                </div>
+                <div class="quick-chips" id="quickRadiusChips" aria-label="Rayons rapides">
+                  <button type="button" class="mini-chip" data-radius="100">100 km</button>
+                  <button type="button" class="mini-chip active" data-radius="200">200 km</button>
+                  <button type="button" class="mini-chip" data-radius="350">350 km</button>
+                  <button type="button" class="mini-chip" data-radius="500">500 km</button>
+                </div>
+                <p class="field-meta" id="nearbyAirportsMeta">Aéroports détectés dans un rayon de 200 km…</p>
+              </div>
+
+              <div class="field-group">
+                <label for="inputOriginAirport" id="originFieldLabel" class="field-label">Aéroport de départ</label>
+                <div class="input-with-icon">
+                  <span id="originFieldIcon" class="input-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />
+                    </svg>
+                  </span>
+                  <input
+                    type="text"
+                    id="inputOriginAirport"
+                    name="originAirport"
+                    list="airportsList"
+                    value="LYS — Lyon-Saint Exupéry"
+                    placeholder="Code IATA ou ville (ex : LYS, CDG)"
+                    autocomplete="off"
+                    required
+                  />
+                  <datalist id="airportsList"></datalist>
+                </div>
+                <div class="quick-chips" id="quickAirports" aria-label="Points de départ fréquents">
+                  <button type="button" class="mini-chip active" data-iata="LYS">LYS</button>
+                  <button type="button" class="mini-chip" data-iata="CDG">CDG</button>
+                  <button type="button" class="mini-chip" data-iata="ORY">ORY</button>
+                  <button type="button" class="mini-chip" data-iata="MRS">MRS</button>
+                  <button type="button" class="mini-chip" data-iata="NCE">NCE</button>
+                  <button type="button" class="mini-chip" data-iata="GVA">GVA</button>
+                </div>
+              </div>
+
+              <div class="field-group" id="flightReturnAirportGroup">
+                <span class="field-label">Aéroport du vol retour</span>
+                <div class="segmented-control" id="returnAirportModeControl" role="group" aria-label="Choix de l'aéroport de retour">
+                  <button type="button" class="seg-btn active" data-return-mode="auto">Au mieux</button>
+                  <button type="button" class="seg-btn" data-return-mode="same">Même aéroport</button>
+                  <button type="button" class="seg-btn" data-return-mode="different">Aéroport différent</button>
+                </div>
+                <p class="field-meta" id="flightReturnModeHint">
+                  L'assistant choisit librement entre un Aller-Retour classique ou un vol multi-destinations selon le circuit.
+                </p>
+              </div>
+
+              <div class="field-group" id="carArrivalFieldGroup" hidden>
+                <label for="inputCarArrivalCity" class="field-label">
+                  Ville d'arrivée (route)
+                  <span class="optional-tag">optionnel — vide = boucle retour</span>
+                </label>
+                <div class="input-with-icon">
+                  <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+                    <line x1="4" y1="22" x2="4" y2="15" />
+                  </svg>
+                  <input
+                    type="text"
+                    id="inputCarArrivalCity"
+                    name="arrivalCity"
+                    placeholder="Ex : Nice, Venise, Barcelone (laisser vide = retour au départ)"
+                    autocomplete="off"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <!-- Colonne droite : Étapes majeures à imposer -->
+            <div class="prep-col">
+              <div class="field-group prep-subpanel">
+                <div class="field-label-row">
+                  <span class="field-label">
+                    Villes / Étapes majeures à inclure
+                    <span class="optional-tag">optionnel</span>
+                  </span>
+                  <button type="button" id="btnAddMajorStop" class="btn btn-secondary btn-xs">+ Ajouter une étape</button>
+                </div>
+                <div id="majorStopsList" class="major-stops-list"></div>
+                <p class="field-meta" id="majorStopsMeta">Ajoutez autant d'étapes que souhaité avec la durée sur place (en jours). Laissez vide pour laisser l'IA tracer tout le parcours.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ÉTAPE 3 : Hébergement & Gammes d'hôtels -->
+        <section id="prepStepHebergement" class="card prep-step-card">
+          <div class="prep-step-header">
+            <div class="prep-step-badge">03</div>
+            <div>
+              <h3>Hébergement &amp; gamme d'hôtels</h3>
+              <p>Sélectionnez vos types de logements préférés et les standings d'hôtels à privilégier.</p>
+            </div>
+          </div>
+
+          <div class="prep-grid-2">
+            <div class="prep-col">
+              <div class="field-group">
+                <span class="field-label">Type d'hébergement <span class="optional-tag">choix multiple</span></span>
+                <div class="chips-grid chips-grid--wide" id="accommodationChips" role="group" aria-label="Types d'hébergement">
+                  <button type="button" class="choice-chip active" data-accom="Hôtel">Hôtel</button>
+                  <button type="button" class="choice-chip" data-accom="Gîte / Appartement">Gîte / Appart</button>
+                  <button type="button" class="choice-chip" data-accom="Chambre d'hôtes">Chambre d'hôtes</button>
+                  <button type="button" class="choice-chip" data-accom="Lodge / Écolodge">Lodge / Écolodge</button>
+                  <button type="button" class="choice-chip" data-accom="Camping / Van">Camping / Van</button>
+                  <button type="button" class="choice-chip" data-accom="Auberge / Guesthouse">Auberge</button>
+                  <button type="button" class="choice-chip" data-accom="Resort / Club">Resort / Club</button>
+                  <button type="button" class="choice-chip" data-accom="Mixte">Mixte</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="prep-col">
+              <div class="field-group">
+                <span class="field-label">
+                  Gamme d'hôtel &amp; standing
+                  <span class="optional-tag">choix multiple</span>
+                </span>
+                <div class="chips-grid chips-grid--wide" id="hotelStandingChips" role="group" aria-label="Gamme et standing d'hôtels">
+                  <button type="button" class="choice-chip" data-standing="Basique / Éco (1–2★)">Basique (1–2★)</button>
+                  <button type="button" class="choice-chip active" data-standing="Confort (3★)">Confort (3★)</button>
+                  <button type="button" class="choice-chip" data-standing="Charme / Supérieur (4★)">Charme / 4★</button>
+                  <button type="button" class="choice-chip" data-standing="Luxe / Palace (5★)">Luxe (5★)</button>
+                  <button type="button" class="choice-chip" data-standing="Écologique / Labellisé">🌿 Écologique</button>
+                  <button type="button" class="choice-chip" data-standing="Boutique / Design">Boutique / Design</button>
+                  <button type="button" class="choice-chip" data-standing="Insolite / Nature">Insolite</button>
+                  <button type="button" class="choice-chip" data-standing="Tout-inclus / Spa">Tout-inclus / Spa</button>
+                </div>
+                <p class="field-meta">Sélectionnez une ou plusieurs gammes pour orienter les adresses proposées chaque soir.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ÉTAPE 4 : Visites, Rythme & Attentes du parcours -->
+        <section id="prepStepVisites" class="card prep-step-card">
+          <div class="prep-step-header">
+            <div class="prep-step-badge">04</div>
+            <div>
+              <h3>Visites, rythme &amp; attentes du parcours</h3>
+              <p>Dosez la densité du planning quotidien, l'accompagnement par un guide et ce qui vous fait rêver.</p>
+            </div>
+          </div>
+
+          <div class="prep-grid-2">
+            <!-- Colonne gauche : Rythme, Slider Détail & Guide -->
+            <div class="prep-col">
+              <div class="field-group">
+                <span class="field-label">Rythme souhaité</span>
+                <div class="segmented-control" id="paceControl" role="radiogroup" aria-label="Rythme souhaité">
+                  <button type="button" class="seg-btn" data-pace="Tranquille">Tranquille</button>
+                  <button type="button" class="seg-btn active" data-pace="Équilibré">Équilibré</button>
+                  <button type="button" class="seg-btn" data-pace="Soutenu">Soutenu</button>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <div class="field-label-row">
+                  <label for="inputPlanningDetail" class="field-label">Détail du planning quotidien</label>
+                  <span id="planningDetailLabel" class="tag tag-ocean">3/5 • Équilibré</span>
+                </div>
+                <div class="detail-slider-wrap">
+                  <input
+                    type="range"
+                    id="inputPlanningDetail"
+                    class="detail-slider-input"
+                    min="1"
+                    max="5"
+                    step="1"
+                    value="3"
+                    aria-label="Niveau de détail du planning quotidien de 1 (journée libre) à 5 (entièrement détaillé)"
+                  />
+                  <div class="detail-slider-scale" aria-hidden="true">
+                    <span>Journée libre</span>
+                    <span>Équilibré</span>
+                    <span>Très détaillé</span>
+                  </div>
+                </div>
+                <p class="field-meta" id="planningDetailHint">
+                  2 à 3 visites clés par jour avec du temps libre pour flâner.
+                </p>
+              </div>
+
+              <div class="field-group">
+                <span class="field-label">Guide sur place</span>
+                <div class="segmented-control" id="localGuideControl" role="radiogroup" aria-label="Souhait d'un guide sur place">
+                  <button type="button" class="seg-btn active" data-guide-mode="none">Sans guide</button>
+                  <button type="button" class="seg-btn" data-guide-mode="optional">Visites clés</button>
+                  <button type="button" class="seg-btn" data-guide-mode="dedicated">Guide dédié</button>
+                </div>
+                <p class="field-meta" id="localGuideHint">
+                  Découverte 100 % en autonomie (sauf sites où un guide officiel est obligatoire).
+                </p>
+              </div>
+            </div>
+
+            <!-- Colonne droite : Attentes prioritaires + Laisse la magie opérer -->
+            <div class="prep-col">
+              <div class="field-group">
+                <span class="field-label">
+                  Ce que vous attendez le plus du parcours
+                  <span class="optional-tag">optionnel</span>
+                </span>
+
+                <label class="magic-option-card" for="chkMagicOpere">
+                  <input type="checkbox" id="chkMagicOpere" checked />
+                  <div>
+                    <strong>✨ Laisse la magie opérer</strong>
+                    <small>L'assistant imagine librement le meilleur équilibre d'expériences selon votre destination et vos dates.</small>
+                  </div>
+                </label>
+
+                <div class="expectations-grid expectations-grid--wide" id="tripExpectationsCheckboxes" role="group" aria-label="Attentes prioritaires pour la construction des parcours">
+                  <label class="expectation-pill">
+                    <input type="checkbox" value="Culture, histoire &amp; patrimoine" />
+                    <span>🏛️ Culture &amp; patrimoine</span>
+                  </label>
+                  <label class="expectation-pill">
+                    <input type="checkbox" value="Grands paysages &amp; nature" />
+                    <span>🏞️ Nature &amp; paysages</span>
+                  </label>
+                  <label class="expectation-pill">
+                    <input type="checkbox" value="Randonnée &amp; plein air" />
+                    <span>🥾 Randonnée &amp; plein air</span>
+                  </label>
+                  <label class="expectation-pill">
+                    <input type="checkbox" value="Plages, baignade &amp; farniente" />
+                    <span>🏖️ Plages &amp; farniente</span>
+                  </label>
+                  <label class="expectation-pill">
+                    <input type="checkbox" value="Gastronomie, spécialités &amp; marchés locaux" />
+                    <span>🍽️ Gastronomie &amp; marchés</span>
+                  </label>
+                  <label class="expectation-pill">
+                    <input type="checkbox" value="Hors des sentiers battus &amp; lieux secrets" />
+                    <span>🧭 Hors sentiers battus</span>
+                  </label>
+                  <label class="expectation-pill">
+                    <input type="checkbox" value="Observation de la faune sauvage" />
+                    <span>🦁 Faune sauvage</span>
+                  </label>
+                  <label class="expectation-pill">
+                    <input type="checkbox" value="Bien-être, thermes &amp; spa" />
+                    <span>💆 Bien-être &amp; spa</span>
+                  </label>
+                  <label class="expectation-pill">
+                    <input type="checkbox" value="Activités familiales &amp; ludiques" />
+                    <span>👨‍👩‍👧‍👦 Activités famille</span>
+                  </label>
+                  <label class="expectation-pill">
+                    <input type="checkbox" value="Spots photo &amp; panoramas mémorables" />
+                    <span>📸 Panoramas &amp; photo</span>
+                  </label>
+                  <label class="expectation-pill">
+                    <input type="checkbox" value="Vie locale, quartiers animés &amp; shopping" />
+                    <span>🏙️ Vie locale &amp; shopping</span>
+                  </label>
+                  <label class="expectation-pill">
+                    <input type="checkbox" value="Aventure, sports &amp; sensations" />
+                    <span>🎢 Aventure &amp; sport</span>
+                  </label>
+                </div>
+                <p class="field-meta" id="tripExpectationsHint">
+                  Mode carte blanche activé : l'assistant choisira librement les plus belles expériences du pays.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ÉTAPE 5 : Budget, Comparatifs & Options -->
+        <section id="prepStepOptions" class="card prep-step-card">
+          <div class="prep-step-header">
+            <div class="prep-step-badge">05</div>
+            <div>
+              <h3>Budget, comparatifs &amp; options</h3>
+              <p>Définissez votre budget indicatif, les gammes de voyagistes à comparer et vos engagements.</p>
+            </div>
+          </div>
+
+          <div class="prep-grid-2">
+            <div class="prep-col">
+              <div class="field-group">
+                <span class="field-label">Niveau de budget <span class="optional-tag">optionnel</span></span>
+                <div class="segmented-control" id="budgetControl" role="radiogroup" aria-label="Niveau de budget">
+                  <button type="button" class="seg-btn" data-budget="Économique">Économique</button>
+                  <button type="button" class="seg-btn active" data-budget="Moyen">Moyen</button>
+                  <button type="button" class="seg-btn" data-budget="Confort / Premium">Confort</button>
+                </div>
+                <div class="budget-cap-row">
+                  <label for="inputBudgetCap">Plafond souhaité (€ total, facultatif)</label>
+                  <input type="number" id="inputBudgetCap" min="300" step="100" placeholder="Ex : 4500" />
+                </div>
+              </div>
+
+              <div class="field-group">
+                <div class="organized-budget-box">
+                  <label class="checkbox-row checkbox-row--strong">
+                    <input type="checkbox" id="chkCompareMultiBudgets" checked />
+                    <span>Comparer les tour-opérateurs sur différents budgets (6+ circuits)</span>
+                  </label>
+                  <div class="budget-checkboxes-grid" id="organizedBudgetCheckboxes" role="group" aria-label="Tranches de budget des circuits organisés">
+                    <label class="mini-check-pill">
+                      <input type="checkbox" value="eco" checked />
+                      <span>Éco (&lt; 2 000 €)</span>
+                    </label>
+                    <label class="mini-check-pill">
+                      <input type="checkbox" value="mid" checked />
+                      <span>Moyen (2 000–3 500 €)</span>
+                    </label>
+                    <label class="mini-check-pill">
+                      <input type="checkbox" value="comfort" checked />
+                      <span>Confort (3 500–5 000 €)</span>
+                    </label>
+                    <label class="mini-check-pill">
+                      <input type="checkbox" value="luxury" checked />
+                      <span>Luxe (&gt; 5 000 €)</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="prep-col">
+              <div class="field-group">
+                <span class="field-label">Engagement &amp; style de voyage</span>
+                <label class="eco-option-card" for="chkEcoResponsible">
+                  <input type="checkbox" id="chkEcoResponsible" />
+                  <div>
+                    <strong>🌿 Voyage éco-responsable</strong>
+                    <small>Mobilités douces / bas-carbone, hébergements engagés (écolodges, labels verts), cuisine locale &amp; circuits hors surtourisme.</small>
+                  </div>
+                </label>
+              </div>
+
+              <div class="prep-ready-note">
+                <strong>Comment se déroule la génération ?</strong>
+                <p>
+                  En cliquant sur <strong>Créer mon voyage</strong>, Cap &amp; Escales prépare automatiquement une demande sur mesure pour votre assistant IA gratuit (<strong>Gemini, ChatGPT, Claude, Mistral, Perplexity ou Copilot</strong>), puis met en forme votre voyage complet dans les onglets 2 à 5.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
 
         <!-- Message d'erreur validation formulaire -->
         <div id="formErrorBox" class="alert alert-error" role="alert" hidden></div>
 
-        <!-- Boutons d'action -->
-        <div class="form-actions">
-          <button type="submit" id="btnGenerate" class="btn btn-primary btn-lg btn-full">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z" />
-            </svg>
-            <span id="btnGenerateLabel">Créer mon voyage</span>
-          </button>
-          <button type="button" id="btnOpenDirectJsonImport" class="btn btn-outline btn-sm btn-full">
-            <span>Importer un voyage déjà préparé</span>
-          </button>
-          <div class="demo-shortcut-row">
-            <button type="button" id="btnQuickDemoIceland" class="btn-link">Exemple Islande</button>
-            <span class="dot-sep">•</span>
-            <button type="button" id="btnQuickDemoCostaRica" class="btn-link">Exemple Costa Rica</button>
+        <!-- Bandeau de lancement mis en valeur -->
+        <div class="card generate-launchpad">
+          <div class="launchpad-summary">
+            <span class="launchpad-kicker">Prêt à partir ?</span>
+            <strong id="prepLiveSummary">Choisissez votre destination ci-dessus • 10 jours • 2 adultes • Avion</strong>
+          </div>
+          <div class="launchpad-actions">
+            <button type="submit" id="btnGenerate" class="btn btn-primary btn-xl launchpad-cta">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z" />
+              </svg>
+              <span id="btnGenerateLabel">Créer mon voyage</span>
+            </button>
           </div>
         </div>
       </form>
-    </aside>
 
-    <!-- Zone de résultats -->
-    <section class="results-area" aria-live="polite">
-      <!-- État initial (avant génération) -->
+      <!-- Cartes d'exemples interactifs (pour découvrir les onglets 2 à 5 en 1 clic) -->
+      <div class="prep-demos-strip">
+        <div class="prep-demos-heading">
+          <h3>Envie d'explorer un voyage complet immédiatement ?</h3>
+          <p>Lancez l'un des deux exemples hors-ligne pour parcourir les onglets Voyage, Comparatifs, Transport et Synthèse.</p>
+        </div>
+        <div class="demo-cards-grid">
+          <article class="demo-starter-card" data-demo-key="islande">
+            <div class="demo-card-top">
+              <span class="tag tag-ocean">Mode Démo • Aller-Retour KEF</span>
+              <span class="demo-duration">10 jours</span>
+            </div>
+            <h3>Islande — Terre de Glace et de Feu</h3>
+            <p>Cercle d'Or, lagunes glaciaires, fjords ou Hautes Terres : 3 itinéraires complets adaptés à l'été.</p>
+            <button type="button" class="btn btn-secondary btn-sm js-launch-demo" data-demo-key="islande">
+              Explorer l'exemple Islande
+            </button>
+          </article>
+
+          <article class="demo-starter-card" data-demo-key="costa_rica">
+            <div class="demo-card-top">
+              <span class="tag tag-coral">Mode Démo • Open-Jaw SJO → LIR</span>
+              <span class="demo-duration">12 jours</span>
+            </div>
+            <h3>Costa Rica — Volcans, Jungle &amp; Pacifique</h3>
+            <p>Tortuguero, Arenal, Monteverde et Guanacaste : optimise les vols multi-destinations sans retour inutile.</p>
+            <button type="button" class="btn btn-secondary btn-sm js-launch-demo" data-demo-key="costa_rica">
+              Explorer l'exemple Costa Rica
+            </button>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         ZONE DES RÉSULTATS (Onglets 2 à 5 : Voyage, Comparatifs, Transport, Synthèse)
+         ====================================================================== -->
+    <section id="resultsArea" class="results-area" aria-live="polite" hidden>
+      <!-- État vide lorsqu'on ouvre un onglet 2–5 avant d'avoir généré un voyage -->
       <div id="emptyState" class="empty-state card">
         <div class="empty-hero">
-          <div class="empty-badge">Planificateur intelligent + Comparateur de vols</div>
-          <h2>Composez votre prochain grand voyage en quelques secondes</h2>
+          <div class="empty-badge">Aucun voyage actif pour le moment</div>
+          <h2>Préparez d'abord votre voyage dans l'onglet 1</h2>
           <p>
-            Obtenez <strong>3 propositions de circuits personnalisés</strong> (itinéraire jour par jour, carte interactive,
-            hébergements adaptés à votre groupe, budget détaillé) et des <strong>liens directs pré-remplis</strong> vers
-            Google Flights, Skyscanner et Kayak.
+            Renseignez votre destination dans l'onglet <strong>1. Préparer &amp; Générer</strong> pour obtenir
+            <strong>3 circuits sur mesure</strong>, les comparatifs voyagistes, vos transports et votre carnet Word/PDF — ou testez un exemple en 1 clic ci-dessous.
           </p>
+          <div style="margin-top:14px;">
+            <button type="button" id="btnBackToPrepare" class="btn btn-primary">
+              ← Retourner à la préparation
+            </button>
+          </div>
         </div>
 
         <div class="demo-cards-grid">
@@ -715,18 +950,6 @@
               Explorer l'exemple Costa Rica
             </button>
           </article>
-        </div>
-
-        <div class="empty-footer-note">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="10" />
-            <line x1="12" y1="16" x2="12" y2="12" />
-            <line x1="12" y1="8" x2="12.01" y2="8" />
-          </svg>
-          <span>
-            Créez n'importe quel voyage dans le monde gratuitement avec votre assistant IA habituel
-            (<strong>ChatGPT, Gemini, Claude, Mistral, Perplexity ou Copilot</strong>), ou explorez un exemple en 1 clic.
-          </span>
         </div>
       </div>
 
@@ -777,7 +1000,7 @@
         </div>
       </div>
 
-      <!-- Contenu des résultats générés -->
+      <!-- Contenu des résultats générés (Onglets 2 à 5) -->
       <div id="resultsContainer" class="results-container" hidden>
         <!-- Bandeau synthèse voyage & saisonnalité -->
         <div id="tripOverviewBanner" class="card overview-banner"></div>
@@ -785,53 +1008,7 @@
         <!-- Alertes Météo (période déconseillée / favorable) & Risques inhérents au pays -->
         <div id="advisoriesBanner" class="advisories-stack"></div>
 
-        <!-- Navigation des 4 onglets clairs -->
-        <nav class="tabs-bar no-print" role="tablist" aria-label="Sections des résultats">
-          <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="circuits">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6" />
-              <line x1="8" y1="2" x2="8" y2="18" />
-              <line x1="16" y1="6" x2="16" y2="22" />
-            </svg>
-            <span>1. Itinéraire &amp; Étapes</span>
-          </button>
-
-          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="flights">
-            <span id="tabTransportIcon" class="tab-icon-wrap" aria-hidden="true">
-              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />
-              </svg>
-            </span>
-            <span id="tabTransportLabel">2. Vols &amp; Voiture</span>
-          </button>
-
-          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="tours">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
-              <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
-            </svg>
-            <span>3. Comparatif Voyagistes</span>
-            <span id="toursTabCount" class="tab-count-pill" hidden>6</span>
-          </button>
-
-          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="summary">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M9 11l3 3L22 4" />
-              <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
-            </svg>
-            <span>4. Budget &amp; Export</span>
-          </button>
-
-          <button type="button" id="btnAdjustTrip" class="btn btn-coral btn-sm tab-adjust-btn" title="Changer les dates, la durée, les voyageurs ou adapter une étape sans tout recommencer">
-            <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-              <path d="M12 20h9" />
-              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-            </svg>
-            <span>Modifier ce voyage</span>
-          </button>
-        </nav>
-
-        <!-- Onglet 1 : Itinéraire, Carte Leaflet & Navigation rapide par étapes -->
+        <!-- Onglet 2 : Voyage obtenu, 3 circuits, Carte Leaflet & Étapes jour par jour -->
         <section id="tabCircuits" class="tab-panel active" role="tabpanel">
           <div id="circuitsCardsGrid" class="circuits-grid"></div>
 
@@ -871,17 +1048,17 @@
           </div>
         </section>
 
-        <!-- Onglet 2 : Vols, Transports, Parkings & Location voiture à l'arrivée -->
-        <section id="tabFlights" class="tab-panel" role="tabpanel" hidden>
-          <div id="flightsContent"></div>
-        </section>
-
-        <!-- Onglet 3 : Comparatif avec 6+ circuits organisés (Tour-opérateurs) -->
+        <!-- Onglet 3 : Comparatifs avec 6+ circuits organisés (Tour-opérateurs) -->
         <section id="tabTours" class="tab-panel" role="tabpanel" hidden>
           <div id="organizedToursSection" class="organized-tours-section"></div>
         </section>
 
-        <!-- Onglet 4 : Récapitulatif, Budget, Checklist & Export -->
+        <!-- Onglet 4 : Transport (Vols, Train, Route, Croisière, Parkings & Voiture) -->
+        <section id="tabFlights" class="tab-panel" role="tabpanel" hidden>
+          <div id="flightsContent"></div>
+        </section>
+
+        <!-- Onglet 5 : Synthèse, Budget, Checklist & Export Word / PDF -->
         <section id="tabSummary" class="tab-panel" role="tabpanel" hidden>
           <div id="summaryContent"></div>
         </section>
@@ -1307,7 +1484,7 @@
       <div class="modal-body">
         <div class="help-tabs-bar" role="tablist" aria-label="Rubriques d'aide">
           <button type="button" class="toggle-btn active" data-help-tab="start">1. Démarrer</button>
-          <button type="button" class="toggle-btn" data-help-tab="tabs">2. Les 4 onglets</button>
+          <button type="button" class="toggle-btn" data-help-tab="tabs">2. Les 5 onglets</button>
           <button type="button" class="toggle-btn" data-help-tab="modify">3. Modifier un voyage</button>
           <button type="button" class="toggle-btn" data-help-tab="transport">4. Vols &amp; Route</button>
           <button type="button" class="toggle-btn" data-help-tab="tips">5. Sauvegarde &amp; Astuces</button>
@@ -1326,7 +1503,7 @@
             <div class="help-steps-title">Créer votre premier voyage en 3 étapes simples :</div>
             <ol class="help-steps-list">
               <li>
-                <strong>Remplissez le formulaire à gauche</strong> : indiquez votre destination, vos envies prioritaires, votre moyen de transport (Avion, Train, Voiture, Croisière ou Mixte), votre ville de résidence, vos dates, vos voyageurs et votre budget.
+                <strong>Préparez votre voyage dans l'onglet 1</strong> : suivez les 5 cartes logiques (<em>01 Destination &amp; Dates</em>, <em>02 Trajet &amp; Étapes</em>, <em>03 Hébergement &amp; gammes</em>, <em>04 Visites &amp; attentes</em>, <em>05 Budget &amp; options</em>).
               </li>
               <li>
                 <strong>Cliquez sur « Créer mon voyage »</strong> : choisissez votre assistant IA habituel (cochez <em>Définir comme mon IA par défaut</em> pour ne plus avoir à le rechoisir), puis cliquez sur <strong>« 1. Copier ma demande &amp; Ouvrir… »</strong>. Collez dans la conversation avec <code>Ctrl+V</code> et envoyez.
@@ -1344,29 +1521,33 @@
             </div>
             <div class="help-guide-card">
               <strong>Imposer des étapes précises</strong>
-              <p>Dans la section <em>Villes / Étapes majeures à inclure</em>, ajoutez autant de villes que voulu avec le nombre de jours sur place souhaité.</p>
+              <p>Dans la carte <em>02 Trajet &amp; Étapes</em>, ajoutez autant de villes que voulu avec le nombre de jours sur place souhaité.</p>
             </div>
           </div>
         </div>
 
-        <!-- Rubrique 2 : Les 4 onglets -->
+        <!-- Rubrique 2 : Les 5 onglets -->
         <div class="help-tab-panel" data-help-panel="tabs" hidden>
           <div class="help-guide-grid">
             <div class="help-guide-card">
-              <strong>1. Itinéraire &amp; Étapes</strong>
-              <p>Comparez les <strong>3 propositions de circuits</strong> (Classique, Nature &amp; Hors des sentiers battus, Détente &amp; Culture). Vérifiez d'un coup d'œil l'<strong>alerte météo de saison</strong>, les <strong>risques pays</strong> (lien France Diplomatie), la <strong>carte OpenStreetMap</strong> interactive et le programme jour par jour (activités payantes avec prestataires officiels, restaurants midi/soir, hôtels &amp; gîtes avec liens pré-remplis Booking, Google Hotels et Airbnb).</p>
+              <strong>1. Préparer &amp; Générer</strong>
+              <p>Studio pleine largeur organisé en 5 étapes logiques : <strong>Destination &amp; Dates</strong>, <strong>Trajet &amp; Étapes</strong>, <strong>Hébergement &amp; gammes d'hôtels</strong>, <strong>Visites, planning &amp; « Laisse la magie opérer »</strong>, et <strong>Budget &amp; Voyage éco-responsable</strong>.</p>
             </div>
             <div class="help-guide-card">
-              <strong>2. Vols &amp; Transports</strong>
-              <p>Selon votre mode choisi : liaisons aériennes (aller-retour ou multi-destinations), <strong>vols intérieurs</strong> inclus, <strong>filtre d'escales</strong>, comparateur <strong>multi-aéroports</strong> autour de chez vous, <strong>parkings officiels et privés notés &gt; 4,5/5</strong>, <strong>loueurs de voiture à l'aéroport d'arrivée</strong>, ou <strong>plan routier détaillé Google Maps &amp; ViaMichelin</strong> en mode voiture.</p>
+              <strong>2. Voyage &amp; Itinéraire</strong>
+              <p>Comparez les <strong>3 propositions de circuits</strong>, vérifiez l'<strong>alerte météo de saison</strong>, les <strong>risques pays</strong> (lien France Diplomatie), la <strong>carte OpenStreetMap</strong> interactive et le programme jour par jour (activités, restaurants, hôtels &amp; liens directs).</p>
             </div>
             <div class="help-guide-card">
-              <strong>3. Comparatif Voyagistes</strong>
-              <p>Compare votre voyage sur mesure avec <strong>6+ circuits organisés existants</strong> (Evaneos, TUI, Nomade Aventure, Terres d'Aventure, Kuoni, Voyageurs du Monde…), filtrables par <strong>tranches de budget</strong> (Éco, Moyen, Confort, Luxe) pour situer immédiatement votre économie ou la valeur ajoutée.</p>
+              <strong>3. Comparatifs Voyagistes</strong>
+              <p>Compare votre voyage sur mesure avec <strong>6+ circuits organisés existants</strong> (Evaneos, TUI, Nomade Aventure, Terres d'Aventure, Kuoni, Voyageurs du Monde…), filtrables par <strong>tranches de budget</strong> avec liens directs vers chaque circuit.</p>
             </div>
             <div class="help-guide-card">
-              <strong>4. Budget &amp; Export</strong>
-              <p>Ventilation complète du budget (groupe et par voyageur), <strong>checklist interactive</strong> personnalisable, <strong>sauvegarde locale</strong> dans <em>Mes voyages</em>, export en document <strong>Word (.docx)</strong> et <strong>impression / export PDF A4</strong> propre.</p>
+              <strong>4. Transport &amp; Logistique</strong>
+              <p>Liaisons aériennes (aller-retour ou multi-destinations), <strong>vols intérieurs</strong>, <strong>tarifs temps réel</strong>, <strong>multi-aéroports</strong>, <strong>parkings notés &gt; 4,5/5</strong>, <strong>loueurs voiture</strong>, ou <strong>plan routier Google Maps &amp; ViaMichelin</strong>.</p>
+            </div>
+            <div class="help-guide-card">
+              <strong>5. Synthèse &amp; Export</strong>
+              <p>Ventilation complète du budget (groupe et par voyageur), <strong>checklist interactive</strong> personnalisable, <strong>sauvegarde locale</strong> dans <em>Mes voyages</em>, export <strong>Microsoft Word (.docx)</strong> et <strong>impression / export PDF A4</strong> propre.</p>
             </div>
           </div>
         </div>

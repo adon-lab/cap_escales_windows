@@ -156,6 +156,7 @@ export class FormController {
       chkCompareMultiBudgets: document.getElementById('chkCompareMultiBudgets'),
       organizedBudgetCheckboxes: document.getElementById('organizedBudgetCheckboxes'),
       formErrorBox: document.getElementById('formErrorBox'),
+      prepLiveSummary: document.getElementById('prepLiveSummary'),
       btnGenerate: document.getElementById('btnGenerate'),
       btnGenerateLabel: document.getElementById('btnGenerateLabel')
     };
@@ -166,6 +167,7 @@ export class FormController {
     this.renderChildrenAges();
     this.renderMajorStops();
     this.refreshNearbyAirports(false);
+    this.updateLiveSummary();
   }
 
   initDataLists() {
@@ -429,6 +431,29 @@ export class FormController {
         this.onSubmit(this.getCriteria());
       }
     });
+
+    // Mise à jour continue du bandeau récapitulatif dans le launchpad
+    const refreshSummary = () => requestAnimationFrame(() => this.updateLiveSummary());
+    this.els.form.addEventListener('input', refreshSummary);
+    this.els.form.addEventListener('change', refreshSummary);
+    this.els.form.addEventListener('click', (e) => {
+      if (e.target.closest('button, label, input')) {
+        refreshSummary();
+      }
+    });
+  }
+
+  updateLiveSummary() {
+    if (!this.els.prepLiveSummary) return;
+    const c = this.getCriteria();
+    const dest = c.destination || 'Destination à choisir';
+    const modeNames = { flight: 'Avion', train: 'Train', car: 'Voiture', cruise: 'Croisière', mixed: 'Mixte' };
+    const modeText = modeNames[c.transportMode] || 'Avion';
+    const travelers = `${c.adults} adulte${c.adults > 1 ? 's' : ''}${c.childrenAges.length > 0 ? ` + ${c.childrenAges.length} enfant${c.childrenAges.length > 1 ? 's' : ''}` : ''}`;
+    const standing = c.hotelStandings?.[0] ? ` • ${c.hotelStandings.slice(0, 2).join(', ')}` : '';
+    const magic = c.magicOpere ? ' • ✨ Magie IA' : ` • ${c.tripExpectations.length} priorité${c.tripExpectations.length > 1 ? 's' : ''}`;
+    const eco = c.ecoResponsible ? ' • 🌿 Éco' : '';
+    this.els.prepLiveSummary.textContent = `${dest} • ${c.durationDays} jours • ${travelers} • ${modeText}${standing}${magic}${eco}`;
   }
 
   updateTripExpectationsHint() {
@@ -1042,6 +1067,7 @@ export class FormController {
 
     this.els.budgetCap.value = criteria.budgetCapEur ? String(criteria.budgetCapEur) : '';
     this.updateDateSummary();
+    this.updateLiveSummary();
     this.clearErrors();
   }
 
@@ -1052,6 +1078,7 @@ export class FormController {
     }
     this.els.formErrorBox.innerHTML = errors.map((err) => `<div>• ${err}</div>`).join('');
     this.els.formErrorBox.hidden = false;
+    this.els.formErrorBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
   clearErrors() {

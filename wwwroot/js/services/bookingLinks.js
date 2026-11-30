@@ -154,15 +154,15 @@ export function getTransportIconSvg(mode, sizeClass = 'inline-transport-svg') {
 export function getTransportModeMeta(mode) {
   switch (mode) {
     case 'train':
-      return { id: 'train', icon: TRANSPORT_ICON_SVGS.train, label: 'Train', tabLabel: '2. Train & Liaisons', operatorTitle: 'Sites officiels des compagnies ferroviaires' };
+      return { id: 'train', icon: TRANSPORT_ICON_SVGS.train, label: 'Train', tabLabel: '4. Train & Liaisons', operatorTitle: 'Sites officiels des compagnies ferroviaires' };
     case 'car':
-      return { id: 'car', icon: TRANSPORT_ICON_SVGS.car, label: 'Voiture / Road-trip', tabLabel: '2. Route & Trajet', operatorTitle: 'Outils routiers & loueurs recommandés' };
+      return { id: 'car', icon: TRANSPORT_ICON_SVGS.car, label: 'Voiture / Road-trip', tabLabel: '4. Route & Trajet', operatorTitle: 'Outils routiers & loueurs recommandés' };
     case 'cruise':
-      return { id: 'cruise', icon: TRANSPORT_ICON_SVGS.cruise, label: 'Croisière / Ferry', tabLabel: '2. Croisière & Mer', operatorTitle: 'Sites officiels des compagnies maritimes / croisières' };
+      return { id: 'cruise', icon: TRANSPORT_ICON_SVGS.cruise, label: 'Croisière / Ferry', tabLabel: '4. Croisière & Mer', operatorTitle: 'Sites officiels des compagnies maritimes / croisières' };
     case 'mixed':
-      return { id: 'mixed', icon: TRANSPORT_ICON_SVGS.mixed, label: 'Transport mixte', tabLabel: '2. Transport & Liaisons', operatorTitle: 'Sites officiels des compagnies & opérateurs' };
+      return { id: 'mixed', icon: TRANSPORT_ICON_SVGS.mixed, label: 'Transport mixte', tabLabel: '4. Transport & Liaisons', operatorTitle: 'Sites officiels des compagnies & opérateurs' };
     default:
-      return { id: 'flight', icon: TRANSPORT_ICON_SVGS.flight, label: 'Avion', tabLabel: '2. Vols & Voiture', operatorTitle: 'Sites officiels des compagnies aériennes' };
+      return { id: 'flight', icon: TRANSPORT_ICON_SVGS.flight, label: 'Avion', tabLabel: '4. Vols & Voiture', operatorTitle: 'Sites officiels des compagnies aériennes' };
   }
 }
 

@@ -60,23 +60,14 @@
   flex-wrap: wrap;
 }
 
-/* Grille principale split-view */
+/* Grille principale pleine largeur (5 onglets logiques) */
 .app-shell {
-  max-width: 1560px;
+  max-width: 1460px;
   margin: 0 auto;
-  padding: 22px 24px 48px;
-  display: grid;
-  grid-template-columns: 375px minmax(0, 1fr);
-  gap: 24px;
-  align-items: start;
-}
-
-.sidebar-panel {
-  position: sticky;
-  top: 78px;
-  max-height: calc(100vh - 96px);
-  overflow-y: auto;
-  padding-right: 2px;
+  padding: 18px 24px 56px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
 }
 
 .results-area {
@@ -94,7 +85,7 @@
   box-shadow: var(--shadow-sm);
 }
 
-/* Barre d'onglets résultats */
+/* Barre d'onglets principale (5 onglets : Préparation -> Voyage -> Comparatifs -> Transport -> Synthèse) */
 .tabs-bar {
   display: flex;
   align-items: center;
@@ -106,25 +97,34 @@
   border: 1px solid var(--border-subtle);
 }
 
+.main-tabs-bar {
+  position: sticky;
+  top: 66px;
+  z-index: 32;
+  box-shadow: var(--shadow-sm);
+}
+
 .tab-btn {
-  flex: 1;
+  flex: 1 1 150px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 11px 16px;
+  padding: 11px 14px;
   border: none;
   border-radius: 9px;
   background: transparent;
   color: var(--text-secondary);
   font-weight: 600;
+  font-size: 0.87rem;
   cursor: pointer;
+  white-space: nowrap;
   transition: all var(--ease-fast);
 }
 
 .tab-btn:hover {
   color: var(--ocean-800);
-  background: rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.58);
 }
 
 .tab-btn.active {
@@ -133,11 +133,24 @@
   box-shadow: var(--shadow-xs);
 }
 
+.tab-btn--needs-trip.is-locked:not(.active) {
+  opacity: 0.62;
+}
+
+.tab-btn--needs-trip.is-locked:hover {
+  opacity: 0.92;
+}
+
 .tab-panel {
   display: flex;
   flex-direction: column;
   gap: 20px;
   animation: fadeInUp 220ms ease;
+}
+
+.tab-panel[hidden],
+.results-area[hidden] {
+  display: none !important;
 }
 
 /* Grilles internes */
@@ -156,7 +169,7 @@
 
 .map-card {
   position: sticky;
-  top: 78px;
+  top: 132px;
   padding: 16px;
   display: flex;
   flex-direction: column;
@@ -280,14 +293,11 @@
 
 @media (max-width: 980px) {
   .app-shell {
-    grid-template-columns: 1fr;
-    padding: 16px;
+    padding: 14px 16px 40px;
   }
 
-  .sidebar-panel {
+  .main-tabs-bar {
     position: static;
-    max-height: none;
-    overflow: visible;
   }
 
   .header-inner {
