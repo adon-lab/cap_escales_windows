@@ -19,7 +19,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 - **Attentes prioritaires avant génération & option « ✨ Laisse la magie opérer » (`index.html`, `components.css`, `formController.js`, `geminiApi.js`, `circuitsView.js`, `exporter.js`)** :
   - Nouvelle section optionnelle juste avant *Créer mon voyage* permettant de cocher jusqu'à 12 attentes prioritaires (*Culture & patrimoine*, *Nature & paysages*, *Randonnée*, *Plages & farniente*, *Gastronomie & marchés*, *Hors sentiers battus*, *Faune sauvage*, *Bien-être & spa*, *Activités famille*, *Panoramas & photo*, *Vie locale & shopping*, *Aventure & sport*).
   - Option **`✨ Laisse la magie opérer`** activée par défaut pour donner carte blanche à l'IA (se décoche automatiquement dès qu'une attente précise est cochée, et se réactive si toutes les cases sont décochées).
-- **Maintenance & Règles projet** : ajout de `AGENTS.md` pour systématiser la mise à jour de `CHANGELOG.md`, la synchronisation `App\wwwroot` et le suivi Git (commits + tags SemVer) après chaque modification.
+- **Maintenance, Portable & Règles projet** : mise à jour de `AGENTS.md` pour systématiser après chaque modification la regénération de l'exécutable portable autonome (`Portable\CapEtEscales.exe`, `FileVersion 1.6.0.0`), la mise à jour de `CHANGELOG.md`, la synchronisation `App\wwwroot\` et le suivi Git (commits + tags SemVer).
 
 ---
 
