@@ -1,0 +1,270 @@
+/* ==========================================================================
+   Design Tokens — Palette inspirée du voyage (Bleu Océan / Sable / Corail)
+   ========================================================================== */
+
+:root {
+  /* Couleurs principales */
+  --ocean-900: #04364d;
+  --ocean-800: #064e70;
+  --ocean-700: #0b6e99;
+  --ocean-600: #1285b5;
+  --ocean-100: #e5f3f9;
+  --ocean-50: #f2f9fc;
+
+  /* Sable & Neutres chaleureux */
+  --sand-50: #fcfbf9;
+  --sand-100: #f8f5f0;
+  --sand-200: #efe9df;
+  --sand-300: #e2d9cb;
+  --white: #ffffff;
+
+  /* Accents Corail & Lagon */
+  --coral-600: #d15339;
+  --coral-500: #e86a50;
+  --coral-100: #fdf0ec;
+
+  --lagoon-700: #166c57;
+  --lagoon-600: #1f8a70;
+  --lagoon-100: #e7f6f2;
+
+  --amber-600: #c47d17;
+  --amber-100: #fef6e6;
+
+  --danger-600: #c93b3b;
+  --danger-100: #fdeeee;
+
+  /* Texte */
+  --text-primary: #152530;
+  --text-secondary: #4a5e6d;
+  --text-muted: #708391;
+
+  /* Bordures */
+  --border-subtle: #e5dfd5;
+  --border-strong: #cfc6b8;
+
+  /* Typographie */
+  --font-display: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-body: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+
+  /* Rayons */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-pill: 999px;
+
+  /* Ombres */
+  --shadow-xs: 0 1px 2px rgba(6, 40, 61, 0.05);
+  --shadow-sm: 0 3px 10px rgba(6, 40, 61, 0.06);
+  --shadow-md: 0 10px 28px rgba(6, 40, 61, 0.09);
+  --shadow-lg: 0 20px 44px rgba(6, 40, 61, 0.14);
+
+  /* Transitions */
+  --ease-fast: 150ms cubic-bezier(0.2, 0.7, 0.3, 1);
+  --ease-base: 240ms cubic-bezier(0.2, 0.7, 0.3, 1);
+
+  --header-bg: rgba(255, 255, 255, 0.92);
+  --sticky-bar-bg: rgba(255, 255, 255, 0.96);
+  --surface-overlay: rgba(255, 255, 255, 0.85);
+}
+
+/* ==========================================================================
+   Thème Sombre (activé par choix utilisateur ou préférence Système)
+   ========================================================================== */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --ocean-900: #d9f0fa;
+  --ocean-800: #8ad3f2;
+  --ocean-700: #2fa0cf;
+  --ocean-600: #4ab4e0;
+  --ocean-100: #153447;
+  --ocean-50: #102634;
+
+  --sand-50: #16222c;
+  --sand-100: #0d161d;
+  --sand-200: #1a2935;
+  --sand-300: #283c4c;
+  --white: #121e27;
+
+  --coral-600: #ff8e75;
+  --coral-500: #e86a50;
+  --coral-100: #331e1b;
+
+  --lagoon-700: #5ce0be;
+  --lagoon-600: #29a888;
+  --lagoon-100: #122d28;
+
+  --amber-600: #f3b859;
+  --amber-100: #2d2415;
+
+  --danger-600: #ff7a7a;
+  --danger-100: #36191b;
+
+  --text-primary: #e8f1f6;
+  --text-secondary: #a8bcc9;
+  --text-muted: #7f96a6;
+
+  --border-subtle: #223442;
+  --border-strong: #324a5d;
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-sm: 0 3px 10px rgba(0, 0, 0, 0.32);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 20px 44px rgba(0, 0, 0, 0.55);
+
+  --header-bg: rgba(15, 25, 33, 0.92);
+  --sticky-bar-bg: rgba(18, 30, 39, 0.96);
+  --surface-overlay: rgba(18, 30, 39, 0.88);
+}
+
+:root[data-theme="dark"] .btn-primary,
+:root[data-theme="dark"] .btn-coral,
+:root[data-theme="dark"] .mini-chip.active,
+:root[data-theme="dark"] .step-pill-btn.active,
+:root[data-theme="dark"] .price-pill--major,
+:root[data-theme="dark"] .advisory-weather--danger .advisory-badge,
+:root[data-theme="dark"] .step-badge,
+:root[data-theme="dark"] .count-badge,
+:root[data-theme="dark"] .search-pill--booking,
+:root[data-theme="dark"] .search-pill--airbnb {
+  color: #ffffff;
+}
+
+:root[data-theme="dark"] .overview-banner {
+  background: linear-gradient(125deg, #063045 0%, #0b5a7d 70%, #0e6f96 100%);
+  color: #f3f9fc;
+}
+
+:root[data-theme="dark"] .overview-banner h2,
+:root[data-theme="dark"] .overview-banner .season-chip {
+  color: #ffffff;
+}
+
+:root[data-theme="dark"] .advisory-weather--danger {
+  background: #36191b;
+  border-color: #7c353a;
+  color: #ffc2c2;
+}
+
+:root[data-theme="dark"] .advisory-weather--warning {
+  background: #2f2414;
+  border-color: #735424;
+  color: #f7cf86;
+}
+
+:root[data-theme="dark"] .advisory-weather--good {
+  background: #122d28;
+  border-color: #215e51;
+  color: #82ebd0;
+}
+
+:root[data-theme="dark"] .meal-slot,
+:root[data-theme="dark"] .accom-option-row {
+  background: var(--surface-overlay);
+  border-color: var(--border-subtle);
+}
+
+:root[data-theme="dark"] .meals-block {
+  border-color: #544120;
+}
+
+:root[data-theme="dark"] .meals-block .subblock-heading,
+:root[data-theme="dark"] .meal-price {
+  color: #f3b859;
+}
+
+:root[data-theme="dark"] .accom-block,
+:root[data-theme="dark"] .parking-item--nearby,
+:root[data-theme="dark"] .live-totals-banner {
+  border-color: #21574c;
+}
+
+:root[data-theme="dark"] .activity-row--paid {
+  border-color: #204c63;
+}
+
+:root[data-theme="dark"] .activity-row--major {
+  border-color: #6b352c;
+}
+
+:root[data-theme="dark"] .leaflet-tile-pane {
+  filter: brightness(0.84) contrast(1.06);
+}
+
+:root[data-theme="dark"] .toast {
+  background: #1e3546;
+  color: #f4f9fc;
+}
+
+:root[data-theme="dark"] .toast--success { background: #166c57; }
+:root[data-theme="dark"] .toast--error { background: #9c2b2b; }
+:root[data-theme="dark"] .toast--warning { background: #9a6010; }
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--sand-100);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 14.5px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+  margin: 0;
+  color: var(--text-primary);
+  letter-spacing: -0.015em;
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--ocean-700);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+button,
+input,
+select {
+  font-family: inherit;
+  font-size: inherit;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* Scrollbar discrète */
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--sand-100);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--sand-300);
+  border-radius: 99px;
+  border: 2px solid var(--sand-100);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--border-strong);
+}

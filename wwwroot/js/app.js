@@ -1,0 +1,631 @@
+/**
+ * Point d'entrée principal de l'application Cap & Escales.
+ * Orchestre le store, le formulaire, les appels IA / Mode Démo, la carte Leaflet et les 3 onglets.
+ */
+
+import { store } from './state/store.js';
+import { validateTripCriteria } from './utils/validators.js';
+import { addDaysToIso, toIsoDate } from './utils/formatters.js';
+import { getDemoPlanForCriteria } from './data/demoData.js';
+import { getTransportIconSvg, getTransportModeMeta } from './services/bookingLinks.js';
+import { FormController } from './ui/formController.js';
+import { MapController } from './ui/mapController.js';
+import { ModalController } from './ui/modalController.js';
+import {
+  renderOverviewBanner,
+  renderAdvisoriesBanner,
+  renderOrganizedToursComparison,
+  renderCircuitsTab,
+  highlightDayCard
+} from './ui/circuitsView.js';
+import { renderFlightsTab } from './ui/flightsView.js';
+import { renderSummaryTab } from './ui/summaryView.js';
+
+class VacancesApp {
+  constructor() {
+    this.els = {
+      emptyState: document.getElementById('emptyState'),
+      loadingState: document.getElementById('loadingState'),
+      loadingTitle: document.getElementById('loadingTitle'),
+      loadingSubtitle: document.getElementById('loadingSubtitle'),
+      errorState: document.getElementById('errorState'),
+      errorStateTitle: document.getElementById('errorStateTitle'),
+      errorStateMessage: document.getElementById('errorStateMessage'),
+      resultsContainer: document.getElementById('resultsContainer'),
+      tripOverviewBanner: document.getElementById('tripOverviewBanner'),
+      advisoriesBanner: document.getElementById('advisoriesBanner'),
+      organizedToursSection: document.getElementById('organizedToursSection'),
+      tabButtons: document.querySelectorAll('.tab-btn'),
+      tabCircuits: document.getElementById('tabCircuits'),
+      tabFlights: document.getElementById('tabFlights'),
+      tabTours: document.getElementById('tabTours'),
+      tabSummary: document.getElementById('tabSummary'),
+      toursTabCount: document.getElementById('toursTabCount'),
+      circuitsCardsGrid: document.getElementById('circuitsCardsGrid'),
+      selectedCircuitHeader: document.getElementById('selectedCircuitHeader'),
+      stepNavigatorBar: document.getElementById('stepNavigatorBar'),
+      daysTimeline: document.getElementById('daysTimeline'),
+      daysCountLabel: document.getElementById('daysCountLabel'),
+      mapSubtitle: document.getElementById('mapSubtitle'),
+      btnRecenterMap: document.getElementById('btnRecenterMap'),
+      flightsContent: document.getElementById('flightsContent'),
+      summaryContent: document.getElementById('summaryContent')
+    };
+
+    this.mapController = new MapController('itineraryMap');
+    this.formController = new FormController((criteria) => this.handleGenerate(criteria));
+    this.modalController = new ModalController({
+      onSettingsSaved: () => {
+        if (store.plan) {
+          this.renderCurrentResults();
+        }
+      },
+      onLoadSavedTrip: (trip) => this.loadSavedTrip(trip),
+      onImportGeminiWebPlan: (criteria, plan, promptText, rawJson) => {
+        store.addSearchHistoryEntry({
+          criteria,
+          prompt: promptText,
+          rawJson,
+          plan,
+          sourceMode: 'gemini-web'
+        });
+        this.modalController.refreshHeaderIndicators();
+        store.setActivePlan({
+          criteria,
+          plan,
+          sourceMode: 'gemini-web'
+        });
+        this.showViewState('results');
+        this.switchTab('circuits');
+        this.renderCurrentResults();
+        this.modalController.showToast(
+          `${plan.circuits.length} circuits importés pour ${plan.destination} !`,
+          'success'
+        );
+      },
+      onLoadHistoryEntry: (entry) => this.loadHistoryEntry(entry),
+      onDirectJsonImport: (plan, rawJson) => this.handleDirectJsonImport(plan, rawJson),
+      onLocalAdjustApplied: () => {
+        if (store.criteria) {
+          this.formController.applyCriteria(store.criteria);
+        }
+        this.renderCurrentResults();
+      },
+      onAiPatchApplied: (changeSummary) => {
+        if (store.criteria) {
+          this.formController.applyCriteria(store.criteria);
+        }
+        this.renderCurrentResults();
+        this.modalController.showToast(`Voyage mis à jour : ${changeSummary}`, 'success');
+      },
+      onDemoDateRegenerate: (datesInfo) => {
+        if (!store.criteria) return;
+        const updatedCriteria = {
+          ...store.criteria,
+          startDate: datesInfo.startDate,
+          endDate: datesInfo.endDate,
+          durationDays: datesInfo.durationDays
+        };
+        this.formController.applyCriteria(updatedCriteria);
+        const demoResult = getDemoPlanForCriteria(updatedCriteria);
+        store.setActivePlan({
+          criteria: updatedCriteria,
+          plan: demoResult.plan,
+          sourceMode: 'demo',
+          selectedCircuitId: store.selectedCircuitId
+        });
+        this.renderCurrentResults();
+        this.modalController.showToast('Dates, météo et exemple mis à jour !', 'success');
+      }
+    });
+
+    this.lastAttemptedCriteria = null;
+    this.loadingTimer = null;
+    this.splashInterval = null;
+
+    this.initThemeManager();
+    this.initSplashScreen();
+    this.bindGlobalEvents();
+  }
+
+  /**
+   * Gère le thème Clair / Sombre / Système avec persistance localStorage et suivi temps réel Windows.
+   */
+  initThemeManager() {
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    const switcher = document.getElementById('themeSwitcher');
+
+    const applyTheme = (choice) => {
+      const effective = choice === 'system' ? (mediaQuery.matches ? 'dark' : 'light') : choice;
+      document.documentElement.setAttribute('data-theme', effective);
+      if (switcher) {
+        switcher.querySelectorAll('[data-theme-choice]').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.themeChoice === choice);
+        });
+      }
+    };
+
+    applyTheme(store.settings.theme || 'system');
+
+    mediaQuery.addEventListener('change', () => {
+      if ((store.settings.theme || 'system') === 'system') {
+        applyTheme('system');
+      }
+    });
+
+    if (switcher) {
+      switcher.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-theme-choice]');
+        if (!btn) return;
+        const choice = btn.dataset.themeChoice;
+        store.updateSettings({ theme: choice });
+        applyTheme(choice);
+      });
+    }
+  }
+
+  /**
+   * Gère la modale À propos / Mentions légales (désactivée au démarrage, ouverte uniquement via l'en-tête).
+   */
+  initSplashScreen() {
+    const splash = document.getElementById('splashScreen');
+    const progressWrap = document.getElementById('splashProgressWrap');
+    const btnDismiss = document.getElementById('btnDismissSplash');
+    const btnPause = document.getElementById('btnSplashPause');
+    const btnOpenAbout = document.getElementById('btnOpenAbout');
+
+    if (!splash) return;
+
+    const dismissSplash = () => {
+      splash.classList.add('splash-hiding');
+      setTimeout(() => {
+        splash.hidden = true;
+      }, 250);
+    };
+
+    const showAbout = () => {
+      splash.hidden = false;
+      splash.classList.remove('splash-hiding');
+      if (progressWrap) progressWrap.hidden = true;
+      if (btnPause) btnPause.hidden = true;
+      if (btnDismiss) btnDismiss.textContent = 'Fermer';
+    };
+
+    if (btnDismiss) btnDismiss.addEventListener('click', dismissSplash);
+    if (btnOpenAbout) btnOpenAbout.addEventListener('click', showAbout);
+
+    document.addEventListener('keydown', (e) => {
+      if (!splash.hidden && (e.key === 'Escape' || e.key === 'Enter')) {
+        dismissSplash();
+      }
+    });
+  }
+
+  bindGlobalEvents() {
+    // Boutons d'en-tête
+    document.getElementById('btnOpenSettings').addEventListener('click', () => {
+      this.modalController.openSettingsModal();
+    });
+
+    document.getElementById('btnModeBadge').addEventListener('click', () => {
+      this.modalController.openSettingsModal();
+    });
+
+    document.getElementById('btnSavedTrips').addEventListener('click', () => {
+      this.modalController.openSavedTripsModal();
+    });
+
+    document.getElementById('btnOpenHistory').addEventListener('click', () => {
+      this.modalController.openHistoryModal('list');
+    });
+
+    document.getElementById('btnOpenHelp').addEventListener('click', () => {
+      this.modalController.openHelpModal('start');
+    });
+
+    document.getElementById('btnOpenDirectJsonImport').addEventListener('click', () => {
+      this.modalController.openHistoryModal('import');
+    });
+
+    document.getElementById('btnAdjustTrip').addEventListener('click', () => {
+      this.modalController.openAdjustTripModal('ai');
+    });
+
+    // Ouverture de la fenêtre Assistant IA Web (multi-IA gratuit)
+    const openWebAiFlow = () => {
+      const criteria = this.formController.getCriteria();
+      const errors = validateTripCriteria(criteria);
+      if (errors.length > 0) {
+        this.formController.showErrors(errors);
+        return;
+      }
+      this.formController.clearErrors();
+      this.modalController.openGeminiWebModal(criteria);
+    };
+
+    document.getElementById('btnErrorUseGeminiWeb').addEventListener('click', openWebAiFlow);
+
+    // Raccourcis Mode Démo (depuis le formulaire ou l'écran d'accueil)
+    document.getElementById('btnQuickDemoIceland').addEventListener('click', () => {
+      this.launchDemoExample('islande');
+    });
+
+    document.getElementById('btnQuickDemoCostaRica').addEventListener('click', () => {
+      this.launchDemoExample('costa_rica');
+    });
+
+    document.querySelectorAll('.js-launch-demo').forEach((btn) => {
+      btn.addEventListener('click', () => this.launchDemoExample(btn.dataset.demoKey));
+    });
+
+    // Navigation entre les 3 onglets
+    this.els.tabButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.switchTab(btn.dataset.tab);
+      });
+    });
+
+    // Recentrer la carte Leaflet
+    this.els.btnRecenterMap.addEventListener('click', () => {
+      this.mapController.recenter();
+    });
+
+    // Actions sur l'écran d'erreur globale
+    document.getElementById('btnErrorRetry').addEventListener('click', () => {
+      if (this.lastAttemptedCriteria) {
+        this.handleGenerate(this.lastAttemptedCriteria);
+      }
+    });
+
+    document.getElementById('btnErrorOpenSettings').addEventListener('click', () => {
+      this.modalController.openSettingsModal();
+    });
+
+    document.getElementById('btnErrorFallbackDemo').addEventListener('click', () => {
+      this.launchDemoExample('islande');
+    });
+  }
+
+  /**
+   * Lance immédiatement un des 2 exemples complets du Mode Démonstration.
+   */
+  launchDemoExample(demoKey) {
+    const today = new Date();
+    const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 50);
+    const startIso = toIsoDate(start);
+
+    const preset =
+      demoKey === 'costa_rica'
+        ? {
+            destination: 'Costa Rica',
+            originIata: 'LYS',
+            startDate: startIso,
+            endDate: addDaysToIso(startIso, 12),
+            durationDays: 12,
+            adults: 2,
+            childrenAges: [8, 12],
+            accommodations: ['Lodge / Écolodge', 'Hôtel confort / charme'],
+            pace: 'Équilibré',
+            budgetLevel: 'Moyen',
+            budgetCapEur: null
+          }
+        : {
+            destination: 'Islande',
+            originIata: 'LYS',
+            startDate: startIso,
+            endDate: addDaysToIso(startIso, 10),
+            durationDays: 10,
+            adults: 2,
+            childrenAges: [],
+            accommodations: ['Hôtel confort / charme', 'Gîte / Appartement'],
+            pace: 'Équilibré',
+            budgetLevel: 'Moyen',
+            budgetCapEur: null
+          };
+
+    this.formController.applyCriteria(preset);
+    const demoResult = getDemoPlanForCriteria(preset, demoKey);
+
+    store.setActivePlan({
+      criteria: preset,
+      plan: demoResult.plan,
+      sourceMode: 'demo'
+    });
+
+    this.showViewState('results');
+    this.switchTab('circuits');
+    this.renderCurrentResults();
+    this.modalController.showToast(`Exemple "${demoResult.plan.destination}" chargé en Mode Démo.`, 'success');
+  }
+
+  /**
+   * Valide le formulaire et ouvre directement l'assistant multi-IA choisi par l'utilisateur.
+   */
+  handleGenerate(criteria) {
+    const errors = validateTripCriteria(criteria);
+    if (errors.length > 0) {
+      this.formController.showErrors(errors);
+      return;
+    }
+
+    this.formController.clearErrors();
+    this.lastAttemptedCriteria = criteria;
+    this.modalController.openGeminiWebModal(criteria);
+  }
+
+  /**
+   * Charge un voyage sauvegardé depuis localStorage.
+   */
+  loadSavedTrip(trip) {
+    this.formController.applyCriteria(trip.criteria);
+    store.setActivePlan({
+      criteria: trip.criteria,
+      plan: trip.plan,
+      sourceMode: trip.sourceMode || 'demo',
+      selectedCircuitId: trip.selectedCircuitId,
+      tripId: trip.id,
+      checklistState: trip.checklistState || {},
+      customChecklistItems: trip.customChecklistItems || []
+    });
+
+    this.showViewState('results');
+    this.switchTab('circuits');
+    this.renderCurrentResults();
+    this.modalController.showToast(`Voyage "${trip.title}" rechargé.`, 'success');
+  }
+
+  /**
+   * Relance / recharge une entrée de l'historique des recherches.
+   */
+  loadHistoryEntry(entry) {
+    if (entry.criteria) {
+      this.formController.applyCriteria(entry.criteria);
+    }
+    const criteria = entry.criteria || this.buildFallbackCriteriaFromPlan(entry.plan);
+    store.setActivePlan({
+      criteria,
+      plan: entry.plan,
+      sourceMode: entry.sourceMode || 'gemini'
+    });
+    this.showViewState('results');
+    this.switchTab('circuits');
+    this.renderCurrentResults();
+    this.modalController.showToast(`Recherche "${entry.destination}" rouverte depuis l'historique.`, 'success');
+  }
+
+  /**
+   * Charge directement un JSON collé par l'utilisateur sans passer par le prompt.
+   */
+  handleDirectJsonImport(plan, rawJson) {
+    const formCriteria = this.formController.getCriteria();
+    const durationDays = plan.circuits?.[0]?.days?.length || formCriteria.durationDays || 10;
+    const startDate = formCriteria.startDate || toIsoDate(new Date(Date.now() + 45 * 86400_000));
+    const criteria = {
+      ...formCriteria,
+      destination: plan.destination || formCriteria.destination || 'Voyage importé',
+      originIata: formCriteria.originIata || 'LYS',
+      originLabel: formCriteria.originLabel || 'LYS — Lyon-Saint Exupéry',
+      startDate,
+      endDate: addDaysToIso(startDate, durationDays),
+      durationDays
+    };
+
+    this.formController.applyCriteria(criteria);
+    store.addSearchHistoryEntry({
+      criteria,
+      prompt: '',
+      rawJson,
+      plan,
+      sourceMode: 'json-import'
+    });
+    this.modalController.refreshHeaderIndicators();
+
+    store.setActivePlan({
+      criteria,
+      plan,
+      sourceMode: 'json-import'
+    });
+
+    this.showViewState('results');
+    this.switchTab('circuits');
+    this.renderCurrentResults();
+    this.modalController.showToast(`JSON importé avec succès pour ${plan.destination} !`, 'success');
+  }
+
+  buildFallbackCriteriaFromPlan(plan) {
+    const formCriteria = this.formController.getCriteria();
+    const durationDays = plan?.circuits?.[0]?.days?.length || formCriteria.durationDays || 10;
+    const startDate = formCriteria.startDate || toIsoDate(new Date(Date.now() + 45 * 86400_000));
+    return {
+      ...formCriteria,
+      destination: plan?.destination || formCriteria.destination || 'Voyage',
+      originIata: formCriteria.originIata || 'LYS',
+      originLabel: formCriteria.originLabel || 'LYS — Lyon-Saint Exupéry',
+      startDate,
+      endDate: addDaysToIso(startDate, durationDays),
+      durationDays
+    };
+  }
+
+  /**
+   * Affiche l'un des 4 états principaux de la zone de résultats.
+   */
+  showViewState(state) {
+    this.els.emptyState.hidden = state !== 'empty';
+    this.els.loadingState.hidden = state !== 'loading';
+    this.els.errorState.hidden = state !== 'error';
+    this.els.resultsContainer.hidden = state !== 'results';
+  }
+
+  startLoadingStepMessages(destination) {
+    const steps = [
+      {
+        title: `Analyse de la saisonnalité pour ${destination}...`,
+        subtitle: 'Prise en compte du climat, des durées de trajet et du profil de votre groupe.'
+      },
+      {
+        title: 'Conception des 3 circuits personnalisés...',
+        subtitle: 'Itinéraires Classique, Hors des sentiers battus et Détente & Culture jour par jour.'
+      },
+      {
+        title: 'Optimisation des vols & estimations budgétaires...',
+        subtitle: 'Sélection des aéroports pertinents (aller-retour ou multi-destinations) et hébergements.'
+      }
+    ];
+
+    const startedAt = Date.now();
+    this.stopLoadingStepMessages();
+
+    const updateText = () => {
+      const elapsedSec = Math.floor((Date.now() - startedAt) / 1000);
+      const stepIdx = Math.floor(elapsedSec / 4) % steps.length;
+      this.els.loadingTitle.textContent = `${steps[stepIdx].title} (${elapsedSec}s)`;
+      this.els.loadingSubtitle.textContent = `${steps[stepIdx].subtitle} — Modèle : ${store.settings.geminiModel}`;
+    };
+
+    updateText();
+    this.loadingTimer = setInterval(updateText, 1000);
+  }
+
+  stopLoadingStepMessages() {
+    if (this.loadingTimer) {
+      clearInterval(this.loadingTimer);
+      this.loadingTimer = null;
+    }
+  }
+
+  /**
+   * Change l'onglet actif (circuits / flights / summary) et recalcule la carte si besoin.
+   */
+  switchTab(tabName) {
+    store.activeTab = tabName;
+
+    this.els.tabButtons.forEach((btn) => {
+      const active = btn.dataset.tab === tabName;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+
+    this.els.tabCircuits.hidden = tabName !== 'circuits';
+    this.els.tabFlights.hidden = tabName !== 'flights';
+    this.els.tabTours.hidden = tabName !== 'tours';
+    this.els.tabSummary.hidden = tabName !== 'summary';
+
+    if (tabName === 'circuits') {
+      this.mapController.invalidateSize();
+    }
+  }
+
+  /**
+   * Met à jour le rendu complet des 3 onglets et de la carte Leaflet pour le plan actif.
+   */
+  renderCurrentResults() {
+    const { criteria, plan, sourceMode } = store;
+    const selectedCircuit = store.getSelectedCircuit();
+    if (!criteria || !plan || !selectedCircuit) return;
+
+    // Met à jour le libellé et l'icône SVG de l'onglet 2 selon le mode de transport choisi
+    const mode = criteria.transportMode || 'flight';
+    const tabTransportLabel = document.getElementById('tabTransportLabel');
+    const tabTransportIcon = document.getElementById('tabTransportIcon');
+    if (tabTransportLabel) {
+      tabTransportLabel.textContent = getTransportModeMeta(mode).tabLabel;
+    }
+    if (tabTransportIcon) {
+      tabTransportIcon.innerHTML = getTransportIconSvg(mode, 'icon');
+    }
+
+    // Met à jour le badge compteur de l'onglet 3 (Comparatif Voyagistes)
+    const toursCount = (plan.organizedToursComparison || []).length;
+    if (this.els.toursTabCount) {
+      this.els.toursTabCount.textContent = String(toursCount);
+      this.els.toursTabCount.hidden = toursCount === 0;
+    }
+
+    // Bandeau synthèse destination & météo + Alertes Météo & Risques Pays
+    renderOverviewBanner(this.els.tripOverviewBanner, { criteria, plan, sourceMode });
+    renderAdvisoriesBanner(this.els.advisoriesBanner, { plan });
+
+    // Onglet 1 : Circuits + Navigation rapide par étapes + Accordéon + Carte
+    renderCircuitsTab({
+      cardsContainer: this.els.circuitsCardsGrid,
+      headerContainer: this.els.selectedCircuitHeader,
+      stepNavContainer: this.els.stepNavigatorBar,
+      timelineContainer: this.els.daysTimeline,
+      daysCountLabel: this.els.daysCountLabel,
+      mapSubtitle: this.els.mapSubtitle,
+      plan,
+      criteria,
+      selectedCircuit,
+      onSelectCircuit: (circuitId) => {
+        store.selectCircuit(circuitId);
+        store.syncCurrentTripIfSaved();
+        this.renderCurrentResults();
+      },
+      onFocusDay: (dayNumber) => {
+        this.mapController.focusDay(dayNumber);
+      },
+      onDuplicateDay: (dayNumber) => {
+        if (store.duplicateDayOnPlace(dayNumber)) {
+          this.formController.applyCriteria(store.criteria);
+          this.renderCurrentResults();
+          this.modalController.showToast(`+1 nuit ajoutée après le Jour ${dayNumber} (dates, liens et budgets mis à jour).`, 'success');
+        }
+      },
+      onRemoveDay: (dayNumber) => {
+        if (store.removeDayFromCircuit(dayNumber)) {
+          this.formController.applyCriteria(store.criteria);
+          this.renderCurrentResults();
+          this.modalController.showToast(`Jour ${dayNumber} retiré et itinéraire renuméroté.`, 'warning');
+        }
+      },
+      onPatchDay: (dayNumber, locationName) => {
+        this.modalController.openAdjustTripModal(
+          'ai',
+          `Modifie uniquement le Jour ${dayNumber}${locationName ? ` (${locationName})` : ''} : `
+        );
+      }
+    });
+
+    // Onglet 3 : Comparatif circuits organisés (6+ tour-opérateurs)
+    renderOrganizedToursComparison(this.els.organizedToursSection, {
+      plan,
+      criteria,
+      selectedCircuit
+    });
+
+    // Mise à jour carte Leaflet (différée d'une frame pour garantir la visibilité du conteneur)
+    requestAnimationFrame(() => {
+      this.mapController.renderCircuit(selectedCircuit, (dayNumber) => {
+        highlightDayCard(this.els.daysTimeline, this.els.stepNavigatorBar, dayNumber);
+      });
+    });
+
+    // Onglet 2 : Vols & Liaison aérienne
+    renderFlightsTab(this.els.flightsContent, {
+      criteria,
+      circuit: selectedCircuit,
+      onOpenSettings: (expandLiveFlights) => {
+        this.modalController.openSettingsModal();
+        if (expandLiveFlights) {
+          const details = document.getElementById('liveFlightsSettingsDetails');
+          if (details) details.open = true;
+        }
+      },
+      onToast: (msg, variant) => this.modalController.showToast(msg, variant)
+    });
+
+    // Onglet 3 : Récapitulatif, Budget, Checklist & Exports
+    renderSummaryTab(this.els.summaryContent, {
+      criteria,
+      plan,
+      circuit: selectedCircuit,
+      onTripSaved: () => this.modalController.refreshHeaderIndicators(),
+      onToast: (msg, variant) => this.modalController.showToast(msg, variant)
+    });
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  new VacancesApp();
+});

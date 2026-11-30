@@ -1,0 +1,369 @@
+/**
+ * Validateurs de formulaire et de structure JSON issue de l'API IA ou de Gemini Web.
+ * Rétrocompatible avec les anciens voyages sauvegardés en localStorage.
+ */
+
+import { diffDaysIso, toIsoDate } from './formatters.js';
+
+/**
+ * Valide les critères saisis dans le formulaire principal.
+ */
+export function validateTripCriteria(criteria) {
+  const errors = [];
+
+  if (!criteria.destination || criteria.destination.trim().length < 2) {
+    errors.push('Veuillez saisir une destination (pays ou région).');
+  }
+
+  const transportMode = criteria.transportMode || 'flight';
+  if (transportMode === 'flight') {
+    if (!criteria.originIata || !/^[A-Z]{3}$/.test(criteria.originIata)) {
+      errors.push('Veuillez indiquer un code aéroport de départ valide (3 lettres IATA, ex : LYS, CDG).');
+    }
+  } else {
+    const originText = (criteria.originLabel || criteria.originIata || '').trim();
+    if (originText.length < 2) {
+      errors.push('Veuillez indiquer votre ville, gare ou port de départ.');
+    }
+  }
+
+  if (!criteria.startDate || !criteria.endDate) {
+    errors.push('Veuillez sélectionner des dates de voyage valides.');
+  } else {
+    const todayIso = toIsoDate(new Date());
+    if (criteria.startDate < todayIso) {
+      errors.push('La date de départ ne peut pas être antérieure à aujourd\'hui.');
+    }
+
+    const duration = diffDaysIso(criteria.startDate, criteria.endDate);
+    if (duration < 2) {
+      errors.push('La date de retour doit être au moins 2 jours après la date de départ.');
+    } else if (duration > 45) {
+      errors.push('La durée maximale prise en charge est de 45 jours.');
+    }
+  }
+
+  if (!Number.isInteger(criteria.adults) || criteria.adults < 1 || criteria.adults > 12) {
+    errors.push('Le nombre d\'adultes doit être compris entre 1 et 12.');
+  }
+
+  if (criteria.childrenAges.length > 8) {
+    errors.push('Le nombre maximum d\'enfants est limité à 8.');
+  }
+
+  if (!criteria.accommodations || criteria.accommodations.length === 0) {
+    errors.push('Sélectionnez au moins un type d\'hébergement.');
+  }
+
+  if (criteria.budgetCapEur !== null && criteria.budgetCapEur !== undefined && criteria.budgetCapEur !== '') {
+    const cap = Number(criteria.budgetCapEur);
+    if (!Number.isFinite(cap) || cap < 200) {
+      errors.push('Le plafond budgétaire doit être supérieur ou égal à 200 €.');
+    }
+  }
+
+  if (Array.isArray(criteria.majorStops) && criteria.majorStops.length > 0 && criteria.durationDays > 0) {
+    const assignedDays = criteria.majorStops.reduce((sum, s) => sum + (Number(s.days) || 0), 0);
+    if (assignedDays > criteria.durationDays) {
+      errors.push(
+        `Le cumul des jours demandés sur vos étapes majeures (${assignedDays} j) dépasse la durée totale du voyage (${criteria.durationDays} j).`
+      );
+    }
+  }
+
+  return errors;
+}
+
+/**
+ * Normalise une activité (chaîne simple ou objet détaillé avec tarif & prestataire).
+ */
+function normalizeActivityItem(raw) {
+  if (typeof raw === 'string') {
+    return {
+      title: raw,
+      isPaid: false,
+      isMajorExpense: false,
+      estimatedPricePerPersonEur: 0,
+      providerName: '',
+      providerUrl: '',
+      note: ''
+    };
+  }
+  const price = Math.max(0, Number(raw?.estimatedPricePerPersonEur) || 0);
+  const isPaid = Boolean(raw?.isPaid) || price > 0;
+  return {
+    title: raw?.title || 'Activité',
+    isPaid,
+    isMajorExpense: Boolean(raw?.isMajorExpense) || price >= 80,
+    estimatedPricePerPersonEur: price,
+    providerName: raw?.providerName || '',
+    providerUrl: raw?.providerUrl || '',
+    note: raw?.note || ''
+  };
+}
+
+/**
+ * Normalise une suggestion de restaurant (midi ou soir).
+ */
+function normalizeMealList(rawList) {
+  if (!rawList) return [];
+  const arr = Array.isArray(rawList) ? rawList : [rawList];
+  return arr
+    .filter((item) => item && (typeof item === 'string' || item.name))
+    .map((item) => {
+      if (typeof item === 'string') {
+        return { name: item, cuisine: 'Cuisine locale', priceRangeEur: '15–30 €', url: '' };
+      }
+      return {
+        name: item.name || 'Restaurant local',
+        cuisine: item.cuisine || 'Cuisine locale',
+        priceRangeEur: item.priceRangeEur || '15–30 €',
+        url: item.url || ''
+      };
+    });
+}
+
+/**
+ * Normalise les propositions d'hébergements (tableau accommodationOptions ou objet unique accommodation).
+ */
+function normalizeAccommodations(day) {
+  const options = Array.isArray(day.accommodationOptions) && day.accommodationOptions.length > 0
+    ? day.accommodationOptions
+    : day.accommodation
+      ? [day.accommodation]
+      : [];
+
+  const normalized = options.map((acc) => ({
+    name: acc?.name || 'Hébergement local recommandé',
+    type: acc?.type || 'Hôtel / Gîte',
+    roomConfig: acc?.roomConfig || 'Selon le groupe',
+    estimatedNightEur: Math.max(0, Number(acc?.estimatedNightEur) || 0),
+    websiteUrl: acc?.websiteUrl || acc?.url || '',
+    note: acc?.note || ''
+  }));
+
+  if (normalized.length === 0) {
+    normalized.push({
+      name: 'Hébergement local recommandé',
+      type: 'Hôtel / Gîte',
+      roomConfig: 'Selon le groupe',
+      estimatedNightEur: 0,
+      websiteUrl: '',
+      note: ''
+    });
+  }
+
+  return normalized;
+}
+
+/**
+ * Normalise la liste des compagnies aériennes (chaînes ou objets {name, url}).
+ */
+function normalizeAirlines(flightPlan) {
+  const rawDetails = Array.isArray(flightPlan?.airlineDetails) ? flightPlan.airlineDetails : [];
+  const rawNames = Array.isArray(flightPlan?.airlines) ? flightPlan.airlines : [];
+
+  const byName = new Map();
+  rawDetails.forEach((a) => {
+    if (a?.name) {
+      byName.set(a.name.trim(), { name: a.name.trim(), url: a.url || '' });
+    }
+  });
+  rawNames.forEach((item) => {
+    if (typeof item === 'string' && item.trim()) {
+      const name = item.trim();
+      if (!byName.has(name)) byName.set(name, { name, url: '' });
+    } else if (item?.name) {
+      byName.set(item.name.trim(), { name: item.name.trim(), url: item.url || '' });
+    }
+  });
+
+  const airlineDetails = Array.from(byName.values());
+  return {
+    airlines: airlineDetails.map((a) => a.name),
+    airlineDetails
+  };
+}
+
+/**
+ * Vérifie et assainit le JSON retourné par Gemini / Gemini Web pour garantir la conformité UI.
+ */
+export function validateAndNormalizePlan(rawPlan) {
+  if (!rawPlan || typeof rawPlan !== 'object') {
+    throw new Error('La réponse générée est vide ou invalide.');
+  }
+
+  if (!Array.isArray(rawPlan.circuits) || rawPlan.circuits.length === 0) {
+    throw new Error('Aucun circuit n\'a été trouvé dans la réponse.');
+  }
+
+  const circuits = rawPlan.circuits.map((circuit, index) => {
+    const days = Array.isArray(circuit.days) ? circuit.days : [];
+    if (days.length === 0) {
+      throw new Error(`Le circuit "${circuit.title || index + 1}" ne contient aucune journée détaillée.`);
+    }
+
+    const normalizedDays = days.map((day, dIdx) => {
+      const accommodationOptions = normalizeAccommodations(day);
+      return {
+        dayNumber: Number(day.dayNumber) || dIdx + 1,
+        title: day.title || `Jour ${dIdx + 1}`,
+        locationName: day.locationName || rawPlan.destination || 'Étape',
+        coordinates: {
+          lat: Number(day.coordinates?.lat) || 0,
+          lng: Number(day.coordinates?.lng) || 0
+        },
+        travelTime: day.travelTime || 'Sur place',
+        activities: Array.isArray(day.activities) ? day.activities.map(normalizeActivityItem) : [],
+        meals: {
+          lunch: normalizeMealList(day.meals?.lunch),
+          dinner: normalizeMealList(day.meals?.dinner)
+        },
+        logisticsTip: day.logisticsTip || '',
+        accommodation: accommodationOptions[0],
+        accommodationOptions
+      };
+    });
+
+    const arrivalRaw = String(circuit.flightPlan?.arrivalAirport?.iata || '').trim();
+    const departureRaw = String(circuit.flightPlan?.departureAirport?.iata || arrivalRaw).trim();
+    const arrivalIata = /^[A-Za-z]{3}$/.test(arrivalRaw) ? arrivalRaw.toUpperCase() : (arrivalRaw || 'DEP');
+    const departureIata = /^[A-Za-z]{3}$/.test(departureRaw) ? departureRaw.toUpperCase() : (departureRaw || arrivalIata);
+    const { airlines, airlineDetails } = normalizeAirlines(circuit.flightPlan);
+
+    const domesticFlights = Array.isArray(circuit.flightPlan?.domesticFlights)
+      ? circuit.flightPlan.domesticFlights
+          .filter((df) => df && (df.fromIata || df.fromCity) && (df.toIata || df.toCity))
+          .map((df) => ({
+            dayNumber: Math.max(1, Number(df.dayNumber) || 1),
+            fromIata: String(df.fromIata || '').toUpperCase().slice(0, 3),
+            fromCity: df.fromCity || df.fromIata || '',
+            toIata: String(df.toIata || '').toUpperCase().slice(0, 3),
+            toCity: df.toCity || df.toIata || '',
+            airlineName: df.airlineName || (Array.isArray(df.airlines) ? df.airlines[0]?.name || df.airlines[0] : '') || 'Compagnie locale',
+            airlineUrl: df.airlineUrl || (Array.isArray(df.airlines) ? df.airlines[0]?.url : '') || '',
+            duration: df.duration || '1h00',
+            estimatedPricePerPersonEur: Math.max(0, Number(df.estimatedPricePerPersonEur) || 0),
+            reason: df.reason || ''
+          }))
+      : [];
+
+    const budget = circuit.budgetEstimateEur || {};
+    const flightsTotal = Math.max(0, Number(budget.flightsTotal) || 0);
+    const accommodationTotal = Math.max(0, Number(budget.accommodationTotal) || 0);
+    const localTransportTotal = Math.max(0, Number(budget.localTransportTotal) || 0);
+    const activitiesAndFoodTotal = Math.max(0, Number(budget.activitiesAndFoodTotal) || 0);
+    const computedGrandTotal = flightsTotal + accommodationTotal + localTransportTotal + activitiesAndFoodTotal;
+
+    return {
+      id: circuit.id || `circuit-${index + 1}`,
+      style: circuit.style || `Option ${index + 1}`,
+      title: circuit.title || `Circuit ${index + 1}`,
+      tagline: circuit.tagline || '',
+      highlights: Array.isArray(circuit.highlights) ? circuit.highlights : [],
+      totalDistanceKm: Math.max(0, Number(circuit.totalDistanceKm) || 0),
+      pace: circuit.pace || 'Équilibré',
+      weatherBadge: circuit.weatherBadge || rawPlan.seasonSummary?.avgTempC || 'Variable',
+      flightPlan: {
+        isOpenJaw: Boolean(circuit.flightPlan?.isOpenJaw) || arrivalIata !== departureIata,
+        arrivalAirport: {
+          iata: arrivalIata,
+          name: circuit.flightPlan?.arrivalAirport?.name || arrivalIata,
+          city: circuit.flightPlan?.arrivalAirport?.city || ''
+        },
+        departureAirport: {
+          iata: departureIata,
+          name: circuit.flightPlan?.departureAirport?.name || departureIata,
+          city: circuit.flightPlan?.departureAirport?.city || ''
+        },
+        airlines,
+        airlineDetails,
+        domesticFlights,
+        typicalStops: circuit.flightPlan?.typicalStops || 'Direct ou 1 escale',
+        avgFlightDuration: circuit.flightPlan?.avgFlightDuration || 'Variable',
+        estimatedPricePerPersonEur: {
+          min: Math.max(0, Number(circuit.flightPlan?.estimatedPricePerPersonEur?.min) || 0),
+          max: Math.max(0, Number(circuit.flightPlan?.estimatedPricePerPersonEur?.max) || 0)
+        },
+        bookingTip: circuit.flightPlan?.bookingTip || ''
+      },
+      budgetEstimateEur: {
+        flightsTotal,
+        accommodationTotal,
+        localTransportTotal,
+        activitiesAndFoodTotal,
+        grandTotal: Number(budget.grandTotal) > 0 ? Number(budget.grandTotal) : computedGrandTotal
+      },
+      days: normalizedDays
+    };
+  });
+
+  const rawSeason = rawPlan.seasonSummary || {};
+  const rawVerdict = String(rawSeason.weatherVerdict || rawSeason.recommendationLevel || 'favorable').toLowerCase();
+  const weatherVerdict = rawVerdict.includes('decons') || rawVerdict.includes('décons')
+    ? 'deconseille'
+    : rawVerdict.includes('mitig') || rawVerdict.includes('vigil')
+      ? 'mitige'
+      : 'favorable';
+
+  const rawRisks = rawPlan.countryRisks || {};
+  const rawRiskLvl = String(rawRisks.overallRiskLevel || 'faible').toLowerCase();
+  const overallRiskLevel = rawRiskLvl.includes('decons') || rawRiskLvl.includes('décons')
+    ? 'deconseille'
+    : rawRiskLvl.includes('elev') || rawRiskLvl.includes('élev')
+      ? 'eleve'
+      : rawRiskLvl.includes('moder') || rawRiskLvl.includes('modér')
+        ? 'modere'
+        : 'faible';
+
+  const toStringArr = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x.trim()) : []);
+
+  const organizedToursComparison = Array.isArray(rawPlan.organizedToursComparison)
+    ? rawPlan.organizedToursComparison
+        .filter((t) => t && (t.operatorName || t.tourTitle))
+        .map((t) => ({
+          operatorName: t.operatorName || 'Voyagiste',
+          tourTitle: t.tourTitle || `Circuit organisé — ${rawPlan.destination || ''}`,
+          durationDays: Math.max(1, Number(t.durationDays) || circuits[0]?.days?.length || 10),
+          estimatedPricePerPersonEur: Math.max(0, Number(t.estimatedPricePerPersonEur) || 0),
+          includes: t.includes || 'Hébergements, transport sur place, encadrement selon formule',
+          excludes: t.excludes || 'Dépenses personnelles, assurances',
+          styleNote: t.styleNote || 'Circuit organisé',
+          url: t.url || ''
+        }))
+    : [];
+
+  return {
+    destination: rawPlan.destination || 'Votre destination',
+    seasonSummary: {
+      periodLabel: rawSeason.periodLabel || 'Saison sélectionnée',
+      avgTempC: rawSeason.avgTempC || '—',
+      weatherSummary: rawSeason.weatherSummary || '',
+      crowdLevel: rawSeason.crowdLevel || 'Modérée',
+      weatherVerdict,
+      weatherAlertTitle:
+        rawSeason.weatherAlertTitle ||
+        rawSeason.recommendationHeadline ||
+        (weatherVerdict === 'deconseille'
+          ? 'Période déconseillée au regard de la météo'
+          : weatherVerdict === 'mitige'
+            ? 'Météo mitigée ou variable à cette période'
+            : 'Période météo favorable'),
+      weatherAlertDetail:
+        rawSeason.weatherAlertDetail || rawSeason.recommendationReason || rawSeason.weatherSummary || '',
+      bestPeriodRecommendation: rawSeason.bestPeriodRecommendation || ''
+    },
+    countryRisks: {
+      overallRiskLevel,
+      summary: rawRisks.summary || 'Consultez toujours les dernières recommandations officielles avant le départ.',
+      security: toStringArr(rawRisks.security),
+      health: toStringArr(rawRisks.health),
+      naturalAndRoads: toStringArr(rawRisks.naturalAndRoads),
+      practicalRules: toStringArr(rawRisks.practicalRules),
+      officialAdvisoryUrl: rawRisks.officialAdvisoryUrl || ''
+    },
+    organizedToursComparison,
+    circuits,
+    checklist: Array.isArray(rawPlan.checklist) ? rawPlan.checklist : []
+  };
+}

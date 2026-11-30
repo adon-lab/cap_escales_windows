@@ -1,0 +1,21 @@
+# Artifacts de build .NET
+bin/
+obj/
+App/
+Portable/
+Portable_New/
+Portable_v*/
+*.user
+*.suo
+.vs/
+
+# Données locales portables (voyages sauvegardés, historiques, clés API)
+CapEtEscales_Data/
+**/CapEtEscales_Data/
+
+# Fichiers temporaires / OS
+Thumbs.db
+desktop.ini
+*.tmp
+*.log
+*.lnk

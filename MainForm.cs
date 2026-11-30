@@ -1,0 +1,483 @@
+using System.Diagnostics;
+using System.Net.Http.Headers;
+using System.Reflection;
+using System.Text;
+using System.Text.Json;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+namespace CapEtEscales;
+
+public sealed class MainForm : Form
+{
+    private const string VirtualHostName = "cap-escales.local";
+
+    // Hôtes autorisés pour le bridge HTTP natif (contourne CORS pour les API de vols temps réel)
+    private static readonly HashSet<string> AllowedProxyHosts = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "api.duffel.com",
+        "serpapi.com"
+    };
+
+    private static readonly HttpClient SharedHttpClient = new()
+    {
+        Timeout = TimeSpan.FromSeconds(45)
+    };
+
+    private readonly WebView2 _webView;
+    private readonly Label _loadingLabel;
+    private readonly SplashForm? _splash;
+    private bool _splashReleased;
+
+    public MainForm(SplashForm? splash = null)
+    {
+        _splash = splash;
+        Text = "Cap & Escales — Assistant de Planification de Vacances & Vols";
+        Width = 1440;
+        Height = 900;
+        MinimumSize = new Size(960, 680);
+        StartPosition = FormStartPosition.CenterScreen;
+        BackColor = Color.FromArgb(248, 245, 240);
+
+        if (_splash is not null)
+        {
+            Opacity = 0.0;
+        }
+
+        LoadWindowIcon();
+
+        _loadingLabel = new Label
+        {
+            Text = "Cap & Escales\nAssistant de planification de vacances & transports\n\n© 2026 Arnaud — Chargement...",
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleCenter,
+            Font = new Font("Segoe UI", 14F, FontStyle.Bold),
+            ForeColor = Color.FromArgb(248, 245, 240),
+            BackColor = Color.FromArgb(6, 78, 112)
+        };
+
+        _webView = new WebView2
+        {
+            Dock = DockStyle.Fill,
+            Visible = false,
+            DefaultBackgroundColor = Color.FromArgb(6, 78, 112)
+        };
+
+        Controls.Add(_webView);
+        Controls.Add(_loadingLabel);
+
+        Load += MainForm_Load;
+    }
+
+    private async void MainForm_Load(object? sender, EventArgs e)
+    {
+        try
+        {
+            _splash?.UpdateProgress("Préparation des ressources portables…", 0.28);
+
+            var (wwwrootPath, isStandalonePortable) = await Task.Run(ResolveWwwrootPath);
+            if (wwwrootPath is null)
+            {
+                ReleaseSplashImmediately();
+                MessageBox.Show(
+                    "Les fichiers d'interface 'wwwroot' sont introuvables.",
+                    "Cap & Escales — Erreur de démarrage",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error
+                );
+                Close();
+                return;
+            }
+
+            _splash?.UpdateProgress("Initialisation du moteur d'affichage WebView2…", 0.58);
+
+            var userDataDir = ResolveUserDataDir(isStandalonePortable);
+            Directory.CreateDirectory(userDataDir);
+
+            var environment = await CoreWebView2Environment.CreateAsync(
+                browserExecutableFolder: null,
+                userDataFolder: userDataDir
+            );
+
+            await _webView.EnsureCoreWebView2Async(environment);
+            _splash?.UpdateProgress("Chargement de l'interface Cap & Escales…", 0.86);
+
+            var core = _webView.CoreWebView2;
+
+            core.Settings.IsStatusBarEnabled = false;
+            core.Settings.AreDefaultContextMenusEnabled = true;
+            core.Settings.AreDevToolsEnabled = true;
+            core.Settings.IsZoomControlEnabled = true;
+
+            // Sert le dossier wwwroot sur https://cap-escales.local sans serveur TCP ni port ouvert
+            core.SetVirtualHostNameToFolderMapping(
+                VirtualHostName,
+                wwwrootPath,
+                CoreWebView2HostResourceAccessKind.Allow
+            );
+
+            // Bridge HTTP natif pour les API de vols temps réel (SerpApi, Duffel)
+            core.WebMessageReceived += async (_, args) =>
+            {
+                await HandleWebMessageAsync(core, args.WebMessageAsJson);
+            };
+
+            // Ouvre les liens externes dans le navigateur par défaut
+            core.NewWindowRequested += (_, args) =>
+            {
+                if (IsExternalHttpUri(args.Uri))
+                {
+                    args.Handled = true;
+                    OpenInSystemBrowser(args.Uri);
+                }
+            };
+
+            core.NavigationStarting += (_, args) =>
+            {
+                if (IsExternalHttpUri(args.Uri))
+                {
+                    args.Cancel = true;
+                    OpenInSystemBrowser(args.Uri);
+                }
+            };
+
+            core.NavigationCompleted += async (_, _) =>
+            {
+                _loadingLabel.Visible = false;
+                _webView.Visible = true;
+                await RevealMainWindowAndCloseSplashAsync();
+            };
+
+            core.Navigate($"https://{VirtualHostName}/index.html");
+        }
+        catch (WebView2RuntimeNotFoundException)
+        {
+            ReleaseSplashImmediately();
+            MessageBox.Show(
+                "Le runtime Microsoft Edge WebView2 est requis pour exécuter Cap & Escales.\n" +
+                "Téléchargez-le gratuitement sur https://developer.microsoft.com/microsoft-edge/webview2/",
+                "Runtime WebView2 manquant",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Warning
+            );
+            Close();
+        }
+        catch (Exception ex)
+        {
+            ReleaseSplashImmediately();
+            MessageBox.Show(
+                $"Erreur lors de l'initialisation de l'application :\n{ex.Message}",
+                "Cap & Escales — Erreur",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error
+            );
+            Close();
+        }
+    }
+
+    private async Task RevealMainWindowAndCloseSplashAsync()
+    {
+        if (_splashReleased) return;
+        _splashReleased = true;
+
+        if (_splash is not null)
+        {
+            _splash.UpdateProgress("Prêt ! Ouverture de votre espace voyage…", 1.0);
+            var minDisplayMs = 1500;
+            var remainingMs = (int)(minDisplayMs - _splash.Elapsed.TotalMilliseconds);
+            if (remainingMs > 0)
+            {
+                await Task.Delay(remainingMs);
+            }
+
+            if (!IsDisposed)
+            {
+                Opacity = 1.0;
+                Activate();
+            }
+
+            _splash.FadeOutAndClose();
+        }
+        else if (!IsDisposed && Opacity < 1.0)
+        {
+            Opacity = 1.0;
+        }
+    }
+
+    private void ReleaseSplashImmediately()
+    {
+        if (_splashReleased) return;
+        _splashReleased = true;
+
+        if (_splash is not null && !_splash.IsDisposed)
+        {
+            _splash.Close();
+        }
+
+        if (!IsDisposed)
+        {
+            Opacity = 1.0;
+        }
+    }
+
+    /// <summary>
+    /// Exécute une requête HTTP autorisée côté .NET et renvoie la réponse au JavaScript WebView2.
+    /// </summary>
+    private static async Task HandleWebMessageAsync(CoreWebView2 core, string messageJson)
+    {
+        string requestId = string.Empty;
+        try
+        {
+            using var doc = JsonDocument.Parse(messageJson);
+            var root = doc.RootElement;
+
+            if (!root.TryGetProperty("type", out var typeProp) || typeProp.GetString() != "http_proxy")
+            {
+                return;
+            }
+
+            requestId = root.TryGetProperty("id", out var idProp) ? idProp.GetString() ?? string.Empty : string.Empty;
+            var urlStr = root.TryGetProperty("url", out var urlProp) ? urlProp.GetString() : null;
+            var methodStr = root.TryGetProperty("method", out var mProp) ? (mProp.GetString() ?? "GET") : "GET";
+
+            if (string.IsNullOrWhiteSpace(urlStr) ||
+                !Uri.TryCreate(urlStr, UriKind.Absolute, out var uri) ||
+                uri.Scheme != Uri.UriSchemeHttps ||
+                !AllowedProxyHosts.Contains(uri.Host))
+            {
+                PostProxyResponse(core, requestId, false, 403, "", "Hôte non autorisé par le bridge HTTP local.");
+                return;
+            }
+
+            using var req = new HttpRequestMessage(new HttpMethod(methodStr.ToUpperInvariant()), uri);
+
+            if (root.TryGetProperty("headers", out var headersProp) && headersProp.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var prop in headersProp.EnumerateObject())
+                {
+                    var name = prop.Name;
+                    var val = prop.Value.GetString() ?? string.Empty;
+                    if (name.Equals("Content-Type", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+                    if (name.Equals("Accept", StringComparison.OrdinalIgnoreCase))
+                    {
+                        req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(val));
+                    }
+                    else
+                    {
+                        req.Headers.TryAddWithoutValidation(name, val);
+                    }
+                }
+            }
+
+            if (root.TryGetProperty("body", out var bodyProp) && bodyProp.ValueKind == JsonValueKind.String)
+            {
+                var bodyStr = bodyProp.GetString();
+                if (bodyStr is not null)
+                {
+                    req.Content = new StringContent(bodyStr, Encoding.UTF8, "application/json");
+                }
+            }
+
+            using var resp = await SharedHttpClient.SendAsync(req);
+            var respText = await resp.Content.ReadAsStringAsync();
+
+            PostProxyResponse(core, requestId, resp.IsSuccessStatusCode, (int)resp.StatusCode, respText, null);
+        }
+        catch (Exception ex)
+        {
+            PostProxyResponse(core, requestId, false, 0, "", ex.Message);
+        }
+    }
+
+    private static void PostProxyResponse(
+        CoreWebView2 core,
+        string id,
+        bool ok,
+        int status,
+        string body,
+        string? error)
+    {
+        var payload = JsonSerializer.Serialize(new
+        {
+            type = "http_proxy_response",
+            id,
+            ok,
+            status,
+            body,
+            error
+        });
+
+        core.PostWebMessageAsJson(payload);
+    }
+
+    private void LoadWindowIcon()
+    {
+        try
+        {
+            var iconPath = Path.Combine(AppContext.BaseDirectory, "assets", "app.ico");
+            if (File.Exists(iconPath))
+            {
+                Icon = new Icon(iconPath);
+                return;
+            }
+
+            var asm = Assembly.GetExecutingAssembly();
+            using var iconStream = asm.GetManifestResourceStream("assets/app.ico");
+            if (iconStream is not null)
+            {
+                Icon = new Icon(iconStream);
+                return;
+            }
+
+            if (!string.IsNullOrWhiteSpace(Environment.ProcessPath) && File.Exists(Environment.ProcessPath))
+            {
+                Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath);
+            }
+        }
+        catch
+        {
+            // Ignore une éventuelle erreur de lecture d'icône
+        }
+    }
+
+    private static string ResolveUserDataDir(bool isStandalonePortable)
+    {
+        // En mode exécutable portable autonome, stocke les données (voyages, réglages, historique)
+        // juste à côté du .exe dans "CapEtEscales_Data" si le dossier est accessible en écriture.
+        if (isStandalonePortable)
+        {
+            var portableData = Path.Combine(AppContext.BaseDirectory, "CapEtEscales_Data");
+            try
+            {
+                Directory.CreateDirectory(portableData);
+                var probe = Path.Combine(portableData, ".write_test");
+                File.WriteAllText(probe, "ok");
+                File.Delete(probe);
+                return portableData;
+            }
+            catch
+            {
+                // Repli propre vers %LocalAppData% si lancé depuis un dossier en lecture seule
+            }
+        }
+
+        return Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "CapEtEscales",
+            "WebView2"
+        );
+    }
+
+    private static (string? Path, bool IsStandalonePortable) ResolveWwwrootPath()
+    {
+        // 1. Si un dossier wwwroot est présent à côté de l'exécutable (mode développement / App), on l'utilise directement
+        var localWwwroot = Path.Combine(AppContext.BaseDirectory, "wwwroot");
+        if (Directory.Exists(localWwwroot) && File.Exists(Path.Combine(localWwwroot, "index.html")))
+        {
+            return (localWwwroot, false);
+        }
+
+        // 2. Sinon (mode exécutable portable unique), on extrait les ressources embarquées vers un cache local rapide
+        var extracted = ExtractEmbeddedWwwroot();
+        if (extracted is not null)
+        {
+            return (extracted, true);
+        }
+
+        var cwdWwwroot = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot");
+        if (Directory.Exists(cwdWwwroot) && File.Exists(Path.Combine(cwdWwwroot, "index.html")))
+        {
+            return (cwdWwwroot, false);
+        }
+
+        return (null, false);
+    }
+
+    private static string? ExtractEmbeddedWwwroot()
+    {
+        var asm = Assembly.GetExecutingAssembly();
+        var resourceNames = asm.GetManifestResourceNames()
+            .Where(n => n.StartsWith("wwwroot/", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+
+        if (resourceNames.Length == 0)
+        {
+            return null;
+        }
+
+        var exeStamp = !string.IsNullOrWhiteSpace(Environment.ProcessPath) && File.Exists(Environment.ProcessPath)
+            ? File.GetLastWriteTimeUtc(Environment.ProcessPath).Ticks.ToString("x")
+            : asm.ManifestModule.ModuleVersionId.ToString("N");
+
+        var targetRoot = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "CapEtEscales",
+            "PortableCache",
+            exeStamp
+        );
+
+        var markerFile = Path.Combine(targetRoot, ".ready");
+        if (File.Exists(markerFile) && File.Exists(Path.Combine(targetRoot, "index.html")))
+        {
+            return targetRoot;
+        }
+
+        Directory.CreateDirectory(targetRoot);
+
+        foreach (var resName in resourceNames)
+        {
+            var relPath = resName["wwwroot/".Length..]
+                .Replace('\\', Path.DirectorySeparatorChar)
+                .Replace('/', Path.DirectorySeparatorChar);
+            var outPath = Path.Combine(targetRoot, relPath);
+            var outDir = Path.GetDirectoryName(outPath);
+            if (!string.IsNullOrEmpty(outDir))
+            {
+                Directory.CreateDirectory(outDir);
+            }
+
+            using var stream = asm.GetManifestResourceStream(resName);
+            if (stream is null) continue;
+            using var file = File.Create(outPath);
+            stream.CopyTo(file);
+        }
+
+        File.WriteAllText(markerFile, DateTime.UtcNow.ToString("O"));
+        return targetRoot;
+    }
+
+    private static bool IsExternalHttpUri(string? uriString)
+    {
+        if (string.IsNullOrWhiteSpace(uriString))
+        {
+            return false;
+        }
+
+        if (!Uri.TryCreate(uriString, UriKind.Absolute, out var uri))
+        {
+            return false;
+        }
+
+        var isHttp = uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps;
+        return isHttp && !uri.Host.Equals(VirtualHostName, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static void OpenInSystemBrowser(string url)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = url,
+                UseShellExecute = true
+            });
+        }
+        catch
+        {
+            // Ignore si le navigateur système ne peut être lancé
+        }
+    }
+}

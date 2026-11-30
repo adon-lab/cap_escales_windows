@@ -1,0 +1,514 @@
+/**
+ * Store centralisé léger avec persistance localStorage :
+ *  - Paramètres API (Google Gemini + connecteurs vols temps réel SerpApi / Duffel)
+ *  - Migration automatique des anciens modèles Gemini dépréciés (2.5 -> 3.8-flash)
+ *  - Voyages sauvegardés localement
+ *  - État courant de la session (plan actif, circuit sélectionné, checklist)
+ */
+
+import { addDaysToIso } from '../utils/formatters.js';
+
+const STORAGE_KEYS = {
+  SETTINGS: 'cap_escales_settings_v1',
+  SAVED_TRIPS: 'cap_escales_saved_trips_v1',
+  SEARCH_HISTORY: 'cap_escales_search_history_v1'
+};
+
+const MAX_HISTORY_ITEMS = 30;
+
+export const WEB_AI_ASSISTANTS = [
+  {
+    id: 'gemini',
+    name: 'Google Gemini',
+    shortName: 'Gemini',
+    url: 'https://gemini.google.com/app',
+    tagline: 'Gratuit ou Google AI Pro'
+  },
+  {
+    id: 'chatgpt',
+    name: 'ChatGPT (OpenAI)',
+    shortName: 'ChatGPT',
+    url: 'https://chatgpt.com/',
+    tagline: 'Gratuit ou ChatGPT Plus'
+  },
+  {
+    id: 'claude',
+    name: 'Claude (Anthropic)',
+    shortName: 'Claude',
+    url: 'https://claude.ai/new',
+    tagline: 'Gratuit ou Claude Pro'
+  },
+  {
+    id: 'mistral',
+    name: 'Le Chat (Mistral AI)',
+    shortName: 'Le Chat (Mistral)',
+    url: 'https://chat.mistral.ai/chat',
+    tagline: 'IA française • Gratuit ou Pro'
+  },
+  {
+    id: 'perplexity',
+    name: 'Perplexity',
+    shortName: 'Perplexity',
+    url: 'https://www.perplexity.ai/',
+    tagline: 'Recherche web en direct'
+  },
+  {
+    id: 'copilot',
+    name: 'Microsoft Copilot',
+    shortName: 'Copilot',
+    url: 'https://copilot.microsoft.com/',
+    tagline: 'Compte Microsoft gratuit'
+  }
+];
+
+export function getWebAiAssistant(id) {
+  return WEB_AI_ASSISTANTS.find((a) => a.id === id) || WEB_AI_ASSISTANTS[0];
+}
+
+const DEFAULT_SETTINGS = {
+  theme: 'system', // 'system' | 'light' | 'dark'
+  preferredWebAi: 'gemini', // 'gemini' | 'chatgpt' | 'claude' | 'mistral' | 'perplexity' | 'copilot'
+  flightApiProvider: 'serpapi', // 'serpapi' | 'duffel'
+  serpApiKey: '',
+  duffelToken: ''
+};
+
+function safeReadJson(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+}
+
+function safeWriteJson(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+class AppStore {
+  constructor() {
+    const storedSettings = safeReadJson(STORAGE_KEYS.SETTINGS, {});
+    this.settings = {
+      ...DEFAULT_SETTINGS,
+      ...storedSettings
+    };
+
+    this.savedTrips = safeReadJson(STORAGE_KEYS.SAVED_TRIPS, []);
+    if (!Array.isArray(this.savedTrips)) this.savedTrips = [];
+
+    this.searchHistory = safeReadJson(STORAGE_KEYS.SEARCH_HISTORY, []);
+    if (!Array.isArray(this.searchHistory)) this.searchHistory = [];
+
+    // État de la génération courante
+    this.currentTripId = null;
+    this.criteria = null;
+    this.plan = null;
+    this.selectedCircuitId = null;
+    this.sourceMode = 'demo'; // 'demo' | 'gemini-web' | 'json-import'
+    this.activeTab = 'circuits'; // 'circuits' | 'flights' | 'tours' | 'summary'
+    this.activeDayNumber = 1;
+    this.expandAllDays = false;
+    this.checklistState = {};
+    this.customChecklistItems = [];
+    this.forceRoundTripPreview = false;
+    this.flightStopsFilter = 'any'; // 'any' | 'direct' | 'one_stop'
+    this.activeDepartureIata = null;
+    this.organizedBudgetFilters = ['eco', 'mid', 'comfort', 'luxury'];
+    this.liveFlightsCache = {};
+  }
+
+  updateSettings(partial) {
+    this.settings = { ...this.settings, ...partial };
+    safeWriteJson(STORAGE_KEYS.SETTINGS, this.settings);
+  }
+
+  clearApiKeys() {
+    this.settings = {
+      ...this.settings,
+      serpApiKey: '',
+      duffelToken: ''
+    };
+    safeWriteJson(STORAGE_KEYS.SETTINGS, this.settings);
+  }
+
+  setActivePlan({
+    criteria,
+    plan,
+    sourceMode,
+    selectedCircuitId = null,
+    tripId = null,
+    checklistState = {},
+    customChecklistItems = []
+  }) {
+    this.currentTripId = tripId;
+    this.criteria = criteria;
+    this.plan = plan;
+    this.sourceMode = sourceMode;
+    this.selectedCircuitId = selectedCircuitId || plan?.circuits?.[0]?.id || null;
+    this.activeDayNumber = 1;
+    this.expandAllDays = false;
+    this.checklistState = { ...checklistState };
+    this.customChecklistItems = [...customChecklistItems];
+    this.forceRoundTripPreview = criteria?.returnAirportMode === 'same';
+    this.flightStopsFilter = 'any';
+    this.activeDepartureIata = criteria?.originIata || null;
+    this.organizedBudgetFilters =
+      Array.isArray(criteria?.organizedBudgetScales) && criteria.organizedBudgetScales.length > 0
+        ? [...criteria.organizedBudgetScales]
+        : ['eco', 'mid', 'comfort', 'luxury'];
+    this.liveFlightsCache = {};
+  }
+
+  getSelectedCircuit() {
+    if (!this.plan?.circuits?.length) return null;
+    return (
+      this.plan.circuits.find((c) => c.id === this.selectedCircuitId) ||
+      this.plan.circuits[0]
+    );
+  }
+
+  selectCircuit(circuitId) {
+    if (!this.plan?.circuits?.some((c) => c.id === circuitId)) return;
+    this.selectedCircuitId = circuitId;
+    this.activeDayNumber = 1;
+    this.forceRoundTripPreview = this.criteria?.returnAirportMode === 'same';
+  }
+
+  toggleChecklistItem(itemKey) {
+    this.checklistState[itemKey] = !this.checklistState[itemKey];
+    this.syncCurrentTripIfSaved();
+  }
+
+  addCustomChecklistItem(text) {
+    const clean = text.trim();
+    if (!clean) return false;
+    this.customChecklistItems.push(clean);
+    this.syncCurrentTripIfSaved();
+    return true;
+  }
+
+  /**
+   * Sauvegarde le voyage courant dans localStorage (crée ou met à jour).
+   */
+  saveCurrentTrip() {
+    if (!this.plan || !this.criteria) return null;
+    const circuit = this.getSelectedCircuit();
+    const id = this.currentTripId || `trip_${Date.now()}`;
+    this.currentTripId = id;
+
+    const entry = {
+      id,
+      savedAt: new Date().toISOString(),
+      title: `${this.plan.destination} — ${circuit?.title || 'Circuit'}`,
+      criteria: structuredClone(this.criteria),
+      plan: structuredClone(this.plan),
+      sourceMode: this.sourceMode,
+      selectedCircuitId: this.selectedCircuitId,
+      checklistState: { ...this.checklistState },
+      customChecklistItems: [...this.customChecklistItems]
+    };
+
+    const existingIdx = this.savedTrips.findIndex((t) => t.id === id);
+    if (existingIdx >= 0) {
+      this.savedTrips[existingIdx] = entry;
+    } else {
+      this.savedTrips.unshift(entry);
+    }
+
+    safeWriteJson(STORAGE_KEYS.SAVED_TRIPS, this.savedTrips);
+    return entry;
+  }
+
+  syncCurrentTripIfSaved() {
+    if (!this.currentTripId) return;
+    const idx = this.savedTrips.findIndex((t) => t.id === this.currentTripId);
+    if (idx >= 0) {
+      if (this.criteria) this.savedTrips[idx].criteria = structuredClone(this.criteria);
+      if (this.plan) this.savedTrips[idx].plan = structuredClone(this.plan);
+      this.savedTrips[idx].checklistState = { ...this.checklistState };
+      this.savedTrips[idx].customChecklistItems = [...this.customChecklistItems];
+      this.savedTrips[idx].selectedCircuitId = this.selectedCircuitId;
+      safeWriteJson(STORAGE_KEYS.SAVED_TRIPS, this.savedTrips);
+    }
+  }
+
+  /**
+   * Recalcule localement les critères (dates, durée, voyageurs, départ) sans regénérer le JSON complet.
+   * Adapte automatiquement les dates, le budget estimé et le nombre de jours des circuits.
+   */
+  applyLocalCriteriaAdjustment({ startDate, durationDays, adults, childrenAges, originIata, originLabel }) {
+    if (!this.criteria || !this.plan) return { seasonShifted: false };
+
+    const prevCriteria = structuredClone(this.criteria);
+    const prevTravelers = Math.max(1, (prevCriteria.adults || 1) + (prevCriteria.childrenAges?.length || 0));
+    const prevDuration = Math.max(1, Number(prevCriteria.durationDays) || 10);
+
+    const nextStart = startDate || prevCriteria.startDate;
+    const nextDuration = Math.max(2, Math.min(45, Number(durationDays) || prevDuration));
+    const nextEnd = addDaysToIso(nextStart, nextDuration);
+    const nextAdults = Math.max(1, Math.min(10, Number(adults) || prevCriteria.adults || 2));
+    const nextChildren = Array.isArray(childrenAges) ? childrenAges : prevCriteria.childrenAges || [];
+    const nextTravelers = Math.max(1, nextAdults + nextChildren.length);
+
+    // Détecte si le mois change de plus d'un mois (risque de changement de saisonnalité météo)
+    const prevMonth = prevCriteria.startDate ? Number(prevCriteria.startDate.slice(5, 7)) : null;
+    const nextMonth = nextStart ? Number(nextStart.slice(5, 7)) : null;
+    let monthDiff = 0;
+    if (prevMonth && nextMonth) {
+      const rawDiff = Math.abs(nextMonth - prevMonth);
+      monthDiff = Math.min(rawDiff, 12 - rawDiff);
+    }
+    const seasonShifted = monthDiff >= 2;
+
+    this.criteria = {
+      ...prevCriteria,
+      startDate: nextStart,
+      endDate: nextEnd,
+      durationDays: nextDuration,
+      adults: nextAdults,
+      childrenAges: nextChildren,
+      originIata: originIata ? originIata.toUpperCase() : prevCriteria.originIata,
+      originLabel: originLabel !== undefined ? originLabel : prevCriteria.originLabel
+    };
+
+    if (originIata) {
+      this.activeDepartureIata = originIata.toUpperCase();
+    }
+
+    const paxRatio = nextTravelers / prevTravelers;
+    const dayRatio = nextDuration / prevDuration;
+
+    // Ajuste les budgets et le nombre de jours de chaque circuit sans regénérer via l'IA
+    (this.plan.circuits || []).forEach((circuit) => {
+      if (circuit.budgetEstimateEur) {
+        const b = circuit.budgetEstimateEur;
+        b.flightsTotal = Math.round((Number(b.flightsTotal) || 0) * paxRatio);
+        b.accommodationTotal = Math.round((Number(b.accommodationTotal) || 0) * dayRatio * Math.max(0.75, Math.sqrt(paxRatio)));
+        b.localTransportTotal = Math.round((Number(b.localTransportTotal) || 0) * dayRatio);
+        b.activitiesAndFoodTotal = Math.round((Number(b.activitiesAndFoodTotal) || 0) * paxRatio * dayRatio);
+        b.grandTotal = b.flightsTotal + b.accommodationTotal + b.localTransportTotal + b.activitiesAndFoodTotal;
+      }
+
+      if (Array.isArray(circuit.days) && circuit.days.length > 0 && nextDuration !== circuit.days.length) {
+        this._adjustCircuitDaysLength(circuit, nextDuration);
+      }
+    });
+
+    // Vide le cache temps réel des vols (dates/passagers/départ modifiés)
+    this.liveFlightsCache = {};
+    this.activeDayNumber = Math.min(this.activeDayNumber, nextDuration);
+    this.syncCurrentTripIfSaved();
+
+    return {
+      seasonShifted,
+      durationChanged: nextDuration !== prevDuration,
+      travelersChanged: nextTravelers !== prevTravelers,
+      datesChanged: nextStart !== prevCriteria.startDate || nextEnd !== prevCriteria.endDate
+    };
+  }
+
+  /**
+   * Adapte localement la liste des jours d'un circuit à une nouvelle durée cible
+   * (en insérant des journées libres sur l'étape avant-dernière ou en condensant les étapes intermédiaires).
+   */
+  _adjustCircuitDaysLength(circuit, targetDays) {
+    const days = circuit.days;
+    if (!Array.isArray(days) || days.length === 0) return;
+
+    while (days.length < targetDays) {
+      // Insère une journée supplémentaire sur l'avant-dernière étape (ou la dernière si 1 jour)
+      const insertAfterIdx = Math.max(0, days.length - 2);
+      const base = days[insertAfterIdx];
+      const extraDay = {
+        dayNumber: insertAfterIdx + 2,
+        title: `Journée libre & découverte approfondie — ${base.locationName}`,
+        locationName: base.locationName,
+        coordinates: base.coordinates ? { ...base.coordinates } : { lat: 0, lng: 0 },
+        travelTime: 'Sur place (~0–30 km)',
+        activities: [
+          {
+            title: `Exploration libre autour de ${base.locationName} (balades, détente, marchés ou excursion optionnelle)`,
+            isPaid: false,
+            isMajorExpense: false,
+            estimatedPricePerPersonEur: 0,
+            providerName: '',
+            providerUrl: '',
+            note: 'Journée ajoutée localement sans regénération complète'
+          }
+        ],
+        meals: base.meals ? structuredClone(base.meals) : { lunch: [], dinner: [] },
+        logisticsTip: `Nuit supplémentaire sur place à ${base.locationName} : idéal pour ralentir le rythme sans changer d'hébergement.`,
+        accommodationOptions: base.accommodationOptions ? structuredClone(base.accommodationOptions) : []
+      };
+      days.splice(insertAfterIdx + 1, 0, extraDay);
+    }
+
+    while (days.length > targetDays && days.length > 2) {
+      // Retire l'avant-dernière étape pour préserver le départ (J1) et le retour (dernier jour)
+      days.splice(days.length - 2, 1);
+    }
+
+    days.forEach((d, i) => {
+      d.dayNumber = i + 1;
+    });
+  }
+
+  /**
+   * Ajoute localement +1 nuit sur l'étape du jour sélectionné (circuit actif).
+   */
+  duplicateDayOnPlace(dayNumber) {
+    const circuit = this.getSelectedCircuit();
+    if (!circuit || !Array.isArray(circuit.days) || !this.criteria) return false;
+    const idx = circuit.days.findIndex((d) => d.dayNumber === dayNumber);
+    if (idx < 0) return false;
+
+    const base = circuit.days[idx];
+    const newDay = {
+      dayNumber: dayNumber + 1,
+      title: `Journée supplémentaire sur place — ${base.locationName}`,
+      locationName: base.locationName,
+      coordinates: base.coordinates ? { ...base.coordinates } : { lat: 0, lng: 0 },
+      travelTime: 'Sur place (~0–30 km)',
+      activities: [
+        {
+          title: `Temps libre, visites complémentaires ou détente à ${base.locationName}`,
+          isPaid: false,
+          isMajorExpense: false,
+          estimatedPricePerPersonEur: 0,
+          providerName: '',
+          providerUrl: '',
+          note: 'Ajouté en un clic'
+        }
+      ],
+      meals: base.meals ? structuredClone(base.meals) : { lunch: [], dinner: [] },
+      logisticsTip: `Même base d'hébergement qu'à l'étape J${dayNumber} (${base.locationName}) : pas de valises à refaire.`,
+      accommodationOptions: base.accommodationOptions ? structuredClone(base.accommodationOptions) : []
+    };
+
+    circuit.days.splice(idx + 1, 0, newDay);
+    circuit.days.forEach((d, i) => {
+      d.dayNumber = i + 1;
+    });
+
+    const prevDuration = Math.max(1, Number(this.criteria.durationDays) || circuit.days.length - 1);
+    const nextDuration = circuit.days.length;
+    this.criteria.durationDays = nextDuration;
+    if (this.criteria.startDate) {
+      this.criteria.endDate = addDaysToIso(this.criteria.startDate, nextDuration);
+    }
+
+    if (circuit.budgetEstimateEur) {
+      const ratio = nextDuration / prevDuration;
+      const b = circuit.budgetEstimateEur;
+      b.accommodationTotal = Math.round((Number(b.accommodationTotal) || 0) * ratio);
+      b.localTransportTotal = Math.round((Number(b.localTransportTotal) || 0) * ratio);
+      b.activitiesAndFoodTotal = Math.round((Number(b.activitiesAndFoodTotal) || 0) * ratio);
+      b.grandTotal = b.flightsTotal + b.accommodationTotal + b.localTransportTotal + b.activitiesAndFoodTotal;
+    }
+
+    this.activeDayNumber = dayNumber + 1;
+    this.liveFlightsCache = {};
+    this.syncCurrentTripIfSaved();
+    return true;
+  }
+
+  /**
+   * Supprime localement une journée du circuit actif et renumérote l'itinéraire.
+   */
+  removeDayFromCircuit(dayNumber) {
+    const circuit = this.getSelectedCircuit();
+    if (!circuit || !Array.isArray(circuit.days) || circuit.days.length <= 2 || !this.criteria) return false;
+    const idx = circuit.days.findIndex((d) => d.dayNumber === dayNumber);
+    if (idx < 0) return false;
+
+    const prevDuration = Math.max(2, Number(this.criteria.durationDays) || circuit.days.length);
+    circuit.days.splice(idx, 1);
+    circuit.days.forEach((d, i) => {
+      d.dayNumber = i + 1;
+    });
+
+    const nextDuration = circuit.days.length;
+    this.criteria.durationDays = nextDuration;
+    if (this.criteria.startDate) {
+      this.criteria.endDate = addDaysToIso(this.criteria.startDate, nextDuration);
+    }
+
+    if (circuit.budgetEstimateEur) {
+      const ratio = nextDuration / prevDuration;
+      const b = circuit.budgetEstimateEur;
+      b.accommodationTotal = Math.round((Number(b.accommodationTotal) || 0) * ratio);
+      b.localTransportTotal = Math.round((Number(b.localTransportTotal) || 0) * ratio);
+      b.activitiesAndFoodTotal = Math.round((Number(b.activitiesAndFoodTotal) || 0) * ratio);
+      b.grandTotal = b.flightsTotal + b.accommodationTotal + b.localTransportTotal + b.activitiesAndFoodTotal;
+    }
+
+    this.activeDayNumber = Math.min(dayNumber, nextDuration);
+    this.liveFlightsCache = {};
+    this.syncCurrentTripIfSaved();
+    return true;
+  }
+
+  deleteSavedTrip(tripId) {
+    this.savedTrips = this.savedTrips.filter((t) => t.id !== tripId);
+    if (this.currentTripId === tripId) {
+      this.currentTripId = null;
+    }
+    safeWriteJson(STORAGE_KEYS.SAVED_TRIPS, this.savedTrips);
+  }
+
+  getSavedTrip(tripId) {
+    return this.savedTrips.find((t) => t.id === tripId) || null;
+  }
+
+  /**
+   * Enregistre une recherche (critères, prompt complet et JSON) dans l'historique local.
+   */
+  addSearchHistoryEntry({ criteria, prompt = '', rawJson = '', plan = null, sourceMode = 'gemini' }) {
+    const cleanJson = rawJson || (plan ? JSON.stringify(plan, null, 2) : '');
+    const entry = {
+      id: `hist_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      createdAt: new Date().toISOString(),
+      destination: plan?.destination || criteria?.destination || 'Voyage importé',
+      transportMode: criteria?.transportMode || 'flight',
+      sourceMode,
+      criteria: criteria ? structuredClone(criteria) : null,
+      prompt: String(prompt || ''),
+      rawJson: cleanJson,
+      plan: plan ? structuredClone(plan) : null
+    };
+
+    this.searchHistory.unshift(entry);
+    if (this.searchHistory.length > MAX_HISTORY_ITEMS) {
+      this.searchHistory = this.searchHistory.slice(0, MAX_HISTORY_ITEMS);
+    }
+
+    // Sauvegarde avec gestion de quota localStorage (réduit l'historique si plein)
+    while (!safeWriteJson(STORAGE_KEYS.SEARCH_HISTORY, this.searchHistory) && this.searchHistory.length > 1) {
+      this.searchHistory.pop();
+    }
+    return entry;
+  }
+
+  getSearchHistoryEntry(id) {
+    return this.searchHistory.find((h) => h.id === id) || null;
+  }
+
+  deleteSearchHistoryEntry(id) {
+    this.searchHistory = this.searchHistory.filter((h) => h.id !== id);
+    safeWriteJson(STORAGE_KEYS.SEARCH_HISTORY, this.searchHistory);
+  }
+
+  clearSearchHistory() {
+    this.searchHistory = [];
+    safeWriteJson(STORAGE_KEYS.SEARCH_HISTORY, this.searchHistory);
+  }
+}
+
+export const store = new AppStore();

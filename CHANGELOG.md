@@ -1,0 +1,76 @@
+# Changelog — Cap & Escales
+
+Toutes les évolutions notables de **Cap & Escales** (conçu par Arnaud — © 2026 Arnaud) sont documentées dans ce fichier.
+
+Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le projet respecte le [Versioning Sémantique (SemVer)](https://semver.org/lang/fr/) (`MAJEUR.MINEUR.CORRECTIF`).
+
+---
+
+## [1.5.0] — 2026-11-30
+### Ajouts majeurs (Portable, Export Word, Éco-responsable, Aide & Documentation)
+- **Splash screen natif design (`SplashForm.cs`)** pour le lancement de la version portable : fenêtre flottante sans bordure à coins arrondis (`640 × 372`), rendu GDI+ vectoriel haute netteté (dégradé océan → lagon, halos corail/lagon, arcs cartographiques, boussole vectorielle, barre de progression animée à reflet et fondu d'entrée/sortie).
+- **Exécutable portable 100 % autonome (`CapEtEscales.exe` fichier unique win-x64)** : runtime `.NET 8`, `WebView2Loader.dll`, icône et les 24 ressources `wwwroot/` embarqués et compressés dans un seul `.exe`, stockage portable `CapEtEscales_Data\` à côté de l'exécutable + script `build-portable.ps1`.
+- **Export Microsoft Word natif (`.docx`)** remplaçant l'export Markdown dans l'onglet *4. Budget & Export* : générateur OpenXML + ZIP pur JavaScript 100 % hors-ligne sans dépendance externe (mise en page complète, tableaux budget & voyagistes, météo colorée, itinéraire jour par jour et checklist cochée).
+- **Option « 🌿 Voyage éco-responsable »** : privilégie mobilités bas-carbone, hébergements engagés / labellisés, activités durables hors surtourisme, restauration locavore et checklist éco-voyageur (affichée dans le bandeau résultats et l'export Word).
+- **Curseur « Détail du planning quotidien » (1/5 à 5/5)** : de *Journée libre* à *Très détaillé (heure par heure)* + sélecteur **« Guide sur place »** (*Sans guide*, *Visites clés*, *Guide dédié*).
+- **Choix « Aéroport du vol retour »** (*Au mieux*, *Même aéroport*, *Aéroport différent*) dans le formulaire et bandeau explicite dans l'onglet Vols (*Aller-Retour boucle sans frais d'abandon* vs *Multi-destinations / Open-Jaw*).
+- **Aide détaillée intégrée (`Aide` dans l'en-tête)** : guide complet en 5 rubriques accessibles à tout public (*Démarrer*, *Les 4 onglets*, *Modifier un voyage*, *Vols & Route*, *Sauvegarde & Astuces*).
+- **Documentation complète de reconstruction IA (`Documentation_Cap_et_Escales.docx`)** : cahier des charges, architecture, schémas JSON, algorithmes clés et Prompt Maître prêt à copier.
+- **Versioning & Git local** : ajout de `.gitignore`, `CHANGELOG.md` et `init-git.ps1`.
+
+---
+
+## [1.4.0] — 2026-11-30
+### Multi-IA universel, simplification grand public & modification ciblée
+- **Sélecteur multi-IA web gratuit** avec mémorisation de l'assistant par défaut : **Google Gemini, ChatGPT (OpenAI), Claude (Anthropic), Le Chat (Mistral AI), Perplexity et Microsoft Copilot**.
+- **Suppression de l'API Google Gemini intégrée** pour une expérience zéro configuration, zéro erreur 404/503 et 100 % grand public (bouton principal neutre **« Créer mon voyage »**).
+- **Guide pas-à-pas (4 étapes)** dans *Réglages IA & Vols* expliquant simplement à quoi servent les tarifs vols temps réel (SerpApi / Duffel) et comment obtenir une clé gratuite en 2 minutes.
+- **Modale « Modifier ce voyage » (sans tout regénérer)** :
+  - *Onglet 1 (Dates, durée ou étapes)* : impose la mise à jour ciblée sur le circuit actif afin d'actualiser ensemble météo, visites ouvertes, hôtels saisonniers et budget.
+  - *Onglet 2 (Voyageurs ou départ)* : recalcul local instantané de tous les liens et budgets.
+  - Boutons directs sur chaque journée : **`+ 1 nuit ici`**, **`Retirer ce jour`** et **`Adapter cette journée…`**.
+- **Correction météo lors d'un changement de dates** : alignement des clés `weatherVerdict` / `weatherAlertTitle` / `weatherAlertDetail`, remplacement intégral de `seasonSummary` à la fusion, et synchronisation dynamique de `weatherBadge` (y compris en mode exemples).
+
+---
+
+## [1.3.0] — 2026-11-30
+### Tarifs aériens temps réel multi-vols, Road-trip détaillé & Lisibilité
+- **Tarifs aériens temps réel sur TOUS les vols du voyage** (SerpApi Google Flights & Duffel API v2 via bridge HTTP natif `.NET` sans CORS) :
+  - Vol international A/R ou Open-Jaw + bouton **« Voir les vols retour correspondants »** (`departure_token` SerpApi).
+  - Chaque **vol intérieur** du circuit (`type=2` aller simple SerpApi / slice unique Duffel) avec raccourci direct sur sa ligne.
+  - Vol retour seul (référence), bouton global **« Rechercher tous les vols »** et **bandeau cumulatif des meilleurs tarifs** (groupe & par personne).
+- **Plan routier détaillé (Voiture / Road-trip)** : frise de toutes les grandes étapes journalières, ouverture du circuit complet pré-rempli dans **Google Maps** (avec découpage automatique en tronçons *Partie 1 / Partie 2…* au-delà de 9 étapes intermédiaires), liens jour par jour, bouton **ViaMichelin** (`https://www.viamichelin.fr/`) avec copie des étapes en 1 clic.
+- **Corrections & Lisibilité** :
+  - Refonte de la carte **Liaison aérienne** (connecteur central fixe `136px` + encarts durées/escales en dessous découpés en puces) pour éviter tout écrasement sur les trajets longs.
+  - Correction de la 404 ViaMichelin (`/web/Itineraires` supprimé → `https://www.viamichelin.fr/`) et dédoublonnage sans accents des villes voiture (ex. `Évreux` au lieu de `Évreux, evreux`).
+
+---
+
+## [1.2.0] — 2026-11-30
+### Historique, Mode Sombre, Loueurs voiture, Navigation étapes & Google Flights Protobuf
+- **Encodeur Protobuf binaire `tfs=` Base64URL pour Google Flights** (`flightLinks.js`) : prise en compte exacte des aéroports, dates, passagers (adultes / enfants / bébés) et filtre d'escales.
+- **Historique des recherches (30 entrées)** conservant critères, demandes et résultats + **Import direct** sans repasser par une demande.
+- **Thème Clair / Sombre / Système** (`tokens.css`) avec suivi en temps réel du thème Windows et persistance `localStorage`.
+- **Loueurs de voiture à l'aéroport d'arrivée** (comparateurs DiscoverCars, Rentalcars, Kayak Cars + loueurs locaux très bien notés + agences internationales, avec prise en charge aller simple Open-Jaw).
+- **Navigation clarifiée par étapes** : passage à 4 onglets distincts, barre rapide `J1..Jn` (*Précédent / Suivant / Tout déplier*) et accordéon à 1 journée ouverte par défaut.
+- **Mentions légales** dédiées (© 2026 Arnaud), accessibles depuis l'en-tête (écran de démarrage désactivé sur la version dossier).
+
+---
+
+## [1.1.0] — 2026-11-30
+### Multi-modalité, Multi-aéroports géocodés, Parkings, Vols intérieurs & Voyagistes
+- **5 modes de transport avec icônes SVG adaptatives** : Avion, Train, Voiture / Road-trip (ville d'arrivée optionnelle), Croisière / Ferry et Mixte.
+- **Étapes / Villes majeures à inclure** avec nombre de jours sur place (ajout dynamique illimité, tous modes).
+- **Détection multi-aéroports dans un rayon autour du domicile** : géocodage temps réel des 35 000+ communes françaises (`api-adresse.data.gouv.fr`) + fallback mondial (`geocoding-api.open-meteo.com`) + calcul Haversine + filtre d'escales (Direct / Max 1 escale / Tous).
+- **Vols intérieurs inclus** dans l'onglet Vols avec compagnies locales et liens aller simple.
+- **Parkings à l'aéroport de départ** : parkings officiels (tarifs estimés sur la durée du voyage) et parkings privés/voituriers notés `> 4,5/5`.
+- **Alertes météo (période déconseillée / mitigée / favorable)**, **Risques inhérents au pays** (+ lien France Diplomatie) et **Comparatif avec 6+ circuits organisés** filtrables par tranches de budget.
+
+---
+
+## [1.0.0] — 2026-11-30
+### Version initiale
+- **Application bureau Windows `.NET 8 + Microsoft.Web.WebView2`** hébergeant une interface web modulaire zéro-build (`https://cap-escales.local/`).
+- **Génération de 3 propositions de circuits distincts** (Classique, Nature & Hors des sentiers battus, Détente & Culture) avec carte interactive **Leaflet + OpenStreetMap** (Standard, OSM France, OpenTopoMap).
+- **Détail jour par jour** : activités payantes avec prestataires officiels, restaurants Midi & Soir, suggestions réelles d'hôtels/gîtes avec liens pré-remplis Booking.com, Google Hotels et Airbnb.
+- **Exemples hors-ligne complets** (Islande 10j Aller-Retour & Costa Rica 12j Open-Jaw), budget détaillé, checklist interactive, sauvegarde locale (`localStorage`) et impression / export PDF A4 propre (`print.css`).

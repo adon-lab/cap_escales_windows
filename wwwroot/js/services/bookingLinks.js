@@ -1,0 +1,851 @@
+/**
+ * Moteur de liens directs vers :
+ *  - Sites officiels des compagnies aériennes (~65 compagnies mondiales + fallback propre)
+ *  - Recherche réelle d'hébergements aux dates exactes d'une étape (Booking.com, Google Hotels, Airbnb)
+ *  - Prestataires d'activités payantes & fiches Google Maps pour restaurants / hôtels
+ */
+
+import { addDaysToIso, normalizeText } from '../utils/formatters.js';
+
+/**
+ * Annuaire des sites officiels des principales compagnies aériennes.
+ */
+const AIRLINE_OFFICIAL_URLS = {
+  'air france': 'https://www.airfrance.fr/',
+  'klm': 'https://www.klm.fr/',
+  'transavia': 'https://www.transavia.com/fr-FR/accueil/',
+  'lufthansa': 'https://www.lufthansa.com/fr/fr/homepage',
+  'swiss': 'https://www.swiss.com/fr/fr/homepage',
+  'austrian': 'https://www.austrian.com/fr/fr/homepage',
+  'brussels airlines': 'https://www.brusselsairlines.com/fr/fr/homepage',
+  'eurowings': 'https://www.eurowings.com/fr.html',
+  'iberia': 'https://www.iberia.com/fr/',
+  'vueling': 'https://www.vueling.com/fr',
+  'air europa': 'https://www.aireuropa.com/fr/fr/home',
+  'british airways': 'https://www.britishairways.com/travel/home/public/fr_fr/',
+  'easyjet': 'https://www.easyjet.com/fr',
+  'ryanair': 'https://www.ryanair.com/fr/fr',
+  'volotea': 'https://www.volotea.com/fr/',
+  'wizz air': 'https://wizzair.com/fr-fr',
+  'icelandair': 'https://www.icelandair.com/fr-fr/',
+  'play': 'https://www.flyplay.com/fr',
+  'norwegian': 'https://www.norwegian.com/fr/',
+  'sas': 'https://www.flysas.com/fr-fr/',
+  'finnair': 'https://www.finnair.com/fr-fr',
+  'tap air portugal': 'https://www.flytap.com/fr-fr/',
+  'tap': 'https://www.flytap.com/fr-fr/',
+  'ita airways': 'https://www.ita-airways.com/fr_fr',
+  'aegean': 'https://fr.aegeanair.com/',
+  'aer lingus': 'https://www.aerlingus.com/fr/',
+  'lot polish airlines': 'https://www.lot.com/fr/fr',
+  'turkish airlines': 'https://www.turkishairlines.com/fr-fr/',
+  'pegasus': 'https://www.flypgs.com/fr',
+  'royal air maroc': 'https://www.royalairmaroc.com/fr-fr',
+  'tunisair': 'https://www.tunisair.com/',
+  'royal jordanian': 'https://www.rj.com/',
+  'emirates': 'https://www.emirates.com/fr/french/',
+  'qatar airways': 'https://www.qatarairways.com/fr-fr/homepage.html',
+  'etihad': 'https://www.etihad.com/fr-fr/',
+  'oman air': 'https://www.omanair.com/fr',
+  'united airlines': 'https://www.united.com/fr/fr',
+  'united': 'https://www.united.com/fr/fr',
+  'delta': 'https://fr.delta.com/',
+  'delta air lines': 'https://fr.delta.com/',
+  'american airlines': 'https://www.americanairlines.fr/',
+  'air canada': 'https://www.aircanada.com/fr-fr/',
+  'air transat': 'https://www.airtransat.com/fr-FR',
+  'french bee': 'https://www.frenchbee.com/fr',
+  'corsair': 'https://www.flycorsair.com/fr',
+  'air caraibes': 'https://www.aircaraibes.com/',
+  'air austral': 'https://www.air-austral.com/',
+  'aeromexico': 'https://www.aeromexico.com/fr-fr',
+  'avianca': 'https://www.avianca.com/',
+  'copa airlines': 'https://www.copaair.com/',
+  'latam': 'https://www.latamairlines.com/fr/fr',
+  'sansa': 'https://www.flysansa.com/',
+  'ana': 'https://www.ana.co.jp/fr/fr/',
+  'japan airlines': 'https://www.jal.co.jp/fr/fr/',
+  'jal': 'https://www.jal.co.jp/fr/fr/',
+  'singapore airlines': 'https://www.singaporeair.com/fr_FR/',
+  'cathay pacific': 'https://www.cathaypacific.com/cx/fr_FR.html',
+  'thai airways': 'https://www.thaiairways.com/fr_FR/index.page',
+  'vietnam airlines': 'https://www.vietnamairlines.com/fr/fr/home',
+  'korean air': 'https://www.koreanair.com/fr/fr',
+  'eva air': 'https://www.evaair.com/fr-fr/index.html',
+  'qantas': 'https://www.qantas.com/fr/fr.html',
+  'air new zealand': 'https://www.airnewzealand.fr/',
+  'ethiopian airlines': 'https://www.ethiopianairlines.com/',
+  'air mauritius': 'https://www.airmauritius.com/fr',
+  'south african airways': 'https://www.flysaa.com/',
+
+  // Compagnies ferroviaires (Train)
+  'sncf': 'https://www.sncf-connect.com/',
+  'sncf connect': 'https://www.sncf-connect.com/',
+  'tgv inoui': 'https://www.sncf-connect.com/',
+  'ouigo': 'https://www.ouigo.com/',
+  'eurostar': 'https://www.eurostar.com/fr-fr',
+  'thalys': 'https://www.eurostar.com/fr-fr',
+  'lyria': 'https://www.tgv-lyria.com/fr/fr',
+  'tgv lyria': 'https://www.tgv-lyria.com/fr/fr',
+  'trenitalia': 'https://www.trenitalia.com/fr.html',
+  'italo': 'https://www.italotreno.com/en',
+  'renfe': 'https://www.renfe.com/es/fr',
+  'iryo': 'https://iryo.eu/en/home',
+  'deutsche bahn': 'https://www.bahn.com/fr',
+  'db': 'https://www.bahn.com/fr',
+  'sbb': 'https://www.sbb.ch/fr',
+  'cff': 'https://www.sbb.ch/fr',
+  'obb': 'https://www.oebb.at/en/',
+  'nightjet': 'https://www.nightjet.com/en/',
+  'interrail': 'https://www.interrail.eu/fr',
+  'trainline': 'https://www.thetrainline.com/fr',
+  'jr pass': 'https://japanrailpass.net/fr/',
+  'shinkansen': 'https://smart-ex.jp/en/index.php',
+  'amtrak': 'https://www.amtrak.com/',
+  'via rail': 'https://www.viarail.ca/fr',
+
+  // Compagnies de croisières & ferries
+  'msc': 'https://www.msccroisieres.fr/',
+  'msc croisieres': 'https://www.msccroisieres.fr/',
+  'costa': 'https://www.costacroisieres.fr/',
+  'costa croisieres': 'https://www.costacroisieres.fr/',
+  'ponant': 'https://www.ponant.com/',
+  'royal caribbean': 'https://www.royalcaribbean.com/fra/fr',
+  'norwegian cruise line': 'https://www.ncl.com/fr/fr/',
+  'celebrity cruises': 'https://www.celebritycruises.com/fr',
+  'hurtigruten': 'https://www.hurtigruten.com/fr-fr',
+  'havila': 'https://www.havilavoyages.com/',
+  'croisieurope': 'https://www.croisieurope.com/',
+  'corsica ferries': 'https://www.corsica-ferries.fr/',
+  'corsica linea': 'https://www.corsicalinea.com/',
+  'la meridionale': 'https://www.lameridionale.fr/',
+  'brittany ferries': 'https://www.brittany-ferries.fr/',
+  'dfds': 'https://www.dfds.com/fr-fr',
+  'grimaldi lines': 'https://www.grimaldi-lines.com/fr/',
+  'smyril line': 'https://www.smyrilline.com/',
+  'color line': 'https://www.colorline.com/',
+  'gnv': 'https://www.gnv.it/fr',
+  'direct ferries': 'https://www.directferries.fr/',
+
+  // Loueurs voitures / vans & outils routiers
+  'viamichelin': 'https://www.viamichelin.fr/',
+  'mappy': 'https://fr.mappy.com/',
+  'sixt': 'https://www.sixt.fr/',
+  'europcar': 'https://www.europcar.fr/',
+  'hertz': 'https://www.hertz.fr/',
+  'avis': 'https://www.avis.fr/',
+  'yescapa': 'https://www.yescapa.fr/',
+  'roadsurfer': 'https://roadsurfer.com/fr-fr/'
+};
+
+const TRANSPORT_ICON_SVGS = {
+  flight: `<svg class="inline-transport-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>`,
+  train: `<svg class="inline-transport-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="14" rx="3"/><path d="M4 11h16"/><path d="M12 3v8"/><path d="m8 19-2 3"/><path d="m16 19 2 3"/><circle cx="8.5" cy="14.5" r="1" fill="currentColor"/><circle cx="15.5" cy="14.5" r="1" fill="currentColor"/></svg>`,
+  car: `<svg class="inline-transport-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9L18 10l-2-4H8L6 10l-2.5 1.1C2.7 11.3 2 12.1 2 13v3c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></svg>`,
+  cruise: `<svg class="inline-transport-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20c1.5 1 3 1 4.5 0s3-1 4.5 0 3 1 4.5 0 3-1 4.5 0"/><path d="M4 17 2.5 11.5 12 8l9.5 3.5L20 17"/><path d="M12 8V4"/><path d="M8 9.5V5h8v4.5"/></svg>`,
+  mixed: `<svg class="inline-transport-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>`
+};
+
+export function getTransportIconSvg(mode, sizeClass = 'inline-transport-svg') {
+  const raw = TRANSPORT_ICON_SVGS[mode] || TRANSPORT_ICON_SVGS.flight;
+  return sizeClass === 'inline-transport-svg' ? raw : raw.replace('inline-transport-svg', sizeClass);
+}
+
+export function getTransportModeMeta(mode) {
+  switch (mode) {
+    case 'train':
+      return { id: 'train', icon: TRANSPORT_ICON_SVGS.train, label: 'Train', tabLabel: '2. Train & Liaisons', operatorTitle: 'Sites officiels des compagnies ferroviaires' };
+    case 'car':
+      return { id: 'car', icon: TRANSPORT_ICON_SVGS.car, label: 'Voiture / Road-trip', tabLabel: '2. Route & Trajet', operatorTitle: 'Outils routiers & loueurs recommandés' };
+    case 'cruise':
+      return { id: 'cruise', icon: TRANSPORT_ICON_SVGS.cruise, label: 'Croisière / Ferry', tabLabel: '2. Croisière & Mer', operatorTitle: 'Sites officiels des compagnies maritimes / croisières' };
+    case 'mixed':
+      return { id: 'mixed', icon: TRANSPORT_ICON_SVGS.mixed, label: 'Transport mixte', tabLabel: '2. Transport & Liaisons', operatorTitle: 'Sites officiels des compagnies & opérateurs' };
+    default:
+      return { id: 'flight', icon: TRANSPORT_ICON_SVGS.flight, label: 'Avion', tabLabel: '2. Vols & Voiture', operatorTitle: 'Sites officiels des compagnies aériennes' };
+  }
+}
+
+/**
+ * Génère les cartes comparateurs pré-remplies pour le mode Train.
+ */
+export function buildTrainSearchLinks({ origin, destination, startDate, endDate }) {
+  const query = `${origin} ${destination}`;
+  return [
+    {
+      name: 'Trainline',
+      badge: 'Multi-compagnies Europe',
+      description: 'Compare SNCF, Trenitalia, Renfe, DB, SBB et Eurostar en une recherche.',
+      meta: `${origin} ⇄ ${destination} • ${startDate} → ${endDate}`,
+      url: `https://www.thetrainline.com/fr/train-times/${encodeURIComponent(origin.toLowerCase())}-to-${encodeURIComponent(destination.toLowerCase())}`
+    },
+    {
+      name: 'SNCF Connect',
+      badge: 'TGV INOUI, OUIGO, TER',
+      description: 'Site officiel SNCF pour les trajets France, Suisse, Italie, Espagne et Allemagne.',
+      meta: `Départ ${origin} • Aller ${startDate} / Retour ${endDate}`,
+      url: 'https://www.sncf-connect.com/'
+    },
+    {
+      name: 'Omio',
+      badge: 'Trains, Bus & Pass',
+      description: 'Pratique pour comparer les liaisons ferroviaires transfrontalières et combinés.',
+      meta: `Recherche : ${query}`,
+      url: `https://www.omio.fr/voyages/${encodeURIComponent(origin)}/${encodeURIComponent(destination)}`
+    }
+  ];
+}
+
+/**
+ * Construit un plan routier détaillé avec toutes les grandes étapes journalières du circuit,
+ * les liens Google Maps pré-remplis (itinéraire complet + découpage en tronçons si > 9 étapes
+ * intermédiaires + lien jour par jour) et l'export prêt à coller pour ViaMichelin.
+ */
+export function buildDetailedCarItinerary({
+  origin,
+  destination,
+  arrivalCity = '',
+  majorStops = [],
+  days = [],
+  startDate = '',
+  firstStopName = ''
+}) {
+  const cleanOrigin = String(origin || '').trim();
+  const cleanDest = String(destination || '').trim();
+  const cleanArrival = String(arrivalCity || '').trim();
+  const cleanFirst = String(firstStopName || '').trim();
+
+  const buildMapsPlace = (label) => {
+    const clean = String(label || '').trim();
+    if (!clean) return cleanDest;
+    if (!cleanDest) return clean;
+    const normLabel = normalizeText(clean);
+    const normDest = normalizeText(cleanDest);
+    // N'ajoute pas la destination si déjà présente ou si le libellé contient déjà une virgule / pays
+    if (normLabel === normDest || normLabel.includes(normDest) || clean.includes(',')) {
+      return clean;
+    }
+    if (normDest.includes(normLabel)) {
+      return cleanDest;
+    }
+    return `${clean}, ${cleanDest}`;
+  };
+
+  const stages = [];
+  if (cleanOrigin) {
+    stages.push({
+      role: 'origin',
+      label: cleanOrigin,
+      mapsQuery: cleanOrigin,
+      dayStart: 1,
+      dayEnd: 1,
+      dayLabel: 'Départ',
+      dateIso: startDate || '',
+      title: 'Point de départ',
+      travelTime: ''
+    });
+  }
+
+  // Regroupe les journées consécutives dans la même ville/étape pour garder les grandes étapes journalières
+  if (Array.isArray(days) && days.length > 0) {
+    for (const day of days) {
+      const loc = String(day?.locationName || '').trim();
+      if (!loc) continue;
+      const normLoc = normalizeText(loc);
+      const dayNum = Number(day.dayNumber) || 1;
+      const dateIso = startDate ? addDaysToIso(startDate, Math.max(0, dayNum - 1)) : '';
+      const last = stages[stages.length - 1];
+
+      if (last && normalizeText(last.label) === normLoc) {
+        if (last.role !== 'origin') {
+          last.dayEnd = dayNum;
+          last.dayLabel = last.dayStart === last.dayEnd ? `Jour ${last.dayStart}` : `Jours ${last.dayStart}–${last.dayEnd}`;
+          if (day.title && !last.title.includes(day.title)) {
+            last.extraTitles = [...(last.extraTitles || []), `J${dayNum} : ${day.title}`];
+          }
+          if (!last.travelTime && day.travelTime) last.travelTime = day.travelTime;
+        }
+        continue;
+      }
+
+      stages.push({
+        role: 'stage',
+        label: loc,
+        mapsQuery: buildMapsPlace(loc),
+        dayStart: dayNum,
+        dayEnd: dayNum,
+        dayLabel: `Jour ${dayNum}`,
+        dateIso,
+        title: day.title || `Étape Jour ${dayNum}`,
+        extraTitles: [],
+        travelTime: day.travelTime || '',
+        lat: day.coordinates?.lat,
+        lng: day.coordinates?.lng
+      });
+    }
+  } else {
+    // Fallback si aucun jour généré : utilise majorStops + destination
+    (majorStops || [])
+      .map((s) => s.city?.trim())
+      .filter(Boolean)
+      .forEach((city, idx) => {
+        const last = stages[stages.length - 1];
+        if (!last || normalizeText(last.label) !== normalizeText(city)) {
+          stages.push({
+            role: 'stage',
+            label: city,
+            mapsQuery: buildMapsPlace(city),
+            dayStart: idx + 1,
+            dayEnd: idx + 1,
+            dayLabel: `Étape ${idx + 1}`,
+            dateIso: '',
+            title: city,
+            extraTitles: [],
+            travelTime: ''
+          });
+        }
+      });
+  }
+
+  // Ville d'arrivée finale (si renseignée et différente de la dernière étape)
+  const fallbackTarget = cleanArrival || (stages.length <= 1 ? (cleanFirst || cleanDest) : '');
+  if (fallbackTarget) {
+    const last = stages[stages.length - 1];
+    if (!last || normalizeText(last.label) !== normalizeText(fallbackTarget)) {
+      const lastDayNum = Array.isArray(days) && days.length > 0 ? days[days.length - 1].dayNumber : stages.length;
+      stages.push({
+        role: 'destination',
+        label: fallbackTarget,
+        mapsQuery: cleanArrival ? cleanArrival : buildMapsPlace(fallbackTarget),
+        dayStart: lastDayNum,
+        dayEnd: lastDayNum,
+        dayLabel: 'Arrivée',
+        dateIso: startDate && lastDayNum > 0 ? addDaysToIso(startDate, Math.max(0, lastDayNum - 1)) : '',
+        title: 'Arrivée finale',
+        extraTitles: [],
+        travelTime: ''
+      });
+    } else if (last.role === 'stage') {
+      last.role = 'destination';
+    }
+  } else if (stages.length >= 2) {
+    stages[stages.length - 1].role = 'destination';
+  }
+
+  const buildGoogleMapsSegmentUrl = (segmentStages) => {
+    if (!segmentStages || segmentStages.length < 2) {
+      return 'https://www.google.com/maps/';
+    }
+    const params = new URLSearchParams({
+      api: '1',
+      origin: segmentStages[0].mapsQuery,
+      destination: segmentStages[segmentStages.length - 1].mapsQuery,
+      travelmode: 'driving'
+    });
+    const mid = segmentStages.slice(1, -1).map((s) => s.mapsQuery);
+    if (mid.length > 0) {
+      params.set('waypoints', mid.join('|'));
+    }
+    return `https://www.google.com/maps/dir/?${params.toString()}`;
+  };
+
+  // Google Maps Directions Web accepte au maximum 9 étapes intermédiaires (11 points au total)
+  const MAX_GMAPS_POINTS = 11;
+  let fullGoogleMapsStages = stages;
+  let isCondensed = false;
+  if (stages.length > MAX_GMAPS_POINTS) {
+    isCondensed = true;
+    const picked = [stages[0]];
+    const inner = stages.slice(1, -1);
+    const needed = MAX_GMAPS_POINTS - 2;
+    for (let i = 0; i < needed; i += 1) {
+      const idx = Math.round((i * (inner.length - 1)) / Math.max(1, needed - 1));
+      const candidate = inner[idx];
+      if (candidate && picked[picked.length - 1] !== candidate) {
+        picked.push(candidate);
+      }
+    }
+    picked.push(stages[stages.length - 1]);
+    fullGoogleMapsStages = picked;
+  }
+
+  const fullGoogleMapsUrl = buildGoogleMapsSegmentUrl(fullGoogleMapsStages);
+
+  // Si > 11 étapes, prépare aussi les tronçons consécutifs complets (aucune étape omise)
+  const googleMapsChunks = [];
+  if (stages.length > MAX_GMAPS_POINTS) {
+    let startIdx = 0;
+    let part = 1;
+    while (startIdx < stages.length - 1) {
+      const endIdx = Math.min(stages.length - 1, startIdx + MAX_GMAPS_POINTS - 1);
+      const slice = stages.slice(startIdx, endIdx + 1);
+      googleMapsChunks.push({
+        part,
+        fromLabel: slice[0].label,
+        toLabel: slice[slice.length - 1].label,
+        dayRange: `${slice[0].dayLabel} → ${slice[slice.length - 1].dayLabel}`,
+        stopsCount: slice.length,
+        url: buildGoogleMapsSegmentUrl(slice)
+      });
+      if (endIdx >= stages.length - 1) break;
+      startIdx = endIdx;
+      part += 1;
+    }
+  }
+
+  // Liaisons étape par étape (chaque grand trajet journalier)
+  const legs = [];
+  for (let i = 1; i < stages.length; i += 1) {
+    const prev = stages[i - 1];
+    const curr = stages[i];
+    legs.push({
+      index: i,
+      from: prev,
+      to: curr,
+      googleMapsUrl: buildGoogleMapsSegmentUrl([prev, curr])
+    });
+  }
+
+  const summaryPath = stages.map((s) => s.label).join(' → ');
+  const viaMichelinClipboardText = stages
+    .map((s, idx) => {
+      const prefix = idx === 0 ? 'Départ' : idx === stages.length - 1 ? 'Arrivée' : `Étape ${idx} (${s.dayLabel})`;
+      return `${prefix} : ${s.label}`;
+    })
+    .join('\n');
+
+  return {
+    stages,
+    legs,
+    summaryPath,
+    fullGoogleMapsUrl,
+    isCondensed,
+    googleMapsChunks,
+    viaMichelinUrl: 'https://www.viamichelin.fr/',
+    viaMichelinClipboardText
+  };
+}
+
+/**
+ * Génère les outils itinéraire & location pour le mode Voiture / Road-trip
+ * (avec prise en charge de la ville d'arrivée finale et de toutes les grandes étapes journalières).
+ */
+export function buildCarRouteLinks({
+  origin,
+  destination,
+  arrivalCity = '',
+  majorStops = [],
+  firstStopName = '',
+  days = [],
+  startDate = ''
+}) {
+  const cleanDest = String(destination || '').trim();
+  const plan = buildDetailedCarItinerary({
+    origin,
+    destination,
+    arrivalCity,
+    majorStops,
+    days,
+    startDate,
+    firstStopName
+  });
+
+  const midCount = Math.max(0, plan.stages.length - 2);
+  const gmapsBadge =
+    midCount > 0
+      ? plan.isCondensed
+        ? `${plan.stages.length} étapes (tracé global)`
+        : `${midCount} grande${midCount > 1 ? 's' : ''} étape${midCount > 1 ? 's' : ''} injectée${midCount > 1 ? 's' : ''}`
+      : 'Itinéraire pré-rempli';
+
+  return [
+    {
+      name: 'Google Maps Itinéraire',
+      badge: gmapsBadge,
+      description: 'Ouvre directement le tracé routier complet dans Google Maps avec le départ, toutes les grandes étapes journalières et l\'arrivée.',
+      meta: plan.summaryPath,
+      url: plan.fullGoogleMapsUrl
+    },
+    {
+      name: 'ViaMichelin',
+      badge: 'Péages + carburant (jusqu\'à 15 étapes)',
+      description: 'Calcule précisément les péages autoroutiers, le carburant et les routes touristiques. Utilisez le bouton « Copier les étapes » dans le plan détaillé ci-dessus.',
+      meta: plan.summaryPath,
+      url: plan.viaMichelinUrl
+    },
+    {
+      name: 'DiscoverCars / Van (Yescapa)',
+      badge: 'Location voiture ou van',
+      description: 'Comparez les loueurs de véhicules ou louez un van/camping-car si vous ne partez pas avec votre voiture.',
+      meta: `Location véhicule pour ${cleanDest || plan.stages[plan.stages.length - 1]?.label || 'votre road-trip'}`,
+      url: 'https://www.discovercars.com/fr'
+    }
+  ];
+}
+
+/**
+ * Annuaire des sites officiels des principaux voyagistes / tour-opérateurs francophones
+ * pour le comparatif avec les circuits organisés existants.
+ */
+const TOUR_OPERATOR_URLS = {
+  'comptoir des voyages': 'https://www.comptoir.fr/',
+  'voyageurs du monde': 'https://www.voyageursdumonde.fr/',
+  'nomade aventure': 'https://www.nomade-aventure.com/',
+  'terres d\'aventure': 'https://www.terdav.com/',
+  'terdav': 'https://www.terdav.com/',
+  'evaneos': 'https://www.evaneos.fr/',
+  'allibert trekking': 'https://www.allibert-trekking.com/',
+  'tui': 'https://www.tui.fr/',
+  'nouvelles frontieres': 'https://www.tui.fr/nouvelles-frontieres/',
+  'kuoni': 'https://www.kuoni.fr/',
+  'marco vasco': 'https://www.marcovasco.fr/',
+  'salaun holidays': 'https://www.salaun-holidays.com/',
+  'huwans': 'https://www.huwans.com/',
+  'club med': 'https://www.clubmed.fr/',
+  'havas voyages': 'https://www.havas-voyages.fr/',
+  'fram': 'https://www.fram.fr/',
+  'leclerc voyages': 'https://www.leclercvoyages.com/',
+  'carrefour voyages': 'https://www.carrefour-voyages.fr/',
+  'voyage prive': 'https://www.voyage-prive.com/',
+  'g adventures': 'https://www.gadventures.com/',
+  'intrepid travel': 'https://www.intrepidtravel.com/'
+};
+
+/**
+ * Retourne le lien cliquable vers le site officiel d'un voyagiste / circuit organisé.
+ */
+export function resolveTourOperatorUrl(operatorName, tourTitle, destination, providedUrl = '') {
+  const clean = sanitizeExternalUrl(providedUrl);
+  if (clean) return { url: clean, isDirect: true };
+
+  const norm = normalizeText(operatorName);
+  if (TOUR_OPERATOR_URLS[norm]) {
+    return { url: TOUR_OPERATOR_URLS[norm], isDirect: true };
+  }
+  for (const [key, url] of Object.entries(TOUR_OPERATOR_URLS)) {
+    if (norm.includes(key) || key.includes(norm)) {
+      return { url, isDirect: true };
+    }
+  }
+
+  const query = [operatorName, tourTitle, destination, 'circuit organisé'].filter(Boolean).join(' ');
+  return {
+    url: `https://www.google.com/search?q=${encodeURIComponent(query)}`,
+    isDirect: false
+  };
+}
+
+/**
+ * Génère le lien officiel vers France Diplomatie — Conseils aux Voyageurs pour la destination.
+ */
+export function buildFranceDiplomatieUrl(destination, providedUrl = '') {
+  const clean = sanitizeExternalUrl(providedUrl);
+  if (clean && clean.includes('diplomatie.gouv.fr')) {
+    return clean;
+  }
+  const query = `site:diplomatie.gouv.fr/fr/conseils-aux-voyageurs ${destination || ''}`.trim();
+  return `https://www.google.com/search?q=${encodeURIComponent(query)}`;
+}
+
+/**
+ * Loueurs locaux réputés par destination (complètent les grands loueurs internationaux à l'aéroport d'arrivée).
+ */
+const LOCAL_CAR_RENTALS_BY_DEST = [
+  {
+    match: ['island', 'iceland'],
+    recommendedCategory: 'SUV 4x4 (obligatoire pour les pistes F / Hautes Terres)',
+    locals: [
+      { name: 'Blue Car Rental (KEF)', note: 'Très bien noté • Assurances gravillons incluses', url: 'https://www.bluecarrental.is/' },
+      { name: 'Lotus Car Rental (KEF)', note: 'Assurance Platinum zéro franchise', url: 'https://www.lotuscarrental.is/' },
+      { name: 'Lava Car Rental (KEF)', note: 'Flotte récente & 4x4 / campervans', url: 'https://www.lavacarrental.is/' }
+    ]
+  },
+  {
+    match: ['costa', 'rica'],
+    recommendedCategory: 'SUV 4x4 garde au sol haute (indispensable hors axes principaux)',
+    locals: [
+      { name: 'Vamos Rent-A-Car (SJO / LIR)', note: 'Transparence assurances obligatoires CR', url: 'https://vamosrentacar.com/' },
+      { name: 'Adobe Rent a Car (SJO / LIR)', note: 'Grand réseau local fiable + retour open-jaw', url: 'https://www.adobecar.com/' },
+      { name: 'Wild Rider 4x4 (SJO)', note: 'Spécialiste 4x4 baroudeurs & tentes de toit', url: 'https://www.wild-rider.com/' }
+    ]
+  },
+  {
+    match: ['corse', 'corsica'],
+    recommendedCategory: 'Compacte ou petit SUV (routes de montagne étroites)',
+    locals: [
+      { name: 'Rent A Car Corse', note: 'Agences Ajaccio, Bastia, Figari, Calvi', url: 'https://www.rentacar.fr/' }
+    ]
+  },
+  {
+    match: ['reunion'],
+    recommendedCategory: 'Compacte motorisée ou SUV (routes des cirques)',
+    locals: [
+      { name: 'ITC Tropicar (RUN)', note: 'Loueur local historique à Roland-Garros', url: 'https://www.itctropicar.fr/' },
+      { name: 'Jumbo Car Réunion (RUN)', note: 'Large choix familiales & SUV', url: 'https://www.jumbocar-reunion.com/' }
+    ]
+  }
+];
+
+/**
+ * Génère les liens de comparaison et la liste des loueurs de voiture à l'aéroport d'arrivée
+ * (gère la restitution dans un autre aéroport si Open-Jaw !).
+ */
+export function buildArrivalCarRentalInfo({
+  arrivalIata,
+  arrivalCity,
+  departureIata,
+  departureCity,
+  destination,
+  startDate,
+  endDate,
+  adults = 2,
+  childrenCount = 0
+}) {
+  const arr = String(arrivalIata || '').toUpperCase();
+  const dep = String(departureIata || arr).toUpperCase();
+  const isOneWay = Boolean(arr && dep && arr !== dep);
+  const totalPax = adults + childrenCount;
+
+  const normDest = normalizeText(destination);
+  const destProfile = LOCAL_CAR_RENTALS_BY_DEST.find((d) => d.match.some((k) => normDest.includes(k))) || null;
+
+  const defaultCategory =
+    totalPax >= 5
+      ? 'Monospace / SUV 7 places (grand coffre famille)'
+      : totalPax >= 3
+        ? 'SUV compact ou Break familial (5 places + bagages)'
+        : 'Compacte ou SUV économique (2 voyageurs)';
+
+  const kayakRoute = isOneWay ? `${arr}-${dep}` : arr;
+  const kayakCarsUrl =
+    arr && startDate && endDate
+      ? `https://www.kayak.fr/cars/${kayakRoute}/${startDate}/${endDate}?sort=price_a`
+      : 'https://www.kayak.fr/cars';
+
+  const comparators = [
+    {
+      name: 'Kayak Voitures',
+      badge: isOneWay ? `Aller simple ${arr} → ${dep}` : `Pré-rempli ${arr}`,
+      description: 'Compare Sixt, Europcar, Hertz, Avis, Alamo et loueurs locaux aux dates exactes.',
+      url: kayakCarsUrl
+    },
+    {
+      name: 'DiscoverCars',
+      badge: 'Notes clients vérifiées',
+      description: 'Très clair sur les franchises, assurances complètes et avis réels par agence aéroport.',
+      url: `https://www.discovercars.com/fr`
+    },
+    {
+      name: 'Rentalcars (Booking)',
+      badge: 'Large réseau mondial',
+      description: 'Idéal pour comparer les conditions d\'annulation gratuite et frais d\'aller simple.',
+      url: `https://www.rentalcars.com/fr/`
+    },
+    {
+      name: 'BSP-Auto',
+      badge: 'Courtier francophone',
+      description: 'Service client en français et option rachat de franchise simplifiée.',
+      url: `https://www.bsp-auto.com/`
+    }
+  ];
+
+  const internationalRentals = [
+    { name: 'Sixt', url: 'https://www.sixt.fr/' },
+    { name: 'Europcar', url: 'https://www.europcar.fr/' },
+    { name: 'Hertz', url: 'https://www.hertz.fr/' },
+    { name: 'Avis', url: 'https://www.avis.fr/' },
+    { name: 'Enterprise', url: 'https://www.enterprise.fr/' },
+    { name: 'Alamo', url: 'https://www.alamo.fr/' },
+    { name: 'Budget', url: 'https://www.budget.fr/' }
+  ];
+
+  return {
+    arrivalIata: arr,
+    arrivalCity: arrivalCity || arr,
+    departureIata: dep,
+    departureCity: departureCity || dep,
+    isOneWay,
+    recommendedCategory: destProfile?.recommendedCategory || defaultCategory,
+    comparators,
+    internationalRentals,
+    localRentals: destProfile?.locals || []
+  };
+}
+
+/**
+ * Génère les liens de recherche pour le mode Croisière / Ferry.
+ */
+export function buildCruiseSearchLinks({ originPort, destination }) {
+  return [
+    {
+      name: 'Croisières.fr',
+      badge: 'Comparateur croisières',
+      description: 'Compare les itinéraires MSC, Costa, Ponant, Royal Caribbean, Hurtigruten et CroisiEurope.',
+      meta: `Destination : ${destination} • Port : ${originPort}`,
+      url: `https://www.croisieres.fr/`
+    },
+    {
+      name: 'Direct Ferries',
+      badge: 'Traversées & Ferries',
+      description: 'Compare toutes les traversées maritimes avec ou sans véhicule (Corse, Grèce, Norvège, Islande, Italie…).',
+      meta: `Départ ${originPort} → ${destination}`,
+      url: `https://www.directferries.fr/`
+    },
+    {
+      name: 'CruiseMapper',
+      badge: 'Escales & calendriers',
+      description: 'Vérifiez les escales des navires, les ports et la fréquentation jour par jour.',
+      meta: `Ports & escales : ${destination}`,
+      url: `https://www.cruisemapper.com/`
+    }
+  ];
+}
+
+/**
+ * Valide et nettoie une URL externe (n'autorise que http:// ou https://).
+ */
+export function sanitizeExternalUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return '';
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return '';
+  const withProto = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(withProto);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      // Les anciennes URL /web/Itineraires de ViaMichelin renvoient désormais une erreur 404
+      if (/viamichelin\./i.test(parsed.hostname) && /^\/web\/itin/i.test(parsed.pathname)) {
+        return 'https://www.viamichelin.fr/';
+      }
+      return parsed.href;
+    }
+  } catch {
+    // ignore invalid URL
+  }
+  return '';
+}
+
+/**
+ * Retourne le lien vers le site officiel d'une compagnie aérienne (ou une recherche ciblée si inconnue).
+ */
+export function resolveAirlineUrl(airlineName, providedUrl = '') {
+  const cleanProvided = sanitizeExternalUrl(providedUrl);
+  if (cleanProvided) {
+    return { url: cleanProvided, isOfficial: true };
+  }
+
+  const norm = normalizeText(airlineName).replace(/\s*\(.*?\)\s*/g, '').trim();
+  if (AIRLINE_OFFICIAL_URLS[norm]) {
+    return { url: AIRLINE_OFFICIAL_URLS[norm], isOfficial: true };
+  }
+
+  // Correspondance partielle (ex: "Air France / KLM" -> "air france")
+  for (const [key, url] of Object.entries(AIRLINE_OFFICIAL_URLS)) {
+    if (norm.includes(key) || key.includes(norm)) {
+      return { url, isOfficial: true };
+    }
+  }
+
+  return {
+    url: `https://www.google.com/search?q=${encodeURIComponent(`${airlineName} site officiel vols`)}`,
+    isOfficial: false
+  };
+}
+
+/**
+ * Retourne le lien cliquable vers le site officiel d'un prestataire d'activité payante
+ * (ou une recherche directe ciblée si aucune URL exacte n'est connue).
+ */
+export function resolveProviderUrl(providerName, activityTitle, destination, providedUrl = '') {
+  const cleanProvided = sanitizeExternalUrl(providedUrl);
+  if (cleanProvided) {
+    return { url: cleanProvided, isDirect: true };
+  }
+  const query = [providerName || activityTitle, destination, 'site officiel billets tarifs'].filter(Boolean).join(' ');
+  return {
+    url: `https://www.google.com/search?q=${encodeURIComponent(query)}`,
+    isDirect: false
+  };
+}
+
+/**
+ * Retourne le lien vers un restaurant (site officiel si fourni, sinon fiche Google Maps exacte).
+ */
+export function resolveRestaurantUrl(restaurantName, locationName, destination, providedUrl = '') {
+  const cleanProvided = sanitizeExternalUrl(providedUrl);
+  if (cleanProvided) {
+    return { url: cleanProvided, label: 'Site officiel' };
+  }
+  const query = [restaurantName, locationName, destination].filter(Boolean).join(', ');
+  return {
+    url: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`,
+    label: 'Google Maps'
+  };
+}
+
+/**
+ * Calcule les dates check-in / check-out pour une nuitée d'étape (dayNumber 1..N).
+ */
+export function getStepStayDates(tripStartDate, dayNumber) {
+  if (!tripStartDate) return { checkIn: '', checkOut: '' };
+  const offset = Math.max(0, Number(dayNumber) - 1);
+  const checkIn = addDaysToIso(tripStartDate, offset);
+  const checkOut = addDaysToIso(checkIn, 1);
+  return { checkIn, checkOut };
+}
+
+/**
+ * Génère les liens de recherche réelle d'hébergements (Booking.com, Google Hotels, Airbnb)
+ * pré-remplis avec le lieu ou l'établissement, les dates exactes de la nuitée et le groupe.
+ */
+export function buildAccommodationSearchLinks({
+  queryName,
+  locationName,
+  destination,
+  checkIn,
+  checkOut,
+  adults = 2,
+  childrenAges = []
+}) {
+  const searchTarget = [queryName || locationName, destination].filter(Boolean).join(', ');
+  const rooms = Math.max(1, Math.ceil((adults + childrenAges.length) / 3));
+
+  // 1. Booking.com pré-rempli
+  const bookingParams = new URLSearchParams({
+    ss: searchTarget,
+    checkin: checkIn,
+    checkout: checkOut,
+    group_adults: String(adults),
+    no_rooms: String(rooms),
+    group_children: String(childrenAges.length),
+    selected_currency: 'EUR'
+  });
+  childrenAges.forEach((age) => bookingParams.append('age', String(age)));
+  const bookingUrl = `https://www.booking.com/searchresults.fr.html?${bookingParams.toString()}`;
+
+  // 2. Google Hotels pré-rempli
+  const gHotelsQuery = `${searchTarget} hotels ${checkIn} ${checkOut}`;
+  const googleHotelsUrl = `https://www.google.com/travel/hotels?hl=fr&curr=EUR&q=${encodeURIComponent(gHotelsQuery)}`;
+
+  // 3. Airbnb pré-rempli (idéal gîtes, appartements, lodges)
+  const airbnbParams = new URLSearchParams({
+    checkin: checkIn,
+    checkout: checkOut,
+    adults: String(adults),
+    children: String(childrenAges.filter((a) => a >= 2).length),
+    infants: String(childrenAges.filter((a) => a < 2).length),
+    currency: 'EUR'
+  });
+  const airbnbUrl = `https://www.airbnb.fr/s/${encodeURIComponent(searchTarget)}/homes?${airbnbParams.toString()}`;
+
+  // 4. Google Maps (localisation & avis)
+  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(searchTarget)}`;
+
+  return {
+    checkIn,
+    checkOut,
+    bookingUrl,
+    googleHotelsUrl,
+    airbnbUrl,
+    mapsUrl
+  };
+}

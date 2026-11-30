@@ -1,0 +1,647 @@
+/**
+ * Moteur de préparation des demandes multi-IA (Gemini, ChatGPT, Claude, Mistral, Perplexity, Copilot)
+ * et d'import / fusion des réponses de voyage (création complète ou modification ciblée).
+ */
+
+import { formatDateFr, formatTravelersSummary } from '../utils/formatters.js';
+import { validateAndNormalizePlan } from '../utils/validators.js';
+
+/**
+ * Construit une demande riche et précise en français pour générer 3 circuits distincts,
+ * adaptée au mode de transport choisi (Avion, Train, Voiture, Croisière ou Mixte).
+ */
+function buildTravelPrompt(criteria) {
+  const travelersDesc = formatTravelersSummary(criteria.adults, criteria.childrenAges);
+  const budgetCapText = criteria.budgetCapEur
+    ? `avec un plafond cible d'environ ${criteria.budgetCapEur} € pour l'ensemble du groupe`
+    : 'sans plafond fixe strict';
+
+  const childrenGuidance =
+    criteria.childrenAges.length > 0
+      ? `Le groupe inclut des enfants (${criteria.childrenAges.map((a) => `${a} ans`).join(', ')}) : adapte les durées de trajet quotidiennes, propose des activités adaptées à leur âge et précise des configurations de chambres familiales/communicantes ou gîtes adaptés.`
+      : 'Groupe composé uniquement d\'adultes.';
+
+  const wishesBlock = criteria.wishes?.trim()
+    ? `\n- PRIORITÉS, ÉTAPES SOUHAITÉES & CONSIGNES PARTICULIÈRES (À RESPECTER IMPÉRATIVEMENT) :\n  """${criteria.wishes.trim()}"""`
+    : '';
+
+  const majorStopsBlock =
+    Array.isArray(criteria.majorStops) && criteria.majorStops.length > 0
+      ? `\n- VILLES / ÉTAPES MAJEURES À INCLURE IMPÉRATIVEMENT :\n${criteria.majorStops
+          .map((s, idx) => `  ${idx + 1}. ${s.city}${s.days ? ` — EXACTEMENT ${s.days} jour${s.days > 1 ? 's' : ''} sur place` : ' — durée adaptée au circuit'}`)
+          .join('\n')}`
+      : '';
+
+  const transportMode = criteria.transportMode || 'flight';
+  const originDisplay = criteria.originLabel || criteria.originIata || 'Lyon';
+  const arrivalCityText =
+    transportMode === 'car'
+      ? criteria.arrivalCity?.trim()
+        ? `\n- Ville d'arrivée finale (route) : ${criteria.arrivalCity.trim()} (itinéraire linéaire de ${originDisplay} jusqu'à ${criteria.arrivalCity.trim()})`
+        : `\n- Ville d'arrivée finale (route) : ${originDisplay} (boucle aller-retour)`
+      : '';
+
+  const nearbyAirportsList =
+    Array.isArray(criteria.nearbyAirports) && criteria.nearbyAirports.length > 0
+      ? criteria.nearbyAirports.map((a) => `${a.iata} (${a.city}, ~${a.distanceKm} km)`).join(', ')
+      : '';
+
+  const scaleNameMap = {
+    eco: 'Économique (< 2 000 € / pers.)',
+    mid: 'Intermédiaire (2 000 – 3 500 € / pers.)',
+    comfort: 'Confort / Supérieur (3 500 – 5 000 € / pers.)',
+    luxury: 'Haut de gamme / Luxe (> 5 000 € / pers.)'
+  };
+  const selectedScales =
+    Array.isArray(criteria.organizedBudgetScales) && criteria.organizedBudgetScales.length > 0
+      ? criteria.organizedBudgetScales
+      : ['eco', 'mid', 'comfort', 'luxury'];
+  const organizedScaleText =
+    selectedScales.length >= 4
+      ? 'Répartis sur TOUTES les gammes de budget (au moins 1–2 économiques < 2 000 €, 2 intermédiaires 2 000–3 500 €, 1–2 confort 3 500–5 000 € et 1 luxe > 5 000 € / pers.)'
+      : `Répartis uniquement sur les tranches de budget cochées : ${selectedScales.map((s) => scaleNameMap[s] || s).join(' + ')}`;
+
+  const planningDetailLevel = Math.max(1, Math.min(5, Number(criteria.planningDetailLevel) || 3));
+  const planningDetailMap = {
+    1: {
+      label: '1/5 — Journée libre',
+      rule: 'NIVEAU DE DÉTAIL DU PLANNING (1/5 — JOURNÉE LIBRE) : propose uniquement 1 à 2 suggestions très souples par jour sans horaire imposé, en laissant une très grande liberté de flânerie et de repos.'
+    },
+    2: {
+      label: '2/5 — Souple',
+      rule: 'NIVEAU DE DÉTAIL DU PLANNING (2/5 — SOUPLE) : propose 2 grandes idées par jour (1 le matin, 1 l\'après-midi) avec de larges plages libres.'
+    },
+    3: {
+      label: '3/5 — Équilibré',
+      rule: 'NIVEAU DE DÉTAIL DU PLANNING (3/5 — ÉQUILIBRÉ) : propose 2 à 3 activités ou visites clés par jour avec un bon équilibre entre découvertes et temps libre.'
+    },
+    4: {
+      label: '4/5 — Bien rempli',
+      rule: 'NIVEAU DE DÉTAIL DU PLANNING (4/5 — BIEN REMPLI) : propose 4 activités structurées par jour (matin, fin de matinée, après-midi, fin de journée/soir) avec durées conseillées.'
+    },
+    5: {
+      label: '5/5 — Très détaillé (heure par heure)',
+      rule: 'NIVEAU DE DÉTAIL DU PLANNING (5/5 — TRÈS DÉTAILLÉ) : rédige un planning COMPLET créneau par créneau avec 4 à 6 entrées par jour dans activities, chacune commençant par une plage horaire précise (ex: "08h30 – 10h30 : ...", "11h00 – 12h30 : ...", "14h00 – 16h30 : ...", "17h30 – 19h00 : ..."), avec temps de visite et conseils d\'enchaînement.'
+    }
+  };
+  const planningDetailMeta = planningDetailMap[planningDetailLevel];
+
+  const localGuideMode = criteria.localGuideMode || 'none';
+  const localGuideMap = {
+    none: {
+      label: 'Sans guide (100 % autonomie)',
+      rule: 'GUIDE SUR PLACE : voyage 100 % en autonomie (ne prévois de guide local que si un site naturel ou culturel l\'impose réglementairement).'
+    },
+    optional: {
+      label: 'Guide local sur les visites clés',
+      rule: 'GUIDE SUR PLACE : intègre un guide local francophone ou une visite guidée sur les étapes/sites majeurs où un guide apporte une forte plus-value (culture, faune, volcans, quartiers historiques). Indique le nom réel d\'un prestataire/guide/agence locale dans providerName + providerUrl, isPaid: true et le tarif estimé par personne.'
+    },
+    dedicated: {
+      label: 'Guide privé dédié sur place',
+      rule: 'GUIDE SUR PLACE : prévois un guide privé francophone (ou guide-chauffeur selon le pays) sur l\'ensemble du séjour ! Précise son accompagnement dans les journées clés, indique des agences ou réseaux de guides locaux réels (ex: Evaneos, guides locaux certifiés, agences réceptives) dans providerName/providerUrl et intègre clairement le coût du guide dans les activités payantes et dans budgetEstimateEur.'
+    }
+  };
+  const localGuideMeta = localGuideMap[localGuideMode] || localGuideMap.none;
+
+  const returnMode = criteria.returnAirportMode || 'auto';
+  const returnAirportInstruction =
+    returnMode === 'same'
+      ? 'CONTRAINTE OBLIGATOIRE AÉROPORT RETOUR : Le vol retour DOIT IMPÉRATIVEMENT repartir du MÊME aéroport que l\'aéroport d\'arrivée (isOpenJaw: false, departureAirport strictement identique à arrivalAirport, itinéraire en boucle revenant à cet aéroport le dernier jour).'
+      : returnMode === 'different'
+        ? 'CONTRAINTE OBLIGATOIRE AÉROPORT RETOUR : Privilégie un vol multi-destinations / Open-Jaw (isOpenJaw: true) où l\'aéroport du vol retour (departureAirport) est DIFFÉRENT de l\'aéroport d\'arrivée (arrivalAirport) pour optimiser le tracé sans revenir au point d\'arrivée.'
+        : 'Choisis librement entre un Aller-Retour classique (même aéroport : isOpenJaw: false) ou un vol multi-destinations (aéroport retour différent : isOpenJaw: true) selon ce qui est le plus pertinent pour chaque circuit.';
+
+  const returnAirportSummaryLine =
+    (transportMode === 'flight' || transportMode === 'mixed')
+      ? `\n- Aéroport du vol retour : ${returnMode === 'same' ? 'MÊME aéroport que l\'arrivée (Aller-Retour boucle obligatoire)' : returnMode === 'different' ? 'Aéroport DIFFÉRENT de l\'arrivée (Multi-destinations / Open-Jaw privilégié)' : 'Au mieux (Aller-Retour ou Multi-destinations selon le circuit)'}`
+      : '';
+
+  const transportInstructionsByMode = {
+    flight: `Moyen de transport principal : AVION (départ principal : ${criteria.originIata}${nearbyAirportsList ? ` ; autres aéroports dans un rayon de ${criteria.maxAirportDistanceKm || 200} km autour de ${criteria.homeCity || 'la ville de résidence'} : ${nearbyAirportsList}` : ''}).
+Pour flightPlan :
+- ${returnAirportInstruction}
+- Recommande les meilleurs aéroports d'arrivée/départ (codes IATA 3 lettres réels) et indique dans bookingTip quel aéroport de départ parmi ceux du rayon offre les meilleurs vols directs ou les meilleurs tarifs avec escales.
+- Renseigne dans airlineDetails au moins 4 à 6 compagnies variées (régulières + low-cost, directs et avec escales) avec leur nom et URL officielle exacte.
+- VOLS INTÉRIEURS (domesticFlights) : si le circuit inclut ou bénéficie d'un ou plusieurs vols intérieurs (ex. Arusha → Zanzibar, San José → Drake Bay, Tokyo → Okinawa, etc.), liste-les OBLIGATOIREMENT dans domesticFlights avec dayNumber, fromIata, fromCity, toIata, toCity, airlineName, airlineUrl, duration, estimatedPricePerPersonEur et reason (sinon tableau vide []).`,
+    train: `Moyen de transport principal : TRAIN (au départ de ${originDisplay} — voyage bas-carbone en train !).
+Conçois des itinéraires 100 % réalisables en train (TGV, trains régionaux, trains panoramiques, trains de nuit, Shinkansen/Interrail selon la zone) sans avion !
+Pour flightPlan : indique dans arrivalAirport / departureAirport les gares principales (ex: iata="GARE" ou code court 3 lettres de la ville, name="Nom exact de la gare", city="Ville"), dans airlineDetails les vraies compagnies ferroviaires (SNCF Connect, Trenitalia, SBB, DB, Eurostar, Renfe, JR Pass...) avec leurs sites officiels, et le budget billets de train aller-retour dans flightsTotal.`,
+    car: `Moyen de transport principal : VOITURE / ROAD-TRIP / VAN (départ : ${originDisplay}${criteria.arrivalCity?.trim() ? `, arrivée finale : ${criteria.arrivalCity.trim()}` : ', retour au point de départ en boucle'}).
+Conçois un vrai road-trip routier depuis ${originDisplay}${criteria.arrivalCity?.trim() ? ` se terminant à ${criteria.arrivalCity.trim()}` : ''} avec des étapes de conduite réalistes, des hébergements avec parking ou campings/aires.
+Pour flightPlan : indique dans arrivalAirport la ville de départ/entrée et dans departureAirport la ville d'arrivée finale (${criteria.arrivalCity?.trim() || originDisplay}), dans airlineDetails les outils/loueurs utiles (ViaMichelin, Sixt, Yescapa...) ou ferries éventuels avec leurs sites officiels, et mets l'estimation carburant + péages dans flightsTotal (et dépenses route locales dans localTransportTotal).`,
+    cruise: `Moyen de transport principal : CROISIÈRE MARITIME / FLUVIALE ou FERRY (au départ de ${originDisplay}).
+Conçois 3 propositions de croisières ou voyages maritimes/ferry réalistes (ports d'escale réels, temps de navigation et excursions à terre jour par jour).
+Pour flightPlan : indique dans arrivalAirport / departureAirport les ports d'embarquement et de débarquement (name="Port de ...", city="Ville"), dans airlineDetails les VRAIES compagnies de croisière ou ferry opérant cette route (MSC Croisières, Costa, Ponant, Hurtigruten, CroisiEurope, Corsica Ferries, Brittany Ferries...) avec leurs URLs officielles, et le coût des cabines/traversées dans flightsTotal.`,
+    mixed: `Moyen de transport principal : MIXTE (au départ de ${originDisplay} — combine intelligemment avion, train, ferry, croisière ou voiture selon le plus logique).
+- ${returnAirportInstruction}
+Précise clairement dans chaque journée et dans flightPlan la combinaison de transports choisie (ex. Vol + Train panoramique, ou Train + Ferry, ou Vol + Croisière) et renseigne les sites officiels de tous les opérateurs dans airlineDetails.`
+  };
+
+  const ecoLine = criteria.ecoResponsible
+    ? '\n- Engagement environnemental : VOYAGE ÉCO-RESPONSABLE ACTIVÉ (priorité bas-carbone, hébergements engagés, tourisme durable)'
+    : '';
+
+  const ecoRule = criteria.ecoResponsible
+    ? `\n15. VOYAGE ÉCO-RESPONSABLE (OBLIGATOIRE) :
+   - Transports : privilégie les vols directs (limite les escales et évite les vols intérieurs dès qu'un train, bus ou ferry existe) et les mobilités douces / transports en commun / véhicules électriques ou hybrides sur place.
+   - Hébergements : propose en priorité des écolodges, hôtels écolabellisés (Clef Verte, Green Globe, Écolabel Européen…), gîtes indépendants ou maisons d'hôtes familiales locales.
+   - Activités : favorise les découvertes nature respectueuses, artisans locaux et sites hors surtourisme ; bannis les activités fortement polluantes (hélicoptère, jet-ski, quad motorisé) ou nuisibles à la faune sauvage.
+   - Restauration : privilégie les tables locales, circuits courts, produits de saison et options végétariennes.
+   - Checklist : intègre des réflexes éco-voyageur (gourde, zéro plastique, crème solaire respectueuse des milieux marins, respect des sentiers).`
+    : '';
+
+  return `Tu es un expert en création de voyages sur mesure et logistique de transport francophone.
+Conçois exactement 3 propositions de circuits DISTINCTS et complémentaires en français pour les critères suivants :
+
+- Destination(s) : ${criteria.destination}
+- Mode de transport choisi : ${transportMode.toUpperCase()}
+- Point de départ : ${originDisplay}${arrivalCityText}${returnAirportSummaryLine}
+- Dates : du ${formatDateFr(criteria.startDate)} au ${formatDateFr(criteria.endDate)} (${criteria.durationDays} jours)
+- Voyageurs : ${travelersDesc}
+- Types d'hébergement souhaités : ${criteria.accommodations.join(', ')}
+- Rythme souhaité : ${criteria.pace}
+- Détail du planning quotidien : ${planningDetailMeta.label}
+- Guide sur place : ${localGuideMeta.label}${ecoLine}
+- Niveau de budget : ${criteria.budgetLevel} (${budgetCapText})${majorStopsBlock}${wishesBlock}
+
+Consignes impératives :
+1. Propose 3 styles distincts (tous respectant les priorités/envies demandées ci-dessus lorsqu'elles sont précisées, avec 3 équilibres ou angles différents) :
+   - Circuit 1 : "Classique / Incontournable"
+   - Circuit 2 : "Nature & Hors des sentiers battus"
+   - Circuit 3 : "Détente & Culture"
+2. ÉVALUATION MÉTÉO & ALERTE PÉRIODE DÉCONSEILLÉE (seasonSummary) : évalue honnêtement la météo de ${criteria.destination} aux dates choisies (${formatDateFr(criteria.startDate)} – ${formatDateFr(criteria.endDate)}).
+   - Mets weatherVerdict à "deconseille" si la période est objectivement mauvaise/dangereuse (cyclone, mousson lourde, pistes fermées/inondées, canicule extrême >42°C, grand froid arctique bloquant le circuit), à "mitige" si la période est de transition ou contrastée selon les zones, ou à "favorable" si la saison est bonne.
+   - Remplis weatherAlertTitle, weatherAlertDetail (explique concrètement pourquoi) et bestPeriodRecommendation (les mois idéaux).
+3. RISQUES INHÉRENTS AU PAYS / À LA ZONE (countryRisks) : sois factuel, nuancé et utile.
+   - overallRiskLevel : "faible", "modere", "eleve" ou "deconseille".
+   - Renseigne 2 à 3 points concis pour chaque catégorie : security (zones à éviter, délinquance, frontières), health (vaccins obligatoires/recommandés, paludisme, dengue, eau, altitude), naturalAndRoads (séismes, volcans, cyclones, faune, conduite de nuit, routes), practicalRules (visa/AVE/ESTA, lois locales, arnaques courantes, assurances).
+   - Mets officialAdvisoryUrl à l'URL France Diplomatie si connue (sinon "").
+4. COMPARATIF CIRCUITS ORGANISÉS EXISTANTS (organizedToursComparison) : propose AU MOINS 6 VRAIS circuits organisés comparables proposés par des voyagistes reconnus dans cette zone (ex. Leclerc Voyages, Fram, TUI / Nouvelles Frontières, Evaneos, Comptoir des Voyages, Nomade Aventure, Terres d'Aventure, Allibert Trekking, Salaün Holidays, Marco Vasco, Kuoni, Voyageurs du Monde...) en ciblant l'échelle de budget demandée : ${organizedScaleText}. Renseigne pour chacun operatorName, tourTitle, durationDays proche de ${criteria.durationDays} jours, estimatedPricePerPersonEur réaliste en €, includes, excludes, styleNote et url officielle du voyagiste si connue (sinon "").
+5. Chaque circuit sur mesure comporte exactement ${criteria.durationDays} jours (dayNumber de 1 à ${criteria.durationDays}), avec de vraies coordonnées GPS (lat, lng).
+6. TRANSPORT : ${transportInstructionsByMode[transportMode] || transportInstructionsByMode.flight}
+7. HÉBERGEMENTS RÉELS (accommodationOptions) : sur chaque nuitée (sauf le dernier jour retour où estimatedNightEur = 0 ; en croisière indique le navire/catégorie de cabine ou l'hôtel d'étape), propose 2 VRAIS établissements existants et réputés dans la ville/zone d'étape (correspondant à ${criteria.accommodations.join(', ')}), avec la configuration adaptée au groupe, le tarif/nuit estimé en € et l'URL officielle si connue (sinon "").
+8. ACTIVITÉS & FRAIS PAYANTS (activities) : pour CHAQUE visite ou activité payante (musées, parcs nationaux, bains, excursions croisière, ferries, ET frais importants comme vol en hélicoptère, survol en avion, train panoramique payant, excursion guidée...), renseigne obligatoirement :
+   - isPaid: true, estimatedPricePerPersonEur (prix réel estimé en € / personne),
+   - isMajorExpense: true si le coût est important (>= 80 €/pers ou transport aérien/hélico/excursion majeure),
+   - providerName (nom réel du prestataire ou de l'organisme officiel) et providerUrl (URL officielle réelle https://..., ou "" si incertain).
+   Pour les activités gratuites (balade, plage, point de vue libre), mets isPaid: false, estimatedPricePerPersonEur: 0, providerName: "", providerUrl: "".
+9. RESTAURANTS MIDI & SOIR (meals.lunch et meals.dinner) : sur CHAQUE étape, propose 1 à 2 VRAIES adresses de restaurants/cafés/tables locales pour le MIDI et 1 à 2 VRAIES adresses pour le SOIR, avec le nom réel de l'établissement, le type de cuisine/spécialité, la fourchette de prix (ex: "18–28 €/pers") et son site web officiel si connu (sinon "").
+10. ${childrenGuidance}
+11. Pour budgetEstimateEur : estime de façon réaliste en euros (€) pour TOUT le groupe (flightsTotal = coût du transport principal avion/train/carburant-péages/croisière, accommodationTotal, localTransportTotal, activitiesAndFoodTotal incluant activités payantes + repas, grandTotal = somme exacte).
+12. ${planningDetailMeta.rule}
+13. ${localGuideMeta.rule}
+14. Génère une checklist de préparation (3 catégories, 3 à 4 éléments chacune) adaptée au pays, à la saison et au mode de transport.${ecoRule}
+
+Réponds uniquement en JSON valide respectant strictement le schéma fourni.`;
+}
+
+/**
+ * Construit un prompt autonome prêt à coller dans Gemini Web (gemini.google.com)
+ * demandant à Gemini d'effectuer de vraies recherches web pour les hôtels, prestataires payants,
+ * compagnies, restaurants, circuits organisés existants, risques pays et alertes météo.
+ */
+export function buildGeminiWebPrompt(criteria) {
+  const basePrompt = buildTravelPrompt(criteria);
+  return `${basePrompt}
+
+RECHERCHE WEB : Utilise ta capacité de recherche web pour vérifier :
+- la météo réelle aux dates choisies (et indiquer clairement si la période est déconseillée),
+- les risques actuels du pays (sécurité, santé/vaccins, risques naturels/route — référence France Diplomatie),
+- AU MOINS 6 vrais circuits organisés existants chez des voyagistes reconnus correspondant à l'échelle de budget demandée (avec tarifs actuels/pers et sites),
+- les éventuels vols intérieurs du circuit (domesticFlights avec codes IATA, compagnie locale et tarif),
+- de vrais noms d'hôtels/gîtes, prestataires d'activités payantes (tarifs & URLs), restaurants midi/soir et compagnies de transport.
+Ne mets une URL que si tu es sûr qu'elle existe (sinon laisse "").
+
+IMPORTANT : Réponds UNIQUEMENT avec un bloc de code JSON valide (\`\`\`json ... \`\`\`), sans aucun texte avant ni après, en respectant EXACTEMENT cette structure :
+
+\`\`\`json
+{
+  "destination": "${criteria.destination}",
+  "seasonSummary": {
+    "periodLabel": "Mois / Saison",
+    "avgTempC": "18°C - 24°C",
+    "weatherSummary": "Résumé météo en 1 phrase.",
+    "crowdLevel": "Modérée",
+    "weatherVerdict": "favorable | mitige | deconseille",
+    "weatherAlertTitle": "Période favorable (ou Période déconseillée — ...)",
+    "weatherAlertDetail": "Explication concrète sur les pluies, températures, accès routes ou cyclones.",
+    "bestPeriodRecommendation": "Mois idéaux recommandés (ex: Juin à Septembre)"
+  },
+  "countryRisks": {
+    "overallRiskLevel": "faible | modere | eleve | deconseille",
+    "summary": "Synthèse factuelle en 1 phrase sur le niveau de vigilance.",
+    "security": ["Point sécurité 1", "Point sécurité 2"],
+    "health": ["Vaccins / paludisme / eau / altitude"],
+    "naturalAndRoads": ["Risques naturels, météo extrême, état des routes"],
+    "practicalRules": ["Visa / formalités / règles locales / assurances"],
+    "officialAdvisoryUrl": ""
+  },
+  "organizedToursComparison": [
+    {
+      "operatorName": "Nom réel du voyagiste (ex: Nomade Aventure)",
+      "tourTitle": "Titre réel d'un circuit organisé comparable",
+      "durationDays": ${criteria.durationDays},
+      "estimatedPricePerPersonEur": 2890,
+      "includes": "Vols A/R, hébergements, guide francophone, transferts",
+      "excludes": "Repas libres, pourboires, assurances",
+      "styleNote": "Circuit accompagné en petit groupe",
+      "url": "https://www.nomade-aventure.com/"
+    }
+  ],
+  "circuits": [
+    {
+      "id": "classique",
+      "style": "Classique / Incontournable",
+      "title": "Titre du circuit",
+      "tagline": "Phrase d'accroche courte",
+      "highlights": ["Point fort 1", "Point fort 2", "Point fort 3"],
+      "totalDistanceKm": 1200,
+      "pace": "${criteria.pace}",
+      "weatherBadge": "20°C moy. • Ensoleillé",
+      "flightPlan": {
+        "isOpenJaw": false,
+        "arrivalAirport": { "iata": "XXX", "name": "Nom aéroport", "city": "Ville" },
+        "departureAirport": { "iata": "XXX", "name": "Nom aéroport", "city": "Ville" },
+        "airlines": ["Air France", "Lufthansa"],
+        "airlineDetails": [
+          { "name": "Air France", "url": "https://www.airfrance.fr/" },
+          { "name": "Lufthansa", "url": "https://www.lufthansa.com/fr/fr/homepage" }
+        ],
+        "domesticFlights": [
+          {
+            "dayNumber": 5,
+            "fromIata": "AAA",
+            "fromCity": "Ville A",
+            "toIata": "BBB",
+            "toCity": "Ville B",
+            "airlineName": "Compagnie locale",
+            "airlineUrl": "https://site-compagnie-locale.com",
+            "duration": "1h00",
+            "estimatedPricePerPersonEur": 120,
+            "reason": "Évite un long trajet routier"
+          }
+        ],
+        "typicalStops": "Direct ou 1 escale",
+        "avgFlightDuration": "3h30 - 5h00",
+        "estimatedPricePerPersonEur": { "min": 250, "max": 450 },
+        "bookingTip": "Conseil court sur les vols."
+      },
+      "budgetEstimateEur": {
+        "flightsTotal": 700,
+        "accommodationTotal": 1200,
+        "localTransportTotal": 450,
+        "activitiesAndFoodTotal": 850,
+        "grandTotal": 3200
+      },
+      "days": [
+        {
+          "dayNumber": 1,
+          "title": "Titre de la journée",
+          "locationName": "Ville / Étape",
+          "coordinates": { "lat": 45.7640, "lng": 4.8357 },
+          "travelTime": "1h30 (110 km)",
+          "activities": [
+            {
+              "title": "Visite libre ou balade panoramique",
+              "isPaid": false,
+              "isMajorExpense": false,
+              "estimatedPricePerPersonEur": 0,
+              "providerName": "",
+              "providerUrl": ""
+            },
+            {
+              "title": "Excursion majeure (ex: survol hélicoptère ou entrée site)",
+              "isPaid": true,
+              "isMajorExpense": true,
+              "estimatedPricePerPersonEur": 195,
+              "providerName": "Nom réel du prestataire",
+              "providerUrl": "https://site-officiel-prestataire.com"
+            }
+          ],
+          "meals": {
+            "lunch": [
+              { "name": "Vrai restaurant midi", "cuisine": "Spécialité locale", "priceRangeEur": "15–25 €/pers", "url": "" }
+            ],
+            "dinner": [
+              { "name": "Vrai restaurant soir", "cuisine": "Table locale / bistrot", "priceRangeEur": "28–45 €/pers", "url": "" }
+            ]
+          },
+          "logisticsTip": "Astuce logistique courte.",
+          "accommodationOptions": [
+            {
+              "name": "Nom réel Hôtel ou Gîte 1",
+              "type": "${criteria.accommodations?.[0] || 'Hôtel confort / charme'}",
+              "roomConfig": "Configuration adaptée au groupe",
+              "estimatedNightEur": 145,
+              "websiteUrl": "https://site-hotel-1.com",
+              "note": "Emplacement / point fort"
+            },
+            {
+              "name": "Nom réel Hôtel ou Gîte 2",
+              "type": "Gîte / Appartement",
+              "roomConfig": "Configuration adaptée au groupe",
+              "estimatedNightEur": 130,
+              "websiteUrl": "",
+              "note": "Alternative calme"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "checklist": [
+    {
+      "category": "Documents & Logistique",
+      "items": ["Élément 1", "Élément 2", "Élément 3"]
+    }
+  ]
+}
+\`\`\`
+
+Vérifie bien que "circuits" contient 3 objets complets et que chaque circuit contient ${criteria.durationDays} jours dans "days" avec de vraies coordonnées GPS numériques (lat, lng).`;
+}
+
+/**
+ * Extrait, parse et valide un plan JSON collé depuis Gemini Web (tolère les blocs markdown et textes autour).
+ */
+export function parseImportedPlanJson(rawText) {
+  if (!rawText || !rawText.trim()) {
+    throw new Error('Veuillez coller la réponse générée par votre assistant IA.');
+  }
+
+  let text = rawText.trim();
+
+  // 1. Si un bloc ```json ... ``` est présent, on l'extrait en priorité
+  const fencedMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fencedMatch && fencedMatch[1]) {
+    text = fencedMatch[1].trim();
+  }
+
+  // 2. Isole l'objet JSON externe { ... } si du texte subsiste autour
+  const firstBrace = text.indexOf('{');
+  const lastBrace = text.lastIndexOf('}');
+  if (firstBrace === -1 || lastBrace === -1 || lastBrace <= firstBrace) {
+    throw new Error('Aucun voyage valide trouvé. Vérifiez que vous avez bien copié toute la réponse de votre assistant IA.');
+  }
+  const candidate = text.slice(firstBrace, lastBrace + 1);
+
+  try {
+    const parsed = JSON.parse(candidate);
+    return validateAndNormalizePlan(parsed);
+  } catch (err) {
+    if (err instanceof SyntaxError) {
+      throw new Error(
+        `La réponse collée semble incomplète ou mal formée (${err.message}). Vérifiez que votre assistant IA a terminé toute sa réponse avant de la copier.`
+      );
+    }
+    throw err;
+  }
+}
+
+/* ==========================================================================
+   MODIFICATION CIBLÉE (Sans regénérer les 3 circuits complets)
+   ========================================================================== */
+
+/**
+ * Construit une demande légère de modification ciblée sur le circuit actif uniquement.
+ * Compatible avec toutes les IA Web (Gemini, ChatGPT, Claude, Mistral, Perplexity, Copilot).
+ */
+export function buildCircuitPatchPrompt(
+  criteria,
+  circuit,
+  instruction,
+  { newStartDate = null, newEndDate = null, newDurationDays = null, checkSeasonality = false } = {}
+) {
+  const effectiveStart = newStartDate || criteria.startDate;
+  const targetDays = newDurationDays || criteria.durationDays || circuit.days?.length || 10;
+  const effectiveEnd = newEndDate || criteria.endDate;
+  const datesChanged = Boolean(newStartDate && newStartDate !== criteria.startDate) || Boolean(newEndDate && newEndDate !== criteria.endDate);
+  const mustUpdateSeason = checkSeasonality || datesChanged;
+
+  const compactCircuit = {
+    id: circuit.id,
+    style: circuit.style,
+    title: circuit.title,
+    tagline: circuit.tagline,
+    totalDistanceKm: circuit.totalDistanceKm,
+    pace: circuit.pace,
+    weatherBadge: circuit.weatherBadge,
+    flightPlan: circuit.flightPlan,
+    budgetEstimateEur: circuit.budgetEstimateEur,
+    days: (circuit.days || []).map((d) => ({
+      dayNumber: d.dayNumber,
+      title: d.title,
+      locationName: d.locationName,
+      coordinates: d.coordinates,
+      travelTime: d.travelTime,
+      activities: d.activities,
+      meals: d.meals,
+      logisticsTip: d.logisticsTip,
+      accommodationOptions: d.accommodationOptions
+    }))
+  };
+
+  return `Tu es un expert voyage. L'utilisateur a déjà un voyage généré pour "${criteria.destination}" (${effectiveStart} → ${effectiveEnd}, ${targetDays} jours, ${criteria.adults} adulte(s) + ${(criteria.childrenAges || []).length} enfant(s), départ ${criteria.originLabel || criteria.originIata || 'non précisé'}, transport : ${criteria.transportMode || 'flight'}).
+
+Il souhaite appliquer une MODIFICATION CIBLÉE sur le circuit actif ci-dessous SANS regénérer les 2 autres circuits ni les risques pays ni le comparatif voyagistes.
+
+DEMANDE DE L'UTILISATEUR :
+"${instruction.trim()}"
+${
+  mustUpdateSeason
+    ? `\nCHANGEMENT DE DATES / SAISON OBLIGATOIRE : Les NOUVELLES dates exactes du voyage sont désormais du ${effectiveStart} au ${effectiveEnd} (${targetDays} jours).
+Tu DOIS OBLIGATOIREMENT :
+1. Réévaluer complètement "seasonSummary" (periodLabel, avgTempC, weatherSummary, crowdLevel, weatherVerdict = "favorable" | "mitige" | "deconseille", weatherAlertTitle, weatherAlertDetail, bestPeriodRecommendation) pour la période EXACTEMENT demandée (${effectiveStart} → ${effectiveEnd}) — ne reprends JAMAIS l'ancienne météo !
+2. Mettre à jour "circuitPatch.weatherBadge" pour cette nouvelle saison.
+3. Adapter les visites/activités, les conseils logistiques (routes fermées en hiver, neige, pluie, saisons touristiques), les hôtels/tarifs saisonniers et "budgetEstimateEur" aux nouvelles dates !`
+    : ''
+}
+${newDurationDays && newDurationDays !== (circuit.days || []).length ? `\nDURÉE CIBLE : Le circuit modifié doit comporter exactement ${targetDays} jours (dayNumber de 1 à ${targetDays}) dans "circuitPatch.days".` : ''}
+
+CIRCUIT ACTIF ACTUEL :
+${JSON.stringify(compactCircuit)}
+
+RÈGLES DE RÉPONSE (JSON UNIQUEMENT, sans texte autour) :
+Retourne UNIQUEMENT un bloc JSON valide au format suivant, en n'incluant QUE les clés réellement modifiées :
+\`\`\`json
+{
+  "changeSummary": "Phrase courte en français résumant les modifications appliquées",
+  "seasonSummary": {
+    "periodLabel": "Mois Année (ex: Juillet 2027)",
+    "avgTempC": "Ex: 11°C – 16°C",
+    "weatherSummary": "Résumé météo concret pour la nouvelle période.",
+    "crowdLevel": "Faible / Modérée / Élevée",
+    "weatherVerdict": "favorable | mitige | deconseille",
+    "weatherAlertTitle": "Titre clair de l'alerte météo (ex: Période météo favorable — Été ou Période déconseillée — Hiver polaire)",
+    "weatherAlertDetail": "Explication concrète (températures, ensoleillement, pluies, accès routes, saison).",
+    "bestPeriodRecommendation": "Mois idéaux recommandés pour cette destination"
+  },
+  "circuitPatch": {
+    "title": "(optionnel si modifié)",
+    "tagline": "(optionnel si modifié)",
+    "totalDistanceKm": 1200,
+    "weatherBadge": "Ex: 14°C moy. • Été lumineux",
+    "budgetEstimateEur": {
+      "flightsTotal": 0,
+      "accommodationTotal": 0,
+      "localTransportTotal": 0,
+      "activitiesAndFoodTotal": 0,
+      "grandTotal": 0
+    },
+    "flightPlan": { "(optionnel, uniquement si vols/aéroports changent)" : true },
+    "updatedDays": [
+      { "(UTILISE CE CHAMP si seuls 1 ou quelques jours changent sans changer la durée totale : mets uniquement les jours modifiés avec leur dayNumber complet, coordinates {lat,lng}, activities, meals, accommodationOptions)" : true }
+    ],
+    "days": [
+      { "(UTILISE CE CHAMP si les dates changent de saison, si la durée change ou si l'itinéraire est réorganisé : liste complète des jours 1..N adaptés)" : true }
+    ]
+  }
+}
+\`\`\`
+Supprime les clés exemple non utilisées (ne mets JAMAIS de clés factices, et n'inclus "flightPlan" que s'il change réellement). Réponds uniquement en français avec un JSON valide.`;
+}
+
+/**
+ * Extrait et parse un JSON de patch (tolère les balises ```json et le texte autour).
+ */
+export function parseCircuitPatchJson(rawText) {
+  if (!rawText || !rawText.trim()) {
+    throw new Error('Veuillez coller la réponse de modification retournée par votre assistant IA.');
+  }
+
+  let text = rawText.trim();
+  const fencedMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fencedMatch && fencedMatch[1]) {
+    text = fencedMatch[1].trim();
+  }
+
+  const firstBrace = text.indexOf('{');
+  const lastBrace = text.lastIndexOf('}');
+  if (firstBrace === -1 || lastBrace === -1 || lastBrace <= firstBrace) {
+    throw new Error('Aucun objet JSON valide trouvé dans la réponse de modification.');
+  }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(text.slice(firstBrace, lastBrace + 1));
+  } catch (err) {
+    throw new Error(`Le JSON de modification est mal formatté (${err.message}).`);
+  }
+
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error('Le patch JSON est vide ou invalide.');
+  }
+
+  // Tolère si l'IA a renvoyé directement un circuit ou un tableau days à la racine
+  if (!parsed.circuitPatch && !parsed.seasonSummary) {
+    if (Array.isArray(parsed.days) || Array.isArray(parsed.updatedDays) || parsed.budgetEstimateEur || parsed.flightPlan) {
+      return {
+        changeSummary: parsed.changeSummary || 'Modifications appliquées au circuit.',
+        circuitPatch: parsed
+      };
+    }
+    throw new Error('Le JSON ne contient ni "circuitPatch" ni "seasonSummary". Vérifiez la réponse copiée.');
+  }
+
+  return parsed;
+}
+
+/**
+ * Fusionne un patch IA ciblé dans le plan existant sans toucher aux autres circuits,
+ * ni aux risques pays, ni au comparatif voyagistes.
+ */
+export function applyCircuitPatchToPlan(plan, circuitId, patchObj) {
+  if (!plan || !Array.isArray(plan.circuits)) {
+    throw new Error('Aucun voyage actif à modifier.');
+  }
+
+  const merged = structuredClone(plan);
+  const idx = merged.circuits.findIndex((c) => c.id === circuitId);
+  const targetIdx = idx >= 0 ? idx : 0;
+  const target = merged.circuits[targetIdx];
+
+  if (patchObj.seasonSummary && typeof patchObj.seasonSummary === 'object') {
+    const rawS = patchObj.seasonSummary;
+    const verdict = rawS.weatherVerdict || rawS.recommendationLevel || '';
+    const alertTitle = rawS.weatherAlertTitle || rawS.recommendationHeadline || '';
+    const alertDetail = rawS.weatherAlertDetail || rawS.recommendationReason || rawS.weatherSummary || '';
+
+    // Remplace proprement les champs météo pour éviter que l'ancienne alerte ne reste affichée
+    merged.seasonSummary = {
+      periodLabel: rawS.periodLabel || merged.seasonSummary?.periodLabel || 'Nouvelle période',
+      avgTempC: rawS.avgTempC || merged.seasonSummary?.avgTempC || '—',
+      weatherSummary: rawS.weatherSummary || alertDetail || merged.seasonSummary?.weatherSummary || '',
+      crowdLevel: rawS.crowdLevel || merged.seasonSummary?.crowdLevel || 'Modérée',
+      weatherVerdict: verdict || merged.seasonSummary?.weatherVerdict || 'favorable',
+      weatherAlertTitle: alertTitle,
+      weatherAlertDetail: alertDetail,
+      bestPeriodRecommendation:
+        rawS.bestPeriodRecommendation !== undefined
+          ? rawS.bestPeriodRecommendation
+          : (merged.seasonSummary?.bestPeriodRecommendation || '')
+    };
+
+    // Synchronise aussi le badge météo des circuits avec la nouvelle saison
+    const newBadge = patchObj.circuitPatch?.weatherBadge || `${merged.seasonSummary.avgTempC} • ${merged.seasonSummary.periodLabel}`;
+    merged.circuits.forEach((c) => {
+      c.weatherBadge = newBadge;
+    });
+  }
+
+  const cp = patchObj.circuitPatch;
+  if (cp && typeof cp === 'object') {
+    if (typeof cp.title === 'string' && cp.title.trim()) target.title = cp.title.trim();
+    if (typeof cp.tagline === 'string' && cp.tagline.trim()) target.tagline = cp.tagline.trim();
+    if (typeof cp.pace === 'string' && cp.pace.trim()) target.pace = cp.pace.trim();
+    if (typeof cp.weatherBadge === 'string' && cp.weatherBadge.trim()) target.weatherBadge = cp.weatherBadge.trim();
+    if (Array.isArray(cp.highlights) && cp.highlights.length > 0) target.highlights = cp.highlights;
+    if (Number.isFinite(Number(cp.totalDistanceKm)) && Number(cp.totalDistanceKm) > 0) {
+      target.totalDistanceKm = Math.round(Number(cp.totalDistanceKm));
+    }
+
+    if (cp.flightPlan && typeof cp.flightPlan === 'object' && Object.keys(cp.flightPlan).length > 0) {
+      target.flightPlan = {
+        ...(target.flightPlan || {}),
+        ...cp.flightPlan
+      };
+    }
+
+    if (cp.budgetEstimateEur && typeof cp.budgetEstimateEur === 'object') {
+      const b = { ...(target.budgetEstimateEur || {}), ...cp.budgetEstimateEur };
+      const sum =
+        (Number(b.flightsTotal) || 0) +
+        (Number(b.accommodationTotal) || 0) +
+        (Number(b.localTransportTotal) || 0) +
+        (Number(b.activitiesAndFoodTotal) || 0);
+      b.grandTotal = Number(b.grandTotal) > 0 ? Math.round(Number(b.grandTotal)) : Math.round(sum);
+      target.budgetEstimateEur = b;
+    }
+
+    if (Array.isArray(cp.days) && cp.days.length > 0) {
+      target.days = cp.days;
+    } else if (Array.isArray(cp.updatedDays) && cp.updatedDays.length > 0) {
+      const existingDays = Array.isArray(target.days) ? [...target.days] : [];
+      cp.updatedDays.forEach((upd) => {
+        if (!upd || typeof upd !== 'object') return;
+        const dNum = Number(upd.dayNumber);
+        const existingIdx = existingDays.findIndex((d) => Number(d.dayNumber) === dNum);
+        if (existingIdx >= 0) {
+          existingDays[existingIdx] = { ...existingDays[existingIdx], ...upd };
+        } else {
+          existingDays.push(upd);
+        }
+      });
+      existingDays.sort((a, b) => (Number(a.dayNumber) || 0) - (Number(b.dayNumber) || 0));
+      target.days = existingDays;
+    }
+  }
+
+  const normalized = validateAndNormalizePlan(merged);
+  const updatedCircuit = normalized.circuits[targetIdx];
+
+  return {
+    plan: normalized,
+    changeSummary: patchObj.changeSummary || 'Circuit mis à jour avec succès.',
+    newDurationDays: updatedCircuit?.days?.length || null
+  };
+}

@@ -1,0 +1,1373 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cap &amp; Escales — Assistant de Planification de Vacances &amp; Vols</title>
+
+  <!-- Polices modernes (repli système Segoe UI hors ligne) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet.js + OpenStreetMap CDN -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+
+  <!-- Feuilles de style modulaires -->
+  <link rel="stylesheet" href="css/tokens.css" />
+  <link rel="stylesheet" href="css/layout.css" />
+  <link rel="stylesheet" href="css/components.css" />
+  <link rel="stylesheet" href="css/print.css" media="print" />
+</head>
+<body>
+  <!-- Écran À propos & Mentions légales (masqué au démarrage, ouvrable depuis l'en-tête) -->
+  <div id="splashScreen" class="splash-overlay no-print" hidden role="dialog" aria-modal="true" aria-labelledby="splashTitle">
+    <div class="splash-bg-pattern" aria-hidden="true"></div>
+    <div class="splash-card">
+      <div class="splash-hero">
+        <div class="splash-emblem" aria-hidden="true">
+          <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect width="64" height="64" rx="18" fill="url(#splashGrad)" />
+            <circle cx="32" cy="32" r="18" stroke="#F8F5F0" stroke-width="3.2" />
+            <circle cx="32" cy="32" r="24" stroke="rgba(248,245,240,0.28)" stroke-width="1.5" stroke-dasharray="4 4" />
+            <polygon points="44,20 28.5,28.5 35.5,35.5" fill="#E86A50" />
+            <polygon points="20,44 28.5,28.5 35.5,35.5" fill="#F8F5F0" />
+            <circle cx="32" cy="32" r="2.8" fill="#04364D" />
+            <defs>
+              <linearGradient id="splashGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#0B6E99" />
+                <stop offset="1" stop-color="#04364D" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div class="splash-titles">
+          <span class="splash-version-pill">Version 1.5.0 • Application Bureau Windows</span>
+          <h1 id="splashTitle">Cap &amp; Escales</h1>
+          <p class="splash-tagline">Assistant de planification de vacances, circuits IA &amp; recherche de transports</p>
+          <p class="splash-author">Conçu et édité par <strong>Arnaud</strong> • © 2026 Arnaud — Tous droits réservés</p>
+        </div>
+      </div>
+
+      <div class="splash-legal-box">
+        <div class="splash-legal-title">Mentions légales, confidentialité &amp; avertissement</div>
+        <div class="splash-legal-grid">
+          <div class="splash-legal-item">
+            <strong>Éditeur &amp; Propriété intellectuelle</strong>
+            <p>Application logicielle <em>Cap &amp; Escales</em> réalisée par <strong>Arnaud</strong>. L'interface, la structure logicielle et les contenus originaux de démonstration sont protégés au titre du droit d'auteur (© 2026 Arnaud).</p>
+          </div>
+          <div class="splash-legal-item">
+            <strong>Données personnelles &amp; stockage local</strong>
+            <p>Aucune donnée personnelle n'est collectée ni stockée sur un serveur tiers par l'éditeur. Vos paramètres, clés API et voyages sauvegardés restent stockés 100 % localement sur votre ordinateur (<code>localStorage</code>).</p>
+          </div>
+          <div class="splash-legal-item">
+            <strong>Tarifs, réservations &amp; sécurité</strong>
+            <p>Les itinéraires, tarifs (vols, trains, parkings, hôtels, activités, tour-opérateurs) et informations météo sont fournis à titre indicatif et non contractuel. Vérifiez toujours les conditions finales auprès des prestataires officiels et consultez <strong>France Diplomatie</strong> avant le départ.</p>
+          </div>
+          <div class="splash-legal-item">
+            <strong>Crédits &amp; services tiers</strong>
+            <p>Cartographie © contributeurs OpenStreetMap (licence ODbL) via Leaflet.js (BSD-2) • Géocodage communes FR via API Adresse / Etalab (Licence Ouverte) • Génération de circuits via l'assistant IA de votre choix.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="splash-footer">
+        <div class="splash-progress-wrap" id="splashProgressWrap">
+          <div class="splash-progress-track">
+            <div class="splash-progress-fill" id="splashProgressFill"></div>
+          </div>
+          <span class="splash-progress-text" id="splashProgressText">Ouverture automatique dans quelques secondes…</span>
+        </div>
+        <div class="splash-footer-actions">
+          <button type="button" id="btnSplashPause" class="btn btn-ghost btn-sm">Garder affiché</button>
+          <button type="button" id="btnDismissSplash" class="btn btn-primary">Accéder à l'application</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- En-tête applicatif -->
+  <header class="app-header no-print">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect width="32" height="32" rx="9" fill="url(#brandGrad)" />
+            <circle cx="16" cy="16" r="8.5" stroke="#F8F5F0" stroke-width="2" />
+            <polygon points="21.5,10.5 14.3,14.3 17.7,17.7" fill="#E86A50" />
+            <polygon points="10.5,21.5 14.3,14.3 17.7,17.7" fill="#F8F5F0" />
+            <defs>
+              <linearGradient id="brandGrad" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#0B6E99" />
+                <stop offset="1" stop-color="#064E70" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>Cap &amp; Escales</h1>
+          <p>Assistant de planification de vacances &amp; recherche de vols</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div class="theme-switcher" id="themeSwitcher" role="group" aria-label="Thème d'affichage">
+          <button type="button" class="theme-btn" data-theme-choice="light" title="Mode clair">Clair</button>
+          <button type="button" class="theme-btn active" data-theme-choice="system" title="Suivre le thème Windows">Système</button>
+          <button type="button" class="theme-btn" data-theme-choice="dark" title="Mode sombre">Sombre</button>
+        </div>
+
+        <button type="button" id="btnModeBadge" class="mode-pill mode-pill--demo" title="Choisir entre les exemples gratuits ou votre assistant IA">
+          <span class="mode-dot"></span>
+          <span id="modeBadgeLabel">Exemples gratuits</span>
+        </button>
+
+        <button type="button" id="btnOpenHistory" class="btn btn-ghost" title="Retrouver vos recherches précédentes ou importer un voyage">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10" />
+            <polyline points="12 6 12 12 16 14" />
+          </svg>
+          <span>Historique</span>
+          <span id="historyCountBadge" class="count-badge" hidden>0</span>
+        </button>
+
+        <button type="button" id="btnSavedTrips" class="btn btn-ghost">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+          </svg>
+          <span>Mes voyages</span>
+          <span id="savedTripsCount" class="count-badge" hidden>0</span>
+        </button>
+
+        <button type="button" id="btnOpenHelp" class="btn btn-ghost" title="Ouvrir le guide d'utilisation détaillé">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
+          </svg>
+          <span>Aide</span>
+        </button>
+
+        <button type="button" id="btnOpenAbout" class="btn btn-ghost" title="Afficher l'écran d'accueil et les mentions légales">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" y1="16" x2="12" y2="12" />
+            <line x1="12" y1="8" x2="12.01" y2="8" />
+          </svg>
+          <span>Mentions légales</span>
+        </button>
+
+        <button type="button" id="btnOpenSettings" class="btn btn-outline">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+          <span>Réglages IA &amp; Vols</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Conteneur principal (Vue divisée : Critères à gauche, Résultats à droite) -->
+  <main class="app-shell">
+    <!-- Panneau de paramètres (Formulaire principal) -->
+    <aside class="sidebar-panel no-print" aria-label="Critères de voyage">
+      <form id="tripForm" class="card form-card" novalidate>
+        <div class="form-card-header">
+          <h2>Votre projet de voyage</h2>
+          <span class="form-hint">Renseignez vos envies pour générer 3 circuits sur mesure</span>
+        </div>
+
+        <!-- 1. Destination(s) & Envies prioritaires -->
+        <div class="field-group">
+          <label for="inputDestination" class="field-label">Destination(s) (un ou plusieurs pays / régions)</label>
+          <div class="input-with-icon">
+            <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+              <circle cx="12" cy="10" r="3" />
+            </svg>
+            <input
+              type="text"
+              id="inputDestination"
+              name="destination"
+              list="destinationsList"
+              placeholder="Ex : Tanzanie & Kenya, Islande, Japon..."
+              autocomplete="off"
+              required
+            />
+            <datalist id="destinationsList"></datalist>
+          </div>
+          <div class="quick-chips" id="quickDestinations" aria-label="Suggestions rapides">
+            <button type="button" class="mini-chip" data-dest="Islande">Islande</button>
+            <button type="button" class="mini-chip" data-dest="Costa Rica">Costa Rica</button>
+            <button type="button" class="mini-chip" data-dest="Tanzanie et Kenya">Tanzanie &amp; Kenya</button>
+            <button type="button" class="mini-chip" data-dest="Japon">Japon</button>
+            <button type="button" class="mini-chip" data-dest="Norvège">Norvège</button>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="inputTravelWishes" class="field-label">
+            Envies, étapes prioritaires &amp; consignes
+            <span class="optional-tag">optionnel</span>
+          </label>
+          <textarea
+            id="inputTravelWishes"
+            name="wishes"
+            class="form-textarea"
+            rows="3"
+            placeholder="Ex : Voir en priorité le Serengeti, le Ngorongoro, le Masaï Mara et finir 3 jours à Zanzibar. Inclure un vol en montgolfière, éviter les trajets de plus de 5h..."
+          ></textarea>
+        </div>
+
+        <!-- 2. Mode de transport principal -->
+        <div class="field-group">
+          <span class="field-label">Moyen de transport principal</span>
+          <div class="transport-modes-grid" id="transportModeControl" role="radiogroup" aria-label="Moyen de transport principal">
+            <button type="button" class="transport-btn active" data-transport="flight">
+              <svg class="transport-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />
+              </svg>
+              <span>Avion</span>
+            </button>
+            <button type="button" class="transport-btn" data-transport="train">
+              <svg class="transport-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="4" y="3" width="16" height="14" rx="3" />
+                <path d="M4 11h16" />
+                <path d="M12 3v8" />
+                <path d="m8 19-2 3" />
+                <path d="m16 19 2 3" />
+                <circle cx="8.5" cy="14.5" r="1" fill="currentColor" />
+                <circle cx="15.5" cy="14.5" r="1" fill="currentColor" />
+              </svg>
+              <span>Train</span>
+            </button>
+            <button type="button" class="transport-btn" data-transport="car">
+              <svg class="transport-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9L18 10l-2-4H8L6 10l-2.5 1.1C2.7 11.3 2 12.1 2 13v3c0 .6.4 1 1 1h2" />
+                <circle cx="7" cy="17" r="2" />
+                <path d="M9 17h6" />
+                <circle cx="17" cy="17" r="2" />
+              </svg>
+              <span>Voiture</span>
+            </button>
+            <button type="button" class="transport-btn" data-transport="cruise">
+              <svg class="transport-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2 20c1.5 1 3 1 4.5 0s3-1 4.5 0 3 1 4.5 0 3-1 4.5 0" />
+                <path d="M4 17 2.5 11.5 12 8l9.5 3.5L20 17" />
+                <path d="M12 8V4" />
+                <path d="M8 9.5V5h8v4.5" />
+              </svg>
+              <span>Croisière</span>
+            </button>
+            <button type="button" class="transport-btn" data-transport="mixed">
+              <svg class="transport-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="6" cy="19" r="3" />
+                <path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15" />
+                <circle cx="18" cy="5" r="3" />
+              </svg>
+              <span>Mixte</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 2b. Ville de résidence & rayon aéroports (modes Avion / Mixte) -->
+        <div class="field-group" id="homeRadiusFieldGroup">
+          <span class="field-label">Votre ville d'origine &amp; rayon aéroports</span>
+          <div class="dates-grid">
+            <div class="sub-field">
+              <label for="inputHomeCity">Ville où vous habitez</label>
+              <input
+                type="text"
+                id="inputHomeCity"
+                name="homeCity"
+                list="homeCitiesList"
+                value="Lyon"
+                placeholder="Ex : Lyon, Grenoble, Annecy..."
+                autocomplete="off"
+              />
+              <datalist id="homeCitiesList"></datalist>
+            </div>
+            <div class="sub-field">
+              <label for="inputMaxAirportDistance">Distance max (km)</label>
+              <input type="number" id="inputMaxAirportDistance" name="maxAirportDistanceKm" min="30" max="1000" step="25" value="200" />
+            </div>
+          </div>
+          <div class="quick-chips" id="quickRadiusChips" aria-label="Rayons rapides">
+            <button type="button" class="mini-chip" data-radius="100">100 km</button>
+            <button type="button" class="mini-chip active" data-radius="200">200 km</button>
+            <button type="button" class="mini-chip" data-radius="350">350 km</button>
+            <button type="button" class="mini-chip" data-radius="500">500 km</button>
+          </div>
+          <p class="field-meta" id="nearbyAirportsMeta">Aéroports détectés dans un rayon de 200 km…</p>
+        </div>
+
+        <!-- 3. Point de départ (adaptatif : aéroport, gare, ville ou port) -->
+        <div class="field-group">
+          <label for="inputOriginAirport" id="originFieldLabel" class="field-label">Aéroport de départ</label>
+          <div class="input-with-icon">
+            <span id="originFieldIcon" class="input-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />
+              </svg>
+            </span>
+            <input
+              type="text"
+              id="inputOriginAirport"
+              name="originAirport"
+              list="airportsList"
+              value="LYS — Lyon-Saint Exupéry"
+              placeholder="Code IATA ou ville (ex : LYS, CDG)"
+              autocomplete="off"
+              required
+            />
+            <datalist id="airportsList"></datalist>
+          </div>
+          <div class="quick-chips" id="quickAirports" aria-label="Points de départ fréquents">
+            <button type="button" class="mini-chip active" data-iata="LYS">LYS</button>
+            <button type="button" class="mini-chip" data-iata="CDG">CDG</button>
+            <button type="button" class="mini-chip" data-iata="ORY">ORY</button>
+            <button type="button" class="mini-chip" data-iata="MRS">MRS</button>
+            <button type="button" class="mini-chip" data-iata="NCE">NCE</button>
+            <button type="button" class="mini-chip" data-iata="GVA">GVA</button>
+          </div>
+        </div>
+
+        <!-- 3a. Aéroport de retour (affiché en mode Avion / Mixte) -->
+        <div class="field-group" id="flightReturnAirportGroup">
+          <span class="field-label">Aéroport du vol retour</span>
+          <div class="segmented-control" id="returnAirportModeControl" role="group" aria-label="Choix de l'aéroport de retour">
+            <button type="button" class="seg-btn active" data-return-mode="auto">Au mieux</button>
+            <button type="button" class="seg-btn" data-return-mode="same">Même aéroport</button>
+            <button type="button" class="seg-btn" data-return-mode="different">Aéroport différent</button>
+          </div>
+          <p class="field-meta" id="flightReturnModeHint">
+            L'assistant choisit librement entre un Aller-Retour classique ou un vol multi-destinations selon le circuit.
+          </p>
+        </div>
+
+        <!-- 3b. Ville d'arrivée (affichée en mode Voiture) -->
+        <div class="field-group" id="carArrivalFieldGroup" hidden>
+          <label for="inputCarArrivalCity" class="field-label">
+            Ville d'arrivée (route)
+            <span class="optional-tag">optionnel — vide = boucle retour</span>
+          </label>
+          <div class="input-with-icon">
+            <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+              <line x1="4" y1="22" x2="4" y2="15" />
+            </svg>
+            <input
+              type="text"
+              id="inputCarArrivalCity"
+              name="arrivalCity"
+              placeholder="Ex : Nice, Venise, Barcelone (laisser vide = retour au départ)"
+              autocomplete="off"
+            />
+          </div>
+        </div>
+
+        <!-- 3c. Étapes / Villes majeures à inclure (+ nb de jours sur place) -->
+        <div class="field-group">
+          <div class="field-label-row">
+            <span class="field-label">
+              Villes / Étapes majeures à inclure
+              <span class="optional-tag">optionnel</span>
+            </span>
+            <button type="button" id="btnAddMajorStop" class="btn btn-secondary btn-xs">+ Ajouter une étape</button>
+          </div>
+          <div id="majorStopsList" class="major-stops-list"></div>
+          <p class="field-meta" id="majorStopsMeta">Ajoutez autant d'étapes que souhaité avec la durée sur place (en jours).</p>
+        </div>
+
+        <!-- 3. Dates et durée -->
+        <div class="field-group">
+          <div class="field-label-row">
+            <span class="field-label">Dates &amp; durée</span>
+            <div class="date-mode-toggle" role="tablist" aria-label="Mode de saisie des dates">
+              <button type="button" class="toggle-btn active" data-date-mode="duration">Départ + durée</button>
+              <button type="button" class="toggle-btn" data-date-mode="range">Dates exactes</button>
+            </div>
+          </div>
+
+          <div class="dates-grid">
+            <div class="sub-field">
+              <label for="inputStartDate">Départ</label>
+              <input type="date" id="inputStartDate" name="startDate" required />
+            </div>
+
+            <div class="sub-field" id="durationFieldWrapper">
+              <label for="inputDuration">Durée (jours)</label>
+              <input type="number" id="inputDuration" name="duration" min="3" max="45" value="10" required />
+            </div>
+
+            <div class="sub-field" id="endDateFieldWrapper" hidden>
+              <label for="inputEndDate">Retour</label>
+              <input type="date" id="inputEndDate" name="endDate" />
+            </div>
+          </div>
+          <p class="field-meta" id="dateSummaryMeta">Retour estimé le ...</p>
+        </div>
+
+        <!-- 4. Voyageurs -->
+        <div class="field-group">
+          <span class="field-label">Voyageurs</span>
+          <div class="travelers-row">
+            <div class="stepper-card">
+              <div class="stepper-info">
+                <strong>Adultes</strong>
+                <small>18 ans et +</small>
+              </div>
+              <div class="stepper-controls">
+                <button type="button" class="stepper-btn" id="btnAdultsMinus" aria-label="Retirer un adulte">−</button>
+                <span id="adultsCount" class="stepper-val">2</span>
+                <button type="button" class="stepper-btn" id="btnAdultsPlus" aria-label="Ajouter un adulte">+</button>
+              </div>
+            </div>
+
+            <div class="stepper-card">
+              <div class="stepper-info">
+                <strong>Enfants</strong>
+                <small>0 à 17 ans</small>
+              </div>
+              <div class="stepper-controls">
+                <button type="button" class="stepper-btn" id="btnChildrenMinus" aria-label="Retirer un enfant">−</button>
+                <span id="childrenCount" class="stepper-val">0</span>
+                <button type="button" class="stepper-btn" id="btnChildrenPlus" aria-label="Ajouter un enfant">+</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sélecteurs d'âge dynamiques des enfants -->
+          <div id="childrenAgesContainer" class="children-ages" hidden>
+            <span class="sub-label">Âge des enfants (adapte le rythme &amp; les billets d'avion)</span>
+            <div id="childrenAgesGrid" class="children-ages-grid"></div>
+          </div>
+        </div>
+
+        <!-- 5. Type d'hébergement -->
+        <div class="field-group">
+          <span class="field-label">Type d'hébergement</span>
+          <div class="chips-grid" id="accommodationChips" role="group" aria-label="Types d'hébergement">
+            <button type="button" class="choice-chip active" data-accom="Hôtel confort / charme">Hôtel charme</button>
+            <button type="button" class="choice-chip" data-accom="Gîte / Appartement">Gîte / Appart</button>
+            <button type="button" class="choice-chip" data-accom="Lodge / Écolodge">Lodge / Écolodge</button>
+            <button type="button" class="choice-chip" data-accom="Camping / Van">Camping / Van</button>
+            <button type="button" class="choice-chip" data-accom="Auberge / Guesthouse">Auberge</button>
+            <button type="button" class="choice-chip" data-accom="Mixte">Mixte</button>
+          </div>
+        </div>
+
+        <!-- 6. Rythme souhaité -->
+        <div class="field-group">
+          <span class="field-label">Rythme souhaité</span>
+          <div class="segmented-control" id="paceControl" role="radiogroup" aria-label="Rythme souhaité">
+            <button type="button" class="seg-btn" data-pace="Tranquille">Tranquille</button>
+            <button type="button" class="seg-btn active" data-pace="Équilibré">Équilibré</button>
+            <button type="button" class="seg-btn" data-pace="Soutenu">Soutenu</button>
+          </div>
+        </div>
+
+        <!-- 6b. Niveau de détail du planning quotidien (slider) -->
+        <div class="field-group">
+          <div class="field-label-row">
+            <label for="inputPlanningDetail" class="field-label">Détail du planning quotidien</label>
+            <span id="planningDetailLabel" class="tag tag-ocean">3/5 • Équilibré</span>
+          </div>
+          <div class="detail-slider-wrap">
+            <input
+              type="range"
+              id="inputPlanningDetail"
+              class="detail-slider-input"
+              min="1"
+              max="5"
+              step="1"
+              value="3"
+              aria-label="Niveau de détail du planning quotidien de 1 (journée libre) à 5 (entièrement détaillé)"
+            />
+            <div class="detail-slider-scale" aria-hidden="true">
+              <span>Journée libre</span>
+              <span>Équilibré</span>
+              <span>Très détaillé</span>
+            </div>
+          </div>
+          <p class="field-meta" id="planningDetailHint">
+            2 à 3 visites clés par jour avec du temps libre pour flâner.
+          </p>
+        </div>
+
+        <!-- 6c. Guide local sur place -->
+        <div class="field-group">
+          <span class="field-label">Guide sur place</span>
+          <div class="segmented-control" id="localGuideControl" role="radiogroup" aria-label="Souhait d'un guide sur place">
+            <button type="button" class="seg-btn active" data-guide-mode="none">Sans guide</button>
+            <button type="button" class="seg-btn" data-guide-mode="optional">Visites clés</button>
+            <button type="button" class="seg-btn" data-guide-mode="dedicated">Guide dédié</button>
+          </div>
+          <p class="field-meta" id="localGuideHint">
+            Découverte 100 % en autonomie (sauf sites où un guide officiel est obligatoire).
+          </p>
+        </div>
+
+        <!-- 6d. Option Voyage éco-responsable -->
+        <div class="field-group">
+          <label class="eco-option-card" for="chkEcoResponsible">
+            <input type="checkbox" id="chkEcoResponsible" />
+            <div>
+              <strong>🌿 Voyage éco-responsable</strong>
+              <small>Mobilités douces / bas-carbone, hébergements engagés (écolodges, labels verts), cuisine locale &amp; circuits hors surtourisme.</small>
+            </div>
+          </label>
+        </div>
+
+        <!-- 7. Budget estimé -->
+        <div class="field-group">
+          <span class="field-label">Niveau de budget <span class="optional-tag">optionnel</span></span>
+          <div class="segmented-control" id="budgetControl" role="radiogroup" aria-label="Niveau de budget">
+            <button type="button" class="seg-btn" data-budget="Économique">Économique</button>
+            <button type="button" class="seg-btn active" data-budget="Moyen">Moyen</button>
+            <button type="button" class="seg-btn" data-budget="Confort / Premium">Confort</button>
+          </div>
+          <div class="budget-cap-row">
+            <label for="inputBudgetCap">Plafond souhaité (€ total, facultatif)</label>
+            <input type="number" id="inputBudgetCap" min="300" step="100" placeholder="Ex : 4500" />
+          </div>
+          <div class="organized-budget-box">
+            <label class="checkbox-row checkbox-row--strong">
+              <input type="checkbox" id="chkCompareMultiBudgets" checked />
+              <span>Comparer les tour-opérateurs sur différents budgets (6+ circuits)</span>
+            </label>
+            <div class="budget-checkboxes-grid" id="organizedBudgetCheckboxes" role="group" aria-label="Tranches de budget des circuits organisés">
+              <label class="mini-check-pill">
+                <input type="checkbox" value="eco" checked />
+                <span>Éco (&lt; 2 000 €)</span>
+              </label>
+              <label class="mini-check-pill">
+                <input type="checkbox" value="mid" checked />
+                <span>Moyen (2 000–3 500 €)</span>
+              </label>
+              <label class="mini-check-pill">
+                <input type="checkbox" value="comfort" checked />
+                <span>Confort (3 500–5 000 €)</span>
+              </label>
+              <label class="mini-check-pill">
+                <input type="checkbox" value="luxury" checked />
+                <span>Luxe (&gt; 5 000 €)</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Message d'erreur validation formulaire -->
+        <div id="formErrorBox" class="alert alert-error" role="alert" hidden></div>
+
+        <!-- Boutons d'action -->
+        <div class="form-actions">
+          <button type="submit" id="btnGenerate" class="btn btn-primary btn-lg btn-full">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z" />
+            </svg>
+            <span id="btnGenerateLabel">Créer mon voyage</span>
+          </button>
+          <button type="button" id="btnOpenDirectJsonImport" class="btn btn-outline btn-sm btn-full">
+            <span>Importer un voyage déjà préparé</span>
+          </button>
+          <div class="demo-shortcut-row">
+            <button type="button" id="btnQuickDemoIceland" class="btn-link">Exemple Islande</button>
+            <span class="dot-sep">•</span>
+            <button type="button" id="btnQuickDemoCostaRica" class="btn-link">Exemple Costa Rica</button>
+          </div>
+        </div>
+      </form>
+    </aside>
+
+    <!-- Zone de résultats -->
+    <section class="results-area" aria-live="polite">
+      <!-- État initial (avant génération) -->
+      <div id="emptyState" class="empty-state card">
+        <div class="empty-hero">
+          <div class="empty-badge">Planificateur intelligent + Comparateur de vols</div>
+          <h2>Composez votre prochain grand voyage en quelques secondes</h2>
+          <p>
+            Obtenez <strong>3 propositions de circuits personnalisés</strong> (itinéraire jour par jour, carte interactive,
+            hébergements adaptés à votre groupe, budget détaillé) et des <strong>liens directs pré-remplis</strong> vers
+            Google Flights, Skyscanner et Kayak.
+          </p>
+        </div>
+
+        <div class="demo-cards-grid">
+          <article class="demo-starter-card" data-demo-key="islande">
+            <div class="demo-card-top">
+              <span class="tag tag-ocean">Mode Démo • Aller-Retour KEF</span>
+              <span class="demo-duration">10 jours</span>
+            </div>
+            <h3>Islande — Terre de Glace et de Feu</h3>
+            <p>Cercle d'Or, lagunes glaciaires, fjords ou Hautes Terres : 3 itinéraires complets adaptés à l'été.</p>
+            <button type="button" class="btn btn-secondary btn-sm js-launch-demo" data-demo-key="islande">
+              Explorer l'exemple Islande
+            </button>
+          </article>
+
+          <article class="demo-starter-card" data-demo-key="costa_rica">
+            <div class="demo-card-top">
+              <span class="tag tag-coral">Mode Démo • Open-Jaw SJO → LIR</span>
+              <span class="demo-duration">12 jours</span>
+            </div>
+            <h3>Costa Rica — Volcans, Jungle &amp; Pacifique</h3>
+            <p>Tortuguero, Arenal, Monteverde et Guanacaste : optimise les vols multi-destinations sans retour inutile.</p>
+            <button type="button" class="btn btn-secondary btn-sm js-launch-demo" data-demo-key="costa_rica">
+              Explorer l'exemple Costa Rica
+            </button>
+          </article>
+        </div>
+
+        <div class="empty-footer-note">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" y1="16" x2="12" y2="12" />
+            <line x1="12" y1="8" x2="12.01" y2="8" />
+          </svg>
+          <span>
+            Créez n'importe quel voyage dans le monde gratuitement avec votre assistant IA habituel
+            (<strong>ChatGPT, Gemini, Claude, Mistral, Perplexity ou Copilot</strong>), ou explorez un exemple en 1 clic.
+          </span>
+        </div>
+      </div>
+
+      <!-- État de chargement (Squelettes + progression) -->
+      <div id="loadingState" class="loading-state" hidden>
+        <div class="card loading-banner">
+          <div class="spinner" aria-hidden="true"></div>
+          <div>
+            <h3 id="loadingTitle">Préparation de vos circuits sur mesure...</h3>
+            <p id="loadingSubtitle">Analyse de la saisonnalité, des temps de trajet et des liaisons aériennes.</p>
+          </div>
+        </div>
+        <div class="skeleton-grid">
+          <div class="card skeleton-card">
+            <div class="sk-line sk-w-40"></div>
+            <div class="sk-line sk-w-80 sk-lg"></div>
+            <div class="sk-line sk-w-100"></div>
+            <div class="sk-line sk-w-70"></div>
+            <div class="sk-box"></div>
+          </div>
+          <div class="card skeleton-card">
+            <div class="sk-line sk-w-40"></div>
+            <div class="sk-line sk-w-80 sk-lg"></div>
+            <div class="sk-line sk-w-100"></div>
+            <div class="sk-line sk-w-70"></div>
+            <div class="sk-box"></div>
+          </div>
+          <div class="card skeleton-card">
+            <div class="sk-line sk-w-40"></div>
+            <div class="sk-line sk-w-80 sk-lg"></div>
+            <div class="sk-line sk-w-100"></div>
+            <div class="sk-line sk-w-70"></div>
+            <div class="sk-box"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- État d'erreur globale génération -->
+      <div id="errorState" class="card error-state" hidden>
+        <div class="error-state-icon" aria-hidden="true">!</div>
+        <h3 id="errorStateTitle">Impossible de générer les circuits</h3>
+        <p id="errorStateMessage"></p>
+        <div class="error-state-actions">
+          <button type="button" id="btnErrorRetry" class="btn btn-primary">Réessayer</button>
+          <button type="button" id="btnErrorUseGeminiWeb" class="btn btn-coral">Utiliser mon IA web (gratuit)</button>
+          <button type="button" id="btnErrorOpenSettings" class="btn btn-outline">Vérifier les réglages IA</button>
+          <button type="button" id="btnErrorFallbackDemo" class="btn btn-secondary">Voir un exemple</button>
+        </div>
+      </div>
+
+      <!-- Contenu des résultats générés -->
+      <div id="resultsContainer" class="results-container" hidden>
+        <!-- Bandeau synthèse voyage & saisonnalité -->
+        <div id="tripOverviewBanner" class="card overview-banner"></div>
+
+        <!-- Alertes Météo (période déconseillée / favorable) & Risques inhérents au pays -->
+        <div id="advisoriesBanner" class="advisories-stack"></div>
+
+        <!-- Navigation des 4 onglets clairs -->
+        <nav class="tabs-bar no-print" role="tablist" aria-label="Sections des résultats">
+          <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="circuits">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6" />
+              <line x1="8" y1="2" x2="8" y2="18" />
+              <line x1="16" y1="6" x2="16" y2="22" />
+            </svg>
+            <span>1. Itinéraire &amp; Étapes</span>
+          </button>
+
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="flights">
+            <span id="tabTransportIcon" class="tab-icon-wrap" aria-hidden="true">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />
+              </svg>
+            </span>
+            <span id="tabTransportLabel">2. Vols &amp; Voiture</span>
+          </button>
+
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="tours">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
+              <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
+            </svg>
+            <span>3. Comparatif Voyagistes</span>
+            <span id="toursTabCount" class="tab-count-pill" hidden>6</span>
+          </button>
+
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="summary">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9 11l3 3L22 4" />
+              <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+            </svg>
+            <span>4. Budget &amp; Export</span>
+          </button>
+
+          <button type="button" id="btnAdjustTrip" class="btn btn-coral btn-sm tab-adjust-btn" title="Changer les dates, la durée, les voyageurs ou adapter une étape sans tout recommencer">
+            <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M12 20h9" />
+              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+            </svg>
+            <span>Modifier ce voyage</span>
+          </button>
+        </nav>
+
+        <!-- Onglet 1 : Itinéraire, Carte Leaflet & Navigation rapide par étapes -->
+        <section id="tabCircuits" class="tab-panel active" role="tabpanel">
+          <div id="circuitsCardsGrid" class="circuits-grid"></div>
+
+          <div id="selectedCircuitDetail" class="circuit-detail-wrapper">
+            <div class="detail-header card" id="selectedCircuitHeader"></div>
+
+            <!-- Barre de navigation rapide des étapes (J1..Jn + Précédent/Suivant + Tout déplier) -->
+            <div id="stepNavigatorBar" class="card step-nav-bar no-print"></div>
+
+            <div class="detail-split">
+              <!-- Carte interactive Leaflet -->
+              <div class="card map-card no-print">
+                <div class="map-card-header">
+                  <div>
+                    <h3>Carte interactive de l'itinéraire</h3>
+                    <p id="mapSubtitle">Cliquez sur un marqueur ou un jour</p>
+                  </div>
+                  <button type="button" id="btnRecenterMap" class="btn btn-ghost btn-sm">Recentrer</button>
+                </div>
+                <div id="itineraryMap" class="leaflet-map-container" aria-label="Carte de l'itinéraire"></div>
+                <div class="map-legend">
+                  <span><i class="legend-dot legend-dot--start"></i> Arrivée / Départ</span>
+                  <span><i class="legend-dot legend-dot--step"></i> Étapes du circuit</span>
+                  <span><i class="legend-line"></i> Trajet estimé</span>
+                </div>
+              </div>
+
+              <!-- Étapes jour par jour (Accordéon propre, 0 scroll excessif) -->
+              <div class="timeline-column">
+                <div class="section-heading-row">
+                  <h3>Détail des étapes (activités, restos &amp; hôtels)</h3>
+                  <span id="daysCountLabel" class="pill-muted"></span>
+                </div>
+                <div id="daysTimeline" class="days-timeline"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Onglet 2 : Vols, Transports, Parkings & Location voiture à l'arrivée -->
+        <section id="tabFlights" class="tab-panel" role="tabpanel" hidden>
+          <div id="flightsContent"></div>
+        </section>
+
+        <!-- Onglet 3 : Comparatif avec 6+ circuits organisés (Tour-opérateurs) -->
+        <section id="tabTours" class="tab-panel" role="tabpanel" hidden>
+          <div id="organizedToursSection" class="organized-tours-section"></div>
+        </section>
+
+        <!-- Onglet 4 : Récapitulatif, Budget, Checklist & Export -->
+        <section id="tabSummary" class="tab-panel" role="tabpanel" hidden>
+          <div id="summaryContent"></div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modale Réglages IA & Tarifs vols en direct -->
+  <div id="settingsModal" class="modal-backdrop no-print" hidden role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+    <div class="modal-dialog modal-dialog--wide">
+      <div class="modal-header">
+        <div>
+          <h2 id="settingsModalTitle">Réglages IA &amp; Tarifs vols en direct</h2>
+          <p>Tout reste stocké uniquement sur votre ordinateur (aucun compte Cap &amp; Escales requis)</p>
+        </div>
+        <button type="button" class="icon-close" data-close-modal="settingsModal" aria-label="Fermer">&times;</button>
+      </div>
+
+      <form id="settingsForm" class="modal-body">
+        <!-- 1. Choix de l'assistant IA par défaut -->
+        <fieldset class="settings-section">
+          <legend>1. Mon assistant IA par défaut (gratuit, sans clé)</legend>
+          <div class="field-group">
+            <label for="selectPreferredWebAi" class="field-label">Assistant IA préféré</label>
+            <select id="selectPreferredWebAi">
+              <option value="gemini">Google Gemini — Gratuit ou Google AI Pro</option>
+              <option value="chatgpt">ChatGPT (OpenAI) — Gratuit ou ChatGPT Plus</option>
+              <option value="claude">Claude (Anthropic) — Gratuit ou Claude Pro</option>
+              <option value="mistral">Le Chat (Mistral AI) — IA française, gratuit ou Pro</option>
+              <option value="perplexity">Perplexity — Recherche web en direct</option>
+              <option value="copilot">Microsoft Copilot — Compte Microsoft gratuit</option>
+            </select>
+            <p class="field-meta">
+              S'ouvre automatiquement lorsque vous créez ou modifiez un voyage. Vous pouvez aussi changer d'assistant à tout moment.
+            </p>
+          </div>
+        </fieldset>
+
+        <!-- 2. Tarifs de vols en temps réel avec guide pas-à-pas -->
+        <fieldset class="settings-section" id="liveFlightsSettingsDetails">
+          <legend>2. Tarifs de vols en temps réel dans l'application (Optionnel)</legend>
+
+          <div class="help-callout-box">
+            <strong>À quoi ça sert ?</strong>
+            <p>
+              <strong>Sans cette option</strong>, vous disposez déjà des liens directs pré-remplis vers Google Flights, Skyscanner et Kayak qui s'ouvrent dans votre navigateur.
+            </p>
+            <p style="margin-top:4px;">
+              <strong>Avec une clé gratuite (2 min à activer)</strong>, Cap &amp; Escales affiche <strong>directement dans l'onglet Vols</strong> les vrais tarifs et horaires en direct pour <strong>tous les vols du voyage</strong> (aller, retour et vols intérieurs) avec le cumul total du groupe.
+            </p>
+          </div>
+
+          <div class="field-group">
+            <label for="selectFlightApiProvider" class="field-label">Service choisi</label>
+            <select id="selectFlightApiProvider">
+              <option value="serpapi">SerpApi — Vrais tarifs Google Flights (Recommandé • gratuit sans carte bancaire)</option>
+              <option value="duffel">Duffel — Tarifs compagnies aériennes directs (Mode Test gratuit)</option>
+            </select>
+          </div>
+
+          <!-- Guide & champ SerpApi -->
+          <div class="field-group" id="serpApiFieldGroup">
+            <div class="help-steps-card">
+              <div class="help-steps-title">Comment obtenir votre clé gratuite SerpApi (en 2 minutes, sans CB) :</div>
+              <ol class="help-steps-list">
+                <li>
+                  Ouvrez <a href="https://serpapi.com/users/sign_up" target="_blank" rel="noopener noreferrer"><strong>serpapi.com/users/sign_up</strong></a> et créez un compte gratuit (100 recherches/mois offertes).
+                </li>
+                <li>
+                  Validez votre adresse e-mail puis connectez-vous à votre tableau de bord (<a href="https://serpapi.com/manage-api-key" target="_blank" rel="noopener noreferrer"><strong>Dashboard → API Key</strong></a>).
+                </li>
+                <li>
+                  Copiez le code affiché dans <strong>« Your Private API Key »</strong> (bouton <em>Copy</em>).
+                </li>
+                <li>
+                  Collez-le dans le champ ci-dessous puis cliquez sur <strong>Enregistrer</strong> : le bouton <em>« Voir tarifs en direct »</em> s'activera dans l'onglet <strong>Vols</strong> !
+                </li>
+              </ol>
+            </div>
+
+            <label for="inputSerpApiKey" class="field-label" style="margin-top:8px;">Votre clé SerpApi</label>
+            <div class="password-row">
+              <input
+                type="password"
+                id="inputSerpApiKey"
+                placeholder="Collez ici votre clé SerpApi (optionnel)"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <button type="button" class="btn btn-ghost btn-sm" id="btnToggleSerpApiKey">Afficher</button>
+            </div>
+          </div>
+
+          <!-- Guide & champ Duffel -->
+          <div class="field-group" id="duffelFieldGroup" hidden>
+            <div class="help-steps-card">
+              <div class="help-steps-title">Comment obtenir un jeton gratuit Duffel :</div>
+              <ol class="help-steps-list">
+                <li>
+                  Créez un compte gratuit sur <a href="https://app.duffel.com/join" target="_blank" rel="noopener noreferrer"><strong>app.duffel.com</strong></a> (aucune carte bancaire en mode Test).
+                </li>
+                <li>
+                  Dans le menu de gauche, cliquez sur <strong>Developers → Access tokens</strong>.
+                </li>
+                <li>
+                  Cliquez sur <strong>Create token</strong> (laissez en mode <em>Test</em> ou <em>Live</em>) et copiez le code commençant par <code>duffel_test_...</code> ou <code>duffel_live_...</code>.
+                </li>
+                <li>
+                  Collez-le ci-dessous puis cliquez sur <strong>Enregistrer</strong>.
+                </li>
+              </ol>
+            </div>
+
+            <label for="inputDuffelToken" class="field-label" style="margin-top:8px;">Votre jeton Duffel</label>
+            <div class="password-row">
+              <input
+                type="password"
+                id="inputDuffelToken"
+                placeholder="duffel_test_... ou duffel_live_..."
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <button type="button" class="btn btn-ghost btn-sm" id="btnToggleDuffelToken">Afficher</button>
+            </div>
+          </div>
+        </fieldset>
+
+        <div class="modal-footer">
+          <button type="button" id="btnClearApiKeys" class="btn btn-ghost btn-danger-text">Effacer la clé vols</button>
+          <div class="modal-footer-right">
+            <button type="button" class="btn btn-outline" data-close-modal="settingsModal">Annuler</button>
+            <button type="submit" class="btn btn-primary">Enregistrer</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modale Mes Voyages Sauvegardés -->
+  <div id="savedTripsModal" class="modal-backdrop no-print" hidden role="dialog" aria-modal="true" aria-labelledby="savedTripsTitle">
+    <div class="modal-dialog modal-dialog--wide">
+      <div class="modal-header">
+        <div>
+          <h2 id="savedTripsTitle">Mes voyages sauvegardés</h2>
+          <p>Retrouvez vos itinéraires enregistrés localement</p>
+        </div>
+        <button type="button" class="icon-close" data-close-modal="savedTripsModal" aria-label="Fermer">&times;</button>
+      </div>
+      <div id="savedTripsList" class="modal-body saved-trips-list"></div>
+    </div>
+  </div>
+
+  <!-- Modale Assistant IA Web (Gemini, ChatGPT, Claude, Mistral, Perplexity, Copilot) -->
+  <div id="geminiWebModal" class="modal-backdrop no-print" hidden role="dialog" aria-modal="true" aria-labelledby="geminiWebModalTitle">
+    <div class="modal-dialog modal-dialog--wide">
+      <div class="modal-header">
+        <div>
+          <h2 id="geminiWebModalTitle">Créer mon voyage avec mon assistant IA</h2>
+          <p>Compatible ChatGPT, Gemini, Claude, Le Chat (Mistral), Perplexity et Copilot — gratuit et sans configuration</p>
+        </div>
+        <button type="button" class="icon-close" data-close-modal="geminiWebModal" aria-label="Fermer">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="ai-picker-box">
+          <div class="field-label-row">
+            <span class="field-label">Choisissez votre assistant IA</span>
+            <label class="checkbox-row" style="font-size:0.78rem;margin:0;">
+              <input type="checkbox" id="chkSaveWebAiDefault" checked />
+              <span>Définir comme mon IA par défaut</span>
+            </label>
+          </div>
+          <div class="ai-picker-grid" id="webAiPickerGrid" role="radiogroup" aria-label="Choix de l'assistant IA"></div>
+        </div>
+
+        <div class="gemini-web-step">
+          <div class="step-header-row">
+            <span class="step-badge">Étape 1</span>
+            <strong id="webAiStep1Title">Copiez votre demande toute prête et collez-la dans votre assistant IA (Ctrl+V)</strong>
+          </div>
+          <p class="field-meta" id="geminiWebCriteriaSummary"></p>
+          <textarea id="textareaGeminiWebPrompt" class="prompt-preview" rows="5" readonly></textarea>
+          <div class="step-actions-row">
+            <button type="button" id="btnCopyAndOpenGeminiWeb" class="btn btn-primary">
+              1. Copier ma demande &amp; Ouvrir mon assistant IA
+            </button>
+            <button type="button" id="btnCopyGeminiWebOnly" class="btn btn-outline">
+              Copier seulement
+            </button>
+          </div>
+        </div>
+
+        <div class="gemini-web-step">
+          <div class="step-header-row">
+            <span class="step-badge step-badge--coral">Étape 2</span>
+            <strong id="webAiStep2Title">Copiez toute la réponse de l'IA puis collez-la ici</strong>
+          </div>
+          <textarea
+            id="textareaGeminiWebResponse"
+            class="json-paste-area"
+            rows="7"
+            placeholder="Collez ici la réponse complète envoyée par votre assistant IA..."
+            spellcheck="false"
+          ></textarea>
+          <div id="geminiWebErrorBox" class="alert alert-error" hidden></div>
+          <div class="step-actions-row">
+            <button type="button" id="btnPasteGeminiWeb" class="btn btn-secondary">
+              Coller la réponse
+            </button>
+            <button type="button" id="btnImportGeminiWebJson" class="btn btn-coral">
+              2. Afficher mon voyage
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale Historique des recherches + Import direct -->
+  <div id="historyModal" class="modal-backdrop no-print" hidden role="dialog" aria-modal="true" aria-labelledby="historyModalTitle">
+    <div class="modal-dialog modal-dialog--wide">
+      <div class="modal-header">
+        <div>
+          <h2 id="historyModalTitle">Historique &amp; Import d'un voyage</h2>
+          <p>Retrouvez vos recherches précédentes ou rechargez un voyage déjà préparé</p>
+        </div>
+        <button type="button" class="icon-close" data-close-modal="historyModal" aria-label="Fermer">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="date-mode-toggle" role="tablist" aria-label="Sections Historique et Import">
+          <button type="button" class="toggle-btn active" id="btnHistoryTabList" data-history-tab="list">Mes recherches précédentes</button>
+          <button type="button" class="toggle-btn" id="btnHistoryTabImport" data-history-tab="import">Coller un voyage préparé</button>
+        </div>
+
+        <!-- Vue 1 : Liste historique -->
+        <div id="historyTabListPanel">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
+            <span class="field-meta">Vos 30 dernières recherches enregistrées sur cet ordinateur</span>
+            <button type="button" id="btnClearHistory" class="btn btn-ghost btn-xs btn-danger-text">Vider l'historique</button>
+          </div>
+          <div id="searchHistoryList" class="saved-trips-list"></div>
+        </div>
+
+        <!-- Vue 2 : Import direct -->
+        <div id="historyTabImportPanel" hidden>
+          <div class="gemini-web-step">
+            <div class="step-header-row">
+              <span class="step-badge step-badge--coral">Import direct</span>
+              <strong>Collez une réponse de voyage déjà générée pour l'afficher immédiatement</strong>
+            </div>
+            <p class="field-meta">
+              Utile pour recharger un ancien résultat sauvegardé (format JSON) sans refaire la demande.
+            </p>
+            <textarea
+              id="textareaDirectJsonInput"
+              class="json-paste-area"
+              rows="11"
+              placeholder="Collez ici le texte complet de votre voyage..."
+              spellcheck="false"
+            ></textarea>
+            <div id="directJsonErrorBox" class="alert alert-error" hidden></div>
+            <div class="step-actions-row">
+              <button type="button" id="btnPasteDirectJson" class="btn btn-secondary btn-sm">Coller</button>
+              <button type="button" id="btnCopyCurrentPlanJson" class="btn btn-outline btn-sm">Copier le voyage affiché</button>
+              <button type="button" id="btnRunDirectJsonImport" class="btn btn-primary btn-sm">Afficher ce voyage</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale Modifier ce voyage (Dates/Durée/Programme avec IA + Voyageurs/Départ instantané) -->
+  <div id="adjustTripModal" class="modal-backdrop no-print" hidden role="dialog" aria-modal="true" aria-labelledby="adjustTripModalTitle">
+    <div class="modal-dialog modal-dialog--wide">
+      <div class="modal-header">
+        <div>
+          <h2 id="adjustTripModalTitle">Modifier ce voyage</h2>
+          <p id="adjustTripSubtitle">Adaptez vos dates, votre durée ou une étape sans tout recommencer de zéro</p>
+        </div>
+        <button type="button" class="icon-close" data-close-modal="adjustTripModal" aria-label="Fermer">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="date-mode-toggle" role="tablist" aria-label="Modes de modification du voyage">
+          <button type="button" class="toggle-btn active" id="btnAdjustTabAi" data-adjust-tab="ai">1. Dates, durée ou étapes (avec mise à jour météo &amp; visites)</button>
+          <button type="button" class="toggle-btn" id="btnAdjustTabLocal" data-adjust-tab="local">2. Voyageurs ou ville de départ (instantané)</button>
+        </div>
+
+        <!-- Onglet 1 (par défaut) : Dates, durée ou modification du circuit (mise à jour IA obligatoire) -->
+        <div id="adjustTabAiPanel">
+          <div class="gemini-web-step">
+            <div class="step-header-row">
+              <span class="step-badge step-badge--coral">Mise à jour intelligente</span>
+              <strong>Nouvelles dates, nouvelle durée ou ajustement du programme</strong>
+            </div>
+            <p class="field-meta">
+              Changer les dates modifie la <strong>météo</strong>, les <strong>visites ouvertes</strong> et les <strong>tarifs d'hôtels</strong> : l'assistant actualise uniquement ce circuit (beaucoup plus rapide que de tout recréer) en gardant le reste intact.
+            </p>
+
+            <div class="adjust-form-grid">
+              <div class="sub-field">
+                <label for="adjPatchStartDate">Date de départ</label>
+                <input type="date" id="adjPatchStartDate" />
+              </div>
+              <div class="sub-field">
+                <label for="adjPatchDuration">Durée du séjour (jours)</label>
+                <input type="number" id="adjPatchDuration" min="2" max="45" value="10" />
+              </div>
+            </div>
+
+            <div id="adjPatchDateSummary" class="alert alert-info" style="margin-top:2px;"></div>
+
+            <div class="quick-chips" id="patchQuickSuggestions" aria-label="Idées de modifications rapides">
+              <button type="button" class="mini-chip" data-patch-prompt="Adapte la météo, les hôtels, les visites et le budget aux nouvelles dates sélectionnées.">Adapter aux nouvelles dates</button>
+              <button type="button" class="mini-chip" data-patch-prompt="Ajoute 2 jours supplémentaires au circuit en intégrant une nouvelle belle étape sur le trajet.">+2 jours avec nouvelle étape</button>
+              <button type="button" class="mini-chip" data-patch-prompt="Remplace les hôtels par des gîtes, chambres d'hôtes ou lodges plus authentiques dans le même budget.">Privilégier gîtes / lodges</button>
+              <button type="button" class="mini-chip" data-patch-prompt="Allège le rythme avec moins de temps de route chaque jour et moins de changements d'hébergement.">Alléger le rythme</button>
+            </div>
+
+            <label for="textareaPatchInstruction" class="sub-label" style="margin-bottom:0;">Votre demande (optionnelle si vous changez simplement les dates ou la durée)</label>
+            <textarea
+              id="textareaPatchInstruction"
+              class="json-paste-area"
+              rows="3"
+              placeholder="Ex : Remplace l'étape du Jour 4 par une journée détente, évite les longues routes, propose des hôtels plus familiaux..."
+            ></textarea>
+
+            <label class="checkbox-row">
+              <input type="checkbox" id="chkPatchSeasonality" checked />
+              <span>Actualiser aussi la météo et l'alerte de saison</span>
+            </label>
+
+            <div id="adjustPatchStatusBox" class="alert" hidden></div>
+
+            <div class="ai-picker-box ai-picker-box--compact">
+              <span class="field-label" style="font-size:0.78rem;">Assistant IA utilisé :</span>
+              <div class="ai-picker-grid ai-picker-grid--compact" id="patchAiPickerGrid" role="radiogroup" aria-label="Choix de l'assistant IA pour modifier le voyage"></div>
+            </div>
+
+            <div class="step-actions-row">
+              <button type="button" id="btnCopyPatchPromptWeb" class="btn btn-primary">
+                1. Copier ma demande &amp; Ouvrir mon assistant IA
+              </button>
+              <button type="button" id="btnUpdateDemoDatesOnly" class="btn btn-secondary btn-sm" hidden>
+                Mettre à jour cet exemple directement
+              </button>
+            </div>
+
+            <details id="patchManualWebDetails" class="settings-collapsible" open style="margin-top:6px;">
+              <summary><strong id="patchManualSummaryLabel">Étape 2 : collez ici la réponse de votre assistant IA</strong></summary>
+              <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
+                <textarea
+                  id="textareaPatchJsonInput"
+                  class="json-paste-area"
+                  rows="6"
+                  placeholder="Collez ici la réponse complète de votre assistant IA..."
+                  spellcheck="false"
+                ></textarea>
+                <div class="step-actions-row">
+                  <button type="button" id="btnPastePatchJson" class="btn btn-secondary btn-sm">Coller la réponse</button>
+                  <button type="button" id="btnApplyPatchJsonManual" class="btn btn-primary btn-sm">2. Appliquer à mon voyage</button>
+                </div>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <!-- Onglet 2 : Voyageurs ou départ uniquement (recalcul immédiat sans IA) -->
+        <div id="adjustTabLocalPanel" hidden>
+          <div class="gemini-web-step">
+            <div class="step-header-row">
+              <span class="step-badge">Immédiat</span>
+              <strong>Changer le nombre de voyageurs ou le point de départ</strong>
+            </div>
+            <p class="field-meta">
+              Met à jour immédiatement vos liens vols, hôtels, parkings, locations de voiture et l'estimation du budget groupe.
+            </p>
+
+            <div class="adjust-form-grid">
+              <div class="sub-field">
+                <label for="adjAdults">Adultes</label>
+                <input type="number" id="adjAdults" min="1" max="10" value="2" />
+              </div>
+              <div class="sub-field">
+                <label for="adjChildrenAges">Âges des enfants <span class="optional-tag">ex : 8, 12</span></label>
+                <input type="text" id="adjChildrenAges" placeholder="Laisser vide si 0 enfant" />
+              </div>
+              <div class="sub-field" style="grid-column: 1 / -1;">
+                <label for="adjOrigin">Ville ou aéroport de départ</label>
+                <input type="text" id="adjOrigin" placeholder="Ex : LYS — Lyon-Saint Exupéry ou Lyon" />
+              </div>
+            </div>
+
+            <div id="adjLocalPreviewBox" class="alert alert-info" style="margin-top:4px;"></div>
+
+            <div class="step-actions-row">
+              <button type="button" id="btnApplyLocalAdjust" class="btn btn-primary">
+                Appliquer immédiatement
+              </button>
+              <button type="button" id="btnSwitchToAiDates" class="btn btn-outline btn-sm">
+                Changer les dates ou la durée →
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale Aide détaillée intégrée -->
+  <div id="helpModal" class="modal-backdrop no-print" hidden role="dialog" aria-modal="true" aria-labelledby="helpModalTitle">
+    <div class="modal-dialog modal-dialog--wide">
+      <div class="modal-header">
+        <div>
+          <h2 id="helpModalTitle">Guide d'utilisation — Cap &amp; Escales</h2>
+          <p>Tout comprendre en 2 minutes pour créer, ajuster, comparer et exporter vos voyages</p>
+        </div>
+        <button type="button" class="icon-close" data-close-modal="helpModal" aria-label="Fermer">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="help-tabs-bar" role="tablist" aria-label="Rubriques d'aide">
+          <button type="button" class="toggle-btn active" data-help-tab="start">1. Démarrer</button>
+          <button type="button" class="toggle-btn" data-help-tab="tabs">2. Les 4 onglets</button>
+          <button type="button" class="toggle-btn" data-help-tab="modify">3. Modifier un voyage</button>
+          <button type="button" class="toggle-btn" data-help-tab="transport">4. Vols &amp; Route</button>
+          <button type="button" class="toggle-btn" data-help-tab="tips">5. Sauvegarde &amp; Astuces</button>
+        </div>
+
+        <!-- Rubrique 1 : Démarrer -->
+        <div class="help-tab-panel" data-help-panel="start">
+          <div class="help-callout-box">
+            <strong>Comment fonctionne Cap &amp; Escales ?</strong>
+            <p>
+              Cap &amp; Escales prépare une demande complète et structurée à partir de vos critères, l'envoie à l'assistant IA de votre choix (<strong>ChatGPT, Gemini, Claude, Le Chat Mistral, Perplexity ou Copilot</strong> — tous utilisables gratuitement), puis transforme sa réponse en un <strong>carnet de voyage interactif</strong> (carte, étapes, hôtels, vols, parkings, loueurs, comparatif voyagistes et budget).
+            </p>
+          </div>
+
+          <div class="help-steps-card">
+            <div class="help-steps-title">Créer votre premier voyage en 3 étapes simples :</div>
+            <ol class="help-steps-list">
+              <li>
+                <strong>Remplissez le formulaire à gauche</strong> : indiquez votre destination, vos envies prioritaires, votre moyen de transport (Avion, Train, Voiture, Croisière ou Mixte), votre ville de résidence, vos dates, vos voyageurs et votre budget.
+              </li>
+              <li>
+                <strong>Cliquez sur « Créer mon voyage »</strong> : choisissez votre assistant IA habituel (cochez <em>Définir comme mon IA par défaut</em> pour ne plus avoir à le rechoisir), puis cliquez sur <strong>« 1. Copier ma demande &amp; Ouvrir… »</strong>. Collez dans la conversation avec <code>Ctrl+V</code> et envoyez.
+              </li>
+              <li>
+                <strong>Récupérez votre voyage</strong> : dès que l'assistant a fini sa réponse, copiez-la entièrement, revenez dans Cap &amp; Escales, cliquez sur <strong>« Coller la réponse »</strong> puis <strong>« 2. Afficher mon voyage »</strong> !
+              </li>
+            </ol>
+          </div>
+
+          <div class="help-guide-grid">
+            <div class="help-guide-card">
+              <strong>Tester sans compte IA</strong>
+              <p>Cliquez sur <em>Exemple Islande</em> ou <em>Exemple Costa Rica</em> pour explorer immédiatement toutes les fonctionnalités hors-ligne.</p>
+            </div>
+            <div class="help-guide-card">
+              <strong>Imposer des étapes précises</strong>
+              <p>Dans la section <em>Villes / Étapes majeures à inclure</em>, ajoutez autant de villes que voulu avec le nombre de jours sur place souhaité.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Rubrique 2 : Les 4 onglets -->
+        <div class="help-tab-panel" data-help-panel="tabs" hidden>
+          <div class="help-guide-grid">
+            <div class="help-guide-card">
+              <strong>1. Itinéraire &amp; Étapes</strong>
+              <p>Comparez les <strong>3 propositions de circuits</strong> (Classique, Nature &amp; Hors des sentiers battus, Détente &amp; Culture). Vérifiez d'un coup d'œil l'<strong>alerte météo de saison</strong>, les <strong>risques pays</strong> (lien France Diplomatie), la <strong>carte OpenStreetMap</strong> interactive et le programme jour par jour (activités payantes avec prestataires officiels, restaurants midi/soir, hôtels &amp; gîtes avec liens pré-remplis Booking, Google Hotels et Airbnb).</p>
+            </div>
+            <div class="help-guide-card">
+              <strong>2. Vols &amp; Transports</strong>
+              <p>Selon votre mode choisi : liaisons aériennes (aller-retour ou multi-destinations), <strong>vols intérieurs</strong> inclus, <strong>filtre d'escales</strong>, comparateur <strong>multi-aéroports</strong> autour de chez vous, <strong>parkings officiels et privés notés &gt; 4,5/5</strong>, <strong>loueurs de voiture à l'aéroport d'arrivée</strong>, ou <strong>plan routier détaillé Google Maps &amp; ViaMichelin</strong> en mode voiture.</p>
+            </div>
+            <div class="help-guide-card">
+              <strong>3. Comparatif Voyagistes</strong>
+              <p>Compare votre voyage sur mesure avec <strong>6+ circuits organisés existants</strong> (Evaneos, TUI, Nomade Aventure, Terres d'Aventure, Kuoni, Voyageurs du Monde…), filtrables par <strong>tranches de budget</strong> (Éco, Moyen, Confort, Luxe) pour situer immédiatement votre économie ou la valeur ajoutée.</p>
+            </div>
+            <div class="help-guide-card">
+              <strong>4. Budget &amp; Export</strong>
+              <p>Ventilation complète du budget (groupe et par voyageur), <strong>checklist interactive</strong> personnalisable, <strong>sauvegarde locale</strong> dans <em>Mes voyages</em>, export en document <strong>Word (.docx)</strong> et <strong>impression / export PDF A4</strong> propre.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Rubrique 3 : Modifier un voyage -->
+        <div class="help-tab-panel" data-help-panel="modify" hidden>
+          <div class="help-callout-box">
+            <strong>Pas besoin de tout regénérer pour ajuster un voyage !</strong>
+            <p>Cliquez à tout moment sur le bouton corail <strong>« Modifier ce voyage »</strong> dans la barre d'onglets, ou utilisez les boutons rapides en bas de chaque journée.</p>
+          </div>
+
+          <div class="help-guide-grid">
+            <div class="help-guide-card">
+              <strong>Changer les dates, la durée ou une étape</strong>
+              <p>Ouvrez <em>Modifier ce voyage → Onglet 1</em>. Comme de nouvelles dates changent la <strong>météo</strong>, les <strong>visites de saison</strong> et les <strong>tarifs d'hôtels</strong>, l'application génère une demande ciblée <strong>uniquement sur le circuit affiché</strong> (beaucoup plus rapide) et fusionne automatiquement les modifications tout en gardant vos 2 autres circuits et votre checklist intacts.</p>
+            </div>
+            <div class="help-guide-card">
+              <strong>Changer les voyageurs ou le départ (instantané)</strong>
+              <p>Dans <em>Modifier ce voyage → Onglet 2</em>, modifiez le nombre d'adultes, les âges des enfants ou la ville de départ : tous les liens (vols, hôtels, parkings, voitures) et les budgets sont recalculés immédiatement sans appel IA.</p>
+            </div>
+            <div class="help-guide-card">
+              <strong>Ajuster un jour en 1 clic</strong>
+              <p>Dépliez n'importe quelle journée dans l'onglet 1 : cliquez sur <strong>« + 1 nuit ici »</strong> pour prolonger sur place, <strong>« Retirer ce jour »</strong> pour raccourcir, ou <strong>« Adapter cette journée… »</strong> pour demander à votre IA de modifier uniquement cette étape.</p>
+            </div>
+            <div class="help-guide-card">
+              <strong>Relancer une ancienne recherche</strong>
+              <p>Dans <strong>Historique</strong> (en haut), retrouvez vos 30 dernières recherches avec leur demande et leur résultat complet, pour les rouvrir ou les recopier en 1 clic.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Rubrique 4 : Vols & Route -->
+        <div class="help-tab-panel" data-help-panel="transport" hidden>
+          <div class="help-guide-grid">
+            <div class="help-guide-card">
+              <strong>Même aéroport ou aéroport différent ?</strong>
+              <p>Dans le formulaire, choisissez <em>Aéroport du vol retour</em> : <strong>Même aéroport</strong> (boucle Aller-Retour sans frais d'abandon sur la voiture de location), <strong>Aéroport différent</strong> (vol Multi-destinations / Open-Jaw pour éviter de revenir sur vos pas) ou <strong>Au mieux</strong>.</p>
+            </div>
+            <div class="help-guide-card">
+              <strong>Aéroports proches &amp; Parkings</strong>
+              <p>Indiquez votre ville de résidence (toutes les communes de France sont reconnues) et votre distance maximale (100 à 500 km) : l'onglet Vols compare tous les aéroports accessibles et affiche les <strong>parkings officiels</strong> + <strong>parkings privés notés &gt; 4,5/5</strong>.</p>
+            </div>
+            <div class="help-guide-card">
+              <strong>Tarifs aériens temps réel (Optionnel)</strong>
+              <p>Sans configuration, tous les liens Google Flights / Skyscanner / Kayak sont déjà pré-remplis. Pour afficher les <strong>vrais tarifs en direct dans Cap &amp; Escales</strong> (aller, retour apparié et vols intérieurs + cumul groupe), ajoutez une clé gratuite <strong>SerpApi</strong> ou <strong>Duffel</strong> dans <em>Réglages IA &amp; Vols</em>.</p>
+              <button type="button" id="btnHelpOpenFlightSettings" class="btn btn-primary btn-xs" style="margin-top:8px;">
+                Ouvrir le guide d'activation (2 min)
+              </button>
+            </div>
+            <div class="help-guide-card">
+              <strong>Road-trips Voiture (Google Maps &amp; ViaMichelin)</strong>
+              <p>En mode Voiture, l'onglet <em>2. Route &amp; Trajet</em> affiche le <strong>plan détaillé de toutes les grandes étapes journalières</strong> avec ouverture du circuit complet (et jour par jour) dans <strong>Google Maps</strong>, plus des boutons <em>Copier</em> en 1 clic pour coller vos étapes dans <strong>ViaMichelin</strong> (calcul péages + carburant).</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Rubrique 5 : Sauvegarde & Astuces -->
+        <div class="help-tab-panel" data-help-panel="tips" hidden>
+          <div class="help-guide-grid">
+            <div class="help-guide-card">
+              <strong>Confidentialité 100 % locale</strong>
+              <p>Aucun compte utilisateur n'est créé et aucune donnée n'est envoyée à un serveur Cap &amp; Escales. Vos voyages sauvegardés, votre historique, votre IA par défaut et votre clé vols restent stockés uniquement sur votre PC.</p>
+            </div>
+            <div class="help-guide-card">
+              <strong>Version portable (clé USB / autre PC)</strong>
+              <p>L'exécutable unique <code>Portable\CapEtEscales.exe</code> fonctionne sur n'importe quel PC Windows 10/11 sans rien installer. Ses données sont automatiquement sauvegardées dans le dossier <code>CapEtEscales_Data</code> créé à côté du fichier.</p>
+            </div>
+            <div class="help-guide-card">
+              <strong>Mode Clair / Sombre / Système</strong>
+              <p>Basculez à tout moment le thème depuis les boutons en haut à droite. L'impression PDF (<code>Ctrl+P</code> ou bouton <em>Imprimer / PDF</em>) bascule automatiquement sur une mise en page blanche A4 claire et lisible.</p>
+            </div>
+            <div class="help-guide-card">
+              <strong>Raccourcis utiles</strong>
+              <p><code>Échap</code> ferme n'importe quelle fenêtre ouverte • <code>F5</code> recharge l'interface • Cliquez sur un marqueur de la carte pour ouvrir directement la fiche du jour correspondant.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notifications Toast -->
+  <div id="toastContainer" class="toast-container no-print" aria-live="polite"></div>
+
+  <!-- Leaflet JS -->
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+
+  <!-- Point d'entrée ES6 Module -->
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
