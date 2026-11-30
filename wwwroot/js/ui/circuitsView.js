@@ -42,6 +42,12 @@ export function renderOverviewBanner(container, { criteria, plan, sourceMode }) 
   const detailLabels = { 1: 'Journée libre', 2: 'Planning souple', 3: 'Planning équilibré', 4: 'Planning bien rempli', 5: 'Planning heure par heure' };
   const guideLabels = { none: '', optional: ' • Guide sur visites clés', dedicated: ' • Guide privé dédié' };
   const guideSuffix = guideLabels[criteria.localGuideMode || 'none'] || '';
+  const hotelStandingsSuffix =
+    Array.isArray(criteria.hotelStandings) && criteria.hotelStandings.length > 0
+      ? ` (${criteria.hotelStandings.join(', ')})`
+      : '';
+  const expectationsList = Array.isArray(criteria.tripExpectations) ? criteria.tripExpectations.filter(Boolean) : [];
+  const isMagicMode = criteria.magicOpere !== false && expectationsList.length === 0;
 
   container.innerHTML = `
     <div class="overview-main">
@@ -52,11 +58,17 @@ export function renderOverviewBanner(container, { criteria, plan, sourceMode }) 
           ${escapeHtml(formatDateFr(criteria.startDate, true))} → ${escapeHtml(formatDateFr(criteria.endDate, true))} (${criteria.durationDays} j)
         </span>
         ${criteria.ecoResponsible ? '<span class="tag" style="background:rgba(31,138,112,0.95);color:#fff;">🌿 Éco-responsable</span>' : ''}
+        ${isMagicMode ? '<span class="tag" style="background:rgba(255,255,255,0.22);color:#fff;">✨ Laisse la magie opérer</span>' : ''}
       </div>
       <h2>${escapeHtml(plan.destination)} — ${plan.circuits.length} propositions de circuits</h2>
       <p class="overview-subtitle">
-        Départ ${escapeHtml(originDisplay)}${criteria.transportMode === 'car' && criteria.arrivalCity ? ` → Arrivée ${escapeHtml(criteria.arrivalCity)}` : ''} • ${escapeHtml(travelers)} • Rythme ${escapeHtml(criteria.pace)} • ${escapeHtml(detailLabels[detailLevel] || 'Planning équilibré')}${escapeHtml(guideSuffix)} • ${escapeHtml(criteria.accommodations.join(', '))}
+        Départ ${escapeHtml(originDisplay)}${criteria.transportMode === 'car' && criteria.arrivalCity ? ` → Arrivée ${escapeHtml(criteria.arrivalCity)}` : ''} • ${escapeHtml(travelers)} • Rythme ${escapeHtml(criteria.pace)} • ${escapeHtml(detailLabels[detailLevel] || 'Planning équilibré')}${escapeHtml(guideSuffix)} • ${escapeHtml(criteria.accommodations.join(', '))}${escapeHtml(hotelStandingsSuffix)}
       </p>
+      ${
+        expectationsList.length > 0
+          ? `<p class="overview-subtitle" style="margin-top:6px;background:rgba(255,255,255,0.14);padding:5px 10px;border-radius:8px;display:inline-block;"><strong>Attentes choisies :</strong> ${escapeHtml(expectationsList.join(' • '))}</p>`
+          : ''
+      }
       ${
         Array.isArray(criteria.majorStops) && criteria.majorStops.length > 0
           ? `<p class="overview-subtitle" style="margin-top:6px;background:rgba(255,255,255,0.14);padding:5px 10px;border-radius:8px;display:inline-block;"><strong>Étapes imposées :</strong> ${criteria.majorStops.map((s) => `${escapeHtml(s.city)}${s.days ? ` (${s.days} j)` : ''}`).join(' → ')}</p>`
@@ -309,10 +321,17 @@ export function renderOrganizedToursComparison(container, { plan, criteria, sele
                   <div><strong>Non inclus :</strong> ${escapeHtml(tour.excludes)}</div>
                 </div>
 
-                <a href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm btn-full no-print" style="margin-top:auto;">
-                  <span>Voir sur ${escapeHtml(tour.operatorName)}</span>
-                  ${EXTERNAL_LINK_SVG}
-                </a>
+                <div class="tour-link-actions no-print">
+                  <a href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm btn-full">
+                    <span>${link.isDirect ? 'Voir la fiche du circuit' : `Trouver ce circuit sur ${escapeHtml(tour.operatorName)}`}</span>
+                    ${EXTERNAL_LINK_SVG}
+                  </a>
+                  ${
+                    link.isDirect
+                      ? `<span class="tour-link-subnote">Page déplacée ? <a href="${escapeHtml(link.searchUrl)}" target="_blank" rel="noopener noreferrer">Chercher ce circuit sur ${escapeHtml(tour.operatorName)}</a></span>`
+                      : `<span class="tour-link-subnote">Recherche ciblée directe sur ${escapeHtml(link.domain || tour.operatorName)}</span>`
+                  }
+                </div>
               </article>
             `;
           })

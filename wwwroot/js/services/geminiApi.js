@@ -141,6 +141,21 @@ Précise clairement dans chaque journée et dans flightPlan la combinaison de tr
     ? '\n- Engagement environnemental : VOYAGE ÉCO-RESPONSABLE ACTIVÉ (priorité bas-carbone, hébergements engagés, tourisme durable)'
     : '';
 
+  const hotelStandingsList =
+    Array.isArray(criteria.hotelStandings) && criteria.hotelStandings.length > 0
+      ? criteria.hotelStandings
+      : ['Confort (3★)'];
+  const hotelStandingsText = hotelStandingsList.join(', ');
+
+  const selectedExpectations = Array.isArray(criteria.tripExpectations) ? criteria.tripExpectations.filter(Boolean) : [];
+  const useMagic = criteria.magicOpere !== false && selectedExpectations.length === 0;
+  const expectationsLine = useMagic
+    ? '\n- Attentes prioritaires du parcours : ✨ LAISSE LA MAGIE OPÉRER (carte blanche à l\'IA pour composer le meilleur équilibre d\'expériences mémorables et variées)'
+    : `\n- Attentes prioritaires du parcours (À PRIVILÉGIER) : ${selectedExpectations.join(' • ')}`;
+  const expectationsRule = useMagic
+    ? 'Mode « Laisse la magie opérer » activé : tu as carte blanche créative pour imaginer les expériences les plus mémorables, variées et emblématiques de la destination selon la saison et les voyageurs.'
+    : `Les voyageurs attendent en priorité : ${selectedExpectations.join(', ')}. Fais de ces attentes le fil rouge des 3 circuits tout en proposant 3 équilibres ou angles distincts.`;
+
   const ecoRule = criteria.ecoResponsible
     ? `\n15. VOYAGE ÉCO-RESPONSABLE (OBLIGATOIRE) :
    - Transports : privilégie les vols directs (limite les escales et évite les vols intérieurs dès qu'un train, bus ou ferry existe) et les mobilités douces / transports en commun / véhicules électriques ou hybrides sur place.
@@ -159,13 +174,14 @@ Conçois exactement 3 propositions de circuits DISTINCTS et complémentaires en 
 - Dates : du ${formatDateFr(criteria.startDate)} au ${formatDateFr(criteria.endDate)} (${criteria.durationDays} jours)
 - Voyageurs : ${travelersDesc}
 - Types d'hébergement souhaités : ${criteria.accommodations.join(', ')}
+- Gamme / standing d'hôtels souhaité : ${hotelStandingsText}
 - Rythme souhaité : ${criteria.pace}
 - Détail du planning quotidien : ${planningDetailMeta.label}
-- Guide sur place : ${localGuideMeta.label}${ecoLine}
+- Guide sur place : ${localGuideMeta.label}${ecoLine}${expectationsLine}
 - Niveau de budget : ${criteria.budgetLevel} (${budgetCapText})${majorStopsBlock}${wishesBlock}
 
 Consignes impératives :
-1. Propose 3 styles distincts (tous respectant les priorités/envies demandées ci-dessus lorsqu'elles sont précisées, avec 3 équilibres ou angles différents) :
+1. Propose 3 styles distincts (${expectationsRule}) :
    - Circuit 1 : "Classique / Incontournable"
    - Circuit 2 : "Nature & Hors des sentiers battus"
    - Circuit 3 : "Détente & Culture"
@@ -176,10 +192,10 @@ Consignes impératives :
    - overallRiskLevel : "faible", "modere", "eleve" ou "deconseille".
    - Renseigne 2 à 3 points concis pour chaque catégorie : security (zones à éviter, délinquance, frontières), health (vaccins obligatoires/recommandés, paludisme, dengue, eau, altitude), naturalAndRoads (séismes, volcans, cyclones, faune, conduite de nuit, routes), practicalRules (visa/AVE/ESTA, lois locales, arnaques courantes, assurances).
    - Mets officialAdvisoryUrl à l'URL France Diplomatie si connue (sinon "").
-4. COMPARATIF CIRCUITS ORGANISÉS EXISTANTS (organizedToursComparison) : propose AU MOINS 6 VRAIS circuits organisés comparables proposés par des voyagistes reconnus dans cette zone (ex. Leclerc Voyages, Fram, TUI / Nouvelles Frontières, Evaneos, Comptoir des Voyages, Nomade Aventure, Terres d'Aventure, Allibert Trekking, Salaün Holidays, Marco Vasco, Kuoni, Voyageurs du Monde...) en ciblant l'échelle de budget demandée : ${organizedScaleText}. Renseigne pour chacun operatorName, tourTitle, durationDays proche de ${criteria.durationDays} jours, estimatedPricePerPersonEur réaliste en €, includes, excludes, styleNote et url officielle du voyagiste si connue (sinon "").
+4. COMPARATIF CIRCUITS ORGANISÉS EXISTANTS (organizedToursComparison) : propose AU MOINS 6 VRAIS circuits organisés comparables proposés par des voyagistes reconnus dans cette zone (ex. Leclerc Voyages, Fram, TUI / Nouvelles Frontières, Evaneos, Comptoir des Voyages, Nomade Aventure, Terres d'Aventure, Allibert Trekking, Salaün Holidays, Marco Vasco, Kuoni, Voyageurs du Monde...) en ciblant l'échelle de budget demandée : ${organizedScaleText}. Renseigne pour chacun operatorName, tourTitle (titre EXACT du circuit sur le site du voyagiste), durationDays proche de ${criteria.durationDays} jours, estimatedPricePerPersonEur réaliste en €, includes, excludes, styleNote et url : mets UNIQUEMENT l'URL directe et vérifiée de LA PAGE PRÉCISE DE CE CIRCUIT (jamais une simple page d'accueil générique comme https://www.evaneos.fr/ ou https://www.tui.fr/). Si tu n'as pas l'URL exacte vérifiée de la fiche du circuit, laisse IMPÉRATIVEMENT "url": "" (l'application ouvrira alors automatiquement la recherche ciblée sur la fiche de ce circuit).
 5. Chaque circuit sur mesure comporte exactement ${criteria.durationDays} jours (dayNumber de 1 à ${criteria.durationDays}), avec de vraies coordonnées GPS (lat, lng).
 6. TRANSPORT : ${transportInstructionsByMode[transportMode] || transportInstructionsByMode.flight}
-7. HÉBERGEMENTS RÉELS (accommodationOptions) : sur chaque nuitée (sauf le dernier jour retour où estimatedNightEur = 0 ; en croisière indique le navire/catégorie de cabine ou l'hôtel d'étape), propose 2 VRAIS établissements existants et réputés dans la ville/zone d'étape (correspondant à ${criteria.accommodations.join(', ')}), avec la configuration adaptée au groupe, le tarif/nuit estimé en € et l'URL officielle si connue (sinon "").
+7. HÉBERGEMENTS RÉELS (accommodationOptions) : sur chaque nuitée (sauf le dernier jour retour où estimatedNightEur = 0 ; en croisière indique le navire/catégorie de cabine ou l'hôtel d'étape), propose 2 VRAIS établissements existants et réputés dans la ville/zone d'étape correspondant aux types souhaités (${criteria.accommodations.join(', ')}) ET à la gamme/standing demandée (${hotelStandingsText} — si plusieurs gammes sont choisies, propose une option différente pour refléter ces gammes ; si "Écologique / Labellisé" est choisi, cible des établissements éco-engagés/écolabellisés), avec la configuration adaptée au groupe, le tarif/nuit estimé en € et l'URL officielle si connue (sinon "").
 8. ACTIVITÉS & FRAIS PAYANTS (activities) : pour CHAQUE visite ou activité payante (musées, parcs nationaux, bains, excursions croisière, ferries, ET frais importants comme vol en hélicoptère, survol en avion, train panoramique payant, excursion guidée...), renseigne obligatoirement :
    - isPaid: true, estimatedPricePerPersonEur (prix réel estimé en € / personne),
    - isMajorExpense: true si le coût est important (>= 80 €/pers ou transport aérien/hélico/excursion majeure),
@@ -207,10 +223,10 @@ export function buildGeminiWebPrompt(criteria) {
 RECHERCHE WEB : Utilise ta capacité de recherche web pour vérifier :
 - la météo réelle aux dates choisies (et indiquer clairement si la période est déconseillée),
 - les risques actuels du pays (sécurité, santé/vaccins, risques naturels/route — référence France Diplomatie),
-- AU MOINS 6 vrais circuits organisés existants chez des voyagistes reconnus correspondant à l'échelle de budget demandée (avec tarifs actuels/pers et sites),
+- AU MOINS 6 vrais circuits organisés existants chez des voyagistes reconnus correspondant à l'échelle de budget demandée (avec le titre exact, le tarif actuel/pers et UNIQUEMENT l'URL profonde vérifiée de la page exacte du circuit — jamais une simple page d'accueil générique ; laisse "" si non vérifiée),
 - les éventuels vols intérieurs du circuit (domesticFlights avec codes IATA, compagnie locale et tarif),
-- de vrais noms d'hôtels/gîtes, prestataires d'activités payantes (tarifs & URLs), restaurants midi/soir et compagnies de transport.
-Ne mets une URL que si tu es sûr qu'elle existe (sinon laisse "").
+- de vrais noms d'hôtels/gîtes dans les gammes demandées, prestataires d'activités payantes (tarifs & URLs), restaurants midi/soir et compagnies de transport.
+Ne mets une URL que si tu es sûr qu'elle existe et qu'elle mène à la page précise du voyage/établissement (sinon laisse "").
 
 IMPORTANT : Réponds UNIQUEMENT avec un bloc de code JSON valide (\`\`\`json ... \`\`\`), sans aucun texte avant ni après, en respectant EXACTEMENT cette structure :
 
@@ -245,7 +261,7 @@ IMPORTANT : Réponds UNIQUEMENT avec un bloc de code JSON valide (\`\`\`json ...
       "includes": "Vols A/R, hébergements, guide francophone, transferts",
       "excludes": "Repas libres, pourboires, assurances",
       "styleNote": "Circuit accompagné en petit groupe",
-      "url": "https://www.nomade-aventure.com/"
+      "url": ""
     }
   ],
   "circuits": [

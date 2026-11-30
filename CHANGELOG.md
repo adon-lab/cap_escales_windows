@@ -6,6 +6,23 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [1.6.0] — 2026-11-30
+### Ajouts & Correctifs (Liens directs voyagistes, Gammes d'hôtels & Attentes parcours)
+- **Correction des liens vers les circuits organisés (`bookingLinks.js`, `circuitsView.js`, `geminiApi.js`)** :
+  - Ajout de la détection `isHomepageOnlyUrl()` pour empêcher qu'un lien de circuit organisé ne renvoie vers la page d'accueil générique du voyagiste (ex. `https://www.evaneos.fr/` ou `https://www.tui.fr/`).
+  - Lorsque l'IA fournit une vraie URL profonde vers la fiche du circuit, le bouton ouvre directement la fiche (*« Voir la fiche du circuit »*) avec un lien de secours *« Page déplacée ? Chercher ce circuit sur … »*.
+  - Lorsque l'URL est absente ou générique (y compris sur les voyages déjà importés et les exemples), l'application ouvre automatiquement une recherche ciblée `site:<domaine-voyagiste> <titre du circuit> <destination>` pour accéder immédiatement à la bonne fiche voyage.
+  - Renforcement des consignes IA : interdiction de renvoyer une simple page d'accueil dans `organizedToursComparison[].url`.
+- **Gammes & standings d'hôtels multi-choix (`index.html`, `formController.js`, `geminiApi.js`, `exporter.js`)** :
+  - Ajout de 8 gammes d'hôtels cumulables : **Basique (1–2★)**, **Confort (3★)**, **Charme / 4★**, **Luxe (5★)**, **🌿 Écologique / Labellisé**, **Boutique / Design**, **Insolite** et **Tout-inclus / Spa**.
+  - Enrichissement des types d'hébergement (**Hôtel**, **Gîte / Appart**, **Chambre d'hôtes**, **Lodge / Écolodge**, **Camping / Van**, **Auberge**, **Resort / Club**, **Mixte**) avec rétrocompatibilité pour les voyages sauvegardés.
+- **Attentes prioritaires avant génération & option « ✨ Laisse la magie opérer » (`index.html`, `components.css`, `formController.js`, `geminiApi.js`, `circuitsView.js`, `exporter.js`)** :
+  - Nouvelle section optionnelle juste avant *Créer mon voyage* permettant de cocher jusqu'à 12 attentes prioritaires (*Culture & patrimoine*, *Nature & paysages*, *Randonnée*, *Plages & farniente*, *Gastronomie & marchés*, *Hors sentiers battus*, *Faune sauvage*, *Bien-être & spa*, *Activités famille*, *Panoramas & photo*, *Vie locale & shopping*, *Aventure & sport*).
+  - Option **`✨ Laisse la magie opérer`** activée par défaut pour donner carte blanche à l'IA (se décoche automatiquement dès qu'une attente précise est cochée, et se réactive si toutes les cases sont décochées).
+- **Maintenance & Règles projet** : ajout de `AGENTS.md` pour systématiser la mise à jour de `CHANGELOG.md`, la synchronisation `App\wwwroot` et le suivi Git (commits + tags SemVer) après chaque modification.
+
+---
+
 ## [1.5.0] — 2026-11-30
 ### Ajouts majeurs (Portable, Export Word, Éco-responsable, Aide & Documentation)
 - **Splash screen natif design (`SplashForm.cs`)** pour le lancement de la version portable : fenêtre flottante sans bordure à coins arrondis (`640 × 372`), rendu GDI+ vectoriel haute netteté (dégradé océan → lagon, halos corail/lagon, arcs cartographiques, boussole vectorielle, barre de progression animée à reflet et fondu d'entrée/sortie).

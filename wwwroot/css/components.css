@@ -3603,6 +3603,118 @@ textarea.form-textarea:focus {
   color: var(--text-secondary);
 }
 
+/* Option « Laisse la magie opérer » & attentes parcours */
+.magic-option-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(135deg, var(--ocean-50), var(--coral-100));
+  border: 1px solid var(--ocean-700);
+  cursor: pointer;
+  transition: box-shadow var(--ease-fast), border-color var(--ease-fast), opacity var(--ease-fast);
+}
+
+.magic-option-card:hover {
+  box-shadow: var(--shadow-xs);
+}
+
+.magic-option-card:not(:has(input:checked)) {
+  background: var(--sand-50);
+  border-color: var(--border-subtle);
+  opacity: 0.88;
+}
+
+.magic-option-card input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  margin-top: 2px;
+  accent-color: var(--coral-500);
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.magic-option-card strong {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--ocean-900);
+}
+
+.magic-option-card small {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.74rem;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.expectations-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.expectation-pill {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px;
+  border-radius: var(--radius-sm);
+  background: var(--sand-50);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: border-color var(--ease-fast), background var(--ease-fast), color var(--ease-fast);
+}
+
+.expectation-pill:hover {
+  border-color: var(--ocean-600);
+  background: var(--ocean-50);
+}
+
+.expectation-pill:has(input:checked) {
+  background: var(--ocean-100);
+  border-color: var(--ocean-700);
+  color: var(--ocean-900);
+}
+
+.expectation-pill input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--ocean-700);
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.tour-link-actions {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.tour-link-subnote {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  text-align: center;
+  line-height: 1.35;
+}
+
+.tour-link-subnote a {
+  color: var(--ocean-700);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.tour-link-subnote a:hover {
+  color: var(--ocean-900);
+}
+
 @media (max-width: 720px) {
   .help-guide-grid {
     grid-template-columns: 1fr;

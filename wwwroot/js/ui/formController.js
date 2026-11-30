@@ -140,6 +140,7 @@ export class FormController {
       childrenAgesContainer: document.getElementById('childrenAgesContainer'),
       childrenAgesGrid: document.getElementById('childrenAgesGrid'),
       accommodationChips: document.getElementById('accommodationChips'),
+      hotelStandingChips: document.getElementById('hotelStandingChips'),
       paceControl: document.getElementById('paceControl'),
       planningDetailSlider: document.getElementById('inputPlanningDetail'),
       planningDetailLabel: document.getElementById('planningDetailLabel'),
@@ -147,6 +148,9 @@ export class FormController {
       localGuideControl: document.getElementById('localGuideControl'),
       localGuideHint: document.getElementById('localGuideHint'),
       chkEcoResponsible: document.getElementById('chkEcoResponsible'),
+      chkMagicOpere: document.getElementById('chkMagicOpere'),
+      tripExpectationsCheckboxes: document.getElementById('tripExpectationsCheckboxes'),
+      tripExpectationsHint: document.getElementById('tripExpectationsHint'),
       budgetControl: document.getElementById('budgetControl'),
       budgetCap: document.getElementById('inputBudgetCap'),
       chkCompareMultiBudgets: document.getElementById('chkCompareMultiBudgets'),
@@ -330,6 +334,40 @@ export class FormController {
       }
     });
 
+    // Multi-sélection gamme / standing d'hôtels
+    if (this.els.hotelStandingChips) {
+      this.els.hotelStandingChips.addEventListener('click', (e) => {
+        const chip = e.target.closest('.choice-chip');
+        if (!chip) return;
+        chip.classList.toggle('active');
+        const activeCount = this.els.hotelStandingChips.querySelectorAll('.choice-chip.active').length;
+        if (activeCount === 0) {
+          chip.classList.add('active');
+        }
+      });
+    }
+
+    // Attentes prioritaires du parcours + option « Laisse la magie opérer »
+    if (this.els.chkMagicOpere && this.els.tripExpectationsCheckboxes) {
+      const expectationBoxes = () =>
+        Array.from(this.els.tripExpectationsCheckboxes.querySelectorAll('input[type="checkbox"]'));
+
+      this.els.chkMagicOpere.addEventListener('change', () => {
+        if (this.els.chkMagicOpere.checked) {
+          expectationBoxes().forEach((b) => { b.checked = false; });
+        }
+        this.updateTripExpectationsHint();
+      });
+
+      this.els.tripExpectationsCheckboxes.addEventListener('change', () => {
+        const checkedCount = expectationBoxes().filter((b) => b.checked).length;
+        this.els.chkMagicOpere.checked = checkedCount === 0;
+        this.updateTripExpectationsHint();
+      });
+
+      this.updateTripExpectationsHint();
+    }
+
     // Contrôles segmentés Rythme & Budget
     this.bindSegmentedControl(this.els.paceControl);
     this.bindSegmentedControl(this.els.budgetControl);
@@ -391,6 +429,18 @@ export class FormController {
         this.onSubmit(this.getCriteria());
       }
     });
+  }
+
+  updateTripExpectationsHint() {
+    if (!this.els.tripExpectationsHint || !this.els.tripExpectationsCheckboxes) return;
+    const checkedCount = this.els.tripExpectationsCheckboxes.querySelectorAll('input[type="checkbox"]:checked').length;
+    if (this.els.chkMagicOpere?.checked || checkedCount === 0) {
+      this.els.tripExpectationsHint.textContent =
+        'Mode carte blanche activé : l\'assistant choisira librement les plus belles expériences du pays.';
+    } else {
+      this.els.tripExpectationsHint.textContent =
+        `${checkedCount} priorité${checkedCount > 1 ? 's' : ''} sélectionnée${checkedCount > 1 ? 's' : ''} : elles guideront en priorité la construction des 3 circuits.`;
+    }
   }
 
   setPlanningDetailLevel(level = 3) {
@@ -792,6 +842,15 @@ export class FormController {
       this.els.accommodationChips.querySelectorAll('.choice-chip.active')
     ).map((btn) => btn.dataset.accom);
 
+    const hotelStandings = this.els.hotelStandingChips
+      ? Array.from(this.els.hotelStandingChips.querySelectorAll('.choice-chip.active')).map((btn) => btn.dataset.standing)
+      : ['Confort (3★)'];
+
+    const tripExpectations = this.els.tripExpectationsCheckboxes
+      ? Array.from(this.els.tripExpectationsCheckboxes.querySelectorAll('input[type="checkbox"]:checked')).map((b) => b.value)
+      : [];
+    const magicOpere = Boolean(this.els.chkMagicOpere?.checked) || tripExpectations.length === 0;
+
     const pace = this.els.paceControl.querySelector('.seg-btn.active')?.dataset.pace || 'Équilibré';
     const budgetLevel = this.els.budgetControl.querySelector('.seg-btn.active')?.dataset.budget || 'Moyen';
     const rawCap = this.els.budgetCap.value.trim();
@@ -847,6 +906,9 @@ export class FormController {
       adults: this.adults,
       childrenAges: [...this.childrenAges],
       accommodations,
+      hotelStandings: hotelStandings.length > 0 ? hotelStandings : ['Confort (3★)'],
+      magicOpere,
+      tripExpectations,
       pace,
       budgetLevel,
       budgetCapEur: rawCap ? Number(rawCap) : null,
@@ -920,9 +982,44 @@ export class FormController {
     }
 
     if (Array.isArray(criteria.accommodations) && criteria.accommodations.length > 0) {
+      const normalizedAccoms = criteria.accommodations.map((a) => (a === 'Hôtel confort / charme' ? 'Hôtel' : a));
+      let matchedAny = false;
       this.els.accommodationChips.querySelectorAll('.choice-chip').forEach((chip) => {
-        chip.classList.toggle('active', criteria.accommodations.includes(chip.dataset.accom));
+        const isOn = normalizedAccoms.includes(chip.dataset.accom);
+        chip.classList.toggle('active', isOn);
+        if (isOn) matchedAny = true;
       });
+      if (!matchedAny) {
+        const first = this.els.accommodationChips.querySelector('.choice-chip');
+        if (first) first.classList.add('active');
+      }
+    }
+
+    if (this.els.hotelStandingChips) {
+      const standings =
+        Array.isArray(criteria.hotelStandings) && criteria.hotelStandings.length > 0
+          ? criteria.hotelStandings
+          : ['Confort (3★)'];
+      let matchedStanding = false;
+      this.els.hotelStandingChips.querySelectorAll('.choice-chip').forEach((chip) => {
+        const isOn = standings.includes(chip.dataset.standing);
+        chip.classList.toggle('active', isOn);
+        if (isOn) matchedStanding = true;
+      });
+      if (!matchedStanding) {
+        const def = this.els.hotelStandingChips.querySelector('[data-standing="Confort (3★)"]');
+        if (def) def.classList.add('active');
+      }
+    }
+
+    if (this.els.tripExpectationsCheckboxes && this.els.chkMagicOpere) {
+      const savedExpectations = Array.isArray(criteria.tripExpectations) ? criteria.tripExpectations : [];
+      const useMagic = criteria.magicOpere !== false && savedExpectations.length === 0;
+      this.els.tripExpectationsCheckboxes.querySelectorAll('input[type="checkbox"]').forEach((box) => {
+        box.checked = !useMagic && savedExpectations.includes(box.value);
+      });
+      this.els.chkMagicOpere.checked = useMagic || savedExpectations.length === 0;
+      this.updateTripExpectationsHint();
     }
 
     if (criteria.pace) {

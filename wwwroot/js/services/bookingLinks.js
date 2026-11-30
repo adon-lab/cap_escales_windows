@@ -484,54 +484,113 @@ export function buildCarRouteLinks({
 }
 
 /**
- * Annuaire des sites officiels des principaux voyagistes / tour-opérateurs francophones
+ * Annuaire des domaines officiels des principaux voyagistes / tour-opérateurs francophones
  * pour le comparatif avec les circuits organisés existants.
  */
-const TOUR_OPERATOR_URLS = {
-  'comptoir des voyages': 'https://www.comptoir.fr/',
-  'voyageurs du monde': 'https://www.voyageursdumonde.fr/',
-  'nomade aventure': 'https://www.nomade-aventure.com/',
-  'terres d\'aventure': 'https://www.terdav.com/',
-  'terdav': 'https://www.terdav.com/',
-  'evaneos': 'https://www.evaneos.fr/',
-  'allibert trekking': 'https://www.allibert-trekking.com/',
-  'tui': 'https://www.tui.fr/',
-  'nouvelles frontieres': 'https://www.tui.fr/nouvelles-frontieres/',
-  'kuoni': 'https://www.kuoni.fr/',
-  'marco vasco': 'https://www.marcovasco.fr/',
-  'salaun holidays': 'https://www.salaun-holidays.com/',
-  'huwans': 'https://www.huwans.com/',
-  'club med': 'https://www.clubmed.fr/',
-  'havas voyages': 'https://www.havas-voyages.fr/',
-  'fram': 'https://www.fram.fr/',
-  'leclerc voyages': 'https://www.leclercvoyages.com/',
-  'carrefour voyages': 'https://www.carrefour-voyages.fr/',
-  'voyage prive': 'https://www.voyage-prive.com/',
-  'g adventures': 'https://www.gadventures.com/',
-  'intrepid travel': 'https://www.intrepidtravel.com/'
+const TOUR_OPERATOR_DOMAINS = {
+  'comptoir des voyages': 'comptoir.fr',
+  'voyageurs du monde': 'voyageursdumonde.fr',
+  'nomade aventure': 'nomade-aventure.com',
+  'terres d\'aventure': 'terdav.com',
+  'terdav': 'terdav.com',
+  'evaneos': 'evaneos.fr',
+  'allibert trekking': 'allibert-trekking.com',
+  'tui': 'tui.fr',
+  'tui france': 'tui.fr',
+  'nouvelles frontieres': 'tui.fr',
+  'kuoni': 'kuoni.fr',
+  'marco vasco': 'marcovasco.fr',
+  'salaun holidays': 'salaun-holidays.com',
+  'huwans': 'huwans.com',
+  'club med': 'clubmed.fr',
+  'havas voyages': 'havas-voyages.fr',
+  'fram': 'fram.fr',
+  'leclerc voyages': 'leclercvoyages.com',
+  'e.leclerc voyages': 'leclercvoyages.com',
+  'carrefour voyages': 'carrefour-voyages.fr',
+  'voyage prive': 'voyage-prive.com',
+  'promovacances': 'promovacances.com',
+  'cercle des voyages': 'cercledesvoyages.com',
+  'terres lointaines': 'terres-lointaines.com',
+  'shanti travel': 'shantitravel.com',
+  'tirawa': 'tirawa.com',
+  'la balaguere': 'labalaguere.com',
+  'chamina voyages': 'chamina-voyages.com',
+  'g adventures': 'gadventures.com',
+  'intrepid travel': 'intrepidtravel.com'
 };
 
 /**
- * Retourne le lien cliquable vers le site officiel d'un voyagiste / circuit organisé.
+ * Détecte si une URL pointe uniquement vers la page d'accueil générique d'un site
+ * (ex: https://www.evaneos.fr/, https://www.tui.fr/fr/, https://www.fram.fr/accueil)
+ * plutôt que vers la fiche précise d'un circuit.
  */
-export function resolveTourOperatorUrl(operatorName, tourTitle, destination, providedUrl = '') {
-  const clean = sanitizeExternalUrl(providedUrl);
-  if (clean) return { url: clean, isDirect: true };
-
-  const norm = normalizeText(operatorName);
-  if (TOUR_OPERATOR_URLS[norm]) {
-    return { url: TOUR_OPERATOR_URLS[norm], isDirect: true };
+export function isHomepageOnlyUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return true;
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.search && parsed.search.length > 1) return false;
+    const path = parsed.pathname.replace(/\/+$/, '').toLowerCase();
+    if (!path) return true;
+    return /^\/(fr|en|es|de|it|fr-fr|en-gb|en-us|accueil|home|homepage|index(\.[a-z0-9]+)?|nouvelles-frontieres|voyages|circuits)$/.test(path);
+  } catch {
+    return true;
   }
-  for (const [key, url] of Object.entries(TOUR_OPERATOR_URLS)) {
-    if (norm.includes(key) || key.includes(norm)) {
-      return { url, isDirect: true };
+}
+
+function findTourOperatorDomain(operatorName, providedUrl = '') {
+  const clean = sanitizeExternalUrl(providedUrl);
+  if (clean) {
+    try {
+      const host = new URL(clean).hostname.replace(/^www\./i, '').toLowerCase();
+      if (host && !host.includes('google.')) return host;
+    } catch {
+      // ignore
     }
   }
 
-  const query = [operatorName, tourTitle, destination, 'circuit organisé'].filter(Boolean).join(' ');
+  const norm = normalizeText(operatorName);
+  if (TOUR_OPERATOR_DOMAINS[norm]) {
+    return TOUR_OPERATOR_DOMAINS[norm];
+  }
+  for (const [key, domain] of Object.entries(TOUR_OPERATOR_DOMAINS)) {
+    if (norm && (norm.includes(key) || key.includes(norm))) {
+      return domain;
+    }
+  }
+  return '';
+}
+
+/**
+ * Retourne un lien précis vers le circuit organisé (jamais une simple page d'accueil générique) :
+ *  - Si l'IA a fourni une vraie URL profonde vers la fiche du circuit -> lien direct + lien de recherche de secours sur le domaine
+ *  - Sinon (URL vide ou simple page d'accueil) -> recherche Google ciblée `site:<domaine> <titre> <destination>`
+ *    qui ouvre directement la fiche exacte du voyage sur le site du voyagiste.
+ */
+export function resolveTourOperatorUrl(operatorName, tourTitle, destination, providedUrl = '') {
+  const clean = sanitizeExternalUrl(providedUrl);
+  const domain = findTourOperatorDomain(operatorName, clean);
+
+  const cleanTitle = String(tourTitle || '').trim();
+  const cleanDest = String(destination || '').trim();
+  const normTitle = normalizeText(cleanTitle);
+  const normDest = normalizeText(cleanDest);
+  const includeDest = cleanDest && (!normTitle || !normTitle.includes(normDest));
+
+  const searchTerms = domain
+    ? [`site:${domain}`, cleanTitle || operatorName, includeDest ? cleanDest : ''].filter(Boolean).join(' ')
+    : [operatorName, cleanTitle, includeDest ? cleanDest : '', 'circuit'].filter(Boolean).join(' ');
+  const searchUrl = `https://www.google.com/search?q=${encodeURIComponent(searchTerms)}`;
+
+  if (clean && !isHomepageOnlyUrl(clean)) {
+    return { url: clean, isDirect: true, searchUrl, domain };
+  }
+
   return {
-    url: `https://www.google.com/search?q=${encodeURIComponent(query)}`,
-    isDirect: false
+    url: searchUrl,
+    isDirect: false,
+    searchUrl,
+    domain
   };
 }
 

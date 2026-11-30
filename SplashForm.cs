@@ -171,7 +171,7 @@ public sealed class SplashForm : Form
         // 6. Badge "VERSION PORTABLE • WINDOWS 64 BITS"
         DrawPill(
             g,
-            "VERSION PORTABLE v1.5.0  •  100 % AUTONOME",
+            "VERSION PORTABLE v1.6.0  •  100 % AUTONOME",
             new PointF(138, 48),
             new Font("Segoe UI", 8.2F, FontStyle.Bold),
             Color.FromArgb(44, 255, 255, 255),

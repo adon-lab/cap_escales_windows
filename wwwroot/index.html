@@ -47,7 +47,7 @@
           </svg>
         </div>
         <div class="splash-titles">
-          <span class="splash-version-pill">Version 1.5.0 • Application Bureau Windows</span>
+          <span class="splash-version-pill">Version 1.6.0 • Application Bureau Windows</span>
           <h1 id="splashTitle">Cap &amp; Escales</h1>
           <p class="splash-tagline">Assistant de planification de vacances, circuits IA &amp; recherche de transports</p>
           <p class="splash-author">Conçu et édité par <strong>Arnaud</strong> • © 2026 Arnaud — Tous droits réservés</p>
@@ -450,17 +450,38 @@
           </div>
         </div>
 
-        <!-- 5. Type d'hébergement -->
+        <!-- 5. Type d'hébergement & gamme d'hôtels -->
         <div class="field-group">
           <span class="field-label">Type d'hébergement</span>
           <div class="chips-grid" id="accommodationChips" role="group" aria-label="Types d'hébergement">
-            <button type="button" class="choice-chip active" data-accom="Hôtel confort / charme">Hôtel charme</button>
+            <button type="button" class="choice-chip active" data-accom="Hôtel">Hôtel</button>
             <button type="button" class="choice-chip" data-accom="Gîte / Appartement">Gîte / Appart</button>
+            <button type="button" class="choice-chip" data-accom="Chambre d'hôtes">Chambre d'hôtes</button>
             <button type="button" class="choice-chip" data-accom="Lodge / Écolodge">Lodge / Écolodge</button>
             <button type="button" class="choice-chip" data-accom="Camping / Van">Camping / Van</button>
             <button type="button" class="choice-chip" data-accom="Auberge / Guesthouse">Auberge</button>
+            <button type="button" class="choice-chip" data-accom="Resort / Club">Resort / Club</button>
             <button type="button" class="choice-chip" data-accom="Mixte">Mixte</button>
           </div>
+        </div>
+
+        <!-- 5b. Gamme / Standing des hôtels & hébergements -->
+        <div class="field-group">
+          <span class="field-label">
+            Gamme d'hôtel &amp; standing
+            <span class="optional-tag">choix multiple</span>
+          </span>
+          <div class="chips-grid" id="hotelStandingChips" role="group" aria-label="Gamme et standing d'hôtels">
+            <button type="button" class="choice-chip" data-standing="Basique / Éco (1–2★)">Basique (1–2★)</button>
+            <button type="button" class="choice-chip active" data-standing="Confort (3★)">Confort (3★)</button>
+            <button type="button" class="choice-chip" data-standing="Charme / Supérieur (4★)">Charme / 4★</button>
+            <button type="button" class="choice-chip" data-standing="Luxe / Palace (5★)">Luxe (5★)</button>
+            <button type="button" class="choice-chip" data-standing="Écologique / Labellisé">🌿 Écologique</button>
+            <button type="button" class="choice-chip" data-standing="Boutique / Design">Boutique / Design</button>
+            <button type="button" class="choice-chip" data-standing="Insolite / Nature">Insolite</button>
+            <button type="button" class="choice-chip" data-standing="Tout-inclus / Spa">Tout-inclus / Spa</button>
+          </div>
+          <p class="field-meta">Sélectionnez une ou plusieurs gammes pour orienter les adresses d'hôtels proposées.</p>
         </div>
 
         <!-- 6. Rythme souhaité -->
@@ -561,6 +582,76 @@
               </label>
             </div>
           </div>
+        </div>
+
+        <!-- 8. Ce que vous attendez le plus du parcours (optionnel + Laisse la magie opérer) -->
+        <div class="field-group">
+          <span class="field-label">
+            Ce que vous attendez le plus du parcours
+            <span class="optional-tag">optionnel</span>
+          </span>
+
+          <label class="magic-option-card" for="chkMagicOpere">
+            <input type="checkbox" id="chkMagicOpere" checked />
+            <div>
+              <strong>✨ Laisse la magie opérer</strong>
+              <small>L'assistant imagine librement le meilleur équilibre d'expériences selon votre destination et vos dates.</small>
+            </div>
+          </label>
+
+          <div class="expectations-grid" id="tripExpectationsCheckboxes" role="group" aria-label="Attentes prioritaires pour la construction des parcours">
+            <label class="expectation-pill">
+              <input type="checkbox" value="Culture, histoire &amp; patrimoine" />
+              <span>🏛️ Culture &amp; patrimoine</span>
+            </label>
+            <label class="expectation-pill">
+              <input type="checkbox" value="Grands paysages &amp; nature" />
+              <span>🏞️ Nature &amp; paysages</span>
+            </label>
+            <label class="expectation-pill">
+              <input type="checkbox" value="Randonnée &amp; plein air" />
+              <span>🥾 Randonnée &amp; plein air</span>
+            </label>
+            <label class="expectation-pill">
+              <input type="checkbox" value="Plages, baignade &amp; farniente" />
+              <span>🏖️ Plages &amp; farniente</span>
+            </label>
+            <label class="expectation-pill">
+              <input type="checkbox" value="Gastronomie, spécialités &amp; marchés locaux" />
+              <span>🍽️ Gastronomie &amp; marchés</span>
+            </label>
+            <label class="expectation-pill">
+              <input type="checkbox" value="Hors des sentiers battus &amp; lieux secrets" />
+              <span>🧭 Hors sentiers battus</span>
+            </label>
+            <label class="expectation-pill">
+              <input type="checkbox" value="Observation de la faune sauvage" />
+              <span>🦁 Faune sauvage</span>
+            </label>
+            <label class="expectation-pill">
+              <input type="checkbox" value="Bien-être, thermes &amp; spa" />
+              <span>💆 Bien-être &amp; spa</span>
+            </label>
+            <label class="expectation-pill">
+              <input type="checkbox" value="Activités familiales &amp; ludiques" />
+              <span>👨‍👩‍👧‍👦 Activités famille</span>
+            </label>
+            <label class="expectation-pill">
+              <input type="checkbox" value="Spots photo &amp; panoramas mémorables" />
+              <span>📸 Panoramas &amp; photo</span>
+            </label>
+            <label class="expectation-pill">
+              <input type="checkbox" value="Vie locale, quartiers animés &amp; shopping" />
+              <span>🏙️ Vie locale &amp; shopping</span>
+            </label>
+            <label class="expectation-pill">
+              <input type="checkbox" value="Aventure, sports &amp; sensations" />
+              <span>🎢 Aventure &amp; sport</span>
+            </label>
+          </div>
+          <p class="field-meta" id="tripExpectationsHint">
+            Mode carte blanche activé : l'assistant choisira librement les plus belles expériences du pays.
+          </p>
         </div>
 
         <!-- Message d'erreur validation formulaire -->

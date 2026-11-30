@@ -339,10 +339,22 @@ export function buildTripDocxBytes({ criteria, plan, circuit, checklistState = {
     )
   );
 
+  const hotelStandingsStr =
+    Array.isArray(criteria.hotelStandings) && criteria.hotelStandings.length > 0
+      ? ` • Gamme hôtels : ${criteria.hotelStandings.join(', ')}`
+      : '';
+  const expectationsList = Array.isArray(criteria.tripExpectations) ? criteria.tripExpectations.filter(Boolean) : [];
+  const magicText =
+    criteria.magicOpere !== false && expectationsList.length === 0
+      ? 'Laisse la magie opérer (carte blanche IA)'
+      : expectationsList.join(', ');
+
   const summaryLines = [
     `Transport : ${modeMeta.label} • Départ : ${criteria.originLabel || criteria.originIata}${criteria.transportMode === 'car' && criteria.arrivalCity ? ` → Arrivée : ${criteria.arrivalCity}` : ''}`,
     `Voyageurs : ${travelers} • Rythme : ${circuit.pace} • Distance estimée : ${circuit.totalDistanceKm} km`,
-    `Planning : ${detailLabels[Number(criteria.planningDetailLevel) || 3]} • Guide : ${guideLabels[criteria.localGuideMode || 'none']}${criteria.ecoResponsible ? ' • Option : Voyage éco-responsable' : ''}`
+    `Hébergement : ${(criteria.accommodations || []).join(', ')}${hotelStandingsStr}`,
+    `Planning : ${detailLabels[Number(criteria.planningDetailLevel) || 3]} • Guide : ${guideLabels[criteria.localGuideMode || 'none']}${criteria.ecoResponsible ? ' • Option : Voyage éco-responsable' : ''}`,
+    `Attentes parcours : ${magicText}`
   ];
   if (Array.isArray(criteria.majorStops) && criteria.majorStops.length > 0) {
     summaryLines.push(
