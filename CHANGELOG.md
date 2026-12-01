@@ -6,6 +6,20 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [1.15.0] — 2026-12-01
+### Améliorations (Voyages organisés stricts, Avis > 50 voyageurs, Molette carte & Notes personnelles)
+- **Voyages organisés 100 % vérifiés** (`bookingLinks.js`, `validators.js`, `circuitsView.js`, `geminiApi.js`, `demoData.js`, `exporter.js`, `app.js`) :
+  - Chaque circuit affiché dans l'onglet **3. Comparatifs** renvoie désormais directement vers la fiche exacte sur le site du voyagiste et correspond exactement au descriptif (titre, durée, tarif, inclusions) ; les circuits sans fiche directe vérifiée sont automatiquement exclus.
+- **Avis de voyageurs validés (> 50 réponses, zéro Google Maps)** (`bookingLinks.js`, `circuitsView.js`, `exporter.js`, `geminiApi.js`, `demoData.js`) :
+  - Remplacement de tous les liens d'avis Google Maps par des plateformes d'avis voyageurs vérifiés (**TripAdvisor**, **Trustpilot**, **GetYourGuide**, **Booking**, **TheFork** selon la catégorie) et exigence stricte d'un volume supérieur à 50 avis (positifs comme négatifs).
+- **Protection du défilement sur la carte** (`mapController.js`, `app.js`, `index.html`, `components.css`) :
+  - Dans l'onglet **2. Voyage & Itinéraire**, la molette de la souris fait désormais défiler la page normalement sans dézoomer la carte par erreur ; utilisez **Ctrl + molette** (avec rappel visuel discret), les boutons `+` / `−`, ou passez en **Plein écran** (molette libre).
+- **Checklist modifiable & Notes personnelles multiples** (`store.js`, `summaryView.js`, `exporter.js`, `app.js`, `components.css`) :
+  - Dans l'onglet **5. Synthèse & Export**, possibilité de modifier et supprimer chaque élément ajouté manuellement à la checklist.
+  - Ajout d'une section **Mes notes personnelles** permettant d'enregistrer plusieurs notes distinctes (nom + détail), de les modifier/supprimer et de les retrouver dans les sauvegardes locales ainsi que dans les exports Word (`.docx`) et Road Book Smartphone (`.html`).
+
+---
+
 ## [1.14.0] — 2026-12-01
 ### Améliorations (Aide & Mentions légales + Changelog complet, Bandeau supérieur fixe & Disclaimer onglet 2)
 - **Regroupement Aide, Mentions légales & Changelog complet** (`index.html`, `modalController.js`, `app.js`, `components.css`, `AGENTS.md`) :

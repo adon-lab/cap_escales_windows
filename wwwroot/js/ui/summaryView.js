@@ -15,7 +15,10 @@ import {
 } from '../services/exporter.js';
 import { escapeHtml, formatEur } from '../utils/formatters.js';
 
-export function renderSummaryTab(container, { criteria, plan, circuit, onTripSaved, onToast }) {
+export function renderSummaryTab(
+  container,
+  { criteria, plan, circuit, onTripSaved, onToast, editingChecklistIdx = null, editingNoteId = null }
+) {
   const b = circuit.budgetEstimateEur;
   const totalTravelers = Math.max(1, criteria.adults + criteria.childrenAges.length);
   const perPerson = b.grandTotal / totalTravelers;
@@ -49,13 +52,15 @@ export function renderSummaryTab(container, { criteria, plan, circuit, onTripSav
   }
 
   // Prépare la checklist (catégories générées + ajouts personnalisés)
-  const categories = [...(plan.checklist || [])];
+  const categories = [...(plan.checklist || [])].map((c) => ({ ...c, isCustom: false }));
   if (store.customChecklistItems.length > 0) {
     categories.push({
       category: 'Ajouts personnels',
-      items: store.customChecklistItems
+      items: store.customChecklistItems,
+      isCustom: true
     });
   }
+  const notes = Array.isArray(store.personalNotes) ? store.personalNotes : [];
 
   let totalItems = 0;
   let checkedItems = 0;
@@ -187,6 +192,29 @@ export function renderSummaryTab(container, { criteria, plan, circuit, onTripSav
                   .map((item, iIdx) => {
                     const key = `${cIdx}:${iIdx}:${item}`;
                     const checked = Boolean(store.checklistState[key]);
+                    if (cat.isCustom && editingChecklistIdx === iIdx) {
+                      return `
+                        <div class="checklist-inline-edit no-print">
+                          <input type="text" class="js-edit-checklist-input" value="${escapeHtml(item)}" aria-label="Modifier l'élément de checklist" />
+                          <button type="button" class="btn btn-primary btn-xs js-save-checklist-edit" data-custom-index="${iIdx}">Enregistrer</button>
+                          <button type="button" class="btn btn-ghost btn-xs js-cancel-checklist-edit">Annuler</button>
+                        </div>
+                      `;
+                    }
+                    if (cat.isCustom) {
+                      return `
+                        <div class="checklist-item-row">
+                          <label class="checklist-item ${checked ? 'checked' : ''}" style="flex:1;min-width:0;">
+                            <input type="checkbox" class="js-checklist-box" data-key="${escapeHtml(key)}" ${checked ? 'checked' : ''} />
+                            <span>${escapeHtml(item)}</span>
+                          </label>
+                          <div class="checklist-item-actions no-print">
+                            <button type="button" class="checklist-icon-btn js-edit-custom-item" data-custom-index="${iIdx}" title="Modifier cet élément" aria-label="Modifier">✏️</button>
+                            <button type="button" class="checklist-icon-btn checklist-icon-btn--danger js-delete-custom-item" data-custom-index="${iIdx}" title="Supprimer cet élément" aria-label="Supprimer">🗑️</button>
+                          </div>
+                        </div>
+                      `;
+                    }
                     return `
                       <label class="checklist-item ${checked ? 'checked' : ''}">
                         <input type="checkbox" class="js-checklist-box" data-key="${escapeHtml(key)}" ${checked ? 'checked' : ''} />
@@ -206,31 +234,194 @@ export function renderSummaryTab(container, { criteria, plan, circuit, onTripSav
           </form>
         </section>
       </div>
+
+      <!-- Notes personnelles multiples (nom + détail) -->
+      <section class="card personal-notes-card">
+        <div class="personal-notes-header">
+          <div>
+            <h3>📝 Mes notes personnelles</h3>
+            <p class="field-meta">Enregistrez autant de notes que vous le souhaitez (références de réservation, contacts, adresses, rappels…). Elles sont sauvegardées avec le voyage et incluses dans vos exports.</p>
+          </div>
+          <span class="pill-muted">${notes.length} note${notes.length > 1 ? 's' : ''}</span>
+        </div>
+
+        <div class="personal-notes-list">
+          ${
+            notes.length === 0
+              ? '<p class="field-meta" style="margin:0;">Aucune note personnelle ajoutée pour le moment.</p>'
+              : notes
+                  .map((note) => {
+                    if (editingNoteId === note.id) {
+                      return `
+                        <form class="personal-note-item personal-note-edit-form no-print" data-note-id="${escapeHtml(note.id)}">
+                          <input type="text" class="js-edit-note-title" value="${escapeHtml(note.title)}" placeholder="Nom de la note" required />
+                          <textarea rows="3" class="js-edit-note-detail" placeholder="Détail de la note...">${escapeHtml(note.detail || '')}</textarea>
+                          <div class="personal-note-edit-actions">
+                            <button type="submit" class="btn btn-primary btn-xs">Enregistrer</button>
+                            <button type="button" class="btn btn-ghost btn-xs js-cancel-note-edit">Annuler</button>
+                          </div>
+                        </form>
+                      `;
+                    }
+                    return `
+                      <article class="personal-note-item">
+                        <div class="personal-note-head">
+                          <strong>${escapeHtml(note.title)}</strong>
+                          <div class="personal-note-actions no-print">
+                            <button type="button" class="checklist-icon-btn js-edit-note" data-note-id="${escapeHtml(note.id)}" title="Modifier cette note" aria-label="Modifier">✏️ Modifier</button>
+                            <button type="button" class="checklist-icon-btn checklist-icon-btn--danger js-delete-note" data-note-id="${escapeHtml(note.id)}" title="Supprimer cette note" aria-label="Supprimer">🗑️ Supprimer</button>
+                          </div>
+                        </div>
+                        ${note.detail ? `<p class="personal-note-detail">${escapeHtml(note.detail)}</p>` : ''}
+                      </article>
+                    `;
+                  })
+                  .join('')
+          }
+        </div>
+
+        <form id="addPersonalNoteForm" class="personal-note-form no-print">
+          <div class="personal-note-form-grid">
+            <input type="text" id="inputNewNoteTitle" placeholder="Nom de la note (ex : N° de vol &amp; PNR, Code boîte à clés…)" />
+            <button type="submit" class="btn btn-secondary btn-sm">Ajouter la note</button>
+          </div>
+          <textarea id="inputNewNoteDetail" rows="2" placeholder="Détail (informations, horaires, adresses, contacts…)"></textarea>
+        </form>
+      </section>
     </div>
   `;
+
+  const rerender = (opts = {}) =>
+    renderSummaryTab(container, {
+      criteria,
+      plan,
+      circuit,
+      onTripSaved,
+      onToast,
+      ...opts
+    });
 
   // Événements checklist
   container.querySelectorAll('.js-checklist-box').forEach((box) => {
     box.addEventListener('change', () => {
       store.toggleChecklistItem(box.dataset.key);
-      renderSummaryTab(container, { criteria, plan, circuit, onTripSaved, onToast });
+      rerender();
     });
   });
+
+  container.querySelectorAll('.js-edit-custom-item').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      rerender({ editingChecklistIdx: Number(btn.dataset.customIndex) });
+      const inp = container.querySelector('.js-edit-checklist-input');
+      if (inp) {
+        inp.focus();
+        inp.select();
+      }
+    });
+  });
+
+  container.querySelectorAll('.js-delete-custom-item').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.customIndex);
+      if (store.removeCustomChecklistItem(idx)) {
+        rerender();
+        onToast('Élément retiré de la checklist.', 'info');
+      }
+    });
+  });
+
+  const saveEditBtn = container.querySelector('.js-save-checklist-edit');
+  if (saveEditBtn) {
+    const commitEdit = () => {
+      const inp = container.querySelector('.js-edit-checklist-input');
+      const idx = Number(saveEditBtn.dataset.customIndex);
+      if (inp && store.updateCustomChecklistItem(idx, inp.value)) {
+        rerender();
+        onToast('Élément de checklist modifié.', 'success');
+      }
+    };
+    saveEditBtn.addEventListener('click', commitEdit);
+    const editInp = container.querySelector('.js-edit-checklist-input');
+    if (editInp) {
+      editInp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          commitEdit();
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          rerender();
+        }
+      });
+    }
+  }
+
+  const cancelEditBtn = container.querySelector('.js-cancel-checklist-edit');
+  if (cancelEditBtn) {
+    cancelEditBtn.addEventListener('click', () => rerender());
+  }
 
   const addForm = container.querySelector('#addChecklistForm');
   addForm.addEventListener('submit', (e) => {
     e.preventDefault();
     const input = container.querySelector('#inputNewChecklistItem');
     if (store.addCustomChecklistItem(input.value)) {
-      renderSummaryTab(container, { criteria, plan, circuit, onTripSaved, onToast });
+      rerender();
     }
   });
+
+  // Événements notes personnelles
+  const addNoteForm = container.querySelector('#addPersonalNoteForm');
+  if (addNoteForm) {
+    addNoteForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const titleInp = container.querySelector('#inputNewNoteTitle');
+      const detailInp = container.querySelector('#inputNewNoteDetail');
+      if (store.addPersonalNote(titleInp?.value, detailInp?.value)) {
+        rerender();
+        onToast('Note personnelle ajoutée.', 'success');
+      }
+    });
+  }
+
+  container.querySelectorAll('.js-edit-note').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      rerender({ editingNoteId: btn.dataset.noteId });
+      const inp = container.querySelector('.js-edit-note-title');
+      if (inp) inp.focus();
+    });
+  });
+
+  container.querySelectorAll('.js-delete-note').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (store.removePersonalNote(btn.dataset.noteId)) {
+        rerender();
+        onToast('Note personnelle supprimée.', 'info');
+      }
+    });
+  });
+
+  const editNoteForm = container.querySelector('.personal-note-edit-form');
+  if (editNoteForm) {
+    editNoteForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const titleInp = editNoteForm.querySelector('.js-edit-note-title');
+      const detailInp = editNoteForm.querySelector('.js-edit-note-detail');
+      if (store.updatePersonalNote(editNoteForm.dataset.noteId, titleInp?.value, detailInp?.value)) {
+        rerender();
+        onToast('Note personnelle mise à jour.', 'success');
+      }
+    });
+    const cancelNoteBtn = editNoteForm.querySelector('.js-cancel-note-edit');
+    if (cancelNoteBtn) {
+      cancelNoteBtn.addEventListener('click', () => rerender());
+    }
+  }
 
   // Sauvegarde locale localStorage
   container.querySelector('#btnSaveTrip').addEventListener('click', () => {
     store.saveCurrentTrip();
     onTripSaved();
-    renderSummaryTab(container, { criteria, plan, circuit, onTripSaved, onToast });
+    rerender();
     onToast('Voyage sauvegardé localement dans Mes voyages.', 'success');
   });
 
@@ -242,7 +433,8 @@ export function renderSummaryTab(container, { criteria, plan, circuit, onTripSav
         plan,
         circuit,
         checklistState: store.checklistState,
-        customChecklistItems: store.customChecklistItems
+        customChecklistItems: store.customChecklistItems,
+        personalNotes: store.personalNotes
       });
       downloadMobileRoadbookHtml(htmlStr, plan.destination, circuit.title);
       onToast('Road Book Smartphone (.html) téléchargé — à ouvrir sur votre téléphone !', 'success');
@@ -259,7 +451,8 @@ export function renderSummaryTab(container, { criteria, plan, circuit, onTripSav
         plan,
         circuit,
         checklistState: store.checklistState,
-        customChecklistItems: store.customChecklistItems
+        customChecklistItems: store.customChecklistItems,
+        personalNotes: store.personalNotes
       });
       downloadWordFile(docxBytes, plan.destination, circuit.title);
       onToast('Carnet de voyage Word (.docx) téléchargé !', 'success');

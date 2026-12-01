@@ -3,6 +3,7 @@
  * Rétrocompatible avec les anciens voyages sauvegardés en localStorage.
  */
 
+import { isValidDirectTourPageUrl } from '../services/bookingLinks.js';
 import { diffDaysIso, toIsoDate } from './formatters.js';
 
 /**
@@ -410,7 +411,7 @@ export function validateAndNormalizePlan(rawPlan) {
 
   const organizedToursComparison = Array.isArray(rawPlan.organizedToursComparison)
     ? rawPlan.organizedToursComparison
-        .filter((t) => t && (t.operatorName || t.tourTitle))
+        .filter((t) => t && t.operatorName && t.tourTitle && isValidDirectTourPageUrl(t.url))
         .map((t) => ({
           operatorName: t.operatorName || 'Voyagiste',
           tourTitle: t.tourTitle || `Circuit organisé — ${rawPlan.destination || ''}`,

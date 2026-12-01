@@ -31,8 +31,8 @@ const DEMO_STAGE_DIRECTORY = [
     lunch: [{ name: 'Bæjarins Beztu Pylsur / Hlemmur Mathöll', cuisine: 'Street-food & halles islandaises', priceRangeEur: '12–22 €/pers', url: 'https://www.hlemmurmatholl.is/' }],
     dinner: [{ name: 'Messinn Reykjavík', cuisine: 'Poêlées de poissons frais islandais', priceRangeEur: '32–48 €/pers', url: 'https://www.messinn.com/' }],
     toAvoid: [
-      { name: 'Boutiques souvenirs attrape-touristes de Laugavegur (pulls importés)', category: 'piege', rating: '3.2/5', reason: 'Pulls industriels vendus au prix de la laine islandaise authentique', betterAlternative: 'Handknitting Association of Iceland (Skólavörðustígur 19)' },
-      { name: 'Excursions bus géants de 60 places vers les aurores', category: 'prestataire', rating: '3.4/5', reason: 'Groupes bruyants et peu de flexibilité météo', betterAlternative: 'Sortie minibus petit groupe (12–16 pers max)' }
+      { name: 'Boutiques souvenirs attrape-touristes de Laugavegur (pulls importés)', category: 'piege', rating: '3.2/5 (145 avis mitigés)', reason: 'Pulls industriels vendus au prix de la laine islandaise authentique', betterAlternative: 'Handknitting Association of Iceland (Skólavörðustígur 19)' },
+      { name: 'Excursions bus géants de 60 places vers les aurores', category: 'prestataire', rating: '3.4/5 (230 avis mitigés)', reason: 'Groupes bruyants et peu de flexibilité météo', betterAlternative: 'Sortie minibus petit groupe (12–16 pers max)' }
     ]
   },
   {
@@ -53,7 +53,7 @@ const DEMO_STAGE_DIRECTORY = [
     lunch: [{ name: 'The Soup Company (Vík)', cuisine: 'Soupes islandaises dans du pain de lave', priceRangeEur: '16–24 €/pers', url: 'https://www.thesoupcompanyiceland.com/' }],
     dinner: [{ name: 'Suður-Vík', cuisine: 'Agneau islandais, poissons & pizzas artisanales', priceRangeEur: '30–46 €/pers', url: 'https://www.sudurvik.is/' }],
     toAvoid: [
-      { name: 'Épave d’avion DC-3 de Sólheimasandur à pied par mauvais temps', category: 'visite', rating: '3.3/5', reason: '8 km A/R monotones sur sable noir exposé au vent pour une carcasse très encombrée', betterAlternative: 'Cap Dyrhólaey & falaises de Reynisfjara en restant loin des vagues' }
+      { name: 'Épave d’avion DC-3 de Sólheimasandur à pied par mauvais temps', category: 'visite', rating: '3.3/5 (310 avis mitigés)', reason: '8 km A/R monotones sur sable noir exposé au vent pour une carcasse très encombrée', betterAlternative: 'Cap Dyrhólaey & falaises de Reynisfjara en restant loin des vagues' }
     ]
   },
   {
@@ -74,7 +74,7 @@ const DEMO_STAGE_DIRECTORY = [
     lunch: [{ name: 'Heimahumar (Food Truck langoustines)', cuisine: 'Lobster rolls frais de Höfn', priceRangeEur: '18–26 €/pers', url: '' }],
     dinner: [{ name: 'Pakkhús Restaurant (Höfn)', cuisine: 'Langoustines de Höfn & poissons locaux', priceRangeEur: '38–58 €/pers', url: 'https://www.pakkhus.is/' }],
     toAvoid: [
-      { name: 'Navigation Zodiac sans réservation aux heures de pointe (11h–15h)', category: 'activite', rating: '3.5/5', reason: 'Complet sur place et forte affluence sur la rive principale de Jökulsárlón', betterAlternative: 'Premier départ du matin (9h) ou lagune voisine de Fjallsárlón' }
+      { name: 'Navigation Zodiac sans réservation aux heures de pointe (11h–15h)', category: 'activite', rating: '3.5/5 (185 avis mitigés)', reason: 'Complet sur place et forte affluence sur la rive principale de Jökulsárlón', betterAlternative: 'Premier départ du matin (9h) ou lagune voisine de Fjallsárlón' }
     ]
   },
   {
@@ -178,8 +178,8 @@ const DEMO_STAGE_DIRECTORY = [
     lunch: [{ name: 'Soda Víquez (La Fortuna)', cuisine: 'Cuisine tica authentique et généreuse', priceRangeEur: '10–15 €/pers', url: '' }],
     dinner: [{ name: 'Don Rufino ou Jalapas Restaurant', cuisine: 'Cuisine costaricienne moderne vue volcan', priceRangeEur: '24–38 €/pers', url: 'https://www.donrufino.com/' }],
     toAvoid: [
-      { name: 'Tabacón en entrée journée sans réservation (tarif très élevé aux heures de foule)', category: 'activite', rating: '3.7/5', reason: 'Très fréquenté entre 11h et 16h et budget élevé', betterAlternative: 'Ecotermales Fortuna (jauge limitée) ou Baldi/Paradise en soirée' },
-      { name: 'Excursions en quad bruyantes près des zones naturelles', category: 'activite', rating: '3.3/5', reason: 'Poussière, bruit et peu d’observation de faune', betterAlternative: 'Ponts suspendus Mistico tôt le matin avec guide naturaliste' }
+      { name: 'Tabacón en entrée journée sans réservation (tarif très élevé aux heures de foule)', category: 'activite', rating: '3.7/5 (260 avis mitigés)', reason: 'Très fréquenté entre 11h et 16h et budget élevé', betterAlternative: 'Ecotermales Fortuna (jauge limitée) ou Baldi/Paradise en soirée' },
+      { name: 'Excursions en quad bruyantes près des zones naturelles', category: 'activite', rating: '3.3/5 (95 avis mitigés)', reason: 'Poussière, bruit et peu d’observation de faune', betterAlternative: 'Ponts suspendus Mistico tôt le matin avec guide naturaliste' }
     ]
   },
   {
@@ -200,7 +200,7 @@ const DEMO_STAGE_DIRECTORY = [
     lunch: [{ name: 'Soda La Amistad (Santa Elena)', cuisine: 'Casados familiaux & café de Monteverde', priceRangeEur: '10–15 €/pers', url: '' }],
     dinner: [{ name: 'Tree House Restaurant ou Celajes (Hotel Belmar)', cuisine: 'Cuisine de la ferme à la table en forêt de nuages', priceRangeEur: '22–38 €/pers', url: 'https://www.hotelbelmar.net/dining' }],
     toAvoid: [
-      { name: 'Réserve de Monteverde sans réservation créneau matinal (en haute saison)', category: 'visite', rating: '3.6/5', reason: 'Foule importante après 10h qui disperse les oiseaux et quetzals', betterAlternative: 'Réserve Curi-Cancha à 7h00 (moins fréquentée, faune plus visible)' }
+      { name: 'Réserve de Monteverde sans réservation créneau matinal (en haute saison)', category: 'visite', rating: '3.6/5 (175 avis mitigés)', reason: 'Foule importante après 10h qui disperse les oiseaux et quetzals', betterAlternative: 'Réserve Curi-Cancha à 7h00 (moins fréquentée, faune plus visible)' }
     ]
   },
   {
@@ -248,7 +248,7 @@ const DEMO_STAGE_DIRECTORY = [
     lunch: [{ name: 'Café Milagro (Manuel Antonio)', cuisine: 'Torréfacteur local, poissons & salades fraîches', priceRangeEur: '14–22 €/pers', url: 'https://www.cafemilagro.com/' }],
     dinner: [{ name: 'El Avión Restaurant', cuisine: 'Restaurant insolite dans un avion cargo avec vue coucher de soleil', priceRangeEur: '22–38 €/pers', url: 'https://www.elavion.net/' }],
     toAvoid: [
-      { name: 'Faux rabatteurs de parking & guides non certifiés à l’entrée du parc', category: 'piege', rating: '2.6/5', reason: 'Surfacturation fréquente et visites bâclées hors sentiers officiels', betterAlternative: 'Achat officiel sur serviciosenlinea.sinac.go.cr + guide certifié ICT' }
+      { name: 'Faux rabatteurs de parking & guides non certifiés à l’entrée du parc', category: 'piege', rating: '2.6/5 (210 avis négatifs)', reason: 'Surfacturation fréquente et visites bâclées hors sentiers officiels', betterAlternative: 'Achat officiel sur serviciosenlinea.sinac.go.cr + guide certifié ICT' }
     ]
   },
   {
@@ -524,126 +524,86 @@ const DEMO_COUNTRY_RISKS = {
 const DEMO_ORGANIZED_TOURS = {
   islande: [
     {
-      operatorName: 'Leclerc Voyages',
-      tourTitle: 'Autotour Essentiel — Sud, Cercle d\'Or & Reykjavík',
+      operatorName: 'Terres d\'Aventure',
+      tourTitle: 'La côte sud en hiver — Icebergs de Jökulsárlón, Blue Lagoon & Reykjavík',
       durationDays: 8,
-      estimatedPricePerPersonEur: 1790,
-      includes: 'Vols A/R, voiture citadine kilométrage illimité, 7 nuits en hôtels 3* / guesthouses avec petits-déjeuners',
-      excludes: 'Carburant, déjeuners, dîners, entrées bains géothermiques & excursions',
-      styleNote: 'Autotour économique en liberté',
-      url: 'https://www.leclercvoyages.com/'
+      estimatedPricePerPersonEur: 2200,
+      includes: 'Voyage sur mesure en liberté (8 jours) : véhicule 4x4, hébergements sélectionnés, observation des aurores boréales, côte sud & Jökulsárlón',
+      excludes: 'Selon dates et options choisies (entrées bains géothermiques, repas libres, assurances)',
+      styleNote: 'Voyage sur mesure en 4x4 (fiche officielle vérifiée)',
+      url: 'https://www.terdav.com/ps-islande/tp-voyage-sur-mesure/at-aurores-boreales/isll50--cote-sud-hiver'
     },
     {
-      operatorName: 'TUI / Nouvelles Frontières',
-      tourTitle: 'Circuit accompagné — Les Merveilles d\'Islande',
+      operatorName: 'Terres d\'Aventure',
+      tourTitle: 'Objectif neige et aurores boréales — Tour de l\'île en hiver',
+      durationDays: 10,
+      estimatedPricePerPersonEur: 2500,
+      includes: 'Voyage sur mesure (10 jours) : tour complet de l\'île en hiver, Cercle d\'Or, lagune glaciaire de Jökulsárlón, lac de Mývatn',
+      excludes: 'Activités hivernales optionnelles, repas libres, assurances',
+      styleNote: 'Voyage sur mesure tour complet en hiver (fiche officielle vérifiée)',
+      url: 'https://www.terdav.com/ps-islande/tp-voyage-sur-mesure/at-aurores-boreales/isll60--objectif-neige-aurores-boreales'
+    },
+    {
+      operatorName: 'Terres d\'Aventure',
+      tourTitle: 'Laugavegur : le trek incontournable',
       durationDays: 8,
-      estimatedPricePerPersonEur: 2490,
-      includes: 'Vols A/R, autocar grand tourisme, guide francophone, hôtels 3*, demi-pension',
-      excludes: 'Déjeuners, boissons, sorties zodiac ou bains optionnels',
-      styleNote: 'Circuit accompagné classique en groupe',
-      url: ''
+      estimatedPricePerPersonEur: 4320,
+      includes: 'Circuit accompagné (8 jours) : trek dans les Hautes Terres du Laugavegur, transport des bagages, repas du soir, jour libre à Reykjavík',
+      excludes: 'Équipement personnel de randonnée, repas libres à Reykjavík, assurances',
+      styleNote: 'Trek accompagné en petit groupe (fiche officielle vérifiée)',
+      url: 'https://www.terdav.com/ps-islande/tp-circuit-accompagne/at-trek/isl052--laugavegur-trek-incontournable'
     },
     {
-      operatorName: 'Evaneos',
-      tourTitle: 'Road-trip 10 jours — Sud Sauvage & Snæfellsnes (Agence locale)',
-      durationDays: 10,
-      estimatedPricePerPersonEur: 2650,
-      includes: 'Conception agence locale francophone, SUV, guesthouses de charme, petits-déjeuners, assistance 24/7',
-      excludes: 'Vols internationaux (~350 €/pers), essence, déjeuners et dîners',
-      styleNote: 'Circuit liberté conçu avec agence locale',
-      url: ''
-    },
-    {
-      operatorName: 'Comptoir des Voyages',
-      tourTitle: 'Autotour — Le Grand Sud & Snæfellsnes en liberté',
-      durationDays: 10,
-      estimatedPricePerPersonEur: 2990,
-      includes: 'Vols A/R, location voiture 10 jours, 9 nuits en hôtels/guesthouses de charme avec petits-déjeuners, carnet de route',
-      excludes: 'Carburant, déjeuners, dîners, bains géothermiques & sorties bateau',
-      styleNote: 'Autotour sur mesure clé en main',
-      url: ''
-    },
-    {
-      operatorName: 'Nomade Aventure',
-      tourTitle: 'Terres de Feu et de Glace — Hautes Terres & Fjords (Petit groupe)',
-      durationDays: 11,
-      estimatedPricePerPersonEur: 3590,
-      includes: 'Vols A/R, guide francophone, transport 4x4/minibus, hébergements guesthouses/refuges, pension quasi complète',
-      excludes: 'Dîners à Reykjavík, bains payants optionnels, boissons',
-      styleNote: 'Circuit randonnée en petit groupe (8–14 pers.)',
-      url: ''
-    },
-    {
-      operatorName: 'Voyageurs du Monde',
-      tourTitle: 'Islande confidentielle — Lodges design, Bains & Survol Glacier',
-      durationDays: 10,
-      estimatedPricePerPersonEur: 5250,
-      includes: 'Vols A/R, 4x4 premium, hôtels boutique & lodges d\'exception, Sky Lagoon, conciergerie francophone 24/7',
-      excludes: 'Déjeuners & dîners gastronomiques, options hélicoptère privatif',
-      styleNote: 'Voyage sur mesure haut de gamme / luxe',
-      url: ''
+      operatorName: 'Terres d\'Aventure',
+      tourTitle: 'Islande — Aurores boréales et découverte hivernale',
+      durationDays: 8,
+      estimatedPricePerPersonEur: 4390,
+      includes: 'Circuit accompagné en petit groupe (8 jours) : randonnées en raquettes sur la côte sud, marche sur glacier, grotte de glace, hébergement en hôtel',
+      excludes: 'Dépenses personnelles, boissons, assurances',
+      styleNote: 'Circuit accompagné multi-activités en petit groupe (fiche officielle vérifiée)',
+      url: 'https://www.terdav.com/ps-islande/tp-circuit-accompagne/at-aurores-boreales/isl060--islande-aurores-boreales-decouverte-hivernale'
     }
   ],
   costa_rica: [
     {
-      operatorName: 'Fram',
-      tourTitle: 'Découverte Pura Vida — Volcans & Pacifique (Groupe)',
-      durationDays: 10,
-      estimatedPricePerPersonEur: 1940,
-      includes: 'Vols A/R, transferts autocar climatisé, guide francophone, hôtels 3*, demi-pension',
-      excludes: 'Déjeuners libres, entrées de certains parcs, pourboires',
-      styleNote: 'Circuit accompagné tarif économique',
-      url: 'https://www.fram.fr/'
-    },
-    {
-      operatorName: 'TUI / Nouvelles Frontières',
-      tourTitle: 'Grand Tour du Costa Rica — Tortuguero, Arenal & Manuel Antonio',
-      durationDays: 11,
-      estimatedPricePerPersonEur: 2690,
-      includes: 'Vols A/R, guide naturaliste francophone, lodges & hôtels 3*, pension complète sur plusieurs étapes',
-      excludes: 'Boissons, activités optionnelles (tyroliennes), pourboires',
-      styleNote: 'Circuit accompagné classique',
-      url: 'https://www.tui.fr/circuits/costa-rica/'
-    },
-    {
-      operatorName: 'Evaneos',
-      tourTitle: 'Road-trip 4x4 — Incontournables & Plages du Nicoya',
+      operatorName: 'Terres d\'Aventure',
+      tourTitle: 'Aventuriers du Costa Rica, de Cahuita à Monteverde',
       durationDays: 12,
-      estimatedPricePerPersonEur: 2890,
-      includes: 'Conception agence locale francophone, SUV 4x4, hôtels & lodges 3*, petits-déjeuners, assistance locale',
-      excludes: 'Vols internationaux (~850 €/pers), essence, déjeuners/dîners',
-      styleNote: 'Circuit en liberté via agence locale',
-      url: 'https://www.evaneos.fr/costa-rica/'
+      estimatedPricePerPersonEur: 3390,
+      includes: 'Circuit accompagné randonnée (12 jours) : canaux de Tortuguero, Monteverde, volcan Arenal, parc de Cahuita, guide expert, déplacements en bus public',
+      excludes: 'Repas libres, activités optionnelles sur les temps libres, assurances',
+      styleNote: 'Circuit accompagné randonnée & immersion locale (fiche officielle vérifiée)',
+      url: 'https://www.terdav.com/ps-costa-rica/rn-cote-caraibe/tp-circuit-accompagne/at-randonnee/cos012--aventuriers-costa-rica-cahuita-monteverde'
     },
     {
       operatorName: 'Terres d\'Aventure',
-      tourTitle: 'Pura Vida — Des volcans au Pacifique (Accompagné nature)',
+      tourTitle: 'Safari exotique au Costa Rica — Tortuguero, Playa Sámara & faune',
       durationDays: 13,
-      estimatedPricePerPersonEur: 3590,
-      includes: 'Vols A/R, guide naturaliste francophone, transferts privés/bateau Tortuguero, écolodges, la plupart des repas',
-      excludes: 'Quelques repas libres, pourboires, activités optionnelles',
-      styleNote: 'Circuit nature & randonnée accompagnée',
-      url: 'https://www.terdav.com/ps-costa-rica'
+      estimatedPricePerPersonEur: 3400,
+      includes: 'Voyage sur mesure observation animalière (13 jours) : randonnées guidées faune à Tortuguero, séjour balnéaire & excursion snorkeling sur la côte Pacifique',
+      excludes: 'Repas libres, options complémentaires, assurances',
+      styleNote: 'Voyage sur mesure observation faune & Pacifique (fiche officielle vérifiée)',
+      url: 'https://www.terdav.com/ps-costa-rica/rn-cote-caraibe/tp-voyage-sur-mesure/at-observation-animaux/cosl22--safari-exotique-costa-rica'
     },
     {
-      operatorName: 'Voyageurs du Monde',
-      tourTitle: 'Sur mesure — Volcans, Jungle & Pacifique en famille',
-      durationDays: 12,
-      estimatedPricePerPersonEur: 4150,
-      includes: 'Vols A/R, SUV 4x4 assurances incluses, écolodges de charme sélectionnés, conciergerie francophone 24/7',
-      excludes: 'Repas hors petits-déjeuners, carburant, entrées de parcs',
-      styleNote: 'Voyage sur mesure confort / supérieur',
-      url: 'https://www.voyageursdumonde.fr/voyage-sur-mesure/voyage-costa-rica'
+      operatorName: 'Terres d\'Aventure',
+      tourTitle: 'La nature à l\'état pur — Rincón de la Vieja, Quetzal & Corcovado',
+      durationDays: 14,
+      estimatedPricePerPersonEur: 3990,
+      includes: 'Circuit accompagné randonnée (14 jours) : vols directs Air France (selon départs), forêt éternelle des enfants, Carara, Corcovado, volcan Rincón de la Vieja, guide expert',
+      excludes: 'Dépenses personnelles, pourboires, assurances',
+      styleNote: 'Circuit accompagné nature & faune (fiche officielle vérifiée)',
+      url: 'https://www.terdav.com/ps-costa-rica/rn-corcovado/tp-circuit-accompagne/at-randonnee/cos004--nature-etat-pur'
     },
     {
-      operatorName: 'Kuoni',
-      tourTitle: 'Costa Rica d\'Exception — Écolodges 5*, Vol Privé Corcovado & Pacifique',
-      durationDays: 12,
-      estimatedPricePerPersonEur: 5690,
-      includes: 'Vols A/R, vol intérieur vers Osa, écolodges Relais & Châteaux / 5*, transferts privés & guides privatisés',
-      excludes: 'Dîners libres, dépenses personnelles, assurances',
-      styleNote: 'Voyage haut de gamme / luxe',
-      url: 'https://www.kuoni.fr/'
+      operatorName: 'Terres d\'Aventure',
+      tourTitle: 'Nature et sensations fortes au Costa Rica — Tortuguero, Sarapiquí & Corcovado',
+      durationDays: 14,
+      estimatedPricePerPersonEur: 4490,
+      includes: 'Circuit accompagné multi-activités (14 jours) : vols directs Air France (selon départs), rafting Sarapiquí, canyoning Los Campesinos, bateau/cheval/marche vers le Corcovado',
+      excludes: 'Dépenses personnelles, boissons, assurances',
+      styleNote: 'Circuit accompagné multi-activités nature (fiche officielle vérifiée)',
+      url: 'https://www.terdav.com/ps-costa-rica/rn-cote-caraibe/tp-circuit-accompagne/at-multi-activites/cos009--nature-sensations-fortes-costa-rica'
     }
   ]
 };

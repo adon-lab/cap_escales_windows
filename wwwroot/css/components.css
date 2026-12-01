@@ -5194,3 +5194,201 @@ textarea.form-textarea:focus {
   list-style-type: circle;
   font-size: 0.76rem;
 }
+
+/* ==========================================================================
+   v1.15.0 : Carte molette protégée, Checklist éditable & Notes personnelles
+   ========================================================================== */
+.leaflet-map-container {
+  position: relative;
+}
+
+.map-scroll-hint {
+  position: absolute;
+  inset: 0;
+  z-index: 650;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(12, 26, 38, 0.56);
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.22s ease;
+  backdrop-filter: blur(2px);
+}
+
+.map-scroll-hint.is-visible {
+  opacity: 1;
+}
+
+.tours-empty-card {
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.checklist-item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.checklist-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.checklist-icon-btn {
+  border: 1px solid var(--border-subtle);
+  background: var(--white);
+  color: var(--text-secondary);
+  border-radius: var(--radius-xs);
+  padding: 3px 7px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  line-height: 1.3;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.checklist-icon-btn:hover {
+  background: var(--sand-100);
+  border-color: var(--border-strong);
+  color: var(--ocean-900);
+}
+
+.checklist-icon-btn--danger:hover {
+  background: #fdeeee;
+  border-color: #e4a1a1;
+  color: #b42318;
+}
+
+.checklist-inline-edit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+}
+
+.checklist-inline-edit input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--ocean-700);
+  background: var(--white);
+  color: var(--text-primary);
+  font-size: 0.84rem;
+}
+
+.personal-notes-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.personal-notes-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.personal-notes-header h3 {
+  margin: 0 0 4px;
+}
+
+.personal-notes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.personal-note-item {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--sand-50);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.personal-note-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.personal-note-head strong {
+  color: var(--ocean-900);
+  font-size: 0.92rem;
+}
+
+.personal-note-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.personal-note-detail {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.48;
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+}
+
+.personal-note-form,
+.personal-note-edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.personal-note-form {
+  padding-top: 10px;
+  border-top: 1px dashed var(--border-subtle);
+}
+
+.personal-note-form-grid {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.personal-note-form-grid input,
+.personal-note-edit-form input,
+.personal-note-form textarea,
+.personal-note-edit-form textarea {
+  width: 100%;
+  padding: 8px 11px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-strong);
+  background: var(--white);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.85rem;
+}
+
+.personal-note-form-grid input {
+  flex: 1;
+  min-width: 0;
+}
+
+.personal-note-edit-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}

@@ -118,6 +118,7 @@ class AppStore {
     this.expandAllDays = false;
     this.checklistState = {};
     this.customChecklistItems = [];
+    this.personalNotes = [];
     this.forceRoundTripPreview = false;
     this.flightStopsFilter = 'any'; // 'any' | 'direct' | 'one_stop' | 'two_plus_stops'
     this.flightCabinClass = 'economy'; // 'economy' | 'premium_economy' | 'business' | 'first'
@@ -147,7 +148,8 @@ class AppStore {
     selectedCircuitId = null,
     tripId = null,
     checklistState = {},
-    customChecklistItems = []
+    customChecklistItems = [],
+    personalNotes = []
   }) {
     this.currentTripId = tripId;
     this.criteria = criteria;
@@ -159,6 +161,7 @@ class AppStore {
     this.expandAllDays = false;
     this.checklistState = { ...checklistState };
     this.customChecklistItems = [...customChecklistItems];
+    this.personalNotes = Array.isArray(personalNotes) ? structuredClone(personalNotes) : [];
     this.forceRoundTripPreview = criteria?.returnAirportMode === 'same';
     this.flightStopsFilter = criteria?.flightStopsFilter || 'any';
     this.flightCabinClass = criteria?.flightCabinClass || 'economy';
@@ -199,6 +202,84 @@ class AppStore {
     return true;
   }
 
+  updateCustomChecklistItem(customIndex, newText) {
+    const clean = String(newText || '').trim();
+    if (!clean || customIndex < 0 || customIndex >= this.customChecklistItems.length) return false;
+    const genCatCount = (this.plan?.checklist || []).length;
+    const oldText = this.customChecklistItems[customIndex];
+    const oldKey = `${genCatCount}:${customIndex}:${oldText}`;
+    const newKey = `${genCatCount}:${customIndex}:${clean}`;
+    if (Object.prototype.hasOwnProperty.call(this.checklistState, oldKey)) {
+      const wasChecked = Boolean(this.checklistState[oldKey]);
+      delete this.checklistState[oldKey];
+      this.checklistState[newKey] = wasChecked;
+    }
+    this.customChecklistItems[customIndex] = clean;
+    this.syncCurrentTripIfSaved();
+    return true;
+  }
+
+  removeCustomChecklistItem(customIndex) {
+    if (customIndex < 0 || customIndex >= this.customChecklistItems.length) return false;
+    const genCatCount = (this.plan?.checklist || []).length;
+    const prevChecked = this.customChecklistItems.map((text, idx) =>
+      Boolean(this.checklistState[`${genCatCount}:${idx}:${text}`])
+    );
+    Object.keys(this.checklistState).forEach((k) => {
+      if (k.startsWith(`${genCatCount}:`)) {
+        delete this.checklistState[k];
+      }
+    });
+    this.customChecklistItems.splice(customIndex, 1);
+    prevChecked.splice(customIndex, 1);
+    this.customChecklistItems.forEach((text, newIdx) => {
+      if (prevChecked[newIdx]) {
+        this.checklistState[`${genCatCount}:${newIdx}:${text}`] = true;
+      }
+    });
+    this.syncCurrentTripIfSaved();
+    return true;
+  }
+
+  addPersonalNote(title, detail) {
+    const cleanTitle = String(title || '').trim();
+    const cleanDetail = String(detail || '').trim();
+    if (!cleanTitle && !cleanDetail) return null;
+    const note = {
+      id: `note_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      title: cleanTitle || 'Note sans titre',
+      detail: cleanDetail,
+      updatedAt: new Date().toISOString()
+    };
+    this.personalNotes.push(note);
+    this.syncCurrentTripIfSaved();
+    return note;
+  }
+
+  updatePersonalNote(noteId, title, detail) {
+    const idx = this.personalNotes.findIndex((n) => n.id === noteId);
+    if (idx < 0) return false;
+    const cleanTitle = String(title || '').trim();
+    const cleanDetail = String(detail || '').trim();
+    if (!cleanTitle && !cleanDetail) return false;
+    this.personalNotes[idx] = {
+      ...this.personalNotes[idx],
+      title: cleanTitle || 'Note sans titre',
+      detail: cleanDetail,
+      updatedAt: new Date().toISOString()
+    };
+    this.syncCurrentTripIfSaved();
+    return true;
+  }
+
+  removePersonalNote(noteId) {
+    const prevLen = this.personalNotes.length;
+    this.personalNotes = this.personalNotes.filter((n) => n.id !== noteId);
+    if (this.personalNotes.length === prevLen) return false;
+    this.syncCurrentTripIfSaved();
+    return true;
+  }
+
   /**
    * Sauvegarde le voyage courant dans localStorage (crée ou met à jour).
    */
@@ -217,7 +298,8 @@ class AppStore {
       sourceMode: this.sourceMode,
       selectedCircuitId: this.selectedCircuitId,
       checklistState: { ...this.checklistState },
-      customChecklistItems: [...this.customChecklistItems]
+      customChecklistItems: [...this.customChecklistItems],
+      personalNotes: structuredClone(this.personalNotes)
     };
 
     const existingIdx = this.savedTrips.findIndex((t) => t.id === id);
@@ -239,6 +321,7 @@ class AppStore {
       if (this.plan) this.savedTrips[idx].plan = structuredClone(this.plan);
       this.savedTrips[idx].checklistState = { ...this.checklistState };
       this.savedTrips[idx].customChecklistItems = [...this.customChecklistItems];
+      this.savedTrips[idx].personalNotes = structuredClone(this.personalNotes);
       this.savedTrips[idx].selectedCircuitId = this.selectedCircuitId;
       safeWriteJson(STORAGE_KEYS.SAVED_TRIPS, this.savedTrips);
     }

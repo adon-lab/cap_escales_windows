@@ -14,6 +14,7 @@ import {
   buildGoogleTouristPhotosUrl,
   buildVerifiedReviewsLinks,
   fetchDayHighlightPhotosAsync,
+  filterVerifiedOrganizedTours,
   getStepStayDates,
   getTransportModeMeta,
   resolveProviderUrl,
@@ -266,9 +267,21 @@ function matchesBudgetScale(pricePerPers, scale) {
  * avec cases à cocher multi-budgets interactives.
  */
 export function renderOrganizedToursComparison(container, { plan, criteria, selectedCircuit }) {
-  const allTours = plan.organizedToursComparison || [];
+  const allTours = filterVerifiedOrganizedTours(plan.organizedToursComparison || [], plan.destination);
   if (allTours.length === 0) {
-    container.innerHTML = '';
+    container.innerHTML = `
+      <div class="card comparison-card tours-empty-card">
+        <span class="tag tag-ocean">Comparatif circuits organisés</span>
+        <h3>Aucun circuit organisé vérifié disponible pour cette recherche</h3>
+        <p class="field-meta">
+          Pour garantir la fiabilité des informations, Cap &amp; Escales n'affiche un voyage organisé que lorsque le lien pointe
+          <strong>directement vers la fiche exacte du circuit sur le site du voyagiste</strong> et correspond exactement au descriptif affiché.
+        </p>
+        <p class="field-meta" style="margin-top:6px;">
+          Astuce : si vous générez un voyage avec un assistant IA disposant de la recherche web en direct, il vérifiera les fiches opérateurs actives et renseignera uniquement celles dont l'adresse exacte est confirmée.
+        </p>
+      </div>
+    `;
     return;
   }
 
@@ -377,14 +390,10 @@ export function renderOrganizedToursComparison(container, { plan, criteria, sele
 
                 <div class="tour-link-actions no-print">
                   <a href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm btn-full">
-                    <span>Trouver ce circuit sur ${escapeHtml(tour.operatorName)}</span>
+                    <span>Voir ce circuit sur ${escapeHtml(tour.operatorName)}</span>
                     ${EXTERNAL_LINK_SVG}
                   </a>
-                  ${
-                    link.directUrl
-                      ? `<span class="tour-link-subnote">Accès direct ciblé sur ${escapeHtml(link.domain || tour.operatorName)} • <a href="${escapeHtml(link.directUrl)}" target="_blank" rel="noopener noreferrer">Lien direct IA ↗</a></span>`
-                      : `<span class="tour-link-subnote">Recherche ciblée directe sur ${escapeHtml(link.domain || tour.operatorName)}</span>`
-                  }
+                  <span class="tour-link-subnote">Fiche directe vérifiée sur ${escapeHtml(link.domain || tour.operatorName)}</span>
                 </div>
               </article>
             `;
@@ -411,17 +420,19 @@ export function renderOrganizedToursComparison(container, { plan, criteria, sele
   });
 }
 
-function renderVerifiedReviewBlock(item, placeName, locationName, destination) {
-  const rev = buildVerifiedReviewsLinks(placeName, locationName, destination);
-  const ratingHtml = item?.rating ? `<span class="review-rating-pill">★ ${escapeHtml(item.rating)}</span>` : '';
+function renderVerifiedReviewBlock(item, placeName, locationName, destination, category = 'activity') {
+  const rev = buildVerifiedReviewsLinks(placeName, locationName, destination, category);
+  const ratingHtml = item?.rating
+    ? `<span class="review-rating-pill" title="Note basée sur des avis de voyageurs validés (> 50 avis)">★ ${escapeHtml(item.rating)}</span>`
+    : '';
   const snippetHtml = item?.reviewSnippet ? `<span class="review-snippet-text">« ${escapeHtml(item.reviewSnippet)} »</span>` : '';
   return `
     <div class="verified-reviews-row">
       ${ratingHtml}
       ${snippetHtml}
       <span class="verified-reviews-links no-print">
-        <a href="${escapeHtml(rev.googleReviewsUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link">Avis Google ${EXTERNAL_LINK_SVG}</a>
-        <a href="${escapeHtml(rev.tripAdvisorUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link">TripAdvisor ${EXTERNAL_LINK_SVG}</a>
+        <a href="${escapeHtml(rev.primaryUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link">${escapeHtml(rev.primaryLabel)} ${EXTERNAL_LINK_SVG}</a>
+        <a href="${escapeHtml(rev.secondaryUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link">${escapeHtml(rev.secondaryLabel)} ${EXTERNAL_LINK_SVG}</a>
       </span>
     </div>
   `;
@@ -436,7 +447,7 @@ function renderActivityRow(act, destination, totalTravelers, locationName = '') 
           <span>${escapeHtml(act.title)}</span>
           <span class="price-pill price-pill--free">Accès libre</span>
         </div>
-        ${showRev ? renderVerifiedReviewBlock(act, act.photoQuery || act.title, locationName, destination) : ''}
+        ${showRev ? renderVerifiedReviewBlock(act, act.photoQuery || act.title, locationName, destination, 'activity') : ''}
       </li>
     `;
   }
@@ -456,13 +467,13 @@ function renderActivityRow(act, destination, totalTravelers, locationName = '') 
             ${providersList
               .map((prov, pIdx) => {
                 const pLink = resolveProviderUrl(prov.name, act.title, destination, prov.url);
-                const pRev = buildVerifiedReviewsLinks(prov.name, locationName, destination);
+                const pRev = buildVerifiedReviewsLinks(prov.name, locationName, destination, 'provider');
                 const pPrice = prov.estimatedPricePerPersonEur > 0 ? `~${formatEur(prov.estimatedPricePerPersonEur)}/pers` : '';
                 return `
                   <div class="activity-provider-card ${pIdx === 0 ? 'activity-provider-card--top' : ''}">
                     <div class="activity-provider-card-top">
                       <span class="tag ${pIdx === 0 ? 'tag-lagoon' : 'tag-ocean'}">${pIdx === 0 ? '#1 Top avis' : `#${pIdx + 1} Très bien noté`}</span>
-                      ${prov.rating ? `<span class="review-rating-pill">★ ${escapeHtml(prov.rating)}</span>` : ''}
+                      ${prov.rating ? `<span class="review-rating-pill" title="Avis voyageurs validés (> 50 avis)">★ ${escapeHtml(prov.rating)}</span>` : ''}
                     </div>
                     <strong class="activity-provider-name">${escapeHtml(prov.name)}</strong>
                     ${pPrice ? `<span class="activity-provider-price">${escapeHtml(pPrice)}</span>` : ''}
@@ -472,8 +483,8 @@ function renderActivityRow(act, destination, totalTravelers, locationName = '') 
                         <span>${pLink.isDirect ? 'Site / Réserver' : 'Voir tarifs'}</span>
                         ${EXTERNAL_LINK_SVG}
                       </a>
-                      <a href="${escapeHtml(pRev.googleReviewsUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link">Avis Google ${EXTERNAL_LINK_SVG}</a>
-                      <a href="${escapeHtml(pRev.tripAdvisorUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link">TripAdvisor ${EXTERNAL_LINK_SVG}</a>
+                      <a href="${escapeHtml(pRev.primaryUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link">${escapeHtml(pRev.primaryLabel)} ${EXTERNAL_LINK_SVG}</a>
+                      <a href="${escapeHtml(pRev.secondaryUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link">${escapeHtml(pRev.secondaryLabel)} ${EXTERNAL_LINK_SVG}</a>
                     </div>
                   </div>
                 `;
@@ -524,24 +535,28 @@ function renderToAvoidBlock(toAvoid, locationName, destination) {
   return `
     <div class="day-avoid-block">
       <div class="day-avoid-header">
-        <strong>⚠️ À éviter sur cette étape (visites déconseillées &amp; prestataires mal notés)</strong>
+        <strong>⚠️ À éviter sur cette étape (visites déconseillées &amp; prestataires mal notés — &gt; 50 avis)</strong>
       </div>
       <ul class="day-avoid-list">
         ${list
           .map((item) => {
             const catLabel = AVOID_CATEGORY_LABELS[item.category] || 'À éviter';
-            const rev = buildVerifiedReviewsLinks(item.name, locationName, destination);
+            const revCat = item.category === 'restaurant' ? 'restaurant' : 'avoid';
+            const rev = buildVerifiedReviewsLinks(item.name, locationName, destination, revCat);
             return `
               <li class="day-avoid-item">
                 <div class="day-avoid-top">
                   <span class="avoid-cat-pill">${escapeHtml(catLabel)}</span>
                   <strong>${escapeHtml(item.name)}</strong>
-                  ${item.rating ? `<span class="avoid-rating-pill">★ ${escapeHtml(item.rating)}</span>` : ''}
+                  ${item.rating ? `<span class="avoid-rating-pill" title="Avis voyageurs validés (> 50 avis)">★ ${escapeHtml(item.rating)}</span>` : ''}
                 </div>
                 ${item.reason ? `<p class="day-avoid-reason">${escapeHtml(item.reason)}</p>` : ''}
                 <div class="day-avoid-footer">
                   ${item.betterAlternative ? `<span class="avoid-alt-line">✅ <strong>Mieux vaut :</strong> ${escapeHtml(item.betterAlternative)}</span>` : '<span></span>'}
-                  <a href="${escapeHtml(rev.googleReviewsUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link no-print" style="font-size:0.73rem;">Vérifier les avis ${EXTERNAL_LINK_SVG}</a>
+                  <span class="verified-reviews-links no-print">
+                    <a href="${escapeHtml(rev.primaryUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link" style="font-size:0.73rem;">${escapeHtml(rev.primaryLabel)} ${EXTERNAL_LINK_SVG}</a>
+                    <a href="${escapeHtml(rev.secondaryUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link" style="font-size:0.73rem;">${escapeHtml(rev.secondaryLabel)} ${EXTERNAL_LINK_SVG}</a>
+                  </span>
                 </div>
               </li>
             `;
@@ -565,7 +580,7 @@ function renderMealsBlock(meals, locationName, destination) {
         ${items
           .map((r) => {
             const link = resolveRestaurantUrl(r.name, locationName, destination, r.url);
-            const rev = buildVerifiedReviewsLinks(r.name, locationName, destination);
+            const rev = buildVerifiedReviewsLinks(r.name, locationName, destination, 'restaurant');
             return `
               <div class="meal-item">
                 <div style="min-width:0;flex:1;">
@@ -575,7 +590,8 @@ function renderMealsBlock(meals, locationName, destination) {
                   <small>${escapeHtml(r.cuisine)}${r.rating ? ` • <span class="review-rating-pill">★ ${escapeHtml(r.rating)}</span>` : ''}</small>
                   ${r.reviewSnippet ? `<small class="review-snippet-text">« ${escapeHtml(r.reviewSnippet)} »</small>` : ''}
                   <div class="verified-reviews-links no-print" style="margin-top:2px;">
-                    <a href="${escapeHtml(rev.tripAdvisorUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link" style="font-size:0.72rem;">Avis TripAdvisor ${EXTERNAL_LINK_SVG}</a>
+                    <a href="${escapeHtml(rev.primaryUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link" style="font-size:0.72rem;">${escapeHtml(rev.primaryLabel)} ${EXTERNAL_LINK_SVG}</a>
+                    <a href="${escapeHtml(rev.secondaryUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link" style="font-size:0.72rem;">${escapeHtml(rev.secondaryLabel)} ${EXTERNAL_LINK_SVG}</a>
                   </div>
                 </div>
                 <span class="meal-price">${escapeHtml(r.priceRangeEur)}</span>
@@ -639,7 +655,7 @@ function renderAccommodationsBlock(day, criteria, destination) {
         ${options
           .map((opt) => {
             const officialUrl = sanitizeExternalUrl(opt.websiteUrl);
-            const rev = buildVerifiedReviewsLinks(opt.name, day.locationName, destination);
+            const rev = buildVerifiedReviewsLinks(opt.name, day.locationName, destination, 'hotel');
             const hotelSearch = buildAccommodationSearchLinks({
               queryName: `${opt.name} ${day.locationName}`,
               locationName: day.locationName,
@@ -652,14 +668,14 @@ function renderAccommodationsBlock(day, criteria, destination) {
             return `
               <div class="accom-option-row">
                 <div class="accom-option-info">
-                  <strong>${escapeHtml(opt.name)}${opt.rating ? ` <span class="review-rating-pill">★ ${escapeHtml(opt.rating)}</span>` : ''}</strong>
+                  <strong>${escapeHtml(opt.name)}${opt.rating ? ` <span class="review-rating-pill" title="Avis voyageurs validés (> 50 avis)">★ ${escapeHtml(opt.rating)}</span>` : ''}</strong>
                   <small>${escapeHtml(opt.type)} • ${escapeHtml(opt.roomConfig)}${opt.note ? ` — ${escapeHtml(opt.note)}` : ''}</small>
                   ${opt.reviewSnippet ? `<small class="review-snippet-text" style="display:block;margin-top:3px;">« ${escapeHtml(opt.reviewSnippet)} »</small>` : ''}
                   <div class="accom-option-links">
                     <a href="${escapeHtml(hotelSearch.bookingUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link">Dispo Booking ${EXTERNAL_LINK_SVG}</a>
                     <a href="${escapeHtml(hotelSearch.googleHotelsUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link">Google Hotels ${EXTERNAL_LINK_SVG}</a>
-                    <a href="${escapeHtml(rev.googleReviewsUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link">Avis Google ${EXTERNAL_LINK_SVG}</a>
-                    <a href="${escapeHtml(rev.tripAdvisorUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link">TripAdvisor ${EXTERNAL_LINK_SVG}</a>
+                    <a href="${escapeHtml(rev.primaryUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link">${escapeHtml(rev.primaryLabel)} ${EXTERNAL_LINK_SVG}</a>
+                    <a href="${escapeHtml(rev.secondaryUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link">${escapeHtml(rev.secondaryLabel)} ${EXTERNAL_LINK_SVG}</a>
                     ${
                       officialUrl && /^https?:\/\/[^/]+\/?$/i.test(officialUrl)
                         ? `<a href="${escapeHtml(officialUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link">Site officiel ${EXTERNAL_LINK_SVG}</a>`

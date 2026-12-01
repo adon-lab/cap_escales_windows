@@ -30,6 +30,10 @@ export class MapController {
     this.currentDays = [];
     this.currentRoutePolylines = [];
     this.routeSeq = 0;
+    this.isFullscreen = false;
+    this.scrollHintEl = null;
+    this.scrollHintTimer = null;
+    this.lastCtrlZoomAt = 0;
   }
 
   /**
@@ -54,8 +58,42 @@ export class MapController {
     const L = window.L;
     this.map = L.map(container, {
       zoomControl: true,
-      scrollWheelZoom: true
+      scrollWheelZoom: false
     }).setView([48.85, 2.35], 4);
+
+    // Indication discrète et protection contre le zoom accidentel lors du défilement de page
+    const hintEl = document.createElement('div');
+    hintEl.className = 'map-scroll-hint';
+    hintEl.setAttribute('aria-hidden', 'true');
+    hintEl.textContent = 'Maintenez Ctrl + molette pour zoomer la carte (ou utilisez + / − / Plein écran)';
+    container.appendChild(hintEl);
+    this.scrollHintEl = hintEl;
+
+    container.addEventListener(
+      'wheel',
+      (e) => {
+        if (this.isFullscreen) return;
+        if (e.ctrlKey || e.metaKey) {
+          e.preventDefault();
+          hintEl.classList.remove('is-visible');
+          const now = Date.now();
+          if (now - this.lastCtrlZoomAt < 110) return;
+          this.lastCtrlZoomAt = now;
+          if (e.deltaY < 0) {
+            this.map.zoomIn();
+          } else if (e.deltaY > 0) {
+            this.map.zoomOut();
+          }
+          return;
+        }
+        hintEl.classList.add('is-visible');
+        clearTimeout(this.scrollHintTimer);
+        this.scrollHintTimer = setTimeout(() => {
+          hintEl.classList.remove('is-visible');
+        }, 1600);
+      },
+      { passive: false }
+    );
 
     // Tuiles 100 % gratuites et sans clé API (OpenStreetMap + variantes)
     const osmStandard = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -363,6 +401,24 @@ export class MapController {
     setTimeout(() => {
       this.map.invalidateSize();
     }, 60);
+  }
+
+  /**
+   * Active la molette libre en mode plein écran et la désactive en vue intégrée
+   * pour ne jamais bloquer le défilement de la page.
+   */
+  setFullscreenMode(enabled) {
+    this.isFullscreen = Boolean(enabled);
+    if (this.scrollHintEl) {
+      this.scrollHintEl.classList.remove('is-visible');
+    }
+    if (this.map?.scrollWheelZoom) {
+      if (this.isFullscreen) {
+        this.map.scrollWheelZoom.enable();
+      } else {
+        this.map.scrollWheelZoom.disable();
+      }
+    }
   }
 
   /**

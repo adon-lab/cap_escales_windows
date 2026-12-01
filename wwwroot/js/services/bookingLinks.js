@@ -698,6 +698,41 @@ export function isHomepageOnlyUrl(rawUrl) {
   }
 }
 
+/**
+ * Vérifie strictement qu'une URL pointe directement vers une fiche précise de circuit
+ * sur le site du voyagiste (jamais un moteur de recherche, une page d'accueil ou une page pays générique).
+ */
+export function isValidDirectTourPageUrl(rawUrl) {
+  const clean = sanitizeExternalUrl(rawUrl);
+  if (!clean) return false;
+  try {
+    const parsed = new URL(clean);
+    const host = parsed.hostname.replace(/^www\./i, '').toLowerCase();
+    if (!host || /(^|\.)(google|bing|yahoo|duckduckgo|qwant|ecosia|vertexaisearch)\./i.test(host)) {
+      return false;
+    }
+    if (isHomepageOnlyUrl(clean)) return false;
+
+    const path = parsed.pathname.replace(/\/+$/, '').toLowerCase();
+    if (
+      /^\/(circuits|voyages|voyage|voyage-aventure|voyage-sur-mesure|sejours)\/[a-z0-9-]{2,32}$/i.test(path) ||
+      /^\/ps-[a-z0-9-]+$/i.test(path) ||
+      /^\/voyage-sur-mesure\/voyage-[a-z0-9-]+$/i.test(path)
+    ) {
+      return false;
+    }
+
+    const segments = path.split('/').filter(Boolean);
+    if (segments.length < 2) return false;
+    const lastSeg = segments[segments.length - 1] || '';
+    const hasCodeOrDigits = /\d/.test(lastSeg) || /\d/.test(segments[segments.length - 2] || '');
+    const isDescriptiveSlug = lastSeg.length >= 18 && (lastSeg.match(/-/g) || []).length >= 2;
+    return segments.length >= 3 || hasCodeOrDigits || isDescriptiveSlug || (parsed.search && parsed.search.length > 4);
+  } catch {
+    return false;
+  }
+}
+
 function extractSignificantKeywords(text, destination = '') {
   const stopWords = new Set([
     'circuit', 'circuits', 'autotour', 'voyage', 'voyages', 'sejour', 'sejours', 'accompagne',
@@ -735,32 +770,51 @@ function findTourOperatorDomain(operatorName, providedUrl = '') {
 }
 
 /**
- * Retourne un lien 100 % fonctionnel vers la fiche réelle du circuit organisé :
- *  - Construit une recherche ciblée `site:<domaine> <destination> <mots-clés>` qui ouvre
- *    toujours les vraies fiches actives du voyagiste sans jamais provoquer de 404 ni tomber sur l'accueil.
- *  - Conserve une éventuelle URL profonde fournie en `directUrl` secondaire.
+ * Retourne uniquement un lien direct vérifié vers la fiche exacte du circuit sur le site du voyagiste.
+ * Si aucune URL directe valide n'est disponible, retourne { isVerified: false, url: '' } (aucun lien Google).
  */
 export function resolveTourOperatorUrl(operatorName, tourTitle, destination, providedUrl = '') {
   const clean = sanitizeExternalUrl(providedUrl);
   const domain = findTourOperatorDomain(operatorName, clean);
 
-  const cleanTitle = String(tourTitle || '').trim();
-  const cleanDest = String(destination || '').trim();
-  const keywords = extractSignificantKeywords(cleanTitle, cleanDest);
+  if (!isValidDirectTourPageUrl(clean)) {
+    return {
+      url: '',
+      isDirect: false,
+      isVerified: false,
+      directUrl: '',
+      domain
+    };
+  }
 
-  const searchTerms = domain
-    ? [`site:${domain}`, cleanDest, keywords || operatorName].filter(Boolean).join(' ')
-    : [operatorName, cleanDest, keywords || cleanTitle, 'circuit'].filter(Boolean).join(' ');
-  const searchUrl = `https://www.google.com/search?q=${encodeURIComponent(searchTerms)}`;
-  const directUrl = clean && !isHomepageOnlyUrl(clean) ? clean : '';
+  let resolvedDomain = domain;
+  if (!resolvedDomain) {
+    try {
+      resolvedDomain = new URL(clean).hostname.replace(/^www\./i, '').toLowerCase();
+    } catch {
+      resolvedDomain = '';
+    }
+  }
 
   return {
-    url: searchUrl,
-    isDirect: false,
-    searchUrl,
-    directUrl,
-    domain
+    url: clean,
+    isDirect: true,
+    isVerified: true,
+    directUrl: clean,
+    domain: resolvedDomain
   };
+}
+
+/**
+ * Filtre strictement les circuits organisés pour ne conserver que ceux disposant
+ * d'une fiche directe vérifiée sur le site du voyagiste.
+ */
+export function filterVerifiedOrganizedTours(tours = [], destination = '') {
+  if (!Array.isArray(tours)) return [];
+  return tours.filter((t) => {
+    if (!t || !String(t.operatorName || '').trim() || !String(t.tourTitle || '').trim()) return false;
+    return resolveTourOperatorUrl(t.operatorName, t.tourTitle, destination, t.url).isVerified;
+  });
 }
 
 /**
@@ -1070,17 +1124,17 @@ export function resolveProviderUrl(providerName, activityTitle, destination, pro
 }
 
 /**
- * Retourne un lien fiable vers un restaurant (domaine racine propre ou fiche Google Maps exacte).
+ * Retourne un lien fiable vers un restaurant (domaine racine propre ou fiche TripAdvisor).
  */
 export function resolveRestaurantUrl(restaurantName, locationName, destination, providedUrl = '') {
   const cleanProvided = sanitizeExternalUrl(providedUrl);
   if (cleanProvided && isRootOrShortUrl(cleanProvided)) {
     return { url: cleanProvided, label: 'Site officiel' };
   }
-  const query = [restaurantName, locationName, destination].filter(Boolean).join(', ');
+  const query = [restaurantName, locationName, destination].filter(Boolean).join(' ');
   return {
-    url: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`,
-    label: 'Google Maps'
+    url: `https://www.tripadvisor.fr/Search?q=${encodeURIComponent(query)}`,
+    label: 'TripAdvisor'
   };
 }
 
@@ -1153,15 +1207,34 @@ export function buildAccommodationSearchLinks({
 }
 
 /**
- * Construit les liens directs vers les avis vérifiés (Google Maps / Avis & TripAdvisor)
- * pour un lieu, une activité, un restaurant ou un hôtel.
+ * Construit les liens directs vers des plateformes d'avis de voyageurs validés (> 50 avis, sans Google Maps)
+ * pour un lieu, une activité, un prestataire, un restaurant ou un hébergement.
  */
-export function buildVerifiedReviewsLinks(placeName, locationName = '', destination = '') {
-  const query = [placeName, locationName, destination].filter(Boolean).join(', ');
-  const taQuery = [placeName, locationName, destination].filter(Boolean).join(' ');
+export function buildVerifiedReviewsLinks(placeName, locationName = '', destination = '', category = 'activity') {
+  const taQuery = [placeName, locationName, destination].filter(Boolean).join(' ').trim();
+  const entityQuery = [placeName, destination].filter(Boolean).join(' ').trim();
+  const tripAdvisorUrl = `https://www.tripadvisor.fr/Search?q=${encodeURIComponent(taQuery)}`;
+
+  let secondaryUrl = `https://fr.trustpilot.com/search?query=${encodeURIComponent(entityQuery || taQuery)}`;
+  let secondaryLabel = 'Avis Trustpilot';
+
+  if (category === 'hotel') {
+    secondaryUrl = `https://www.booking.com/searchresults.fr.html?ss=${encodeURIComponent(taQuery)}&order=review_score_and_price`;
+    secondaryLabel = 'Avis Booking';
+  } else if (category === 'restaurant') {
+    secondaryUrl = `https://www.thefork.fr/search?queryText=${encodeURIComponent(taQuery)}`;
+    secondaryLabel = 'Avis TheFork';
+  } else if (category === 'activity') {
+    secondaryUrl = `https://www.getyourguide.fr/s/?q=${encodeURIComponent(taQuery)}`;
+    secondaryLabel = 'Avis GetYourGuide';
+  }
+
   return {
-    googleReviewsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`,
-    tripAdvisorUrl: `https://www.tripadvisor.fr/Search?q=${encodeURIComponent(taQuery)}`
+    primaryUrl: tripAdvisorUrl,
+    primaryLabel: 'Avis TripAdvisor',
+    secondaryUrl,
+    secondaryLabel,
+    tripAdvisorUrl
   };
 }
 

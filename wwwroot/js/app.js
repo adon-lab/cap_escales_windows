@@ -7,7 +7,7 @@ import { store } from './state/store.js';
 import { validateTripCriteria } from './utils/validators.js';
 import { addDaysToIso, toIsoDate } from './utils/formatters.js';
 import { getDemoPlanForCriteria } from './data/demoData.js';
-import { getTransportIconSvg, getTransportModeMeta } from './services/bookingLinks.js';
+import { getTransportIconSvg, getTransportModeMeta, filterVerifiedOrganizedTours } from './services/bookingLinks.js';
 import { FormController } from './ui/formController.js';
 import { MapController } from './ui/mapController.js';
 import { ModalController } from './ui/modalController.js';
@@ -314,6 +314,7 @@ class VacancesApp {
       card.classList.toggle('map-card--fullscreen', nextState);
       document.body.classList.toggle('map-fullscreen-open', nextState);
       btn.textContent = nextState ? '✕ Quitter plein écran' : '⛶ Plein écran';
+      this.mapController.setFullscreenMode(nextState);
       setTimeout(() => {
         this.mapController.refreshSize(true);
       }, 120);
@@ -446,7 +447,8 @@ class VacancesApp {
       selectedCircuitId: trip.selectedCircuitId,
       tripId: trip.id,
       checklistState: trip.checklistState || {},
-      customChecklistItems: trip.customChecklistItems || []
+      customChecklistItems: trip.customChecklistItems || [],
+      personalNotes: trip.personalNotes || []
     });
 
     this.showViewState('results');
@@ -695,8 +697,8 @@ class VacancesApp {
       tabTransportIcon.innerHTML = getTransportIconSvg(comboModes.length > 1 ? 'mixed' : mode, 'icon');
     }
 
-    // Met à jour le badge compteur de l'onglet 3 (Comparatif Voyagistes)
-    const toursCount = (plan.organizedToursComparison || []).length;
+    // Met à jour le badge compteur de l'onglet 3 (Comparatif Voyagistes vérifiés)
+    const toursCount = filterVerifiedOrganizedTours(plan.organizedToursComparison || [], plan.destination).length;
     if (this.els.toursTabCount) {
       this.els.toursTabCount.textContent = String(toursCount);
       this.els.toursTabCount.hidden = toursCount === 0;

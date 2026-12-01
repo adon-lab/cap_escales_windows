@@ -16,6 +16,7 @@ import {
   buildFranceDiplomatieUrl,
   buildLinksForTransportMode,
   buildVerifiedReviewsLinks,
+  filterVerifiedOrganizedTours,
   getStepStayDates,
   getTransportModeMeta,
   resolveAirlineUrl,
@@ -319,7 +320,7 @@ function wTable(headers, rows, colWidths) {
 /**
  * Construit un vrai fichier Microsoft Word (.docx) complet et mis en page pour le voyage sélectionné.
  */
-export function buildTripDocxBytes({ criteria, plan, circuit, checklistState = {}, customChecklistItems = [] }) {
+export function buildTripDocxBytes({ criteria, plan, circuit, checklistState = {}, customChecklistItems = [], personalNotes = [] }) {
   const travelers = formatTravelersSummary(criteria.adults, criteria.childrenAges);
   const totalTravelers = Math.max(1, criteria.adults + criteria.childrenAges.length);
   const modeMeta = getTransportModeMeta(criteria.transportMode || 'flight');
@@ -607,10 +608,11 @@ export function buildTripDocxBytes({ criteria, plan, circuit, checklistState = {
     }
   });
 
-  // 5. Comparatif voyagistes
-  if ((plan.organizedToursComparison || []).length > 0) {
+  // 5. Comparatif voyagistes (fiches directes vérifiées uniquement)
+  const verifiedTours = filterVerifiedOrganizedTours(plan.organizedToursComparison || [], plan.destination);
+  if (verifiedTours.length > 0) {
     parts.push(wH1('4. Comparatif avec des circuits organisés existants'));
-    const tourRows = plan.organizedToursComparison.map((t) => {
+    const tourRows = verifiedTours.map((t) => {
       const link = resolveTourOperatorUrl(t.operatorName, t.tourTitle, plan.destination, t.url);
       return [
         t.operatorName,
@@ -661,6 +663,17 @@ export function buildTripDocxBytes({ criteria, plan, circuit, checklistState = {
       parts.push(wBullet(checked ? '☑  ' : '☐  ', item, checked ? '1F8A70' : '708391'));
     });
   });
+
+  if (Array.isArray(personalNotes) && personalNotes.length > 0) {
+    parts.push(wH1('7. Mes notes personnelles'));
+    personalNotes.forEach((note) => {
+      if (!note?.title && !note?.detail) return;
+      parts.push(wH2(note.title || 'Note'));
+      if (note.detail) {
+        parts.push(wPara(note.detail));
+      }
+    });
+  }
 
   parts.push(
     wPara(
@@ -779,7 +792,7 @@ export function triggerPdfPrint() {
 /* ==========================================================================
    Export Road Book Smartphone HTML autonome (5 onglets tactiles séparés)
    ========================================================================== */
-export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistState = {}, customChecklistItems = [] }) {
+export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistState = {}, customChecklistItems = [], personalNotes = [] }) {
   const travelers = formatTravelersSummary(criteria.adults, criteria.childrenAges);
   const totalTravelers = Math.max(1, (criteria.adults || 2) + (criteria.childrenAges?.length || 0));
   const modeMeta = getTransportModeMeta(criteria.transportMode || 'flight');
@@ -818,7 +831,7 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
             return `<li class="act-item act-free"><div class="act-top"><span>${escapeHtml(act.title)}</span><span class="badge badge-green">Accès libre</span></div></li>`;
           }
           const prov = resolveProviderUrl(act.providerName, act.title, plan.destination, act.providerUrl);
-          const rev = buildVerifiedReviewsLinks(act.title, day.locationName, plan.destination);
+          const rev = buildVerifiedReviewsLinks(act.title, day.locationName, plan.destination, 'activity');
           const pPers = act.estimatedPricePerPersonEur > 0 ? `~${formatEur(act.estimatedPricePerPersonEur)}/pers` : 'Payant';
           const pGrp = act.estimatedPricePerPersonEur > 0 && totalTravelers > 1 ? ` (~${formatEur(act.estimatedPricePerPersonEur * totalTravelers)} groupe)` : '';
           const multiProvHtml =
@@ -826,13 +839,14 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
               ? act.providers
                   .map((p, pIdx) => {
                     const pLink = resolveProviderUrl(p.name, act.title, plan.destination, p.url);
-                    const pRev = buildVerifiedReviewsLinks(p.name, day.locationName, plan.destination);
+                    const pRev = buildVerifiedReviewsLinks(p.name, day.locationName, plan.destination, 'provider');
                     return `
                       <div class="act-sub" style="margin-top:6px;padding-top:6px;border-top:1px dashed #d7e2ea;">
                         <span><strong>#${pIdx + 1} ${escapeHtml(p.name)}</strong>${p.rating ? ` • ★ ${escapeHtml(p.rating)}` : ''}${p.highlight ? ` — ${escapeHtml(p.highlight)}` : ''}</span>
                         <div class="btn-row" style="margin-top:0;">
                           <a href="${escapeHtml(pLink.url)}" target="_blank" rel="noopener" class="mini-btn">Réserver ↗</a>
-                          <a href="${escapeHtml(pRev.googleReviewsUrl)}" target="_blank" rel="noopener" class="mini-btn">Avis ↗</a>
+                          <a href="${escapeHtml(pRev.primaryUrl)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(pRev.primaryLabel)} ↗</a>
+                          <a href="${escapeHtml(pRev.secondaryUrl)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(pRev.secondaryLabel)} ↗</a>
                         </div>
                       </div>
                     `;
@@ -843,7 +857,8 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
                   <span>Prestataire : ${escapeHtml(act.providerName || 'Site officiel')}</span>
                   <div class="btn-row" style="margin-top:0;">
                     <a href="${escapeHtml(prov.url)}" target="_blank" rel="noopener" class="mini-btn">Réserver ↗</a>
-                    <a href="${escapeHtml(rev.googleReviewsUrl)}" target="_blank" rel="noopener" class="mini-btn">Avis ↗</a>
+                    <a href="${escapeHtml(rev.primaryUrl)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(rev.primaryLabel)} ↗</a>
+                    <a href="${escapeHtml(rev.secondaryUrl)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(rev.secondaryLabel)} ↗</a>
                   </div>
                 </div>
               `;
@@ -912,7 +927,7 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
       const optsHtml = accoms
         .map((opt) => {
           const site = sanitizeExternalUrl(opt.websiteUrl);
-          const rev = buildVerifiedReviewsLinks(opt.name, day.locationName, plan.destination);
+          const rev = buildVerifiedReviewsLinks(opt.name, day.locationName, plan.destination, 'hotel');
           const itemLinks = buildAccommodationSearchLinks({
             queryName: opt.name,
             locationName: day.locationName,
@@ -934,8 +949,8 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
               <div class="btn-row">
                 ${site ? `<a href="${escapeHtml(site)}" target="_blank" rel="noopener" class="mini-btn">Site officiel ↗</a>` : ''}
                 <a href="${escapeHtml(itemLinks.bookingUrl)}" target="_blank" rel="noopener" class="mini-btn">Booking ↗</a>
-                <a href="${escapeHtml(rev.googleReviewsUrl)}" target="_blank" rel="noopener" class="mini-btn">Avis Google ↗</a>
-                <a href="${escapeHtml(rev.tripAdvisorUrl)}" target="_blank" rel="noopener" class="mini-btn">TripAdvisor ↗</a>
+                <a href="${escapeHtml(rev.primaryUrl)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(rev.primaryLabel)} ↗</a>
+                <a href="${escapeHtml(rev.secondaryUrl)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(rev.secondaryLabel)} ↗</a>
               </div>
             </div>
           `;
@@ -975,7 +990,7 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
           : `<div class="meal-group"><div class="meal-kicker">${slotTitle}</div>${items
               .map((m) => {
                 const rLink = resolveRestaurantUrl(m.name, day.locationName, plan.destination, m.url);
-                const rev = buildVerifiedReviewsLinks(m.name, day.locationName, plan.destination);
+                const rev = buildVerifiedReviewsLinks(m.name, day.locationName, plan.destination, 'restaurant');
                 return `
                   <div class="sub-card">
                     <div class="sub-card-top">
@@ -986,7 +1001,7 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
                     ${m.reviewSnippet ? `<div class="muted" style="margin-top:3px;font-style:italic;">« ${escapeHtml(m.reviewSnippet)} »</div>` : ''}
                     <div class="btn-row">
                       <a href="${escapeHtml(rLink.url)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(rLink.label)} ↗</a>
-                      <a href="${escapeHtml(rev.tripAdvisorUrl)}" target="_blank" rel="noopener" class="mini-btn">TripAdvisor ↗</a>
+                      <a href="${escapeHtml(rev.secondaryUrl)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(rev.secondaryLabel)} ↗</a>
                     </div>
                   </div>
                 `;
@@ -1283,6 +1298,20 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
         <h3>✅ Checklist interactive</h3>
         ${checklistHtml}
       </article>
+
+      ${
+        Array.isArray(personalNotes) && personalNotes.length > 0
+          ? `<article class="card">
+              <h3>📝 Mes notes personnelles</h3>
+              ${personalNotes
+                .map(
+                  (n) =>
+                    `<div class="sub-card"><strong>${escapeHtml(n.title || 'Note')}</strong>${n.detail ? `<div class="muted" style="margin-top:4px;white-space:pre-wrap;">${escapeHtml(n.detail)}</div>` : ''}</div>`
+                )
+                .join('')}
+            </article>`
+          : ''
+      }
 
       <div class="muted" style="text-align:center;padding:8px 0 4px;">Cap &amp; Escales — © 2026 Arnaud Donne</div>
     </section>
