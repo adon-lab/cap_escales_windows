@@ -29,7 +29,8 @@ export function renderSummaryTab(
     train: 'Billets de train (estimation groupe)',
     car: 'Carburant & péages aller-retour',
     cruise: 'Croisière / Traversées ferry',
-    mixed: 'Transport principal (mixte)'
+    mixed: 'Transport principal (personnalisé)',
+    other: 'Transport principal (personnalisé)'
   };
   const mainTransportLabel = mainTransportLabelByMode[criteria.transportMode] || mainTransportLabelByMode.flight;
 
@@ -242,23 +243,29 @@ export function renderSummaryTab(
             <h3>📝 Mes notes personnelles</h3>
             <p class="field-meta">Enregistrez autant de notes que vous le souhaitez (références de réservation, contacts, adresses, rappels…). Elles sont sauvegardées avec le voyage et incluses dans vos exports.</p>
           </div>
-          <span class="pill-muted">${notes.length} note${notes.length > 1 ? 's' : ''}</span>
+          <span class="tag tag-ocean">${notes.length} note${notes.length > 1 ? 's' : ''}</span>
         </div>
 
         <div class="personal-notes-list">
           ${
             notes.length === 0
-              ? '<p class="field-meta" style="margin:0;">Aucune note personnelle ajoutée pour le moment.</p>'
+              ? `<div class="personal-notes-empty">
+                  <span class="personal-notes-empty-ico" aria-hidden="true">🗒️</span>
+                  <strong>Aucune note personnelle pour le moment</strong>
+                  <small>Ajoutez ci-dessous vos numéros de dossier, codes d'accès, contacts utiles ou mémos.</small>
+                </div>`
               : notes
                   .map((note) => {
                     if (editingNoteId === note.id) {
                       return `
                         <form class="personal-note-item personal-note-edit-form no-print" data-note-id="${escapeHtml(note.id)}">
+                          <label class="personal-note-field-label">Nom de la note</label>
                           <input type="text" class="js-edit-note-title" value="${escapeHtml(note.title)}" placeholder="Nom de la note" required />
+                          <label class="personal-note-field-label">Détail</label>
                           <textarea rows="3" class="js-edit-note-detail" placeholder="Détail de la note...">${escapeHtml(note.detail || '')}</textarea>
                           <div class="personal-note-edit-actions">
-                            <button type="submit" class="btn btn-primary btn-xs">Enregistrer</button>
                             <button type="button" class="btn btn-ghost btn-xs js-cancel-note-edit">Annuler</button>
+                            <button type="submit" class="btn btn-primary btn-xs">Enregistrer</button>
                           </div>
                         </form>
                       `;
@@ -280,12 +287,21 @@ export function renderSummaryTab(
           }
         </div>
 
-        <form id="addPersonalNoteForm" class="personal-note-form no-print">
-          <div class="personal-note-form-grid">
-            <input type="text" id="inputNewNoteTitle" placeholder="Nom de la note (ex : N° de vol &amp; PNR, Code boîte à clés…)" />
-            <button type="submit" class="btn btn-secondary btn-sm">Ajouter la note</button>
+        <form id="addPersonalNoteForm" class="personal-note-composer no-print">
+          <div class="personal-note-composer-title">Ajouter une nouvelle note</div>
+          <div class="personal-note-composer-fields">
+            <div class="personal-note-field">
+              <label for="inputNewNoteTitle" class="personal-note-field-label">Nom de la note</label>
+              <input type="text" id="inputNewNoteTitle" placeholder="Ex : N° de vol &amp; PNR, Code boîte à clés, Contact loueur…" />
+            </div>
+            <div class="personal-note-field">
+              <label for="inputNewNoteDetail" class="personal-note-field-label">Détail</label>
+              <textarea id="inputNewNoteDetail" rows="3" placeholder="Informations, horaires, adresses, références de réservation…"></textarea>
+            </div>
           </div>
-          <textarea id="inputNewNoteDetail" rows="2" placeholder="Détail (informations, horaires, adresses, contacts…)"></textarea>
+          <div class="personal-note-composer-footer">
+            <button type="submit" class="btn btn-primary btn-sm">+ Ajouter la note</button>
+          </div>
         </form>
       </section>
     </div>

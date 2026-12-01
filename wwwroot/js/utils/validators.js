@@ -17,7 +17,12 @@ export function validateTripCriteria(criteria) {
   }
 
   const transportMode = criteria.transportMode || 'flight';
-  if (transportMode === 'flight') {
+  if (transportMode === 'other') {
+    const desc = (criteria.otherTransportDescription || '').trim();
+    if (desc.length < 3) {
+      errors.push('Veuillez décrire le moyen de transport utilisé dans le champ libre.');
+    }
+  } else if (transportMode === 'flight') {
     if (!criteria.originIata || !/^[A-Z]{3}$/.test(criteria.originIata)) {
       errors.push('Veuillez indiquer un code aéroport de départ valide (3 lettres IATA, ex : LYS, CDG).');
     }

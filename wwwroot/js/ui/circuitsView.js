@@ -32,7 +32,11 @@ const EXTERNAL_LINK_SVG = `<svg class="icon-xs" viewBox="0 0 24 24" fill="none" 
 export function renderOverviewBanner(container, { criteria, plan, sourceMode, selectedCircuit = null, onSelectCircuit = null }) {
   const travelers = formatTravelersSummary(criteria.adults, criteria.childrenAges);
   const modeMeta = getTransportModeMeta(criteria.transportMode || 'flight');
-  const originDisplay = criteria.originLabel || criteria.originIata || '—';
+  const originDisplay = criteria.transportMode === 'other' ? '' : (criteria.originLabel || criteria.originIata || '');
+  const otherTransportChip =
+    criteria.transportMode === 'other' && criteria.otherTransportDescription
+      ? `${criteria.otherTransportDescription.slice(0, 38)}${criteria.otherTransportDescription.length > 38 ? '…' : ''}`
+      : '';
   const modeLabel =
     sourceMode === 'gemini'
       ? 'Créé par votre assistant IA'
@@ -95,7 +99,7 @@ export function renderOverviewBanner(container, { criteria, plan, sourceMode, se
           ✦ Voyage ${targetIdx + 1}/${plan.circuits.length} • ${escapeHtml(targetCircuit?.style || 'Circuit sur mesure')}
         </span>
         <span class="overview-meta-pill">${escapeHtml(modeLabel)}</span>
-        <span class="overview-meta-pill">${modeMeta.icon} ${escapeHtml(comboModes || modeMeta.label)}</span>
+        <span class="overview-meta-pill">${modeMeta.icon} ${escapeHtml(otherTransportChip || comboModes || modeMeta.label)}</span>
         <span class="overview-meta-pill">
           ${escapeHtml(formatDateFr(criteria.startDate, true))} → ${escapeHtml(formatDateFr(criteria.endDate, true))} (${criteria.durationDays} j)
         </span>
@@ -108,7 +112,7 @@ export function renderOverviewBanner(container, { criteria, plan, sourceMode, se
       </div>
       <h2>${escapeHtml(plan.destination)} — ${escapeHtml(targetCircuit?.title || `${plan.circuits.length} propositions`)}</h2>
       <p class="overview-subtitle">
-        Départ ${escapeHtml(originDisplay)}${criteria.transportMode === 'car' && criteria.arrivalCity ? ` → Arrivée ${escapeHtml(criteria.arrivalCity)}` : ''} • ${escapeHtml(travelers)} • Rythme ${escapeHtml(targetCircuit?.pace || criteria.pace)} • ${escapeHtml(criteria.accommodations.join(', '))}
+        ${originDisplay ? `Départ ${escapeHtml(originDisplay)}${criteria.transportMode === 'car' && criteria.arrivalCity ? ` → Arrivée ${escapeHtml(criteria.arrivalCity)}` : ''} • ` : ''}${escapeHtml(travelers)} • Rythme ${escapeHtml(targetCircuit?.pace || criteria.pace)} • ${escapeHtml(criteria.accommodations.join(', '))}
       </p>
     </div>
     ${switcherHtmlFor(targetCircuit)}
@@ -118,10 +122,13 @@ export function renderOverviewBanner(container, { criteria, plan, sourceMode, se
 
   // Calcule la hauteur maximale parmi les circuits pour garder un bandeau supérieur de taille constante
   if ((plan.circuits || []).length > 1) {
-    const measuredWidth = container.clientWidth || container.parentElement?.clientWidth || 960;
+    const measuredWidth =
+      container.getBoundingClientRect().width ||
+      container.parentElement?.getBoundingClientRect().width ||
+      Math.min(window.innerWidth - 48, 1412);
     const probe = document.createElement('div');
     probe.className = container.className;
-    probe.style.cssText = `position:fixed;left:-99999px;top:0;visibility:hidden;pointer-events:none;width:${measuredWidth}px;min-height:0;`;
+    probe.style.cssText = `position:fixed;left:-99999px;top:0;visibility:hidden;pointer-events:none;width:${measuredWidth}px;min-height:0;box-sizing:border-box;`;
     document.body.appendChild(probe);
 
     let maxHeight = 0;

@@ -143,7 +143,8 @@ const TRANSPORT_ICON_SVGS = {
   train: `<svg class="inline-transport-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="14" rx="3"/><path d="M4 11h16"/><path d="M12 3v8"/><path d="m8 19-2 3"/><path d="m16 19 2 3"/><circle cx="8.5" cy="14.5" r="1" fill="currentColor"/><circle cx="15.5" cy="14.5" r="1" fill="currentColor"/></svg>`,
   car: `<svg class="inline-transport-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9L18 10l-2-4H8L6 10l-2.5 1.1C2.7 11.3 2 12.1 2 13v3c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></svg>`,
   cruise: `<svg class="inline-transport-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20c1.5 1 3 1 4.5 0s3-1 4.5 0 3 1 4.5 0 3-1 4.5 0"/><path d="M4 17 2.5 11.5 12 8l9.5 3.5L20 17"/><path d="M12 8V4"/><path d="M8 9.5V5h8v4.5"/></svg>`,
-  mixed: `<svg class="inline-transport-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>`
+  mixed: `<svg class="inline-transport-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>`,
+  other: `<svg class="inline-transport-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>`
 };
 
 export function getTransportIconSvg(mode, sizeClass = 'inline-transport-svg') {
@@ -159,8 +160,9 @@ export function getTransportModeMeta(mode) {
       return { id: 'car', icon: TRANSPORT_ICON_SVGS.car, label: 'Voiture / Road-trip', tabLabel: '4. Route & Voiture', operatorTitle: 'Outils routiers & loueurs recommandés' };
     case 'cruise':
       return { id: 'cruise', icon: TRANSPORT_ICON_SVGS.cruise, label: 'Croisière / Ferry', tabLabel: '4. Croisière & Ferry', operatorTitle: 'Sites officiels des compagnies maritimes / croisières' };
+    case 'other':
     case 'mixed':
-      return { id: 'mixed', icon: TRANSPORT_ICON_SVGS.mixed, label: 'Transport mixte', tabLabel: '4. Transport & Trajets', operatorTitle: 'Sites officiels des compagnies & opérateurs' };
+      return { id: 'other', icon: TRANSPORT_ICON_SVGS.other, label: 'Autre transport', tabLabel: '4. Transport & Trajets', operatorTitle: 'Opérateurs & liens utiles pour ce trajet' };
     default:
       return { id: 'flight', icon: TRANSPORT_ICON_SVGS.flight, label: 'Avion', tabLabel: '4. Vols & Transports', operatorTitle: 'Sites officiels des compagnies aériennes' };
   }

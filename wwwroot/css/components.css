@@ -1184,6 +1184,10 @@ textarea.form-textarea:focus {
    Bandeau permanent du voyage sélectionné (pastel selon le circuit actif)
    ========================================================================== */
 .overview-banner {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  flex-shrink: 0;
   padding: 16px 20px 14px;
   background: linear-gradient(135deg, var(--trip-surface, var(--ocean-50)) 0%, var(--white) 100%);
   color: var(--text-primary);
@@ -5289,10 +5293,28 @@ textarea.form-textarea:focus {
   font-size: 0.84rem;
 }
 
-.personal-notes-card {
+.other-transport-box {
+  padding: 16px 18px;
+  border-radius: var(--radius-md);
+  background: var(--sand-50);
+  border: 1.5px solid var(--border-subtle);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 8px;
+}
+
+.other-transport-box .field-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.personal-notes-card {
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
 }
 
 .personal-notes-header {
@@ -5308,19 +5330,51 @@ textarea.form-textarea:focus {
 }
 
 .personal-notes-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px;
+}
+
+.personal-notes-empty {
+  grid-column: 1 / -1;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 4px;
+  padding: 20px 16px;
+  border-radius: var(--radius-md);
+  border: 1.5px dashed var(--border-strong);
+  background: var(--sand-50);
+  color: var(--text-secondary);
+}
+
+.personal-notes-empty-ico {
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.personal-notes-empty strong {
+  font-size: 0.88rem;
+  color: var(--ocean-900);
+}
+
+.personal-notes-empty small {
+  font-size: 0.78rem;
+  color: var(--text-muted);
 }
 
 .personal-note-item {
-  padding: 12px 14px;
-  border-radius: var(--radius-sm);
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border-subtle);
+  border-left: 4px solid var(--ocean-600);
   background: var(--sand-50);
+  box-shadow: var(--shadow-xs);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .personal-note-head {
@@ -5333,7 +5387,7 @@ textarea.form-textarea:focus {
 
 .personal-note-head strong {
   color: var(--ocean-900);
-  font-size: 0.92rem;
+  font-size: 0.94rem;
 }
 
 .personal-note-actions {
@@ -5345,50 +5399,92 @@ textarea.form-textarea:focus {
 .personal-note-detail {
   margin: 0;
   font-size: 0.84rem;
-  line-height: 1.48;
+  line-height: 1.52;
   color: var(--text-secondary);
   white-space: pre-wrap;
 }
 
-.personal-note-form,
+.personal-note-composer {
+  padding: 16px 18px;
+  border-radius: var(--radius-md);
+  background: var(--sand-50);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.personal-note-composer-title {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--ocean-900);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.personal-note-composer-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.personal-note-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.personal-note-field-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.personal-note-composer input,
+.personal-note-composer textarea,
+.personal-note-edit-form input,
+.personal-note-edit-form textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--white);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  transition: border-color var(--ease-fast), box-shadow var(--ease-fast);
+}
+
+.personal-note-composer input:focus,
+.personal-note-composer textarea:focus,
+.personal-note-edit-form input:focus,
+.personal-note-edit-form textarea:focus {
+  outline: none;
+  border-color: var(--ocean-600);
+  box-shadow: 0 0 0 3px rgba(11, 110, 153, 0.14);
+}
+
+.personal-note-composer-footer {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .personal-note-edit-form {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.personal-note-form {
-  padding-top: 10px;
-  border-top: 1px dashed var(--border-subtle);
-}
-
-.personal-note-form-grid {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.personal-note-form-grid input,
-.personal-note-edit-form input,
-.personal-note-form textarea,
-.personal-note-edit-form textarea {
-  width: 100%;
-  padding: 8px 11px;
-  border-radius: var(--radius-xs);
-  border: 1px solid var(--border-strong);
-  background: var(--white);
-  color: var(--text-primary);
-  font-family: inherit;
-  font-size: 0.85rem;
-}
-
-.personal-note-form-grid input {
-  flex: 1;
-  min-width: 0;
-}
-
 .personal-note-edit-actions {
   display: flex;
   gap: 8px;
   justify-content: flex-end;
+}
+
+:root[data-theme="dark"] .personal-notes-empty,
+:root[data-theme="dark"] .personal-note-item,
+:root[data-theme="dark"] .personal-note-composer,
+:root[data-theme="dark"] .other-transport-box {
+  background: rgba(255, 255, 255, 0.03);
 }

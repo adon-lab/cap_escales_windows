@@ -6,6 +6,17 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [1.16.0] — 2026-12-01
+### Améliorations (Transport « Autre » libre, Bandeau voyage fixe & Rendu visuel des notes)
+- **Moyen de transport « Autre » avec champ libre unique** (`index.html`, `formController.js`, `validators.js`, `bookingLinks.js`, `geminiApi.js`, `circuitsView.js`, `flightsView.js`, `summaryView.js`, `exporter.js`, `app.js`) :
+  - Remplacement du mode *Mixte* par **Autre**, qui masque les champs standards de transport et n'affiche qu'un champ de texte libre pour décrire librement le moyen de transport utilisé.
+- **Bandeau du choix du voyage strictement immobile** (`index.html`, `layout.css`, `components.css`, `app.js`, `circuitsView.js`) :
+  - Positionnement fixe en haut de l'espace principal sur tous les onglets (1 à 5) dès qu'un voyage est actif, avec largeur stabilisée (`scrollbar-gutter: stable`) et hauteur constante sans décalage lors des changements d'onglet.
+- **Rendu visuel amélioré des notes personnelles** (`summaryView.js`, `components.css`) :
+  - Ajout d'un espacement harmonisé (`22px 24px`), d'un état vide soigné, d'une grille de cartes avec barre d'accent gauche et d'un bloc dédié structuré pour créer de nouvelles notes en mode Clair comme en mode Sombre.
+
+---
+
 ## [1.15.0] — 2026-12-01
 ### Améliorations (Voyages organisés stricts, Avis > 50 voyageurs, Molette carte & Notes personnelles)
 - **Voyages organisés 100 % vérifiés** (`bookingLinks.js`, `validators.js`, `circuitsView.js`, `geminiApi.js`, `demoData.js`, `exporter.js`, `app.js`) :

@@ -33,7 +33,10 @@ function buildTravelPrompt(criteria) {
       : '';
 
   const transportMode = criteria.transportMode || 'flight';
-  const originDisplay = criteria.originLabel || criteria.originIata || 'Lyon';
+  const otherTransportDesc = (criteria.otherTransportDescription || '').trim();
+  const originDisplay = transportMode === 'other'
+    ? (otherTransportDesc || 'Selon moyen de transport libre')
+    : (criteria.originLabel || criteria.originIata || 'Lyon');
   const arrivalCityText =
     transportMode === 'car'
       ? criteria.arrivalCity?.trim()
@@ -149,9 +152,12 @@ Pour flightPlan : indique dans arrivalAirport la ville de départ/entrée et dan
     cruise: `Moyen de transport principal : CROISIÈRE MARITIME / FLUVIALE ou FERRY (au départ de ${originDisplay}).
 Conçois 3 propositions de croisières ou voyages maritimes/ferry réalistes (ports d'escale réels, temps de navigation et excursions à terre jour par jour).
 Pour flightPlan : indique dans arrivalAirport / departureAirport les ports d'embarquement et de débarquement (name="Port de ...", city="Ville"), dans airlineDetails les VRAIES compagnies de croisière ou ferry opérant cette route (MSC Croisières, Costa, Ponant, Hurtigruten, CroisiEurope, Corsica Ferries, Brittany Ferries...) avec leurs URLs officielles, et le coût des cabines/traversées dans flightsTotal.`,
-    mixed: `Moyen de transport principal : MIXTE (au départ de ${originDisplay} — combine intelligemment avion, train, ferry, croisière ou voiture selon le plus logique).
+    mixed: `Moyen de transport principal : PERSONNALISÉ (au départ de ${originDisplay} — combine intelligemment les modes adaptés).
 - ${returnAirportInstruction}
-Précise clairement dans chaque journée et dans flightPlan la combinaison de transports choisie (ex. Vol + Train panoramique, ou Train + Ferry, ou Vol + Croisière) et renseigne les sites officiels de tous les opérateurs dans airlineDetails.`
+Précise clairement dans chaque journée et dans flightPlan la combinaison de transports choisie et renseigne les sites officiels de tous les opérateurs dans airlineDetails.`,
+    other: `Moyen de transport principal : AUTRE (décrit librement par le voyageur : """${otherTransportDesc || 'Transport personnalisé'}""").
+Conçois les 3 itinéraires, les temps de trajet quotidiens, les hébergements (parking/accès adapté) et les estimations de budget (flightsTotal pour le trajet principal + localTransportTotal sur place) en respectant STRICTEMENT ce moyen de transport libre.
+Pour flightPlan : renseigne dans arrivalAirport / departureAirport les villes/étapes principales de départ et d'arrivée (name="Étape ...", city="Ville"), et dans airlineDetails les sites officiels des éventuels opérateurs/loueurs/ferries ou plateformes utiles.`
   };
 
   const ecoLine = criteria.ecoResponsible
@@ -291,8 +297,8 @@ Précise clairement dans chaque journée et dans flightPlan la combinaison de tr
 Conçois exactement 3 propositions de circuits DISTINCTS et complémentaires en français pour les critères suivants :
 
 - Destination(s) : ${criteria.destination}
-- Mode de transport principal : ${transportMode.toUpperCase()}${combinedTransportLine}
-- Point de départ : ${originDisplay}${arrivalCityText}${returnAirportSummaryLine}${flightPrefsLine}
+- Mode de transport principal : ${transportMode === 'other' ? `AUTRE (libre) — ${otherTransportDesc || 'Transport personnalisé'}` : `${transportMode.toUpperCase()}${combinedTransportLine}`}
+${transportMode === 'other' ? '' : `- Point de départ : ${originDisplay}${arrivalCityText}${returnAirportSummaryLine}${flightPrefsLine}\n`}
 - Dates : du ${formatDateFr(criteria.startDate)} au ${formatDateFr(criteria.endDate)} (${criteria.durationDays} jours)
 - Voyageurs : ${travelersDesc}
 - Profil des voyageurs : ${travelerProfileMeta.label}

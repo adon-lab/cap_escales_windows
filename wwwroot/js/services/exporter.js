@@ -324,7 +324,7 @@ export function buildTripDocxBytes({ criteria, plan, circuit, checklistState = {
   const travelers = formatTravelersSummary(criteria.adults, criteria.childrenAges);
   const totalTravelers = Math.max(1, criteria.adults + criteria.childrenAges.length);
   const modeMeta = getTransportModeMeta(criteria.transportMode || 'flight');
-  const isFlightMode = (criteria.transportMode || 'flight') === 'flight' || /^[A-Z]{3}$/.test(criteria.originIata || '');
+  const isFlightMode = (criteria.transportMode || 'flight') === 'flight' || (criteria.transportMode !== 'other' && /^[A-Z]{3}$/.test(criteria.originIata || ''));
 
   const flightLinks = isFlightMode
     ? generateAllFlightLinks({
@@ -797,7 +797,7 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
   const totalTravelers = Math.max(1, (criteria.adults || 2) + (criteria.childrenAges?.length || 0));
   const modeMeta = getTransportModeMeta(criteria.transportMode || 'flight');
   const fp = circuit.flightPlan || {};
-  const isFlightMode = (criteria.transportMode || 'flight') === 'flight' || /^[A-Z]{3}$/.test(criteria.originIata || '');
+  const isFlightMode = (criteria.transportMode || 'flight') === 'flight' || (criteria.transportMode !== 'other' && /^[A-Z]{3}$/.test(criteria.originIata || ''));
 
   const profileStr = PROFILE_LABELS[criteria.travelerProfile || ''] || 'Voyageurs';
   const adventureStr = ADVENTURE_LABELS[criteria.adventureProfile || 'balanced'] || 'Équilibré';

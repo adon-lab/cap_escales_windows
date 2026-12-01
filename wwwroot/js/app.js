@@ -590,13 +590,11 @@ class VacancesApp {
     if (this.els.btnAdjustTrip) {
       this.els.btnAdjustTrip.hidden = !hasTrip;
     }
+    if (this.els.tripOverviewBanner) {
+      this.els.tripOverviewBanner.hidden = !hasTrip;
+    }
     if (this.els.activeTripJumpBar) {
-      this.els.activeTripJumpBar.hidden = !hasTrip;
-      if (hasTrip && this.els.activeTripJumpTitle) {
-        const circuit = store.getSelectedCircuit();
-        const dur = store.criteria?.durationDays ? ` (${store.criteria.durationDays} j)` : '';
-        this.els.activeTripJumpTitle.textContent = `${store.plan.destination}${circuit ? ` — ${circuit.title}` : ''}${dur}`;
-      }
+      this.els.activeTripJumpBar.hidden = true;
     }
   }
 
@@ -636,11 +634,11 @@ class VacancesApp {
         }
       }
     } else {
-      document.documentElement.removeAttribute('data-circuit-theme');
+      this.applyCircuitTheme();
     }
 
     if (scrollTop) {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: 'auto' });
     }
   }
 
@@ -648,7 +646,7 @@ class VacancesApp {
    * Applique une dominante pastel distincte sur l'interface selon le voyage sélectionné.
    */
   applyCircuitTheme() {
-    if (!store.plan || store.activeTab === 'prepare') {
+    if (!store.plan) {
       document.documentElement.removeAttribute('data-circuit-theme');
       return;
     }
@@ -684,7 +682,9 @@ class VacancesApp {
     const tabTransportLabel = document.getElementById('tabTransportLabel');
     const tabTransportIcon = document.getElementById('tabTransportIcon');
     if (tabTransportLabel) {
-      if (comboModes.length > 1) {
+      if (mode === 'other') {
+        tabTransportLabel.textContent = getTransportModeMeta('other').tabLabel;
+      } else if (comboModes.length > 1) {
         tabTransportLabel.textContent =
           comboModes.length <= 3
             ? `4. ${comboModes.map((m) => comboTabNames[m] || m).join(' + ')}`
@@ -694,7 +694,7 @@ class VacancesApp {
       }
     }
     if (tabTransportIcon) {
-      tabTransportIcon.innerHTML = getTransportIconSvg(comboModes.length > 1 ? 'mixed' : mode, 'icon');
+      tabTransportIcon.innerHTML = getTransportIconSvg(mode === 'other' ? 'other' : (comboModes.length > 1 ? 'mixed' : mode), 'icon');
     }
 
     // Met à jour le badge compteur de l'onglet 3 (Comparatif Voyagistes vérifiés)

@@ -71,18 +71,11 @@ const TRANSPORT_PRESETS = {
       { label: 'Le Havre', value: 'Le Havre' }
     ]
   },
-  mixed: {
-    label: 'Point de départ (aéroport ou ville)',
-    placeholder: 'Ex : LYS — Lyon-Saint Exupéry ou Paris',
-    defaultValue: 'LYS — Lyon-Saint Exupéry',
-    chips: [
-      { label: 'LYS', value: 'LYS — Lyon-Saint Exupéry', iata: 'LYS' },
-      { label: 'CDG', value: 'CDG — Paris-Charles de Gaulle', iata: 'CDG' },
-      { label: 'Lyon', value: 'Lyon' },
-      { label: 'Paris', value: 'Paris' },
-      { label: 'Marseille', value: 'Marseille' },
-      { label: 'GVA', value: 'GVA — Genève-Cointrin', iata: 'GVA' }
-    ]
+  other: {
+    label: 'Moyen de transport libre',
+    placeholder: 'Ex : Moto, camping-car, voilier, vélo itinérant…',
+    defaultValue: '',
+    chips: []
   }
 };
 
@@ -233,6 +226,9 @@ export class FormController {
       adventureProfileHint: document.getElementById('adventureProfileHint'),
       transportComboCheckboxes: document.getElementById('transportComboCheckboxes'),
       transportComboHint: document.getElementById('transportComboHint'),
+      transportStandardFields: document.getElementById('transportStandardFields'),
+      otherTransportFieldGroup: document.getElementById('otherTransportFieldGroup'),
+      otherTransportInput: document.getElementById('inputOtherTransport'),
       accommodationChips: document.getElementById('accommodationChips'),
       hotelStandingChips: document.getElementById('hotelStandingChips'),
       diningStyleChips: document.getElementById('diningStyleChips'),
@@ -311,6 +307,13 @@ export class FormController {
       this.setTransportMode(btn.dataset.transport, true);
       this.clearErrors();
     });
+
+    if (this.els.otherTransportInput) {
+      this.els.otherTransportInput.addEventListener('input', () => {
+        this.clearErrors();
+        this.updateLiveSummary();
+      });
+    }
 
     // Ville d'origine & distance max vers les aéroports
     if (this.els.homeCity) {
@@ -690,6 +693,9 @@ export class FormController {
   }
 
   getSelectedTransportModes() {
+    if (this.transportMode === 'other') {
+      return ['other'];
+    }
     if (!this.els.transportComboCheckboxes) {
       return [this.transportMode === 'cruise' ? 'ferry' : this.transportMode];
     }
@@ -713,7 +719,10 @@ export class FormController {
     const c = this.getCriteria();
     const dest = c.destination || 'Destination à choisir';
     const comboNames = (c.transportModes || []).map((k) => TRANSPORT_COMBO_LABELS[k] || k);
-    const modeText = comboNames.length > 0 ? comboNames.join(' + ') : 'Avion';
+    const modeText =
+      c.transportMode === 'other'
+        ? (c.otherTransportDescription ? `Autre : ${c.otherTransportDescription.slice(0, 40)}${c.otherTransportDescription.length > 40 ? '…' : ''}` : 'Autre transport')
+        : (comboNames.length > 0 ? comboNames.join(' + ') : 'Avion');
     const profileLabel = TRAVELER_PROFILE_META[c.travelerProfile]?.label || 'Couple';
     const advLabel = c.adventureProfile && c.adventureProfile !== 'balanced'
       ? ` • ${ADVENTURE_PROFILE_META[c.adventureProfile]?.label || ''}`
@@ -822,12 +831,28 @@ export class FormController {
   }
 
   setTransportMode(mode, resetOriginToDefault = false) {
-    const preset = TRANSPORT_PRESETS[mode] || TRANSPORT_PRESETS.flight;
-    this.transportMode = mode in TRANSPORT_PRESETS ? mode : 'flight';
+    const normalizedMode = mode === 'mixed' ? 'other' : mode;
+    const preset = TRANSPORT_PRESETS[normalizedMode] || TRANSPORT_PRESETS.flight;
+    this.transportMode = normalizedMode in TRANSPORT_PRESETS ? normalizedMode : 'flight';
+    const isOther = this.transportMode === 'other';
 
     this.els.transportModeControl.querySelectorAll('[data-transport]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.transport === this.transportMode);
     });
+
+    if (this.els.transportStandardFields) {
+      this.els.transportStandardFields.hidden = isOther;
+    }
+    if (this.els.otherTransportFieldGroup) {
+      this.els.otherTransportFieldGroup.hidden = !isOther;
+    }
+    if (this.els.originAirport) {
+      this.els.originAirport.required = !isOther;
+    }
+    if (isOther) {
+      this.updateLiveSummary();
+      return;
+    }
 
     this.els.originFieldLabel.textContent = preset.label;
     if (this.els.originFieldIcon) {
@@ -838,15 +863,15 @@ export class FormController {
       this.els.carArrivalFieldGroup.hidden = this.transportMode !== 'car';
     }
     if (this.els.homeRadiusFieldGroup) {
-      this.els.homeRadiusFieldGroup.hidden = this.transportMode !== 'flight' && this.transportMode !== 'mixed';
+      this.els.homeRadiusFieldGroup.hidden = this.transportMode !== 'flight';
     }
     if (this.els.flightReturnAirportGroup) {
-      this.els.flightReturnAirportGroup.hidden = this.transportMode !== 'flight' && this.transportMode !== 'mixed';
+      this.els.flightReturnAirportGroup.hidden = this.transportMode !== 'flight';
     }
     if (this.els.flightOptionsGroup) {
-      this.els.flightOptionsGroup.hidden = this.transportMode !== 'flight' && this.transportMode !== 'mixed';
+      this.els.flightOptionsGroup.hidden = this.transportMode !== 'flight';
     }
-    if (this.transportMode === 'flight' || this.transportMode === 'mixed') {
+    if (this.transportMode === 'flight') {
       this.els.originAirport.setAttribute('list', 'airportsList');
     } else {
       this.els.originAirport.removeAttribute('list');
@@ -856,7 +881,7 @@ export class FormController {
       this.els.originAirport.value = preset.defaultValue;
     }
 
-    if (this.transportMode === 'flight' || this.transportMode === 'mixed') {
+    if (this.transportMode === 'flight') {
       this.refreshNearbyAirports(false);
     } else {
       this.els.quickAirports.innerHTML = preset.chips
@@ -870,17 +895,9 @@ export class FormController {
 
     if (this.els.transportComboCheckboxes) {
       const boxes = Array.from(this.els.transportComboCheckboxes.querySelectorAll('input[type="checkbox"]'));
-      if (this.transportMode === 'mixed') {
-        if (boxes.filter((b) => b.checked).length < 2) {
-          boxes.forEach((b) => {
-            if (b.value === 'flight' || b.value === 'car') b.checked = true;
-          });
-        }
-      } else {
-        const mappedVal = this.transportMode === 'cruise' ? 'ferry' : this.transportMode;
-        const targetBox = boxes.find((b) => b.value === mappedVal);
-        if (targetBox) targetBox.checked = true;
-      }
+      const mappedVal = this.transportMode === 'cruise' ? 'ferry' : this.transportMode;
+      const targetBox = boxes.find((b) => b.value === mappedVal);
+      if (targetBox) targetBox.checked = true;
       this.updateTransportComboHint();
     }
   }
@@ -1192,8 +1209,10 @@ export class FormController {
     const budgetLevel = this.els.budgetControl.querySelector('.seg-btn.active')?.dataset.budget || 'Moyen';
     const rawCap = this.els.budgetCap.value.trim();
 
-    const originLabel = this.els.originAirport.value.trim();
-    const resolvedIata = resolveAirportIata(originLabel);
+    const isOtherTransport = this.transportMode === 'other';
+    const otherTransportDescription = isOtherTransport ? (this.els.otherTransportInput?.value.trim() || '') : '';
+    const originLabel = isOtherTransport ? '' : this.els.originAirport.value.trim();
+    const resolvedIata = isOtherTransport ? '' : resolveAirportIata(originLabel);
     const arrivalCity = this.transportMode === 'car' ? (this.els.carArrivalCity?.value.trim() || '') : '';
     const majorStops = this.majorStops
       .map((s) => ({
@@ -1205,7 +1224,7 @@ export class FormController {
     const homeCity = this.els.homeCity?.value.trim() || 'Lyon';
     const maxAirportDistanceKm = Number(this.els.maxAirportDistance?.value) || 200;
     const nearbyAirports =
-      this.transportMode === 'flight' || this.transportMode === 'mixed'
+      this.transportMode === 'flight'
         ? (this.nearbyAirports.length > 0
             ? this.nearbyAirports
             : findAirportsWithinRadius(homeCity, maxAirportDistanceKm)
@@ -1232,6 +1251,7 @@ export class FormController {
       destination: this.els.destination.value.trim(),
       wishes: this.els.wishes.value.trim(),
       transportMode: this.transportMode,
+      otherTransportDescription,
       transportModes,
       returnAirportMode,
       flightStopsFilter,
@@ -1280,6 +1300,9 @@ export class FormController {
     this.setReturnAirportMode(criteria.returnAirportMode || 'auto');
     this.setFlightStopsPref(criteria.flightStopsFilter || 'any');
     this.setFlightCabinClass(criteria.flightCabinClass || 'economy');
+    if (this.els.otherTransportInput) {
+      this.els.otherTransportInput.value = criteria.otherTransportDescription || '';
+    }
     if (criteria.destination) this.els.destination.value = criteria.destination;
     if (this.els.wishes) this.els.wishes.value = criteria.wishes || '';
     if (this.els.homeCity && criteria.homeCity) {

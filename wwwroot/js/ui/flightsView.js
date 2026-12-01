@@ -83,7 +83,8 @@ export function renderFlightsTab(container, { criteria, circuit, onOpenSettings,
   const selectedComboModes = Array.isArray(criteria.transportModes) ? criteria.transportModes : [];
   const isAirCapable =
     mode === 'flight' ||
-    ((mode === 'mixed' || selectedComboModes.includes('flight')) &&
+    (mode !== 'other' &&
+      (mode === 'mixed' || selectedComboModes.includes('flight')) &&
       hasValidIata(activeOriginIata) &&
       hasValidIata(fp.arrivalAirport.iata));
 
@@ -1249,6 +1250,21 @@ function renderNonFlightTransport(container, { criteria, circuit, mode, modeMeta
       destination: criteria.destination
     });
     defaultOperators = ['MSC Croisières', 'Costa Croisières', 'Ponant', 'Hurtigruten', 'Corsica Ferries', 'Direct Ferries'];
+  } else if (mode === 'other') {
+    const customStart = criteria.otherTransportDescription || originName;
+    providers = [
+      buildCarRouteLinks({
+        origin: customStart,
+        destination: criteria.destination,
+        arrivalCity: '',
+        majorStops: criteria.majorStops || [],
+        firstStopName: firstStop,
+        days: circuit.days || [],
+        startDate: criteria.startDate || ''
+      })[0],
+      buildTrainSearchLinks({ origin: originName, destination: arrivalCity, startDate: criteria.startDate, endDate: criteria.endDate })[1]
+    ].filter(Boolean);
+    defaultOperators = ['Rome2Rio', 'Google Maps', 'ViaMichelin'];
   } else {
     providers = [
       buildTrainSearchLinks({ origin: originName, destination: arrivalCity, startDate: criteria.startDate, endDate: criteria.endDate })[0],
