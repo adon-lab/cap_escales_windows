@@ -6,6 +6,16 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [1.10.1] — 2026-12-01
+### Amélioration (Onglet Transport — Vols en direct au niveau de la recherche approfondie)
+- **Remontée du module « Vols en direct (temps réel) »** (`flightsView.js`) :
+  - Déplacement de la section *Vols en direct (temps réel)* juste sous la *Recherche approfondie* (avant les comparaisons multi-aéroports, parkings, locations de voiture, itinéraires routiers et liaisons complémentaires), pour qu'elle reste immédiatement accessible même lorsqu'un voyage combine plusieurs moyens de transport.
+  - Prise en charge renforcée des combinaisons multi-transports incluant l'avion (`criteria.transportModes`).
+- **Comparatif clair des avantages** (`flightsView.js`, `components.css`) :
+  - Ajout d'un encadré comparatif en langage clair entre le **rapport des vols de base** (estimations indicatives et ouverture manuelle d'onglets externes) et les **vols en direct (temps réel)** (vrais tarifs et horaires actualisés directement dans l'application, tous les vols du voyage en 1 clic, calcul automatique du total cumulé pour le groupe et par voyageur, gratuit et sans carte bancaire).
+
+---
+
 ## [1.10.0] — 2026-12-01
 ### Correctif & Ajout (Export HTML Smartphone & Longueur des randonnées à pied)
 - **Correction définitive de l'export Road Book Smartphone (`.html`)** (`exporter.js`) :

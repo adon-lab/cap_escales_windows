@@ -75,9 +75,12 @@ export function renderFlightsTab(container, { criteria, circuit, onOpenSettings,
   }));
 
   const activeOriginIata = (store.activeDepartureIata || criteria.originIata || '').toUpperCase();
+  const selectedComboModes = Array.isArray(criteria.transportModes) ? criteria.transportModes : [];
   const isAirCapable =
     mode === 'flight' ||
-    (mode === 'mixed' && hasValidIata(activeOriginIata) && hasValidIata(fp.arrivalAirport.iata));
+    ((mode === 'mixed' || selectedComboModes.includes('flight')) &&
+      hasValidIata(activeOriginIata) &&
+      hasValidIata(fp.arrivalAirport.iata));
 
   if (!isAirCapable) {
     renderNonFlightTransport(container, { criteria, circuit, mode, modeMeta, fp, airlineEntries, totalTravelers, onToast });
@@ -234,7 +237,6 @@ export function renderFlightsTab(container, { criteria, circuit, onOpenSettings,
   );
   const mixedExtrasHtml = mode === 'mixed' ? renderMixedComplementaryLinks(criteria, circuit) : '';
   const combinedTransportHtml = renderCombinedTransportDetailsSection({ criteria, circuit, fp });
-  const selectedComboModes = Array.isArray(criteria.transportModes) ? criteria.transportModes : [];
   const hasCarCombo = selectedComboModes.includes('car') || selectedComboModes.includes('van');
   const carComboPlan = hasCarCombo
     ? buildDetailedCarItinerary({
@@ -394,27 +396,14 @@ export function renderFlightsTab(container, { criteria, circuit, onOpenSettings,
         </div>
       </section>
 
-      <!-- 4. Comparaison multi-aéroports dans le rayon autour de la ville de résidence -->
-      ${multiAirportHtml}
-
-      <!-- 5. Parkings aéroport officiels & parkings proches notés > 4,5/5 -->
-      ${parkingHtml}
-
-      <!-- 6. Location de voiture à l'aéroport d'arrivée (comparateurs + loueurs locaux & internationaux) -->
-      ${arrivalCarRentalHtml}
-
-      ${carComboHtml}
-
-      ${mixedExtrasHtml}
-
-      <!-- 7. Module temps réel multi-vols : Vol international (Aller + Retour) + Tous les vols intérieurs -->
+      <!-- 3b. Vols en direct (temps réel) : juste au niveau de la recherche approfondie -->
       <section class="card amadeus-card">
         <div class="amadeus-header">
           <div>
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:3px;flex-wrap:wrap;">
-              <h4>Tarifs aériens temps réel — Tous les vols du voyage</h4>
+              <h4>Vols en direct (temps réel) — Tous les vols du voyage</h4>
               <span class="tag ${liveProvider ? 'tag-lagoon' : 'tag-sand'}">
-                ${liveProvider ? `Connecté : ${escapeHtml(liveProvider.label)}` : 'Optionnel'}
+                ${liveProvider ? `Connecté : ${escapeHtml(liveProvider.label)}` : 'Optionnel • Recommandé'}
               </span>
             </div>
             <p style="font-size:0.83rem;color:var(--text-secondary);">
@@ -431,6 +420,31 @@ export function renderFlightsTab(container, { criteria, circuit, onOpenSettings,
               ? `<button type="button" id="btnFetchAllTripFlights" class="btn btn-primary btn-sm">Rechercher tous les vols (${tripFlightSegments.filter((s) => s.kind !== 'return_only').length})</button>`
               : `<button type="button" id="btnConfigureLiveFlights" class="btn btn-primary btn-sm">Comment activer ? (Guide 2 min)</button>`
           }
+        </div>
+
+        <div class="live-advantage-box">
+          <div class="live-advantage-grid">
+            <div class="live-advantage-col live-advantage-col--base">
+              <div class="live-advantage-title">
+                <span>📋 Rapport des vols de base</span>
+              </div>
+              <ul class="live-advantage-list">
+                <li><strong>Estimations indicatives</strong> calculées lors de la création du circuit (non vérifiées en temps réel).</li>
+                <li><strong>Ouverture manuelle</strong> de plusieurs onglets externes (aller-retour puis chaque vol intérieur séparément), avec total à additionner à la main.</li>
+              </ul>
+            </div>
+            <div class="live-advantage-col live-advantage-col--highlight">
+              <div class="live-advantage-title">
+                <span>⚡ Avantage des vols en direct (temps réel)</span>
+              </div>
+              <ul class="live-advantage-list">
+                <li><strong>Vrais tarifs et horaires du moment</strong> affichés directement ici, sans jongler entre plusieurs onglets.</li>
+                <li><strong>Tous les vols du voyage en 1 clic</strong> : vol international (aller + vols retour correspondants) et chaque vol intérieur réunis au même endroit.</li>
+                <li><strong>Budget aérien cumulé calculé automatiquement</strong> pour tout le groupe et par voyageur — idéal quand vous combinez plusieurs moyens de transport.</li>
+                <li><strong>Gratuit et sans carte bancaire</strong> (activation guidée en 2 minutes).</li>
+              </ul>
+            </div>
+          </div>
         </div>
 
         ${renderLiveTripTotalsBanner(tripFlightSegments, totalTravelers)}
@@ -472,6 +486,20 @@ export function renderFlightsTab(container, { criteria, circuit, onOpenSettings,
             : ''
         }
       </section>
+
+      <!-- 4. Comparaison multi-aéroports dans le rayon autour de la ville de résidence -->
+      ${multiAirportHtml}
+
+      <!-- 5. Parkings aéroport officiels & parkings proches notés > 4,5/5 -->
+      ${parkingHtml}
+
+      <!-- 6. Location de voiture à l'aéroport d'arrivée (comparateurs + loueurs locaux & internationaux) -->
+      ${arrivalCarRentalHtml}
+
+      <!-- 7. Itinéraire routier détaillé & liaisons complémentaires (si transport combiné) -->
+      ${carComboHtml}
+
+      ${mixedExtrasHtml}
     </div>
   `;
 
