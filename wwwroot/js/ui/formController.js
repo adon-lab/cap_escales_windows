@@ -86,6 +86,63 @@ const TRANSPORT_PRESETS = {
   }
 };
 
+const TRAVELER_PROFILE_META = {
+  couple: {
+    label: 'Couple',
+    hint: 'Itinéraire et hébergements pensés pour un voyage en couple (adresses de charme, rythme harmonieux).'
+  },
+  family: {
+    label: 'Couple avec enfants',
+    hint: 'Activités, temps de trajet et chambres familiales adaptés précisément à l\'âge de chaque enfant.'
+  },
+  backpacker_m: {
+    label: 'Backpacker (Homme)',
+    hint: 'Esprit sac à dos : auberges conviviales, transports locaux économiques, étapes authentiques.'
+  },
+  backpacker_f: {
+    label: 'Backpacker (Femme)',
+    hint: 'Esprit sac à dos avec hébergements sûrs et bien notés, transports fiables et conseils sécurité adaptés.'
+  },
+  solo: {
+    label: 'Solo classique',
+    hint: 'Voyage individuel confortable, étapes bien desservies et adresses accueillantes.'
+  },
+  friends: {
+    label: 'Entre amis',
+    hint: 'Voyage en petit groupe : convivialité, activités partagées et grands gîtes ou chambres adaptées.'
+  }
+};
+
+const ADVENTURE_PROFILE_META = {
+  serenity: {
+    label: 'Tranquillité & Sérénité',
+    hint: 'Priorité au calme, à la sécurité maximale, aux hébergements reposants et aux trajets sans stress.'
+  },
+  balanced: {
+    label: 'Équilibré & Curieux',
+    hint: 'Équilibre entre découvertes authentiques, sécurité et confort de voyage.'
+  },
+  adventurer: {
+    label: 'Aventurier & Explorateur',
+    hint: 'Itinéraires immersifs hors des sentiers battus, pistes reculées et tolérance aux imprévus du terrain.'
+  },
+  adrenaline: {
+    label: 'Adrénaline & Sensations',
+    hint: 'Accepte le danger mesuré et recherche les sensations fortes (volcans, canyons, sports extrêmes encadrés).'
+  }
+};
+
+const TRANSPORT_COMBO_LABELS = {
+  flight: 'Avion',
+  train: 'Train',
+  car: 'Voiture / location',
+  bus: 'Bus / autocar',
+  ferry: 'Ferry / bateau',
+  van: 'Van / camping-car',
+  transfer: 'Transferts / taxi',
+  bike: 'Vélo'
+};
+
 export class FormController {
   constructor(onSubmit) {
     this.onSubmit = onSubmit;
@@ -139,6 +196,12 @@ export class FormController {
       btnChildrenPlus: document.getElementById('btnChildrenPlus'),
       childrenAgesContainer: document.getElementById('childrenAgesContainer'),
       childrenAgesGrid: document.getElementById('childrenAgesGrid'),
+      travelerProfileControl: document.getElementById('travelerProfileControl'),
+      travelerProfileHint: document.getElementById('travelerProfileHint'),
+      adventureProfileControl: document.getElementById('adventureProfileControl'),
+      adventureProfileHint: document.getElementById('adventureProfileHint'),
+      transportComboCheckboxes: document.getElementById('transportComboCheckboxes'),
+      transportComboHint: document.getElementById('transportComboHint'),
       accommodationChips: document.getElementById('accommodationChips'),
       hotelStandingChips: document.getElementById('hotelStandingChips'),
       paceControl: document.getElementById('paceControl'),
@@ -314,6 +377,9 @@ export class FormController {
       if (this.childrenAges.length > 0) {
         this.childrenAges.pop();
         this.renderChildrenAges();
+        if (this.childrenAges.length === 0 && this.getTravelerProfile() === 'family') {
+          this.setTravelerProfile(this.adults >= 2 ? 'couple' : 'solo', false);
+        }
       }
     });
 
@@ -321,8 +387,39 @@ export class FormController {
       if (this.childrenAges.length < 8) {
         this.childrenAges.push(7); // âge par défaut 7 ans
         this.renderChildrenAges();
+        this.setTravelerProfile('family', false);
       }
     });
+
+    // Profil des voyageurs (Couple, Couple avec enfants, Backpacker H/F, Solo, Amis)
+    if (this.els.travelerProfileControl) {
+      this.els.travelerProfileControl.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-profile]');
+        if (!btn) return;
+        this.setTravelerProfile(btn.dataset.profile, true);
+      });
+    }
+
+    // Tempérament & niveau d'aventure
+    if (this.els.adventureProfileControl) {
+      this.els.adventureProfileControl.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-adventure]');
+        if (!btn) return;
+        this.setAdventureProfile(btn.dataset.adventure);
+      });
+    }
+
+    // Cumul de plusieurs moyens de transport
+    if (this.els.transportComboCheckboxes) {
+      this.els.transportComboCheckboxes.addEventListener('change', (e) => {
+        const boxes = Array.from(this.els.transportComboCheckboxes.querySelectorAll('input[type="checkbox"]'));
+        if (boxes.filter((b) => b.checked).length === 0 && e.target.type === 'checkbox') {
+          e.target.checked = true;
+        }
+        this.updateTransportComboHint();
+      });
+      this.updateTransportComboHint();
+    }
 
     // Multi-sélection hébergements
     this.els.accommodationChips.addEventListener('click', (e) => {
@@ -443,17 +540,102 @@ export class FormController {
     });
   }
 
+  getTravelerProfile() {
+    return this.els.travelerProfileControl?.querySelector('[data-profile].active')?.dataset.profile || 'couple';
+  }
+
+  setTravelerProfile(profile = 'couple', syncTravelers = true) {
+    const valid = profile in TRAVELER_PROFILE_META ? profile : 'couple';
+    if (this.els.travelerProfileControl) {
+      this.els.travelerProfileControl.querySelectorAll('[data-profile]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.profile === valid);
+      });
+    }
+    if (this.els.travelerProfileHint) {
+      this.els.travelerProfileHint.textContent = TRAVELER_PROFILE_META[valid].hint;
+    }
+
+    if (!syncTravelers) return;
+
+    if (valid === 'family') {
+      if (this.adults < 2) {
+        this.adults = 2;
+        this.els.adultsCount.textContent = '2';
+      }
+      if (this.childrenAges.length === 0) {
+        this.childrenAges = [7];
+        this.renderChildrenAges();
+      }
+    } else if (valid === 'couple') {
+      this.adults = 2;
+      this.els.adultsCount.textContent = '2';
+      this.childrenAges = [];
+      this.renderChildrenAges();
+    } else if (valid === 'backpacker_m' || valid === 'backpacker_f' || valid === 'solo') {
+      this.adults = 1;
+      this.els.adultsCount.textContent = '1';
+      this.childrenAges = [];
+      this.renderChildrenAges();
+    } else if (valid === 'friends') {
+      if (this.adults < 3) {
+        this.adults = 3;
+        this.els.adultsCount.textContent = '3';
+      }
+      this.childrenAges = [];
+      this.renderChildrenAges();
+    }
+  }
+
+  getAdventureProfile() {
+    return this.els.adventureProfileControl?.querySelector('[data-adventure].active')?.dataset.adventure || 'balanced';
+  }
+
+  setAdventureProfile(level = 'balanced') {
+    const valid = level in ADVENTURE_PROFILE_META ? level : 'balanced';
+    if (this.els.adventureProfileControl) {
+      this.els.adventureProfileControl.querySelectorAll('[data-adventure]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.adventure === valid);
+      });
+    }
+    if (this.els.adventureProfileHint) {
+      this.els.adventureProfileHint.textContent = ADVENTURE_PROFILE_META[valid].hint;
+    }
+  }
+
+  getSelectedTransportModes() {
+    if (!this.els.transportComboCheckboxes) {
+      return [this.transportMode === 'cruise' ? 'ferry' : this.transportMode];
+    }
+    const checked = Array.from(this.els.transportComboCheckboxes.querySelectorAll('input[type="checkbox"]:checked')).map((b) => b.value);
+    return checked.length > 0 ? checked : [this.transportMode === 'cruise' ? 'ferry' : this.transportMode];
+  }
+
+  updateTransportComboHint() {
+    if (!this.els.transportComboHint) return;
+    const selected = this.getSelectedTransportModes();
+    const names = selected.map((k) => TRANSPORT_COMBO_LABELS[k] || k);
+    if (selected.length <= 1) {
+      this.els.transportComboHint.textContent = `1 moyen de transport sélectionné : ${names[0] || 'Avion'}. Cochez-en d'autres pour les combiner.`;
+    } else {
+      this.els.transportComboHint.textContent = `${selected.length} moyens de transport cumulés : ${names.join(' + ')} — tous détaillés dans l'onglet 4. Transport.`;
+    }
+  }
+
   updateLiveSummary() {
     if (!this.els.prepLiveSummary) return;
     const c = this.getCriteria();
     const dest = c.destination || 'Destination à choisir';
-    const modeNames = { flight: 'Avion', train: 'Train', car: 'Voiture', cruise: 'Croisière', mixed: 'Mixte' };
-    const modeText = modeNames[c.transportMode] || 'Avion';
+    const comboNames = (c.transportModes || []).map((k) => TRANSPORT_COMBO_LABELS[k] || k);
+    const modeText = comboNames.length > 0 ? comboNames.join(' + ') : 'Avion';
+    const profileLabel = TRAVELER_PROFILE_META[c.travelerProfile]?.label || 'Couple';
+    const advLabel = c.adventureProfile && c.adventureProfile !== 'balanced'
+      ? ` • ${ADVENTURE_PROFILE_META[c.adventureProfile]?.label || ''}`
+      : '';
     const travelers = `${c.adults} adulte${c.adults > 1 ? 's' : ''}${c.childrenAges.length > 0 ? ` + ${c.childrenAges.length} enfant${c.childrenAges.length > 1 ? 's' : ''}` : ''}`;
     const standing = c.hotelStandings?.[0] ? ` • ${c.hotelStandings.slice(0, 2).join(', ')}` : '';
     const magic = c.magicOpere ? ' • ✨ Magie IA' : ` • ${c.tripExpectations.length} priorité${c.tripExpectations.length > 1 ? 's' : ''}`;
     const eco = c.ecoResponsible ? ' • 🌿 Éco' : '';
-    this.els.prepLiveSummary.textContent = `${dest} • ${c.durationDays} jours • ${travelers} • ${modeText}${standing}${magic}${eco}`;
+    this.els.prepLiveSummary.textContent = `${dest} • ${c.durationDays} jours • ${profileLabel} (${travelers}) • ${modeText}${advLabel}${standing}${magic}${eco}`;
   }
 
   updateTripExpectationsHint() {
@@ -574,6 +756,22 @@ export class FormController {
         )
         .join('');
       this.syncOriginQuickChips();
+    }
+
+    if (this.els.transportComboCheckboxes) {
+      const boxes = Array.from(this.els.transportComboCheckboxes.querySelectorAll('input[type="checkbox"]'));
+      if (this.transportMode === 'mixed') {
+        if (boxes.filter((b) => b.checked).length < 2) {
+          boxes.forEach((b) => {
+            if (b.value === 'flight' || b.value === 'car') b.checked = true;
+          });
+        }
+      } else {
+        const mappedVal = this.transportMode === 'cruise' ? 'ferry' : this.transportMode;
+        const targetBox = boxes.find((b) => b.value === mappedVal);
+        if (targetBox) targetBox.checked = true;
+      }
+      this.updateTransportComboHint();
     }
   }
 
@@ -910,10 +1108,13 @@ export class FormController {
     const localGuideMode =
       this.els.localGuideControl?.querySelector('[data-guide-mode].active')?.dataset.guideMode || 'none';
 
+    const transportModes = this.getSelectedTransportModes();
+
     return {
       destination: this.els.destination.value.trim(),
       wishes: this.els.wishes.value.trim(),
       transportMode: this.transportMode,
+      transportModes,
       returnAirportMode,
       planningDetailLevel,
       localGuideMode,
@@ -930,6 +1131,8 @@ export class FormController {
       durationDays,
       adults: this.adults,
       childrenAges: [...this.childrenAges],
+      travelerProfile: this.getTravelerProfile(),
+      adventureProfile: this.getAdventureProfile(),
       accommodations,
       hotelStandings: hotelStandings.length > 0 ? hotelStandings : ['Confort (3★)'],
       magicOpere,
@@ -1004,6 +1207,29 @@ export class FormController {
     if (Array.isArray(criteria.childrenAges)) {
       this.childrenAges = [...criteria.childrenAges];
       this.renderChildrenAges();
+    }
+
+    if (criteria.travelerProfile) {
+      this.setTravelerProfile(criteria.travelerProfile, false);
+    } else if (Array.isArray(criteria.childrenAges) && criteria.childrenAges.length > 0) {
+      this.setTravelerProfile('family', false);
+    } else if (criteria.adults === 1) {
+      this.setTravelerProfile('solo', false);
+    } else {
+      this.setTravelerProfile('couple', false);
+    }
+
+    this.setAdventureProfile(criteria.adventureProfile || 'balanced');
+
+    if (this.els.transportComboCheckboxes) {
+      const savedModes =
+        Array.isArray(criteria.transportModes) && criteria.transportModes.length > 0
+          ? criteria.transportModes
+          : [criteria.transportMode === 'cruise' ? 'ferry' : criteria.transportMode || 'flight'];
+      this.els.transportComboCheckboxes.querySelectorAll('input[type="checkbox"]').forEach((box) => {
+        box.checked = savedModes.includes(box.value);
+      });
+      this.updateTransportComboHint();
     }
 
     if (Array.isArray(criteria.accommodations) && criteria.accommodations.length > 0) {

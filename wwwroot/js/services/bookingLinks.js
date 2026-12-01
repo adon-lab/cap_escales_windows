@@ -166,6 +166,124 @@ export function getTransportModeMeta(mode) {
   }
 }
 
+export const COMBINABLE_TRANSPORT_META = {
+  flight: { label: 'Avion', badge: 'Aérien', icon: '✈️' },
+  train: { label: 'Train', badge: 'Ferroviaire', icon: '🚆' },
+  car: { label: 'Voiture / location', badge: 'Route', icon: '🚗' },
+  bus: { label: 'Bus / autocar', badge: 'Autocar', icon: '🚌' },
+  ferry: { label: 'Ferry / bateau', badge: 'Maritime', icon: '⛴️' },
+  van: { label: 'Van / camping-car', badge: 'Itinérant', icon: '🚐' },
+  transfer: { label: 'Transferts / taxi', badge: 'Local', icon: '🚕' },
+  bike: { label: 'Vélo', badge: 'Mobilité douce', icon: '🚲' }
+};
+
+/**
+ * Génère les liens pratiques pré-remplis et conseils de base pour n'importe quel moyen
+ * de transport cumulé (avion, train, voiture, bus, ferry, van, transferts, vélo).
+ */
+export function buildLinksForTransportMode(
+  modeKey,
+  { origin = '', destination = '', arrivalCity = '', startDate = '', endDate = '', majorStops = [], days = [], firstStopName = '' } = {}
+) {
+  const cleanOrigin = String(origin || '').trim() || 'Départ';
+  const cleanDest = String(destination || '').trim() || 'Destination';
+  const targetPlace = String(arrivalCity || firstStopName || cleanDest).trim();
+
+  switch (modeKey) {
+    case 'flight':
+      return {
+        defaultRole: 'Vols internationaux et/ou vols intérieurs sur place',
+        defaultTip: 'Comparez les vols directs et multi-destinations depuis votre aéroport de départ et le rayon alentour.',
+        links: [
+          { name: 'Google Flights', url: `https://www.google.com/travel/flights?hl=fr&q=${encodeURIComponent(`vols ${cleanOrigin} ${targetPlace} ${startDate}`)}` },
+          { name: 'Skyscanner', url: `https://www.skyscanner.fr/` }
+        ]
+      };
+    case 'train':
+      return {
+        defaultRole: 'Liaisons ferroviaires grandes lignes, trains panoramiques ou trains de nuit',
+        defaultTip: 'Vérifiez l\'ouverture des billets 3 à 4 mois avant le départ ou les pass ferroviaires (Interrail / JR Pass).',
+        links: buildTrainSearchLinks({ origin: cleanOrigin, destination: targetPlace, startDate, endDate }).map((l) => ({
+          name: l.name,
+          url: l.url
+        }))
+      };
+    case 'car': {
+      const carLinks = buildCarRouteLinks({
+        origin: cleanOrigin,
+        destination: cleanDest,
+        arrivalCity,
+        majorStops,
+        firstStopName,
+        days,
+        startDate
+      });
+      return {
+        defaultRole: 'Location de voiture ou trajet routier entre les étapes',
+        defaultTip: 'Vérifiez les frais d\'abandon en cas de restitution dans une autre ville et les assurances gravillons / rachat de franchise.',
+        links: [
+          { name: 'Google Maps (Itinéraire)', url: carLinks[0]?.url || 'https://www.google.com/maps' },
+          { name: 'ViaMichelin', url: 'https://www.viamichelin.fr/' },
+          { name: 'DiscoverCars', url: 'https://www.discovercars.com/fr' }
+        ]
+      };
+    }
+    case 'bus':
+      return {
+        defaultRole: 'Liaisons intervilles économiques en bus / autocar longue distance',
+        defaultTip: 'Idéal pour relier les villes secondaires ou les parcs naturels sans conduire ; réservez les trajets de nuit à l\'avance.',
+        links: [
+          { name: 'FlixBus', url: 'https://www.flixbus.fr/' },
+          { name: 'Omio (Bus & Trains)', url: `https://www.omio.fr/voyages/${encodeURIComponent(cleanOrigin)}/${encodeURIComponent(targetPlace)}` },
+          { name: 'Rome2Rio', url: `https://www.rome2rio.com/fr/s/${encodeURIComponent(cleanOrigin)}/${encodeURIComponent(targetPlace)}` }
+        ]
+      };
+    case 'ferry':
+      return {
+        defaultRole: 'Traversées maritimes, îles ou croisières d\'étape',
+        defaultTip: 'Arrivez au port 60 à 90 min avant l\'embarquement (davantage si vous embarquez un véhicule).',
+        links: [
+          { name: 'Direct Ferries', url: 'https://www.directferries.fr/' },
+          { name: 'AFerry', url: 'https://www.aferry.fr/' }
+        ]
+      };
+    case 'van':
+      return {
+        defaultRole: 'Itinérance libre en van aménagé ou camping-car',
+        defaultTip: 'Anticipez les aires autorisées, campings et la réglementation du stationnement de nuit dans le pays.',
+        links: [
+          { name: 'Yescapa', url: 'https://www.yescapa.fr/' },
+          { name: 'Roadsurfer', url: 'https://roadsurfer.com/fr-fr/' },
+          { name: 'Park4Night', url: 'https://park4night.com/fr' }
+        ]
+      };
+    case 'transfer':
+      return {
+        defaultRole: 'Transferts aéroport, navettes privées, taxis ou VTC locaux',
+        defaultTip: 'Privilégiez les navettes officielles ou applications reconnues localement pour éviter les surtarifs à l\'arrivée.',
+        links: [
+          { name: 'Welcome Pickups', url: 'https://www.welcomepickups.com/fr/' },
+          { name: 'Rome2Rio', url: `https://www.rome2rio.com/fr/s/${encodeURIComponent(cleanOrigin)}/${encodeURIComponent(targetPlace)}` }
+        ]
+      };
+    case 'bike':
+      return {
+        defaultRole: 'Étapes à vélo ou vélo à assistance électrique (VAE)',
+        defaultTip: 'Prévoyez des sacoches étanches, vérifiez la disponibilité des VAE et le dénivelé quotidien.',
+        links: [
+          { name: 'Komoot', url: 'https://www.komoot.com/fr-fr' },
+          { name: 'France Vélo Tourisme', url: 'https://www.francevelotourisme.com/' }
+        ]
+      };
+    default:
+      return {
+        defaultRole: 'Transport local / complémentaire',
+        defaultTip: '',
+        links: [{ name: 'Rome2Rio', url: `https://www.rome2rio.com/fr/s/${encodeURIComponent(cleanOrigin)}/${encodeURIComponent(targetPlace)}` }]
+      };
+  }
+}
+
 /**
  * Génère les cartes comparateurs pré-remplies pour le mode Train.
  */

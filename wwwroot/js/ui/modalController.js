@@ -338,8 +338,8 @@ export class ModalController {
       }
       this.els.patchManualWebDetails.open = true;
       window.open(ai.url, '_blank', 'noopener,noreferrer');
-      setPatchStatus(`Demande copiée ! Collez-la dans ${ai.shortName} (Ctrl+V), envoyez, puis copiez toute la réponse et collez-la à l'étape 2 ci-dessous.`, 'info');
-      this.showToast(`Demande copiée ! ${ai.shortName} est ouvert.`, 'success');
+      setPatchStatus(`Demande copiée ! Collez-la dans ${ai.shortName} (Ctrl+V), envoyez et patientez (⏳ la réponse de l'IA peut prendre plusieurs minutes), puis collez toute la réponse à l'étape 2.`, 'info');
+      this.showToast(`Demande copiée ! ${ai.shortName} ouvert (la réponse peut prendre plusieurs minutes).`, 'success');
     });
 
     this.els.btnPastePatchJson.addEventListener('click', async () => {
@@ -442,7 +442,7 @@ export class ModalController {
         this.syncWebAiLabels();
       }
       await copyPromptText();
-      this.showToast(`Demande copiée ! Collez-la (Ctrl+V) dans ${ai.shortName}.`, 'success');
+      this.showToast(`Demande copiée ! Collez-la (Ctrl+V) dans ${ai.shortName} — ⏳ la réponse de l'IA peut prendre plusieurs minutes.`, 'success');
       window.open(ai.url, '_blank', 'noopener,noreferrer');
     });
 

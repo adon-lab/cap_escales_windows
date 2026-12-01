@@ -248,6 +248,24 @@ export function validateAndNormalizePlan(rawPlan) {
           }))
       : [];
 
+    const transportBreakdown = Array.isArray(circuit.flightPlan?.transportBreakdown)
+      ? circuit.flightPlan.transportBreakdown
+          .filter((tb) => tb && (tb.mode || tb.label))
+          .map((tb) => ({
+            mode: String(tb.mode || 'other').trim().toLowerCase(),
+            label: String(tb.label || tb.mode || 'Transport').trim(),
+            role: String(tb.role || '').trim(),
+            routes: Array.isArray(tb.routes) ? tb.routes.map((r) => String(r || '').trim()).filter(Boolean) : [],
+            operators: Array.isArray(tb.operators)
+              ? tb.operators
+                  .filter((o) => o && (typeof o === 'string' || o.name))
+                  .map((o) => (typeof o === 'string' ? { name: o, url: '' } : { name: o.name, url: o.url || '' }))
+              : [],
+            estimatedBudgetEur: Math.max(0, Number(tb.estimatedBudgetEur) || 0),
+            tips: String(tb.tips || '').trim()
+          }))
+      : [];
+
     const budget = circuit.budgetEstimateEur || {};
     const flightsTotal = Math.max(0, Number(budget.flightsTotal) || 0);
     const accommodationTotal = Math.max(0, Number(budget.accommodationTotal) || 0);
@@ -279,6 +297,7 @@ export function validateAndNormalizePlan(rawPlan) {
         airlines,
         airlineDetails,
         domesticFlights,
+        transportBreakdown,
         typicalStops: circuit.flightPlan?.typicalStops || 'Direct ou 1 escale',
         avgFlightDuration: circuit.flightPlan?.avgFlightDuration || 'Variable',
         estimatedPricePerPersonEur: {

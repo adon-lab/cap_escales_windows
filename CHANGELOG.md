@@ -6,6 +6,27 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [1.8.0] — 2026-12-01
+### Ajouts majeurs (Road Book Smartphone HTML, Profils voyageurs/aventure, Transports cumulables & Délai IA)
+- **Export Road Book Smartphone HTML (`.html`) autonome hors-ligne (`exporter.js`, `summaryView.js`)** :
+  - Nouveau bouton **« 📱 Road Book Smartphone (.html) »** dans l'onglet *5. Synthèse & Export*.
+  - Fichier HTML autonome optimisé pour téléphone (barre de navigation fixe en bas, thème clair/sombre commutable) séparant strictement :
+    1. **`🗺️ Visites`** : sélecteur rapide `J1..Jn`, programme de visite pur très détaillé (activités libres/payantes/frais importants, tarifs, prestataires, logistique, bouton Google Maps GPS).
+    2. **`🛏️ Logements`** : nuits avec dates check-in/check-out, établissements, tarifs et boutons tactiles Booking / Google Hotels / Airbnb / Maps.
+    3. **`🍽️ Restos`** : adresses séparées **Midi** et **Soir** avec liens directs.
+    4. **`✈️ Transports`** : fiches détaillées par moyen de transport cumulé, vols, parkings, voiture et itinéraire routier.
+    5. **`📋 Infos`** : profil, météo, risques pays (France Diplomatie), budget et **checklist interactive** mémorisée sur le smartphone.
+- **Profil des voyageurs & Tempérament d'aventure (`index.html`, `formController.js`, `geminiApi.js`, `circuitsView.js`, `exporter.js`)** :
+  - Choix du profil : **Couple**, **Couple avec enfants** (adaptation fine selon chaque âge saisi), **Backpacker (Homme)**, **Backpacker (Femme)** (hébergements sûrs et conseils sécurité adaptés), **Solo classique** et **Entre amis**.
+  - Choix du tempérament : **🕊️ Tranquillité & Sérénité**, **🌿 Équilibré & Curieux**, **🧭 Aventurier & Explorateur** et **⚡ Adrénaline & Sensations** (accepte le danger mesuré avec prestataires certifiés).
+- **Moyens de transport cumulables & fiches dédiées (`index.html`, `formController.js`, `bookingLinks.js`, `flightsView.js`, `validators.js`)** :
+  - Cases à cocher cumulables (*Avion*, *Train*, *Voiture / location*, *Bus / autocar*, *Ferry / bateau*, *Van / camping-car*, *Transferts / taxi*, *Vélo*) avec message explicatif clair.
+  - Fiche détaillée par moyen de transport choisi dans l'onglet **4. Transport** (rôle dans le voyage, trajets dédiés, budget, conseils et liens pratiques) + plan routier si Voiture/Van est cumulé.
+- **Villes / Étapes majeures déplacées au niveau de la Destination** (carte *01 Destination, étapes, dates & voyageurs*) pour un enchaînement plus logique.
+- **Indication claire du délai IA** : avertissement visible dans la modale de génération, la modale d'ajustement, l'aide et les toasts précisant que la réponse de l'IA peut prendre plusieurs minutes.
+
+---
+
 ## [1.7.0] — 2026-11-30
 ### Refonte complète de la page d'accueil & Navigation unifiée en 5 onglets
 - **Fin de la colonne latérale étroite** : passage à un **studio pleine largeur** guidé par une **barre principale de 5 onglets logiques** (`index.html`, `layout.css`, `components.css`, `app.js`, `bookingLinks.js`) :

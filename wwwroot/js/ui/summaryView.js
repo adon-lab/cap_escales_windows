@@ -6,7 +6,13 @@
  */
 
 import { store } from '../state/store.js';
-import { buildTripDocxBytes, downloadWordFile, triggerPdfPrint } from '../services/exporter.js';
+import {
+  buildMobileRoadbookHtml,
+  buildTripDocxBytes,
+  downloadMobileRoadbookHtml,
+  downloadWordFile,
+  triggerPdfPrint
+} from '../services/exporter.js';
 import { escapeHtml, formatEur } from '../utils/formatters.js';
 
 export function renderSummaryTab(container, { criteria, plan, circuit, onTripSaved, onToast }) {
@@ -82,6 +88,14 @@ export function renderSummaryTab(container, { criteria, plan, circuit, onTripSav
               <polyline points="7 3 7 8 15 8" />
             </svg>
             <span>${store.currentTripId ? 'Mettre à jour la sauvegarde' : 'Sauvegarder localement'}</span>
+          </button>
+
+          <button type="button" id="btnExportRoadbookHtml" class="btn btn-coral">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="7" y="2" width="10" height="20" rx="2" ry="2" />
+              <line x1="12" y1="18" x2="12.01" y2="18" />
+            </svg>
+            <span>Road Book Smartphone (.html)</span>
           </button>
 
           <button type="button" id="btnExportWord" class="btn btn-outline">
@@ -218,6 +232,19 @@ export function renderSummaryTab(container, { criteria, plan, circuit, onTripSav
     onTripSaved();
     renderSummaryTab(container, { criteria, plan, circuit, onTripSaved, onToast });
     onToast('Voyage sauvegardé localement dans Mes voyages.', 'success');
+  });
+
+  // Export Road Book Smartphone HTML
+  container.querySelector('#btnExportRoadbookHtml').addEventListener('click', () => {
+    const htmlStr = buildMobileRoadbookHtml({
+      criteria,
+      plan,
+      circuit,
+      checklistState: store.checklistState,
+      customChecklistItems: store.customChecklistItems
+    });
+    downloadMobileRoadbookHtml(htmlStr, plan.destination, circuit.title);
+    onToast('Road Book Smartphone (.html) téléchargé — à ouvrir sur votre téléphone !', 'success');
   });
 
   // Export Microsoft Word (.docx)

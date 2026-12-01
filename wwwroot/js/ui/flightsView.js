@@ -19,10 +19,12 @@ import {
   generateOneWayFlightLinks
 } from '../services/flightLinks.js';
 import {
+  COMBINABLE_TRANSPORT_META,
   buildArrivalCarRentalInfo,
   buildCarRouteLinks,
   buildCruiseSearchLinks,
   buildDetailedCarItinerary,
+  buildLinksForTransportMode,
   buildTrainSearchLinks,
   getTransportIconSvg,
   getTransportModeMeta,
@@ -231,9 +233,26 @@ export function renderFlightsTab(container, { criteria, circuit, onOpenSettings,
     })
   );
   const mixedExtrasHtml = mode === 'mixed' ? renderMixedComplementaryLinks(criteria, circuit) : '';
+  const combinedTransportHtml = renderCombinedTransportDetailsSection({ criteria, circuit, fp });
+  const selectedComboModes = Array.isArray(criteria.transportModes) ? criteria.transportModes : [];
+  const hasCarCombo = selectedComboModes.includes('car') || selectedComboModes.includes('van');
+  const carComboPlan = hasCarCombo
+    ? buildDetailedCarItinerary({
+        origin: fp.arrivalAirport?.city || criteria.originLabel || criteria.originIata,
+        destination: criteria.destination,
+        arrivalCity: criteria.arrivalCity || '',
+        majorStops: criteria.majorStops || [],
+        days: circuit.days || [],
+        startDate: criteria.startDate || '',
+        firstStopName: circuit.days?.[0]?.locationName || criteria.destination
+      })
+    : null;
+  const carComboHtml = carComboPlan ? renderDetailedCarItinerarySection(carComboPlan) : '';
 
   container.innerHTML = `
     <div class="flights-layout">
+      ${combinedTransportHtml}
+
       <!-- 1. Synthèse de la liaison aérienne internationale -->
       <section class="card flight-route-card">
         <div class="route-header">
@@ -383,6 +402,8 @@ export function renderFlightsTab(container, { criteria, circuit, onOpenSettings,
 
       <!-- 6. Location de voiture à l'aéroport d'arrivée (comparateurs + loueurs locaux & internationaux) -->
       ${arrivalCarRentalHtml}
+
+      ${carComboHtml}
 
       ${mixedExtrasHtml}
 
@@ -583,6 +604,10 @@ export function renderFlightsTab(container, { criteria, circuit, onOpenSettings,
       }
     });
   });
+
+  if (carComboPlan) {
+    bindCarCopyButtons(container, carComboPlan, onToast);
+  }
 }
 
 /**
@@ -1158,10 +1183,13 @@ function renderNonFlightTransport(container, { criteria, circuit, mode, modeMeta
           : 'Estimation transport principal';
 
   const domesticFlightsHtml = renderDomesticFlightsSection(fp.domesticFlights, criteria, totalTravelers);
-  const detailedCarPlanHtml = mode === 'car' ? renderDetailedCarItinerarySection(carPlan) : '';
+  const detailedCarPlanHtml = carPlan ? renderDetailedCarItinerarySection(carPlan) : '';
+  const combinedTransportHtml = renderCombinedTransportDetailsSection({ criteria, circuit, fp });
 
   container.innerHTML = `
     <div class="flights-layout">
+      ${combinedTransportHtml}
+
       <section class="card flight-route-card">
         <div class="route-header">
           <div>
@@ -1279,36 +1307,138 @@ function renderNonFlightTransport(container, { criteria, circuit, mode, modeMeta
 
   // Boutons de copie des étapes routières pour ViaMichelin
   if (carPlan) {
-    const btnCopyAll = container.querySelector('.js-copy-car-all');
-    if (btnCopyAll) {
-      btnCopyAll.addEventListener('click', async () => {
-        const ok = await copyTextSafe(carPlan.viaMichelinClipboardText);
-        if (onToast) {
-          onToast(
-            ok
-              ? `Liste des ${carPlan.stages.length} étapes copiée pour ViaMichelin !`
-              : 'Impossible d\'accéder au presse-papiers.',
-            ok ? 'success' : 'error'
-          );
-        }
-      });
-    }
+    bindCarCopyButtons(container, carPlan, onToast);
+  }
+}
 
-    container.querySelectorAll('.js-copy-car-stage').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const txt = btn.dataset.stageText || '';
-        const ok = await copyTextSafe(txt);
-        if (ok) {
-          const prev = btn.textContent;
-          btn.textContent = 'Copié ✓';
-          setTimeout(() => {
-            btn.textContent = prev;
-          }, 1400);
-          if (onToast) onToast(`« ${txt} » copié — prêt à coller dans ViaMichelin.`, 'success');
-        }
-      });
+function bindCarCopyButtons(container, carPlan, onToast) {
+  const btnCopyAll = container.querySelector('.js-copy-car-all');
+  if (btnCopyAll) {
+    btnCopyAll.addEventListener('click', async () => {
+      const ok = await copyTextSafe(carPlan.viaMichelinClipboardText);
+      if (onToast) {
+        onToast(
+          ok
+            ? `Liste des ${carPlan.stages.length} étapes copiée pour ViaMichelin !`
+            : 'Impossible d\'accéder au presse-papiers.',
+          ok ? 'success' : 'error'
+        );
+      }
     });
   }
+
+  container.querySelectorAll('.js-copy-car-stage').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const txt = btn.dataset.stageText || '';
+      const ok = await copyTextSafe(txt);
+      if (ok) {
+        const prev = btn.textContent;
+        btn.textContent = 'Copié ✓';
+        setTimeout(() => {
+          btn.textContent = prev;
+        }, 1400);
+        if (onToast) onToast(`« ${txt} » copié — prêt à coller dans ViaMichelin.`, 'success');
+      }
+    });
+  });
+}
+
+/**
+ * Affiche une fiche détaillée pour chacun des moyens de transport sélectionnés / cumulés
+ * (ex: Avion + Voiture + Train + Bus), en fusionnant les données IA (transportBreakdown)
+ * et les liens pratiques pré-remplis.
+ */
+function renderCombinedTransportDetailsSection({ criteria, circuit, fp }) {
+  const selectedModes = Array.isArray(criteria.transportModes) ? criteria.transportModes.filter(Boolean) : [];
+  const breakdown = Array.isArray(fp.transportBreakdown) ? fp.transportBreakdown : [];
+  if (selectedModes.length <= 1 && breakdown.length === 0) {
+    return '';
+  }
+
+  const orderedKeys = [...selectedModes];
+  breakdown.forEach((b) => {
+    if (b.mode && !orderedKeys.includes(b.mode)) {
+      orderedKeys.push(b.mode);
+    }
+  });
+  if (orderedKeys.length === 0) return '';
+
+  const originName = criteria.originLabel || criteria.originIata || 'Départ';
+  const firstStop = circuit.days?.[0]?.locationName || criteria.destination;
+
+  return `
+    <section class="card combined-transport-card">
+      <div class="route-header">
+        <div>
+          <span class="tag tag-ocean">Transport combiné (${orderedKeys.length} moyen${orderedKeys.length > 1 ? 's' : ''})</span>
+          <h3 style="margin-top:6px;">Détail par moyen de transport choisi</h3>
+          <p class="field-meta">Organisation, trajets dédiés, estimation budgétaire et liens pratiques pour chaque transport de votre combinaison.</p>
+        </div>
+      </div>
+
+      <div class="combined-transport-grid">
+        ${orderedKeys
+          .map((modeKey) => {
+            const meta = COMBINABLE_TRANSPORT_META[modeKey] || { label: modeKey, badge: 'Transport', icon: '🚦' };
+            const aiEntry = breakdown.find((b) => b.mode === modeKey) || null;
+            const localInfo = buildLinksForTransportMode(modeKey, {
+              origin: originName,
+              destination: criteria.destination,
+              arrivalCity: criteria.arrivalCity || '',
+              startDate: criteria.startDate || '',
+              endDate: criteria.endDate || '',
+              majorStops: criteria.majorStops || [],
+              days: circuit.days || [],
+              firstStopName: firstStop
+            });
+
+            const title = aiEntry?.label || meta.label;
+            const roleText = aiEntry?.role || localInfo.defaultRole;
+            const routes = aiEntry?.routes?.length ? aiEntry.routes : [];
+            const tip = aiEntry?.tips || localInfo.defaultTip;
+            const budgetBadge = aiEntry?.estimatedBudgetEur > 0 ? `<span class="tag tag-lagoon">~${formatEur(aiEntry.estimatedBudgetEur)}</span>` : '';
+
+            const opLinks = (aiEntry?.operators || [])
+              .map((op) => ({ name: op.name, url: resolveAirlineUrl(op.name, op.url).url }))
+              .concat(localInfo.links)
+              .filter((item, idx, arr) => item.name && arr.findIndex((x) => x.name.toLowerCase() === item.name.toLowerCase()) === idx)
+              .slice(0, 5);
+
+            return `
+              <article class="transport-mode-detail-card transport-mode-detail-card--${escapeHtml(modeKey)}">
+                <div class="transport-mode-detail-top">
+                  <h4>${meta.icon} ${escapeHtml(title)}</h4>
+                  <div style="display:flex;gap:6px;align-items:center;">
+                    ${budgetBadge}
+                    <span class="pill-muted">${escapeHtml(meta.badge)}</span>
+                  </div>
+                </div>
+                <p style="font-size:0.83rem;color:var(--text-secondary);margin:0;"><strong>Rôle dans le voyage :</strong> ${escapeHtml(roleText)}</p>
+                ${
+                  routes.length > 0
+                    ? `<ul class="transport-mode-detail-list">${routes.map((r) => `<li>${escapeHtml(r)}</li>`).join('')}</ul>`
+                    : ''
+                }
+                ${tip ? `<p class="field-meta" style="margin:0;">💡 ${escapeHtml(tip)}</p>` : ''}
+                ${
+                  opLinks.length > 0
+                    ? `<div class="transport-mode-detail-links no-print">
+                        ${opLinks
+                          .map(
+                            (l) =>
+                              `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer" class="airline-link-pill" style="padding:5px 10px;font-size:0.76rem;">${escapeHtml(l.name)} ${EXT_ICON}</a>`
+                          )
+                          .join('')}
+                      </div>`
+                    : ''
+                }
+              </article>
+            `;
+          })
+          .join('')}
+      </div>
+    </section>
+  `;
 }
 
 function renderMixedComplementaryLinks(criteria, circuit) {

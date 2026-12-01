@@ -47,7 +47,7 @@
           </svg>
         </div>
         <div class="splash-titles">
-          <span class="splash-version-pill">Version 1.7.0 • Application Bureau Windows</span>
+          <span class="splash-version-pill">Version 1.8.0 • Application Bureau Windows</span>
           <h1 id="splashTitle">Cap &amp; Escales</h1>
           <p class="splash-tagline">Assistant de planification de vacances, circuits IA &amp; recherche de transports</p>
           <p class="splash-author">Conçu et édité par <strong>Arnaud</strong> • © 2026 Arnaud — Tous droits réservés</p>
@@ -269,12 +269,12 @@
       <div class="prep-stepper" id="prepStepper" role="navigation" aria-label="Étapes de préparation">
         <a href="#prepStepDestination" class="prep-stepper-item active" data-step-target="prepStepDestination">
           <span class="prep-step-num">1</span>
-          <span>Destination &amp; Dates</span>
+          <span>Destination, Étapes &amp; Dates</span>
         </a>
         <span class="prep-stepper-arrow" aria-hidden="true">›</span>
         <a href="#prepStepTrajet" class="prep-stepper-item" data-step-target="prepStepTrajet">
           <span class="prep-step-num">2</span>
-          <span>Trajet &amp; Étapes</span>
+          <span>Trajet &amp; Transports</span>
         </a>
         <span class="prep-stepper-arrow" aria-hidden="true">›</span>
         <a href="#prepStepHebergement" class="prep-stepper-item" data-step-target="prepStepHebergement">
@@ -300,8 +300,8 @@
           <div class="prep-step-header">
             <div class="prep-step-badge">01</div>
             <div>
-              <h3>Destination, dates &amp; voyageurs</h3>
-              <p>Où souhaitez-vous partir, à quelles dates et avec qui ?</p>
+              <h3>Destination, étapes, dates &amp; voyageurs</h3>
+              <p>Où souhaitez-vous partir, quelles villes voulez-vous absolument voir, à quelles dates et avec qui ?</p>
             </div>
           </div>
 
@@ -396,9 +396,51 @@
 
                 <!-- Sélecteurs d'âge dynamiques des enfants -->
                 <div id="childrenAgesContainer" class="children-ages" hidden>
-                  <span class="sub-label">Âge des enfants (adapte le rythme &amp; les billets d'avion)</span>
+                  <span class="sub-label">Âge des enfants (les activités, trajets &amp; logements s'adaptent automatiquement à chaque âge)</span>
                   <div id="childrenAgesGrid" class="children-ages-grid"></div>
                 </div>
+              </div>
+
+              <!-- Profil des voyageurs (Couple, Famille, Backpacker H/F, Solo, Amis) -->
+              <div class="field-group">
+                <span class="field-label">Profil des voyageurs</span>
+                <div class="profile-chips-grid" id="travelerProfileControl" role="radiogroup" aria-label="Profil des voyageurs">
+                  <button type="button" class="choice-chip active" data-profile="couple">💑 Couple</button>
+                  <button type="button" class="choice-chip" data-profile="family">👨‍👩‍👧‍👦 Couple avec enfants</button>
+                  <button type="button" class="choice-chip" data-profile="backpacker_m">🎒 Backpacker (H)</button>
+                  <button type="button" class="choice-chip" data-profile="backpacker_f">🎒 Backpacker (F)</button>
+                  <button type="button" class="choice-chip" data-profile="solo">🧭 Solo classique</button>
+                  <button type="button" class="choice-chip" data-profile="friends">👥 Entre amis</button>
+                </div>
+                <p class="field-meta" id="travelerProfileHint">
+                  Itinéraire et hébergements pensés pour un voyage en couple (adresses de charme, rythme harmonieux).
+                </p>
+              </div>
+
+              <!-- Tempérament & niveau d'aventure -->
+              <div class="field-group">
+                <span class="field-label">Tempérament &amp; niveau d'aventure</span>
+                <div class="adventure-cards-grid" id="adventureProfileControl" role="radiogroup" aria-label="Tempérament et niveau d'aventure">
+                  <button type="button" class="adventure-card" data-adventure="serenity">
+                    <strong>🕊️ Tranquillité &amp; Sérénité</strong>
+                    <small>Calme, confort sûr, zéro risque, trajets doux</small>
+                  </button>
+                  <button type="button" class="adventure-card active" data-adventure="balanced">
+                    <strong>🌿 Équilibré &amp; Curieux</strong>
+                    <small>Belles découvertes sans risque inutile</small>
+                  </button>
+                  <button type="button" class="adventure-card" data-adventure="adventurer">
+                    <strong>🧭 Aventurier &amp; Explorateur</strong>
+                    <small>Pistes reculées, immersion brute, tolère l'imprévu</small>
+                  </button>
+                  <button type="button" class="adventure-card" data-adventure="adrenaline">
+                    <strong>⚡ Adrénaline &amp; Sensations</strong>
+                    <small>Accepte le danger mesuré &amp; activités extrêmes</small>
+                  </button>
+                </div>
+                <p class="field-meta" id="adventureProfileHint">
+                  Équilibre entre découvertes authentiques, sécurité et confort de voyage.
+                </p>
               </div>
 
               <div class="field-group">
@@ -416,21 +458,34 @@
               </div>
             </div>
           </div>
+
+          <!-- Villes / Étapes majeures à inclure (liées directement au choix de la destination) -->
+          <div class="field-group prep-subpanel">
+            <div class="field-label-row">
+              <span class="field-label">
+                Villes / Étapes majeures à inclure dans cette destination
+                <span class="optional-tag">optionnel</span>
+              </span>
+              <button type="button" id="btnAddMajorStop" class="btn btn-secondary btn-xs">+ Ajouter une étape</button>
+            </div>
+            <div id="majorStopsList" class="major-stops-list"></div>
+            <p class="field-meta" id="majorStopsMeta">Ajoutez autant d'étapes que souhaité avec la durée sur place (en jours). Laissez vide pour laisser l'IA tracer tout le parcours.</p>
+          </div>
         </section>
 
-        <!-- ÉTAPE 2 : Trajet, Transport & Étapes -->
+        <!-- ÉTAPE 2 : Trajet & Transports combinables -->
         <section id="prepStepTrajet" class="card prep-step-card">
           <div class="prep-step-header">
             <div class="prep-step-badge">02</div>
             <div>
-              <h3>Trajet, transport &amp; étapes majeures</h3>
-              <p>Choisissez votre moyen de transport principal, votre point de départ et les étapes incontournables.</p>
+              <h3>Trajet &amp; moyens de transport (cumulables)</h3>
+              <p>Choisissez votre moyen de transport principal pour partir, puis cumulez librement d'autres moyens de transport sur place (avion, voiture, train, bus…).</p>
             </div>
           </div>
 
           <!-- Sélecteur horizontal des 5 modes de transport -->
           <div class="field-group">
-            <span class="field-label">Moyen de transport principal</span>
+            <span class="field-label">Moyen de transport principal (pour rejoindre la destination)</span>
             <div class="transport-modes-grid transport-modes-grid--wide" id="transportModeControl" role="radiogroup" aria-label="Moyen de transport principal">
               <button type="button" class="transport-btn active" data-transport="flight">
                 <svg class="transport-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -575,18 +630,52 @@
               </div>
             </div>
 
-            <!-- Colonne droite : Étapes majeures à imposer -->
+            <!-- Colonne droite : Combinaison de plusieurs moyens de transport (cumulables) -->
             <div class="prep-col">
-              <div class="field-group prep-subpanel">
-                <div class="field-label-row">
-                  <span class="field-label">
-                    Villes / Étapes majeures à inclure
-                    <span class="optional-tag">optionnel</span>
-                  </span>
-                  <button type="button" id="btnAddMajorStop" class="btn btn-secondary btn-xs">+ Ajouter une étape</button>
+              <div class="field-group prep-subpanel transport-combo-panel">
+                <span class="field-label">
+                  Combiner plusieurs moyens de transport
+                  <span class="optional-tag">cumulables</span>
+                </span>
+                <div class="transport-combo-callout">
+                  <strong>💡 Vous pouvez cumuler autant de moyens de transport que vous le souhaitez</strong>
+                  <span>Ex : <em>Avion + Voiture de location + Train + Bus</em>. Cochez tous ceux que vous êtes prêt à utiliser : l'assistant construira le parcours en les combinant, et l'onglet <strong>4. Transport</strong> détaillera chacun d'eux.</span>
                 </div>
-                <div id="majorStopsList" class="major-stops-list"></div>
-                <p class="field-meta" id="majorStopsMeta">Ajoutez autant d'étapes que souhaité avec la durée sur place (en jours). Laissez vide pour laisser l'IA tracer tout le parcours.</p>
+                <div class="transport-combo-grid" id="transportComboCheckboxes" role="group" aria-label="Moyens de transport à combiner">
+                  <label class="expectation-pill">
+                    <input type="checkbox" value="flight" checked />
+                    <span>✈️ Avion</span>
+                  </label>
+                  <label class="expectation-pill">
+                    <input type="checkbox" value="train" />
+                    <span>🚆 Train</span>
+                  </label>
+                  <label class="expectation-pill">
+                    <input type="checkbox" value="car" />
+                    <span>🚗 Voiture / location</span>
+                  </label>
+                  <label class="expectation-pill">
+                    <input type="checkbox" value="bus" />
+                    <span>🚌 Bus / autocar</span>
+                  </label>
+                  <label class="expectation-pill">
+                    <input type="checkbox" value="ferry" />
+                    <span>⛴️ Ferry / bateau</span>
+                  </label>
+                  <label class="expectation-pill">
+                    <input type="checkbox" value="van" />
+                    <span>🚐 Van / camping-car</span>
+                  </label>
+                  <label class="expectation-pill">
+                    <input type="checkbox" value="transfer" />
+                    <span>🚕 Transferts / taxi</span>
+                  </label>
+                  <label class="expectation-pill">
+                    <input type="checkbox" value="bike" />
+                    <span>🚲 Vélo</span>
+                  </label>
+                </div>
+                <p class="field-meta" id="transportComboHint">1 moyen de transport sélectionné : Avion.</p>
               </div>
             </div>
           </div>
@@ -847,6 +936,7 @@
                 <p>
                   En cliquant sur <strong>Créer mon voyage</strong>, Cap &amp; Escales prépare automatiquement une demande sur mesure pour votre assistant IA gratuit (<strong>Gemini, ChatGPT, Claude, Mistral, Perplexity ou Copilot</strong>), puis met en forme votre voyage complet dans les onglets 2 à 5.
                 </p>
+                <p style="margin-top:6px;">⏳ <strong>La réponse de l'IA peut prendre plusieurs minutes</strong> : c'est normal vu la richesse du voyage demandé.</p>
               </div>
             </div>
           </div>
@@ -1234,6 +1324,18 @@
           <div class="ai-picker-grid" id="webAiPickerGrid" role="radiogroup" aria-label="Choix de l'assistant IA"></div>
         </div>
 
+        <div class="ai-wait-notice" role="note">
+          <span class="ai-wait-icon" aria-hidden="true">⏳</span>
+          <div>
+            <strong>La réponse de l'IA peut prendre plusieurs minutes (souvent 2 à 5 min)</strong>
+            <p>
+              Votre demande est très complète (3 circuits jour par jour, hôtels, restaurants, transports combinés, comparatif voyagistes…).
+              Laissez l'assistant <strong>terminer entièrement sa réponse</strong> sans fermer sa page, puis copiez-la en totalité avant de revenir ici.
+              Si la réponse s'interrompt, écrivez simplement <em>« continue »</em> dans la conversation.
+            </p>
+          </div>
+        </div>
+
         <div class="gemini-web-step">
           <div class="step-header-row">
             <span class="step-badge">Étape 1</span>
@@ -1256,6 +1358,7 @@
             <span class="step-badge step-badge--coral">Étape 2</span>
             <strong id="webAiStep2Title">Copiez toute la réponse de l'IA puis collez-la ici</strong>
           </div>
+          <p class="field-meta">⏳ Patientez jusqu'à la fin complète de la réponse de l'IA (cela peut prendre plusieurs minutes) avant de la copier.</p>
           <textarea
             id="textareaGeminiWebResponse"
             class="json-paste-area"
@@ -1358,6 +1461,9 @@
             </div>
             <p class="field-meta">
               Changer les dates modifie la <strong>météo</strong>, les <strong>visites ouvertes</strong> et les <strong>tarifs d'hôtels</strong> : l'assistant actualise uniquement ce circuit (beaucoup plus rapide que de tout recréer) en gardant le reste intact.
+            </p>
+            <p class="field-meta" style="color:var(--ocean-800);font-weight:600;">
+              ⏳ Note : la réponse de l'IA peut prendre plusieurs minutes selon la durée du séjour — laissez-la terminer complètement avant de la copier.
             </p>
 
             <div class="adjust-form-grid">
@@ -1503,10 +1609,10 @@
             <div class="help-steps-title">Créer votre premier voyage en 3 étapes simples :</div>
             <ol class="help-steps-list">
               <li>
-                <strong>Préparez votre voyage dans l'onglet 1</strong> : suivez les 5 cartes logiques (<em>01 Destination &amp; Dates</em>, <em>02 Trajet &amp; Étapes</em>, <em>03 Hébergement &amp; gammes</em>, <em>04 Visites &amp; attentes</em>, <em>05 Budget &amp; options</em>).
+                <strong>Préparez votre voyage dans l'onglet 1</strong> : suivez les 5 cartes logiques (<em>01 Destination, étapes &amp; dates</em>, <em>02 Trajet &amp; transports cumulables</em>, <em>03 Hébergement &amp; gammes</em>, <em>04 Visites &amp; attentes</em>, <em>05 Budget &amp; options</em>).
               </li>
               <li>
-                <strong>Cliquez sur « Créer mon voyage »</strong> : choisissez votre assistant IA habituel (cochez <em>Définir comme mon IA par défaut</em> pour ne plus avoir à le rechoisir), puis cliquez sur <strong>« 1. Copier ma demande &amp; Ouvrir… »</strong>. Collez dans la conversation avec <code>Ctrl+V</code> et envoyez.
+                <strong>Cliquez sur « Créer mon voyage »</strong> : choisissez votre assistant IA habituel (cochez <em>Définir comme mon IA par défaut</em> pour ne plus avoir à le rechoisir), puis cliquez sur <strong>« 1. Copier ma demande &amp; Ouvrir… »</strong>. Collez dans la conversation avec <code>Ctrl+V</code> et envoyez. <strong>⏳ La réponse peut prendre plusieurs minutes</strong> : laissez l'IA terminer entièrement.
               </li>
               <li>
                 <strong>Récupérez votre voyage</strong> : dès que l'assistant a fini sa réponse, copiez-la entièrement, revenez dans Cap &amp; Escales, cliquez sur <strong>« Coller la réponse »</strong> puis <strong>« 2. Afficher mon voyage »</strong> !
@@ -1521,7 +1627,7 @@
             </div>
             <div class="help-guide-card">
               <strong>Imposer des étapes précises</strong>
-              <p>Dans la carte <em>02 Trajet &amp; Étapes</em>, ajoutez autant de villes que voulu avec le nombre de jours sur place souhaité.</p>
+              <p>Dans la carte <em>01 Destination, étapes &amp; dates</em>, ajoutez autant de villes que voulu avec le nombre de jours sur place souhaité.</p>
             </div>
           </div>
         </div>
@@ -1543,7 +1649,7 @@
             </div>
             <div class="help-guide-card">
               <strong>4. Transport &amp; Logistique</strong>
-              <p>Liaisons aériennes (aller-retour ou multi-destinations), <strong>vols intérieurs</strong>, <strong>tarifs temps réel</strong>, <strong>multi-aéroports</strong>, <strong>parkings notés &gt; 4,5/5</strong>, <strong>loueurs voiture</strong>, ou <strong>plan routier Google Maps &amp; ViaMichelin</strong>.</p>
+              <p>Liaisons aériennes (aller-retour ou multi-destinations), <strong>vols intérieurs</strong>, <strong>tarifs temps réel</strong>, <strong>multi-aéroports</strong>, <strong>parkings notés &gt; 4,5/5</strong>, <strong>loueurs voiture</strong>, ou <strong>plan routier Google Maps &amp; ViaMichelin</strong>. Si vous avez <strong>cumulé plusieurs moyens de transport</strong> (ex : avion + voiture + train + bus), une fiche détaillée par moyen de transport est affichée en haut de l'onglet.</p>
             </div>
             <div class="help-guide-card">
               <strong>5. Synthèse &amp; Export</strong>

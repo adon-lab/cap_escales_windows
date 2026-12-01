@@ -48,15 +48,37 @@ export function renderOverviewBanner(container, { criteria, plan, sourceMode }) 
       : '';
   const expectationsList = Array.isArray(criteria.tripExpectations) ? criteria.tripExpectations.filter(Boolean) : [];
   const isMagicMode = criteria.magicOpere !== false && expectationsList.length === 0;
+  const travelerProfileLabels = {
+    couple: '💑 Couple',
+    family: '👨‍👩‍👧‍👦 Couple avec enfants',
+    backpacker_m: '🎒 Backpacker (H)',
+    backpacker_f: '🎒 Backpacker (F)',
+    solo: '🧭 Solo',
+    friends: '👥 Entre amis'
+  };
+  const adventureLabels = {
+    serenity: '🕊️ Sérénité',
+    balanced: '',
+    adventurer: '🧭 Aventurier',
+    adrenaline: '⚡ Adrénaline'
+  };
+  const comboMap = { flight: 'Avion', train: 'Train', car: 'Voiture', bus: 'Bus', ferry: 'Ferry', van: 'Van', transfer: 'Transferts', bike: 'Vélo' };
+  const comboModes = Array.isArray(criteria.transportModes) && criteria.transportModes.length > 1
+    ? criteria.transportModes.map((m) => comboMap[m] || m).join(' + ')
+    : '';
+  const profileBadge = travelerProfileLabels[criteria.travelerProfile || ''] || '';
+  const adventureBadge = adventureLabels[criteria.adventureProfile || 'balanced'] || '';
 
   container.innerHTML = `
     <div class="overview-main">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
         <span class="tag" style="background:rgba(255,255,255,0.2);color:#fff;">${escapeHtml(modeLabel)}</span>
-        <span class="tag" style="background:rgba(255,255,255,0.18);color:#fff;">${modeMeta.icon} ${escapeHtml(modeMeta.label)}</span>
+        <span class="tag" style="background:rgba(255,255,255,0.18);color:#fff;">${modeMeta.icon} ${escapeHtml(comboModes || modeMeta.label)}</span>
         <span class="tag" style="background:rgba(232,106,80,0.92);color:#fff;">
           ${escapeHtml(formatDateFr(criteria.startDate, true))} → ${escapeHtml(formatDateFr(criteria.endDate, true))} (${criteria.durationDays} j)
         </span>
+        ${profileBadge ? `<span class="tag" style="background:rgba(255,255,255,0.2);color:#fff;">${escapeHtml(profileBadge)}</span>` : ''}
+        ${adventureBadge ? `<span class="tag" style="background:rgba(255,255,255,0.22);color:#fff;">${escapeHtml(adventureBadge)}</span>` : ''}
         ${criteria.ecoResponsible ? '<span class="tag" style="background:rgba(31,138,112,0.95);color:#fff;">🌿 Éco-responsable</span>' : ''}
         ${isMagicMode ? '<span class="tag" style="background:rgba(255,255,255,0.22);color:#fff;">✨ Laisse la magie opérer</span>' : ''}
       </div>

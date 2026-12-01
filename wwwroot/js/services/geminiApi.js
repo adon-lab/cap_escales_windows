@@ -165,14 +165,91 @@ Précise clairement dans chaque journée et dans flightPlan la combinaison de tr
    - Checklist : intègre des réflexes éco-voyageur (gourde, zéro plastique, crème solaire respectueuse des milieux marins, respect des sentiers).`
     : '';
 
+  const travelerProfileMap = {
+    couple: {
+      label: 'Couple',
+      rule: 'PROFIL VOYAGEURS — COUPLE : privilégie les adresses de charme ou intimistes, les panoramas romantiques, les bonnes tables et un équilibre harmonieux entre découvertes et moments à deux.'
+    },
+    family: {
+      label: 'Couple avec enfants',
+      rule: `PROFIL VOYAGEURS — COUPLE AVEC ENFANTS (${criteria.childrenAges.length > 0 ? criteria.childrenAges.map((a) => `${a} ans`).join(', ') : 'avec enfants'}) : adapte IMPÉRATIVEMENT chaque journée, activité, durée de trajet et hébergement à chaque tranche d'âge présente (0–2 ans : rythme très doux, trajets < 1h30, poussette ; 3–6 ans : activités ludiques/animaux, pauses fréquentes ; 7–11 ans : découvertes interactives, nature, musées vivants ; 12–17 ans : activités sportives/culturelles stimulantes pour ados) et propose des chambres familiales/communicantes ou gîtes adaptés.`
+    },
+    backpacker_m: {
+      label: 'Backpacker (Homme)',
+      rule: 'PROFIL VOYAGEURS — BACKPACKER (HOMME) : esprit sac à dos authentique ! Privilégie auberges de jeunesse conviviales / guesthouses économiques, transports locaux (train, bus, ferry), street-food ou marchés locaux, bons plans budget et conseils pratiques sac à dos / sécurité terrain.'
+    },
+    backpacker_f: {
+      label: 'Backpacker (Femme)',
+      rule: 'PROFIL VOYAGEURS — BACKPACKER (FEMME) : esprit sac à dos avec une attention particulière au confort sûr et serein ! Propose des auberges très bien notées (dortoirs féminins ou chambres privées abordables) situées dans des quartiers sûrs et centraux, des trajets fiables de jour, et ajoute dans logisticsTip et countryRisks.practicalRules des conseils concrets et bienveillants (sécurité locale, us & coutumes, transports fiables en soirée).'
+    },
+    solo: {
+      label: 'Voyageur solo classique',
+      rule: 'PROFIL VOYAGEURS — SOLO CLASSIQUE : hébergements confortables et bien situés (chambres individuelles bien notées), étapes accessibles facilement, visites guidées ou points d\'intérêt propices aux rencontres.'
+    },
+    friends: {
+      label: 'Groupe d\'amis',
+      rule: 'PROFIL VOYAGEURS — ENTRE AMIS : privilégie les activités conviviales, expériences partagées, quartiers animés le soir et grands appartements/gîtes ou chambres multiples.'
+    }
+  };
+  const travelerProfileMeta = travelerProfileMap[criteria.travelerProfile || (criteria.childrenAges?.length > 0 ? 'family' : 'couple')] || travelerProfileMap.couple;
+
+  const adventureMap = {
+    serenity: {
+      label: 'Tranquillité & Sérénité (zéro risque inutile)',
+      rule: 'TEMPÉRAMENT — TRANQUILLITÉ & SÉRÉNITÉ : privilégie le calme, le confort sûr, les routes principales faciles et les sites accessibles. Bannis toute activité à risque ou stressante.'
+    },
+    balanced: {
+      label: 'Équilibré & Curieux',
+      rule: 'TEMPÉRAMENT — ÉQUILIBRÉ & CURIEUX : bon équilibre entre découvertes marquantes, immersion locale et sérénité logistique.'
+    },
+    adventurer: {
+      label: 'Aventurier & Explorateur',
+      rule: 'TEMPÉRAMENT — AVENTURIER & EXPLORATEUR : privilégie les pistes reculées, treks immersifs, nuits en zones sauvages/isolées et expériences brutes hors des sentiers battus (les voyageurs tolèrent l\'imprévu et l\'inconfort ponctuel).'
+    },
+    adrenaline: {
+      label: 'Adrénaline & Sensations (accepte le danger mesuré)',
+      rule: 'TEMPÉRAMENT — ADRÉNALINE & SENSATIONS FORTES : les voyageurs recherchent l\'adrénaline et acceptent le danger mesuré ! Intègre des activités engagées emblématiques de la destination (volcans actifs, rafting/canyoning, via ferrata, parapente, plongée dérivante, routes de montagne/pistes exigeantes…) toujours via des prestataires professionnels certifiés.'
+    }
+  };
+  const adventureMeta = adventureMap[criteria.adventureProfile || 'balanced'] || adventureMap.balanced;
+
+  const comboNamesMap = {
+    flight: 'Avion',
+    train: 'Train',
+    car: 'Voiture / location',
+    bus: 'Bus / autocar',
+    ferry: 'Ferry / bateau',
+    van: 'Van / camping-car',
+    transfer: 'Transferts / taxi',
+    bike: 'Vélo'
+  };
+  const selectedTransportModes =
+    Array.isArray(criteria.transportModes) && criteria.transportModes.length > 0
+      ? criteria.transportModes
+      : [transportMode === 'cruise' ? 'ferry' : transportMode];
+  const comboLabelsStr = selectedTransportModes.map((m) => comboNamesMap[m] || m).join(' + ');
+  const combinedTransportLine =
+    selectedTransportModes.length > 1
+      ? `\n- Moyens de transport cumulés souhaités : ${comboLabelsStr} (À COMBINER OBLIGATOIREMENT dans l'itinéraire)`
+      : '';
+  const combinedTransportRule = `16. DÉTAIL PAR MOYEN DE TRANSPORT CHOISI (flightPlan.transportBreakdown) :
+   Les voyageurs utilisent ${selectedTransportModes.length > 1 ? `PLUSIEURS moyens de transport combinés : ${comboLabelsStr}` : `le moyen de transport : ${comboLabelsStr}`}.
+   Tu DOIS renseigner le tableau flightPlan.transportBreakdown avec EXACTEMENT une fiche détaillée pour CHACUN des moyens sélectionnés (${selectedTransportModes.join(', ')}) :
+   - mode ("flight" | "train" | "car" | "bus" | "ferry" | "van" | "transfer" | "bike"), label (nom français), role (à quoi il sert dans le circuit, ex: "Vol international + 1 vol intérieur", "Location SUV sur place J2–J8", "Bus longue distance J9–J11"),
+   - routes (tableau des trajets précis effectués avec ce transport),
+   - operators (noms et URLs officielles des compagnies/loueurs/opérateurs),
+   - estimatedBudgetEur (part estimée du budget groupe pour ce moyen), tips (conseil pratique concret).`;
+
   return `Tu es un expert en création de voyages sur mesure et logistique de transport francophone.
 Conçois exactement 3 propositions de circuits DISTINCTS et complémentaires en français pour les critères suivants :
 
 - Destination(s) : ${criteria.destination}
-- Mode de transport choisi : ${transportMode.toUpperCase()}
+- Mode de transport principal : ${transportMode.toUpperCase()}${combinedTransportLine}
 - Point de départ : ${originDisplay}${arrivalCityText}${returnAirportSummaryLine}
 - Dates : du ${formatDateFr(criteria.startDate)} au ${formatDateFr(criteria.endDate)} (${criteria.durationDays} jours)
 - Voyageurs : ${travelersDesc}
+- Profil des voyageurs : ${travelerProfileMeta.label}
+- Tempérament & appétence aventure : ${adventureMeta.label}
 - Types d'hébergement souhaités : ${criteria.accommodations.join(', ')}
 - Gamme / standing d'hôtels souhaité : ${hotelStandingsText}
 - Rythme souhaité : ${criteria.pace}
@@ -203,10 +280,13 @@ Consignes impératives :
    Pour les activités gratuites (balade, plage, point de vue libre), mets isPaid: false, estimatedPricePerPersonEur: 0, providerName: "", providerUrl: "".
 9. RESTAURANTS MIDI & SOIR (meals.lunch et meals.dinner) : sur CHAQUE étape, propose 1 à 2 VRAIES adresses de restaurants/cafés/tables locales pour le MIDI et 1 à 2 VRAIES adresses pour le SOIR, avec le nom réel de l'établissement, le type de cuisine/spécialité, la fourchette de prix (ex: "18–28 €/pers") et son site web officiel si connu (sinon "").
 10. ${childrenGuidance}
+   - ${travelerProfileMeta.rule}
+   - ${adventureMeta.rule}
 11. Pour budgetEstimateEur : estime de façon réaliste en euros (€) pour TOUT le groupe (flightsTotal = coût du transport principal avion/train/carburant-péages/croisière, accommodationTotal, localTransportTotal, activitiesAndFoodTotal incluant activités payantes + repas, grandTotal = somme exacte).
 12. ${planningDetailMeta.rule}
 13. ${localGuideMeta.rule}
 14. Génère une checklist de préparation (3 catégories, 3 à 4 éléments chacune) adaptée au pays, à la saison et au mode de transport.${ecoRule}
+${combinedTransportRule}
 
 Réponds uniquement en JSON valide respectant strictement le schéma fourni.`;
 }
@@ -295,6 +375,17 @@ IMPORTANT : Réponds UNIQUEMENT avec un bloc de code JSON valide (\`\`\`json ...
             "duration": "1h00",
             "estimatedPricePerPersonEur": 120,
             "reason": "Évite un long trajet routier"
+          }
+        ],
+        "transportBreakdown": [
+          {
+            "mode": "flight",
+            "label": "Avion",
+            "role": "Vol international A/R",
+            "routes": ["LYS → AAA (aller)", "BBB → LYS (retour)"],
+            "operators": [{ "name": "Air France", "url": "https://www.airfrance.fr/" }],
+            "estimatedBudgetEur": 700,
+            "tips": "Réserver 3 mois à l'avance."
           }
         ],
         "typicalStops": "Direct ou 1 escale",
