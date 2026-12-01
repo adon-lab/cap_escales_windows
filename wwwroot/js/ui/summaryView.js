@@ -236,28 +236,36 @@ export function renderSummaryTab(container, { criteria, plan, circuit, onTripSav
 
   // Export Road Book Smartphone HTML
   container.querySelector('#btnExportRoadbookHtml').addEventListener('click', () => {
-    const htmlStr = buildMobileRoadbookHtml({
-      criteria,
-      plan,
-      circuit,
-      checklistState: store.checklistState,
-      customChecklistItems: store.customChecklistItems
-    });
-    downloadMobileRoadbookHtml(htmlStr, plan.destination, circuit.title);
-    onToast('Road Book Smartphone (.html) téléchargé — à ouvrir sur votre téléphone !', 'success');
+    try {
+      const htmlStr = buildMobileRoadbookHtml({
+        criteria,
+        plan,
+        circuit,
+        checklistState: store.checklistState,
+        customChecklistItems: store.customChecklistItems
+      });
+      downloadMobileRoadbookHtml(htmlStr, plan.destination, circuit.title);
+      onToast('Road Book Smartphone (.html) téléchargé — à ouvrir sur votre téléphone !', 'success');
+    } catch (err) {
+      onToast(`Erreur lors de l'export HTML : ${err.message}`, 'error');
+    }
   });
 
   // Export Microsoft Word (.docx)
   container.querySelector('#btnExportWord').addEventListener('click', () => {
-    const docxBytes = buildTripDocxBytes({
-      criteria,
-      plan,
-      circuit,
-      checklistState: store.checklistState,
-      customChecklistItems: store.customChecklistItems
-    });
-    downloadWordFile(docxBytes, plan.destination, circuit.title);
-    onToast('Carnet de voyage Word (.docx) téléchargé !', 'success');
+    try {
+      const docxBytes = buildTripDocxBytes({
+        criteria,
+        plan,
+        circuit,
+        checklistState: store.checklistState,
+        customChecklistItems: store.customChecklistItems
+      });
+      downloadWordFile(docxBytes, plan.destination, circuit.title);
+      onToast('Carnet de voyage Word (.docx) téléchargé !', 'success');
+    } catch (err) {
+      onToast(`Erreur lors de l'export Word : ${err.message}`, 'error');
+    }
   });
 
   // Impression / Export PDF

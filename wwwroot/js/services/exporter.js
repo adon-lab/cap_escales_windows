@@ -15,6 +15,7 @@ import {
   buildDetailedCarItinerary,
   buildFranceDiplomatieUrl,
   buildLinksForTransportMode,
+  buildVerifiedReviewsLinks,
   getStepStayDates,
   getTransportModeMeta,
   resolveAirlineUrl,
@@ -374,11 +375,14 @@ export function buildTripDocxBytes({ criteria, plan, circuit, checklistState = {
   const comboModesList = Array.isArray(criteria.transportModes) && criteria.transportModes.length > 0
     ? criteria.transportModes.map((m) => COMBINABLE_TRANSPORT_META[m]?.label || m).join(' + ')
     : modeMeta.label;
+  const diningStr = Array.isArray(criteria.diningStyles) && criteria.diningStyles.length > 0
+    ? ` • Restauration : ${criteria.diningStyles.join(', ')}`
+    : '';
 
   const summaryLines = [
     `Transports : ${comboModesList} • Départ : ${criteria.originLabel || criteria.originIata}${criteria.transportMode === 'car' && criteria.arrivalCity ? ` → Arrivée : ${criteria.arrivalCity}` : ''}`,
     `Voyageurs : ${travelers}${profileStr ? ` (${profileStr})` : ''} • Tempérament : ${adventureStr} • Rythme : ${circuit.pace} • Distance : ${circuit.totalDistanceKm} km`,
-    `Hébergement : ${(criteria.accommodations || []).join(', ')}${hotelStandingsStr}`,
+    `Hébergement : ${(criteria.accommodations || []).join(', ')}${hotelStandingsStr}${diningStr}`,
     `Planning : ${detailLabels[Number(criteria.planningDetailLevel) || 3]} • Guide : ${guideLabels[criteria.localGuideMode || 'none']}${criteria.ecoResponsible ? ' • Option : Voyage éco-responsable' : ''}`,
     `Attentes parcours : ${magicText}`
   ];
@@ -624,7 +628,7 @@ export function buildTripDocxBytes({ criteria, plan, circuit, checklistState = {
   });
 
   parts.push(
-    wPara('Document généré avec Cap & Escales — Assistant de planification de vacances & transports (© 2026 Arnaud).', '', {
+    wPara('Document généré avec Cap & Escales — Assistant de planification de vacances & transports (© 2026 Arnaud Donne).', '', {
       italic: true,
       color: '708391'
     })
@@ -770,6 +774,7 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
             return `<li class="act-item act-free"><div class="act-top"><span>${escapeHtml(act.title)}</span><span class="badge badge-green">Accès libre</span></div></li>`;
           }
           const prov = resolveProviderUrl(act.providerName, act.title, plan.destination, act.providerUrl);
+          const rev = buildVerifiedReviewsLinks(act.title, day.locationName, plan.destination);
           const pPers = act.estimatedPricePerPersonEur > 0 ? `~${formatEur(act.estimatedPricePerPersonEur)}/pers` : 'Payant';
           const pGrp = act.estimatedPricePerPersonEur > 0 && totalTravelers > 1 ? ` (~${formatEur(act.estimatedPricePerPersonEur * totalTravelers)} groupe)` : '';
           return `
@@ -778,9 +783,13 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
                 <strong>${act.isMajorExpense ? '⚠️ ' : ''}${escapeHtml(act.title)}</strong>
                 <span class="badge ${act.isMajorExpense ? 'badge-coral' : 'badge-ocean'}">${escapeHtml(pPers + pGrp)}</span>
               </div>
+              ${act.rating || act.reviewSnippet ? `<div class="muted" style="margin-top:4px;">${act.rating ? `<span class="badge badge-amber">★ ${escapeHtml(act.rating)}</span> ` : ''}${escapeHtml(act.reviewSnippet || '')}</div>` : ''}
               <div class="act-sub">
                 <span>Prestataire : ${escapeHtml(act.providerName || 'Site officiel')}</span>
-                <a href="${escapeHtml(prov.url)}" target="_blank" rel="noopener" class="mini-btn">Réserver / Infos ↗</a>
+                <div class="btn-row" style="margin-top:0;">
+                  <a href="${escapeHtml(prov.url)}" target="_blank" rel="noopener" class="mini-btn">Réserver ↗</a>
+                  <a href="${escapeHtml(rev.googleReviewsUrl)}" target="_blank" rel="noopener" class="mini-btn">Avis ↗</a>
+                </div>
               </div>
             </li>
           `;
@@ -823,6 +832,7 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
       const optsHtml = accoms
         .map((opt) => {
           const site = sanitizeExternalUrl(opt.websiteUrl);
+          const rev = buildVerifiedReviewsLinks(opt.name, day.locationName, plan.destination);
           const itemLinks = buildAccommodationSearchLinks({
             queryName: opt.name,
             locationName: day.locationName,
@@ -838,12 +848,14 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
                 <strong>${escapeHtml(opt.name)}</strong>
                 <span class="badge badge-green">~${formatEur(opt.estimatedNightEur)}/nuit</span>
               </div>
-              <div class="muted">${escapeHtml(opt.type)} • ${escapeHtml(opt.roomConfig)}</div>
+              <div class="muted">${escapeHtml(opt.type)} • ${escapeHtml(opt.roomConfig)}${opt.rating ? ` • ★ ${escapeHtml(opt.rating)}` : ''}</div>
+              ${opt.reviewSnippet ? `<div class="muted" style="margin-top:3px;font-style:italic;">« ${escapeHtml(opt.reviewSnippet)} »</div>` : ''}
               ${opt.note ? `<div class="muted" style="margin-top:3px;">${escapeHtml(opt.note)}</div>` : ''}
               <div class="btn-row">
                 ${site ? `<a href="${escapeHtml(site)}" target="_blank" rel="noopener" class="mini-btn">Site officiel ↗</a>` : ''}
                 <a href="${escapeHtml(itemLinks.bookingUrl)}" target="_blank" rel="noopener" class="mini-btn">Booking ↗</a>
-                <a href="${escapeHtml(itemLinks.mapsUrl)}" target="_blank" rel="noopener" class="mini-btn">Maps ↗</a>
+                <a href="${escapeHtml(rev.googleReviewsUrl)}" target="_blank" rel="noopener" class="mini-btn">Avis Google ↗</a>
+                <a href="${escapeHtml(rev.tripAdvisorUrl)}" target="_blank" rel="noopener" class="mini-btn">TripAdvisor ↗</a>
               </div>
             </div>
           `;
@@ -883,14 +895,19 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
           : `<div class="meal-group"><div class="meal-kicker">${slotTitle}</div>${items
               .map((m) => {
                 const rLink = resolveRestaurantUrl(m.name, day.locationName, plan.destination, m.url);
+                const rev = buildVerifiedReviewsLinks(m.name, day.locationName, plan.destination);
                 return `
                   <div class="sub-card">
                     <div class="sub-card-top">
                       <strong>${escapeHtml(m.name)}</strong>
-                      <span class="badge badge-amber">${escapeHtml(m.priceRangeEur || '—')}</span>
+                      <span class="badge badge-amber">${escapeHtml(m.priceRangeEur || '—')}${m.rating ? ` • ★ ${escapeHtml(m.rating)}` : ''}</span>
                     </div>
                     <div class="muted">${escapeHtml(m.cuisine || '')}</div>
-                    <div class="btn-row"><a href="${escapeHtml(rLink.url)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(rLink.label)} ↗</a></div>
+                    ${m.reviewSnippet ? `<div class="muted" style="margin-top:3px;font-style:italic;">« ${escapeHtml(m.reviewSnippet)} »</div>` : ''}
+                    <div class="btn-row">
+                      <a href="${escapeHtml(rLink.url)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(rLink.label)} ↗</a>
+                      <a href="${escapeHtml(rev.tripAdvisorUrl)}" target="_blank" rel="noopener" class="mini-btn">TripAdvisor ↗</a>
+                    </div>
                   </div>
                 `;
               })
@@ -949,7 +966,7 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
     .join('');
 
   let flightDetailsHtml = '';
-  if (isFlightMode && fp.arrivalAirport) {
+  if (isFlightMode && criteria.originIata && fp.arrivalAirport?.iata) {
     const fLinks = generateAllFlightLinks({
       originIata: criteria.originIata,
       arrivalIata: fp.arrivalAirport.iata,
@@ -984,8 +1001,10 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
           ? `<article class="card"><h3>🛫 Vols intérieurs (${fp.domesticFlights.length})</h3>${fp.domesticFlights
               .map((df) => {
                 const lDate = criteria.startDate ? addDaysToIso(criteria.startDate, Math.max(0, df.dayNumber - 1)) : '';
-                const owLinks = generateOneWayFlightLinks({ originIata: df.fromIata, destinationIata: df.toIata, dateIso: lDate, adults: criteria.adults, childrenAges: criteria.childrenAges });
-                return `<div class="sub-card"><strong>J${df.dayNumber} : ${escapeHtml(df.fromCity)} (${escapeHtml(df.fromIata)}) → ${escapeHtml(df.toCity)} (${escapeHtml(df.toIata)})</strong><div class="muted">${escapeHtml(df.airlineName)} • ${escapeHtml(df.duration)} • ~${formatEur(df.estimatedPricePerPersonEur)}/pers</div><div class="btn-row"><a href="${escapeHtml(owLinks[0].url)}" target="_blank" rel="noopener" class="mini-btn">Google Flights ↗</a></div></div>`;
+                const owLinks = df.fromIata && df.toIata
+                  ? generateOneWayFlightLinks({ fromIata: df.fromIata, toIata: df.toIata, date: lDate, adults: criteria.adults, childrenAges: criteria.childrenAges })
+                  : null;
+                return `<div class="sub-card"><strong>J${df.dayNumber} : ${escapeHtml(df.fromCity)} (${escapeHtml(df.fromIata)}) → ${escapeHtml(df.toCity)} (${escapeHtml(df.toIata)})</strong><div class="muted">${escapeHtml(df.airlineName)} • ${escapeHtml(df.duration)} • ~${formatEur(df.estimatedPricePerPersonEur)}/pers</div>${owLinks ? `<div class="btn-row"><a href="${escapeHtml(owLinks.googleFlights)}" target="_blank" rel="noopener" class="mini-btn">Google Flights ↗</a><a href="${escapeHtml(owLinks.skyscanner)}" target="_blank" rel="noopener" class="mini-btn">Skyscanner ↗</a><a href="${escapeHtml(owLinks.kayak)}" target="_blank" rel="noopener" class="mini-btn">Kayak ↗</a></div>` : ''}</div>`;
               })
               .join('')}</article>`
           : ''
@@ -1153,6 +1172,7 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
         <h3>👤 Profil &amp; Budget</h3>
         <div class="muted"><strong>Voyageurs :</strong> ${escapeHtml(travelers)} (${escapeHtml(profileStr)})</div>
         <div class="muted"><strong>Tempérament :</strong> ${escapeHtml(adventureStr)} • Rythme ${escapeHtml(circuit.pace)}</div>
+        ${Array.isArray(criteria.diningStyles) && criteria.diningStyles.length > 0 ? `<div class="muted"><strong>Restauration :</strong> ${escapeHtml(criteria.diningStyles.join(', '))}</div>` : ''}
         <div class="muted" style="margin-top:6px;"><strong>Total estimé groupe :</strong> ${formatEur(b.grandTotal || 0)} (~${formatEur((b.grandTotal || 0) / totalTravelers)}/pers.)</div>
       </article>
 
@@ -1168,6 +1188,8 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
         <h3>✅ Checklist interactive</h3>
         ${checklistHtml}
       </article>
+
+      <div class="muted" style="text-align:center;padding:8px 0 4px;">Cap &amp; Escales — © 2026 Arnaud Donne</div>
     </section>
   </main>
 

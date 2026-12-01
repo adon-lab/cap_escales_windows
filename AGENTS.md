@@ -17,4 +17,4 @@ Après chaque modification de code, ajout de fonctionnalité ou correction de bu
 - **Public cible** : langage clair et grand public en français (éviter le jargon technique comme *JSON*, *prompt*, *patch*, *API* dans les boutons et textes principaux).
 - **Architecture** : hôte `.NET 8 + Microsoft.Web.WebView2`, frontend zéro-build (HTML5/CSS3/ES6 Modules), multi-IA web gratuit (pas d'API Google Gemini intégrée), bridge HTTP natif restreint à `serpapi.com` et `api.duffel.com`.
 - **Application ouverte** : ne jamais fermer de force un `CapEtEscales.exe` en cours d'exécution ; pour la version portable, compiler dans un dossier dédié si `Portable\CapEtEscales.exe` est verrouillé.
-- **Auteur** : Arnaud (`© 2026 Arnaud`).
+- **Auteur** : Arnaud Donne (`© 2026 Arnaud Donne`).

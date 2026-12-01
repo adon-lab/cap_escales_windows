@@ -1026,3 +1026,143 @@ export function buildAccommodationSearchLinks({
     mapsUrl
   };
 }
+
+/**
+ * Construit les liens directs vers les avis vérifiés (Google Maps / Avis & TripAdvisor)
+ * pour un lieu, une activité, un restaurant ou un hôtel.
+ */
+export function buildVerifiedReviewsLinks(placeName, locationName = '', destination = '') {
+  const query = [placeName, locationName, destination].filter(Boolean).join(', ');
+  const taQuery = [placeName, locationName, destination].filter(Boolean).join(' ');
+  return {
+    googleReviewsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`,
+    tripAdvisorUrl: `https://www.tripadvisor.fr/Search?q=${encodeURIComponent(taQuery)}`
+  };
+}
+
+const DAY_PHOTOS_CACHE = new Map();
+
+async function fetchWikipediaSummaryPhoto(lang, titleQuery) {
+  const clean = String(titleQuery || '').trim();
+  if (!clean) return null;
+
+  try {
+    // 1. Recherche du titre exact via l'API Wikipédia (CORS natif avec origin=*)
+    const searchUrl = `https://${lang}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(clean)}&srlimit=1&format=json&origin=*`;
+    const searchResp = await fetch(searchUrl);
+    if (!searchResp.ok) return null;
+    const searchData = await searchResp.json();
+    const firstTitle = searchData?.query?.search?.[0]?.title;
+    if (!firstTitle) return null;
+
+    // 2. Récupération du résumé REST avec miniature haute netteté
+    const summaryUrl = `https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(firstTitle.replace(/ /g, '_'))}`;
+    const sumResp = await fetch(summaryUrl);
+    if (!sumResp.ok) return null;
+    const sumData = await sumResp.json();
+    const imageUrl = sumData?.thumbnail?.source || sumData?.originalimage?.source || '';
+    if (!imageUrl || /\.svg$/i.test(imageUrl)) return null;
+
+    return {
+      imageUrl,
+      caption: sumData.title || firstTitle,
+      pageUrl: sumData?.content_urls?.desktop?.page || `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(firstTitle.replace(/ /g, '_'))}`,
+      source: `Wikipédia (${lang.toUpperCase()})`
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function fetchWikimediaCommonsPhoto(query) {
+  const clean = String(query || '').trim();
+  if (!clean) return null;
+  try {
+    const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(clean)}&gsrlimit=2&prop=imageinfo&iiprop=url|mime&iiurlwidth=640&format=json&origin=*`;
+    const resp = await fetch(url);
+    if (!resp.ok) return null;
+    const data = await resp.json();
+    const pages = Object.values(data?.query?.pages || {});
+    for (const p of pages) {
+      const info = p?.imageinfo?.[0];
+      const thumb = info?.thumburl || info?.url || '';
+      const mime = info?.mime || '';
+      if (thumb && /image\/(jpeg|jpg|png|webp)/i.test(mime)) {
+        return {
+          imageUrl: thumb,
+          caption: clean,
+          pageUrl: info?.descriptionurl || 'https://commons.wikimedia.org/',
+          source: 'Wikimedia Commons'
+        };
+      }
+    }
+  } catch {
+    // ignore offline/network errors
+  }
+  return null;
+}
+
+/**
+ * Récupère de vraies photos (jusqu'à 3) des principaux points d'intérêt d'une journée
+ * via Wikipédia FR / EN et Wikimedia Commons (100 % gratuit, sans clé API, avec cache mémoire).
+ */
+export async function fetchDayHighlightPhotosAsync(day, destination = '') {
+  if (!day) return [];
+  const cacheKey = `${destination}|${day.dayNumber}|${day.locationName}|${(day.activities || []).map((a) => a.photoQuery || a.title).slice(0, 3).join('|')}`;
+  if (DAY_PHOTOS_CACHE.has(cacheKey)) {
+    return DAY_PHOTOS_CACHE.get(cacheKey);
+  }
+
+  const candidates = [];
+  const seenQueries = new Set();
+  const pushCandidate = (q, label = '') => {
+    const clean = String(q || '')
+      .replace(/^\d{1,2}h\d{0,2}\s*[–-]\s*\d{1,2}h\d{0,2}\s*:\s*/i, '')
+      .replace(/\s*\(.*?\)\s*/g, ' ')
+      .trim();
+    if (!clean || clean.length < 3) return;
+    const norm = clean.toLowerCase();
+    if (seenQueries.has(norm)) return;
+    seenQueries.add(norm);
+    candidates.push({ query: clean, label: label || clean });
+  };
+
+  // Priorité aux photoQuery explicites puis aux activités payantes / majeures puis au lieu d'étape
+  (day.activities || []).forEach((act) => {
+    if (act && typeof act === 'object') {
+      if (act.photoQuery) pushCandidate(act.photoQuery, act.photoQuery);
+    }
+  });
+  (day.activities || []).forEach((act) => {
+    if (act && typeof act === 'object' && act.title) {
+      pushCandidate(`${act.title} ${day.locationName || ''}`, act.title);
+    }
+  });
+  if (day.locationName) {
+    pushCandidate(`${day.locationName} ${destination || ''}`, day.locationName);
+  }
+
+  const results = [];
+  const usedUrls = new Set();
+
+  for (const cand of candidates.slice(0, 4)) {
+    if (results.length >= 3) break;
+    let photo = await fetchWikipediaSummaryPhoto('fr', cand.query);
+    if (!photo) {
+      photo = await fetchWikipediaSummaryPhoto('en', cand.query);
+    }
+    if (!photo) {
+      photo = await fetchWikimediaCommonsPhoto(cand.query);
+    }
+    if (photo && photo.imageUrl && !usedUrls.has(photo.imageUrl)) {
+      usedUrls.add(photo.imageUrl);
+      results.push({
+        ...photo,
+        caption: cand.label || photo.caption
+      });
+    }
+  }
+
+  DAY_PHOTOS_CACHE.set(cacheKey, results);
+  return results;
+}

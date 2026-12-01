@@ -1,8 +1,28 @@
 # Changelog — Cap & Escales
 
-Toutes les évolutions notables de **Cap & Escales** (conçu par Arnaud — © 2026 Arnaud) sont documentées dans ce fichier.
+Toutes les évolutions notables de **Cap & Escales** (conçu par Arnaud Donne — © 2026 Arnaud Donne) sont documentées dans ce fichier.
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le projet respecte le [Versioning Sémantique (SemVer)](https://semver.org/lang/fr/) (`MAJEUR.MINEUR.CORRECTIF`).
+
+---
+
+## [1.9.0] — 2026-12-01
+### Correctifs & Améliorations majeures (Export HTML, Carte pleine largeur & Zoom, Accordéon, Photos, Avis, Restauration & Splash Screen)
+- **Correction de l'export Road Book Smartphone (`.html`)** (`exporter.js`, `summaryView.js`) :
+  - Correction du bug `owLinks[0].url` lors de l'export d'un circuit comportant des vols intérieurs (`generateOneWayFlightLinks` retourne `{ googleFlights, skyscanner, kayak }` et attend `fromIata`, `toIata`, `date`), et ajout de garde-fous `try/catch` avec notification utilisateur.
+- **Itinéraire pleine largeur sous la carte & Carte détaillée au zoom** (`layout.css`, `mapController.js`, `components.css`) :
+  - La carte interactive s'affiche désormais en pleine largeur au-dessus du descriptif journalier (qui exploite toute la largeur de la page).
+  - Tracé routier réel chargé en arrière-plan via OSRM pour les trajets routiers (`< 1 800 km`), et détails progressifs au zoom (`zoom >= 7` : badges d'étapes + temps/distances sur les liaisons ; `zoom >= 10` : tracé épaissi + visites principales).
+- **Accordéon journée corrigé (flèche réduire / agrandir)** (`store.js`, `circuitsView.js`) :
+  - Cliquer sur une journée ou sur sa flèche à droite permet désormais de **réduire** ou d'**agrandir** individuellement n'importe quelle journée (y compris lorsqu'elle est déjà ouverte ou en mode *Tout déplier*).
+- **Types de restauration & Plus de choix d'hôtels / restaurants** (`index.html`, `formController.js`, `geminiApi.js`) :
+  - Ajout du sélecteur **Type de restauration recherché** (*Street food / Local*, *Fast-food / Rapide*, *Cuisine familiale / Bistrot*, *Gastronomique*, *Végétarien / Healthy*, *Marchés & spécialités*, *Varié / Mixte*).
+  - Augmentation du nombre de suggestions demandées à l'IA : **3 à 4 hôtels/gîtes** par nuitée (affichés en 2 colonnes) et **3 restaurants le midi + 3 le soir**.
+- **Photos réelles & Avis vérifiés** (`bookingLinks.js`, `circuitsView.js`, `validators.js`, `exporter.js`) :
+  - Galerie photo automatique des principaux points de visite de chaque journée (via Wikipédia FR/EN & Wikimedia Commons, avec cache mémoire).
+  - Notes vérifiées (`★`), extraits d'avis et liens directs **Avis Google** & **TripAdvisor** sur les activités, restaurants et hébergements.
+- **Splash Screen agrandi & DPI-safe + Copyright « Arnaud Donne »** (`SplashForm.cs`, `MainForm.cs`, `index.html`, `exporter.js`, `AGENTS.md`, `CHANGELOG.md`) :
+  - Passage à `760 × 450` logiques avec mise à l'échelle HiDPI (`g.ScaleTransform`, polices `GraphicsUnit.Pixel` dans des `using` sans fuite GDI) et mise à jour du copyright vers **Arnaud Donne (`© 2026 Arnaud Donne`)**.
 
 ---
 

@@ -48,7 +48,7 @@ public sealed class MainForm : Form
 
         _loadingLabel = new Label
         {
-            Text = "Cap & Escales\nAssistant de planification de vacances & transports\n\n© 2026 Arnaud — Chargement...",
+            Text = "Cap & Escales\nAssistant de planification de vacances & transports\n\n© 2026 Arnaud Donne — Chargement...",
             Dock = DockStyle.Fill,
             TextAlign = ContentAlignment.MiddleCenter,
             Font = new Font("Segoe UI", 14F, FontStyle.Bold),

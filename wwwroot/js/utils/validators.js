@@ -86,7 +86,10 @@ function normalizeActivityItem(raw) {
       estimatedPricePerPersonEur: 0,
       providerName: '',
       providerUrl: '',
-      note: ''
+      note: '',
+      rating: '',
+      reviewSnippet: '',
+      photoQuery: ''
     };
   }
   const price = Math.max(0, Number(raw?.estimatedPricePerPersonEur) || 0);
@@ -98,7 +101,10 @@ function normalizeActivityItem(raw) {
     estimatedPricePerPersonEur: price,
     providerName: raw?.providerName || '',
     providerUrl: raw?.providerUrl || '',
-    note: raw?.note || ''
+    note: raw?.note || '',
+    rating: String(raw?.rating || '').trim(),
+    reviewSnippet: String(raw?.reviewSnippet || '').trim(),
+    photoQuery: String(raw?.photoQuery || '').trim()
   };
 }
 
@@ -112,13 +118,15 @@ function normalizeMealList(rawList) {
     .filter((item) => item && (typeof item === 'string' || item.name))
     .map((item) => {
       if (typeof item === 'string') {
-        return { name: item, cuisine: 'Cuisine locale', priceRangeEur: '15–30 €', url: '' };
+        return { name: item, cuisine: 'Cuisine locale', priceRangeEur: '15–30 €', url: '', rating: '', reviewSnippet: '' };
       }
       return {
         name: item.name || 'Restaurant local',
         cuisine: item.cuisine || 'Cuisine locale',
         priceRangeEur: item.priceRangeEur || '15–30 €',
-        url: item.url || ''
+        url: item.url || '',
+        rating: String(item.rating || '').trim(),
+        reviewSnippet: String(item.reviewSnippet || '').trim()
       };
     });
 }
@@ -139,7 +147,9 @@ function normalizeAccommodations(day) {
     roomConfig: acc?.roomConfig || 'Selon le groupe',
     estimatedNightEur: Math.max(0, Number(acc?.estimatedNightEur) || 0),
     websiteUrl: acc?.websiteUrl || acc?.url || '',
-    note: acc?.note || ''
+    note: acc?.note || '',
+    rating: String(acc?.rating || '').trim(),
+    reviewSnippet: String(acc?.reviewSnippet || '').trim()
   }));
 
   if (normalized.length === 0) {

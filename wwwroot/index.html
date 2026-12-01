@@ -47,10 +47,10 @@
           </svg>
         </div>
         <div class="splash-titles">
-          <span class="splash-version-pill">Version 1.8.0 • Application Bureau Windows</span>
+          <span class="splash-version-pill">Version 1.9.0 • Application Bureau Windows</span>
           <h1 id="splashTitle">Cap &amp; Escales</h1>
           <p class="splash-tagline">Assistant de planification de vacances, circuits IA &amp; recherche de transports</p>
-          <p class="splash-author">Conçu et édité par <strong>Arnaud</strong> • © 2026 Arnaud — Tous droits réservés</p>
+          <p class="splash-author">Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés</p>
         </div>
       </div>
 
@@ -59,7 +59,7 @@
         <div class="splash-legal-grid">
           <div class="splash-legal-item">
             <strong>Éditeur &amp; Propriété intellectuelle</strong>
-            <p>Application logicielle <em>Cap &amp; Escales</em> réalisée par <strong>Arnaud</strong>. L'interface, la structure logicielle et les contenus originaux de démonstration sont protégés au titre du droit d'auteur (© 2026 Arnaud).</p>
+            <p>Application logicielle <em>Cap &amp; Escales</em> réalisée par <strong>Arnaud Donne</strong>. L'interface, la structure logicielle et les contenus originaux de démonstration sont protégés au titre du droit d'auteur (© 2026 Arnaud Donne).</p>
           </div>
           <div class="splash-legal-item">
             <strong>Données personnelles &amp; stockage local</strong>
@@ -279,7 +279,7 @@
         <span class="prep-stepper-arrow" aria-hidden="true">›</span>
         <a href="#prepStepHebergement" class="prep-stepper-item" data-step-target="prepStepHebergement">
           <span class="prep-step-num">3</span>
-          <span>Hébergement</span>
+          <span>Hébergement &amp; Restos</span>
         </a>
         <span class="prep-stepper-arrow" aria-hidden="true">›</span>
         <a href="#prepStepVisites" class="prep-stepper-item" data-step-target="prepStepVisites">
@@ -681,13 +681,13 @@
           </div>
         </section>
 
-        <!-- ÉTAPE 3 : Hébergement & Gammes d'hôtels -->
+        <!-- ÉTAPE 3 : Hébergement, Gammes d'hôtels & Restauration -->
         <section id="prepStepHebergement" class="card prep-step-card">
           <div class="prep-step-header">
             <div class="prep-step-badge">03</div>
             <div>
-              <h3>Hébergement &amp; gamme d'hôtels</h3>
-              <p>Sélectionnez vos types de logements préférés et les standings d'hôtels à privilégier.</p>
+              <h3>Hébergement &amp; restauration</h3>
+              <p>Sélectionnez vos types de logements, standings d'hôtels et styles de restauration recherchés.</p>
             </div>
           </div>
 
@@ -727,6 +727,24 @@
                 <p class="field-meta">Sélectionnez une ou plusieurs gammes pour orienter les adresses proposées chaque soir.</p>
               </div>
             </div>
+          </div>
+
+          <!-- Type de restauration recherché -->
+          <div class="field-group">
+            <span class="field-label">
+              Type de restauration recherché
+              <span class="optional-tag">choix multiple</span>
+            </span>
+            <div class="chips-grid chips-grid--wide" id="diningStyleChips" role="group" aria-label="Types de restauration recherchés">
+              <button type="button" class="choice-chip" data-dining="Street food / Cuisine locale">🌮 Street food / Local</button>
+              <button type="button" class="choice-chip" data-dining="Fast-food / Sur le pouce">🍔 Fast-food / Rapide</button>
+              <button type="button" class="choice-chip active" data-dining="Cuisine familiale / Bistrot">🍲 Cuisine familiale / Bistrot</button>
+              <button type="button" class="choice-chip" data-dining="Gastronomique / Table d'exception">🍷 Gastronomique</button>
+              <button type="button" class="choice-chip" data-dining="Végétarien / Healthy">🥗 Végétarien / Healthy</button>
+              <button type="button" class="choice-chip" data-dining="Marchés &amp; spécialités régionales">🥖 Marchés &amp; spécialités</button>
+              <button type="button" class="choice-chip" data-dining="Varié / Mixte">🍽️ Varié / Mixte</button>
+            </div>
+            <p class="field-meta">L'assistant proposera 3 adresses le midi et 3 le soir correspondant à vos envies culinaires.</p>
           </div>
         </section>
 

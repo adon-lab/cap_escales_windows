@@ -5,13 +5,31 @@
 
 import { escapeHtml } from '../utils/formatters.js';
 
+function haversineKm(a, b) {
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(b[0] - a[0]);
+  const dLon = toRad(b[1] - a[1]);
+  const s =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(a[0])) * Math.cos(toRad(b[0])) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(s));
+}
+
+const OSRM_ROUTE_CACHE = new Map();
+
 export class MapController {
   constructor(containerId) {
     this.containerId = containerId;
     this.map = null;
     this.layerGroup = null;
+    this.routeLayerGroup = null;
+    this.detailLayerGroup = null;
     this.markersByDay = new Map();
     this.currentBounds = null;
+    this.currentDays = [];
+    this.currentRoutePolylines = [];
+    this.routeSeq = 0;
   }
 
   /**
@@ -69,22 +87,34 @@ export class MapController {
       )
       .addTo(this.map);
 
+    this.routeLayerGroup = L.layerGroup().addTo(this.map);
     this.layerGroup = L.layerGroup().addTo(this.map);
+    this.detailLayerGroup = L.layerGroup().addTo(this.map);
+
+    this.map.on('zoomend', () => {
+      this.renderZoomDetails();
+    });
+
     return true;
   }
 
   /**
-   * Affiche l'itinéraire complet d'un circuit sur la carte Leaflet.
+   * Affiche l'itinéraire complet d'un circuit sur la carte Leaflet
+   * et charge en arrière-plan le tracé routier réel (OSRM) + les détails au zoom.
    */
   renderCircuit(circuit, onMarkerClick = null) {
     if (!this.ensureInitialized()) return;
     const L = window.L;
 
+    this.routeLayerGroup.clearLayers();
     this.layerGroup.clearLayers();
+    this.detailLayerGroup.clearLayers();
     this.markersByDay.clear();
     this.currentBounds = null;
+    this.currentRoutePolylines = [];
 
     const validPoints = [];
+    const validDays = [];
     const days = circuit?.days || [];
 
     days.forEach((day, idx) => {
@@ -96,6 +126,7 @@ export class MapController {
 
       const latLng = [lat, lng];
       validPoints.push(latLng);
+      validDays.push({ ...day, latLng });
 
       const isEndpoint = idx === 0 || idx === days.length - 1;
       const icon = L.divIcon({
@@ -108,7 +139,7 @@ export class MapController {
 
       const marker = L.marker(latLng, { icon });
       const popupHtml = `
-        <div style="min-width:190px;font-family:Inter,Segoe UI,sans-serif;">
+        <div style="min-width:210px;font-family:Inter,Segoe UI,sans-serif;">
           <div style="font-size:11px;font-weight:700;color:#0b6e99;text-transform:uppercase;">Jour ${day.dayNumber} • ${escapeHtml(day.locationName)}</div>
           <div style="font-weight:700;font-size:13px;margin:3px 0;color:#152530;">${escapeHtml(day.title)}</div>
           <div style="font-size:12px;color:#4a5e6d;">Trajet : ${escapeHtml(day.travelTime)}</div>
@@ -124,20 +155,180 @@ export class MapController {
       this.markersByDay.set(day.dayNumber, marker);
     });
 
-    // Trace la ligne d'itinéraire entre toutes les étapes valides
+    this.currentDays = validDays;
+
+    // Tracé initial immédiat (0 latence)
     if (validPoints.length >= 2) {
-      L.polyline(validPoints, {
+      const fallbackLine = L.polyline(validPoints, {
         color: '#0b6e99',
         weight: 3.5,
-        opacity: 0.85,
+        opacity: 0.8,
         dashArray: '8, 7'
-      }).addTo(this.layerGroup);
+      }).addTo(this.routeLayerGroup);
+      this.currentRoutePolylines.push({ line: fallbackLine, isAir: false });
     }
 
     if (validPoints.length > 0) {
       this.currentBounds = L.latLngBounds(validPoints);
       this.map.invalidateSize();
       this.map.fitBounds(this.currentBounds, { padding: [36, 36], maxZoom: 11 });
+    }
+
+    this.renderZoomDetails();
+    this.loadDetailedRoadGeometryAsync(validDays);
+  }
+
+  /**
+   * Charge en arrière-plan le vrai tracé routier via OSRM pour chaque bloc routier (< 1800 km),
+   * tout en conservant un tracé aérien en pointillés corail pour les grands sauts.
+   */
+  async loadDetailedRoadGeometryAsync(validDays) {
+    if (!this.map || !Array.isArray(validDays) || validDays.length < 2) return;
+    const L = window.L;
+    const seq = ++this.routeSeq;
+
+    // Découpe les points en segments routiers vs sauts aériens (> 1800 km)
+    const segments = [];
+    for (let i = 0; i < validDays.length - 1; i += 1) {
+      const from = validDays[i].latLng;
+      const to = validDays[i + 1].latLng;
+      const distKm = haversineKm(from, to);
+      if (distKm < 0.3) continue; // même ville
+      segments.push({ from, to, isAir: distKm > 1800 });
+    }
+    if (segments.length === 0) return;
+
+    const resolvedPolylines = [];
+    for (const seg of segments) {
+      if (seg.isAir) {
+        resolvedPolylines.push({ coords: [seg.from, seg.to], isAir: true });
+        continue;
+      }
+      const cacheKey = `${seg.from[0].toFixed(4)},${seg.from[1].toFixed(4)}->${seg.to[0].toFixed(4)},${seg.to[1].toFixed(4)}`;
+      if (OSRM_ROUTE_CACHE.has(cacheKey)) {
+        resolvedPolylines.push({ coords: OSRM_ROUTE_CACHE.get(cacheKey), isAir: false });
+        continue;
+      }
+      try {
+        const url = `https://router.project-osrm.org/route/v1/driving/${seg.from[1]},${seg.from[0]};${seg.to[1]},${seg.to[0]}?overview=full&geometries=geojson`;
+        const resp = await fetch(url);
+        if (!resp.ok) throw new Error('osrm');
+        const data = await resp.json();
+        const rawCoords = data?.routes?.[0]?.geometry?.coordinates;
+        if (Array.isArray(rawCoords) && rawCoords.length >= 2) {
+          const latLngs = rawCoords.map(([lng, lat]) => [lat, lng]);
+          OSRM_ROUTE_CACHE.set(cacheKey, latLngs);
+          resolvedPolylines.push({ coords: latLngs, isAir: false });
+          continue;
+        }
+      } catch {
+        // Repli silencieux sur ligne droite si hors ligne ou île sans route
+      }
+      resolvedPolylines.push({ coords: [seg.from, seg.to], isAir: false, dashed: true });
+    }
+
+    if (seq !== this.routeSeq || !this.map) return;
+
+    this.routeLayerGroup.clearLayers();
+    this.currentRoutePolylines = [];
+    const zoom = this.map.getZoom();
+    const roadWeight = zoom >= 10 ? 5 : 3.5;
+
+    resolvedPolylines.forEach((seg) => {
+      const line = L.polyline(seg.coords, {
+        color: seg.isAir ? '#e86a50' : '#0b6e99',
+        weight: seg.isAir ? 2.5 : roadWeight,
+        opacity: seg.isAir ? 0.85 : 0.88,
+        dashArray: seg.isAir ? '6, 8' : seg.dashed ? '8, 7' : null
+      }).addTo(this.routeLayerGroup);
+      this.currentRoutePolylines.push({ line, isAir: seg.isAir });
+    });
+  }
+
+  /**
+   * Affiche des détails progressifs sur la carte selon le niveau de zoom :
+   *  - zoom >= 7 : badges permanents des étapes (J1 • Ville) + distance/temps sur les liaisons
+   *  - zoom >= 10 : épaissit le tracé routier et ajoute les 2 activités phares de l'étape
+   */
+  renderZoomDetails() {
+    if (!this.map || !this.detailLayerGroup) return;
+    const L = window.L;
+    const zoom = this.map.getZoom();
+
+    this.detailLayerGroup.clearLayers();
+
+    // Adapte l'épaisseur du tracé routier au zoom
+    this.currentRoutePolylines.forEach((item) => {
+      if (!item.isAir) {
+        item.line.setStyle({ weight: zoom >= 10 ? 5 : 3.5 });
+      }
+    });
+
+    const subEl = document.getElementById('mapSubtitle');
+    if (subEl) {
+      subEl.textContent =
+        zoom >= 10
+          ? `Zoom détaillé (${zoom}×) : tracé précis, distances et visites principales affichés`
+          : zoom >= 7
+            ? `Zoom intermédiaire (${zoom}×) : étapes et temps de trajet affichés — zoomez encore pour voir les visites`
+            : `Vue d'ensemble (${zoom}×) — zoomez sur la carte pour détailler le trajet, les distances et les visites`;
+    }
+
+    if (zoom < 7 || this.currentDays.length === 0) return;
+
+    const showActivities = zoom >= 10;
+    const labeledCoords = new Set();
+
+    // Badges d'étapes permanents (sans empiler plusieurs badges exactement au même point GPS)
+    this.currentDays.forEach((day) => {
+      const coordKey = `${day.latLng[0].toFixed(3)},${day.latLng[1].toFixed(3)}`;
+      if (labeledCoords.has(coordKey) && !showActivities) return;
+      labeledCoords.add(coordKey);
+
+      const topActs = showActivities
+        ? (day.activities || [])
+            .slice(0, 2)
+            .map((a) => escapeHtml(typeof a === 'string' ? a : a.title || ''))
+            .filter(Boolean)
+        : [];
+
+      const labelHtml = `
+        <div class="map-step-label">
+          <strong>J${day.dayNumber} • ${escapeHtml(day.locationName)}</strong>
+          ${topActs.length > 0 ? `<small>${topActs.join(' • ')}</small>` : ''}
+        </div>
+      `;
+
+      const tipMarker = L.marker(day.latLng, {
+        interactive: false,
+        icon: L.divIcon({
+          className: 'map-step-label-wrapper',
+          html: labelHtml,
+          iconSize: [0, 0],
+          iconAnchor: [-16, 12]
+        })
+      });
+      tipMarker.addTo(this.detailLayerGroup);
+    });
+
+    // Pastilles distance / temps de trajet au milieu de chaque liaison distincte
+    for (let i = 0; i < this.currentDays.length - 1; i += 1) {
+      const a = this.currentDays[i];
+      const b = this.currentDays[i + 1];
+      const distKm = Math.round(haversineKm(a.latLng, b.latLng));
+      if (distKm < 8) continue;
+      const mid = [(a.latLng[0] + b.latLng[0]) / 2, (a.latLng[1] + b.latLng[1]) / 2];
+      const legText = b.travelTime && b.travelTime !== 'Sur place' ? b.travelTime : `~${distKm} km`;
+
+      L.marker(mid, {
+        interactive: false,
+        icon: L.divIcon({
+          className: 'map-leg-distance-wrapper',
+          html: `<div class="map-leg-distance">${escapeHtml(legText)}</div>`,
+          iconSize: [0, 0],
+          iconAnchor: [0, 0]
+        })
+      }).addTo(this.detailLayerGroup);
     }
   }
 

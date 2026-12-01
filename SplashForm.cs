@@ -10,8 +10,12 @@ namespace CapEtEscales;
 /// </summary>
 public sealed class SplashForm : Form
 {
+    private const int LogicalWidth = 760;
+    private const int LogicalHeight = 450;
+
     private readonly Timer _animTimer;
     private readonly DateTime _shownAtUtc;
+    private readonly float _dpiScale;
     private double _targetProgress = 0.15;
     private double _displayProgress = 0.04;
     private float _shimmerPhase = 0f;
@@ -23,16 +27,19 @@ public sealed class SplashForm : Form
     [
         "Itinéraires & Carte",
         "Multi-IA gratuit",
-        "Vols temps réel",
+        "Vols & Transports",
+        "Road Book Mobile",
         "Éco-responsable"
     ];
 
     public SplashForm()
     {
+        AutoScaleMode = AutoScaleMode.None;
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterScreen;
-        Width = 640;
-        Height = 372;
+        _dpiScale = Math.Clamp(DeviceDpi / 96f, 1.0f, 2.0f);
+        Width = (int)Math.Round(LogicalWidth * _dpiScale);
+        Height = (int)Math.Round(LogicalHeight * _dpiScale);
         ShowInTaskbar = false;
         TopMost = true;
         DoubleBuffered = true;
@@ -40,7 +47,7 @@ public sealed class SplashForm : Form
         Opacity = 0.0;
         _shownAtUtc = DateTime.UtcNow;
 
-        ApplyRoundedRegion(24);
+        ApplyRoundedRegion((int)Math.Round(26 * _dpiScale));
 
         _animTimer = new Timer { Interval = 16 };
         _animTimer.Tick += (_, _) => OnAnimationTick();
@@ -119,13 +126,19 @@ public sealed class SplashForm : Form
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+        if (Math.Abs(_dpiScale - 1.0f) > 0.01f)
+        {
+            g.ScaleTransform(_dpiScale, _dpiScale);
+        }
 
-        var bounds = new Rectangle(0, 0, Width, Height);
+        const int w = LogicalWidth;
+        const int h = LogicalHeight;
+        var bounds = new Rectangle(0, 0, w, h);
 
         // 1. Fond dégradé océan profond -> bleu lagon
         using (var bgBrush = new LinearGradientBrush(
                    new Point(0, 0),
-                   new Point(Width, Height),
+                   new Point(w, h),
                    Color.FromArgb(3, 32, 48),
                    Color.FromArgb(9, 98, 134)))
         {
@@ -144,62 +157,65 @@ public sealed class SplashForm : Form
         }
 
         // 2. Halo corail doux en haut à droite + halo lagon en bas à gauche
-        DrawRadialGlow(g, new Rectangle(Width - 250, -110, 360, 360), Color.FromArgb(72, 232, 106, 80));
-        DrawRadialGlow(g, new Rectangle(-120, Height - 210, 340, 340), Color.FromArgb(60, 31, 168, 136));
+        DrawRadialGlow(g, new Rectangle(w - 280, -120, 410, 410), Color.FromArgb(72, 232, 106, 80));
+        DrawRadialGlow(g, new Rectangle(-130, h - 240, 380, 380), Color.FromArgb(60, 31, 168, 136));
 
         // 3. Arcs cartographiques / méridiens subtils en arrière-plan
-        using (var arcPen = new Pen(Color.FromArgb(26, 255, 255, 255), 1.2f))
+        using (var arcPen = new Pen(Color.FromArgb(26, 255, 255, 255), 1.3f))
         {
-            g.DrawArc(arcPen, Width - 260, -90, 380, 380, 80, 200);
-            g.DrawArc(arcPen, Width - 210, -40, 280, 280, 80, 200);
-            g.DrawArc(arcPen, Width - 160, 10, 180, 180, 80, 200);
+            g.DrawArc(arcPen, w - 290, -100, 420, 420, 80, 200);
+            g.DrawArc(arcPen, w - 235, -45, 310, 310, 80, 200);
+            g.DrawArc(arcPen, w - 180, 10, 200, 200, 80, 200);
         }
 
         // 4. Ligne de vol stylisée en pointillés vers le logo
-        using (var routePen = new Pen(Color.FromArgb(46, 232, 106, 80), 1.6f) { DashStyle = DashStyle.Dash })
+        using (var routePen = new Pen(Color.FromArgb(48, 232, 106, 80), 1.8f) { DashStyle = DashStyle.Dash })
         {
-            g.DrawBezier(routePen, 410, 210, 470, 145, 530, 155, 588, 92);
+            g.DrawBezier(routePen, 490, 240, 560, 170, 625, 180, 696, 108);
         }
         using (var dotBrush = new SolidBrush(Color.FromArgb(220, 232, 106, 80)))
         {
-            g.FillEllipse(dotBrush, 584, 88, 8, 8);
+            g.FillEllipse(dotBrush, 692, 104, 9, 9);
         }
 
         // 5. Emblème boussole vectorielle Cap & Escales (à gauche)
-        DrawCompassLogo(g, 42, 46, 76);
+        DrawCompassLogo(g, 48, 52, 86);
 
-        // 6. Badge "VERSION PORTABLE • WINDOWS 64 BITS"
-        DrawPill(
-            g,
-            "VERSION PORTABLE v1.8.0  •  100 % AUTONOME",
-            new PointF(138, 48),
-            new Font("Segoe UI", 8.2F, FontStyle.Bold),
-            Color.FromArgb(44, 255, 255, 255),
-            Color.FromArgb(90, 255, 255, 255),
-            Color.FromArgb(236, 248, 253)
-        );
+        // 6. Badge "VERSION PORTABLE • WINDOWS 64 BITS" (polices en GraphicsUnit.Pixel -> 100 % DPI-safe)
+        using (var badgeFont = new Font("Segoe UI", 11.5F, FontStyle.Bold, GraphicsUnit.Pixel))
+        {
+            DrawPill(
+                g,
+                "VERSION PORTABLE v1.9.0  •  100 % AUTONOME",
+                new PointF(156, 54),
+                badgeFont,
+                Color.FromArgb(44, 255, 255, 255),
+                Color.FromArgb(90, 255, 255, 255),
+                Color.FromArgb(236, 248, 253)
+            );
+        }
 
         // 7. Titre principal & sous-titre
-        using (var titleFont = new Font("Segoe UI", 27F, FontStyle.Bold))
+        using (var titleFont = new Font("Segoe UI", 38F, FontStyle.Bold, GraphicsUnit.Pixel))
         using (var titleBrush = new SolidBrush(Color.White))
         {
-            g.DrawString("Cap & Escales", titleFont, titleBrush, 134, 72);
+            g.DrawString("Cap & Escales", titleFont, titleBrush, 152, 84);
         }
 
-        using (var subFont = new Font("Segoe UI", 10.5F, FontStyle.Regular))
+        using (var subFont = new Font("Segoe UI", 14.5F, FontStyle.Regular, GraphicsUnit.Pixel))
         using (var subBrush = new SolidBrush(Color.FromArgb(204, 231, 244)))
         {
-            g.DrawString("Planificateur de vacances sur mesure, multi-IA & transports", subFont, subBrush, 138, 121);
+            g.DrawString("Planificateur de vacances sur mesure, multi-IA & transports", subFont, subBrush, 156, 138);
         }
 
-        // 8. Quatre pastilles fonctionnelles alignées
-        using (var pillFont = new Font("Segoe UI", 8.4F, FontStyle.Bold))
+        // 8. Pastilles fonctionnelles alignées
+        using (var pillFont = new Font("Segoe UI", 12F, FontStyle.Bold, GraphicsUnit.Pixel))
         {
-            float px = 42f;
-            const float py = 178f;
+            float px = 48f;
+            const float py = 202f;
             foreach (var label in FeaturePills)
             {
-                var w = DrawPill(
+                var pillW = DrawPill(
                     g,
                     label,
                     new PointF(px, py),
@@ -208,13 +224,13 @@ public sealed class SplashForm : Form
                     Color.FromArgb(62, 255, 255, 255),
                     Color.FromArgb(234, 247, 252)
                 );
-                px += w + 8f;
+                px += pillW + 10f;
             }
         }
 
         // 9. Carte de progression translucide
-        var progressCard = new Rectangle(42, 232, Width - 84, 72);
-        using (var cardPath = CreateRoundedRectPath(progressCard, 12))
+        var progressCard = new Rectangle(48, 266, w - 96, 88);
+        using (var cardPath = CreateRoundedRectPath(progressCard, 14))
         using (var cardBrush = new SolidBrush(Color.FromArgb(30, 0, 18, 30)))
         using (var cardBorder = new Pen(Color.FromArgb(48, 255, 255, 255), 1f))
         {
@@ -222,28 +238,28 @@ public sealed class SplashForm : Form
             g.DrawPath(cardBorder, cardPath);
         }
 
-        using (var statusFont = new Font("Segoe UI", 9.2F, FontStyle.Regular))
+        using (var statusFont = new Font("Segoe UI", 13.5F, FontStyle.Regular, GraphicsUnit.Pixel))
         using (var statusBrush = new SolidBrush(Color.FromArgb(228, 242, 248)))
-        using (var pctFont = new Font("Segoe UI", 9.0F, FontStyle.Bold))
+        using (var pctFont = new Font("Segoe UI", 13.5F, FontStyle.Bold, GraphicsUnit.Pixel))
         using (var pctBrush = new SolidBrush(Color.FromArgb(255, 173, 152)))
         {
-            g.DrawString(_statusText, statusFont, statusBrush, 58, 246);
+            g.DrawString(_statusText, statusFont, statusBrush, 66, 284);
             var pctText = $"{Math.Clamp((int)Math.Round(_displayProgress * 100), 1, 100)} %";
             var pctSize = g.MeasureString(pctText, pctFont);
-            g.DrawString(pctText, pctFont, pctBrush, Width - 58 - pctSize.Width, 246);
+            g.DrawString(pctText, pctFont, pctBrush, w - 66 - pctSize.Width, 284);
         }
 
         // Piste de barre de progression
-        var trackRect = new Rectangle(58, 276, Width - 116, 10);
-        using (var trackPath = CreateRoundedRectPath(trackRect, 5))
+        var trackRect = new Rectangle(66, 322, w - 132, 12);
+        using (var trackPath = CreateRoundedRectPath(trackRect, 6))
         using (var trackBrush = new SolidBrush(Color.FromArgb(46, 255, 255, 255)))
         {
             g.FillPath(trackBrush, trackPath);
         }
 
-        var fillWidth = Math.Max(16, (int)Math.Round(trackRect.Width * Math.Clamp(_displayProgress, 0.04, 1.0)));
+        var fillWidth = Math.Max(18, (int)Math.Round(trackRect.Width * Math.Clamp(_displayProgress, 0.04, 1.0)));
         var fillRect = new Rectangle(trackRect.X, trackRect.Y, fillWidth, trackRect.Height);
-        using (var fillPath = CreateRoundedRectPath(fillRect, 5))
+        using (var fillPath = CreateRoundedRectPath(fillRect, 6))
         using (var fillBrush = new LinearGradientBrush(
                    new Point(trackRect.Left, trackRect.Top),
                    new Point(trackRect.Right, trackRect.Top),
@@ -256,7 +272,7 @@ public sealed class SplashForm : Form
             var oldClip = g.Clip;
             g.SetClip(fillPath);
             var gleamX = trackRect.X + (int)((_shimmerPhase - 0.2f) * trackRect.Width);
-            var gleamRect = new Rectangle(gleamX, trackRect.Y, 64, trackRect.Height);
+            var gleamRect = new Rectangle(gleamX, trackRect.Y, 72, trackRect.Height);
             using var gleamBrush = new LinearGradientBrush(
                 gleamRect,
                 Color.FromArgb(0, 255, 255, 255),
@@ -278,17 +294,17 @@ public sealed class SplashForm : Form
         }
 
         // 10. Pied de page signature & confidentialité
-        using (var footFont = new Font("Segoe UI", 8.5F, FontStyle.Regular))
+        using (var footFont = new Font("Segoe UI", 12F, FontStyle.Regular, GraphicsUnit.Pixel))
         using (var footBrush = new SolidBrush(Color.FromArgb(165, 206, 224)))
         {
-            g.DrawString("Conçu par Arnaud  •  © 2026 Arnaud", footFont, footBrush, 42, 326);
+            g.DrawString("Conçu par Arnaud Donne  •  © 2026 Arnaud Donne", footFont, footBrush, 48, 392);
             const string rightNote = "100 % local  •  Sans installation";
             var sz = g.MeasureString(rightNote, footFont);
-            g.DrawString(rightNote, footFont, footBrush, Width - 42 - sz.Width, 326);
+            g.DrawString(rightNote, footFont, footBrush, w - 48 - sz.Width, 392);
         }
 
         // 11. Fine bordure lumineuse autour de la fenêtre arrondie
-        using (var borderPath = CreateRoundedRectPath(new Rectangle(1, 1, Width - 3, Height - 3), 23))
+        using (var borderPath = CreateRoundedRectPath(new Rectangle(1, 1, w - 3, h - 3), 25))
         using (var borderPen = new Pen(Color.FromArgb(72, 165, 222, 245), 1.4f))
         {
             g.DrawPath(borderPen, borderPath);

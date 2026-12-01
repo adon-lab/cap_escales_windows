@@ -204,6 +204,7 @@ export class FormController {
       transportComboHint: document.getElementById('transportComboHint'),
       accommodationChips: document.getElementById('accommodationChips'),
       hotelStandingChips: document.getElementById('hotelStandingChips'),
+      diningStyleChips: document.getElementById('diningStyleChips'),
       paceControl: document.getElementById('paceControl'),
       planningDetailSlider: document.getElementById('inputPlanningDetail'),
       planningDetailLabel: document.getElementById('planningDetailLabel'),
@@ -446,6 +447,19 @@ export class FormController {
       });
     }
 
+    // Multi-sélection type de restauration
+    if (this.els.diningStyleChips) {
+      this.els.diningStyleChips.addEventListener('click', (e) => {
+        const chip = e.target.closest('.choice-chip');
+        if (!chip) return;
+        chip.classList.toggle('active');
+        const activeCount = this.els.diningStyleChips.querySelectorAll('.choice-chip.active').length;
+        if (activeCount === 0) {
+          chip.classList.add('active');
+        }
+      });
+    }
+
     // Attentes prioritaires du parcours + option « Laisse la magie opérer »
     if (this.els.chkMagicOpere && this.els.tripExpectationsCheckboxes) {
       const expectationBoxes = () =>
@@ -633,9 +647,10 @@ export class FormController {
       : '';
     const travelers = `${c.adults} adulte${c.adults > 1 ? 's' : ''}${c.childrenAges.length > 0 ? ` + ${c.childrenAges.length} enfant${c.childrenAges.length > 1 ? 's' : ''}` : ''}`;
     const standing = c.hotelStandings?.[0] ? ` • ${c.hotelStandings.slice(0, 2).join(', ')}` : '';
+    const dining = c.diningStyles?.[0] ? ` • ${c.diningStyles[0]}` : '';
     const magic = c.magicOpere ? ' • ✨ Magie IA' : ` • ${c.tripExpectations.length} priorité${c.tripExpectations.length > 1 ? 's' : ''}`;
     const eco = c.ecoResponsible ? ' • 🌿 Éco' : '';
-    this.els.prepLiveSummary.textContent = `${dest} • ${c.durationDays} jours • ${profileLabel} (${travelers}) • ${modeText}${advLabel}${standing}${magic}${eco}`;
+    this.els.prepLiveSummary.textContent = `${dest} • ${c.durationDays} jours • ${profileLabel} (${travelers}) • ${modeText}${advLabel}${standing}${dining}${magic}${eco}`;
   }
 
   updateTripExpectationsHint() {
@@ -1069,6 +1084,10 @@ export class FormController {
       ? Array.from(this.els.hotelStandingChips.querySelectorAll('.choice-chip.active')).map((btn) => btn.dataset.standing)
       : ['Confort (3★)'];
 
+    const diningStyles = this.els.diningStyleChips
+      ? Array.from(this.els.diningStyleChips.querySelectorAll('.choice-chip.active')).map((btn) => btn.dataset.dining)
+      : ['Cuisine familiale / Bistrot'];
+
     const tripExpectations = this.els.tripExpectationsCheckboxes
       ? Array.from(this.els.tripExpectationsCheckboxes.querySelectorAll('input[type="checkbox"]:checked')).map((b) => b.value)
       : [];
@@ -1135,6 +1154,7 @@ export class FormController {
       adventureProfile: this.getAdventureProfile(),
       accommodations,
       hotelStandings: hotelStandings.length > 0 ? hotelStandings : ['Confort (3★)'],
+      diningStyles: diningStyles.length > 0 ? diningStyles : ['Cuisine familiale / Bistrot'],
       magicOpere,
       tripExpectations,
       pace,
@@ -1259,6 +1279,23 @@ export class FormController {
       });
       if (!matchedStanding) {
         const def = this.els.hotelStandingChips.querySelector('[data-standing="Confort (3★)"]');
+        if (def) def.classList.add('active');
+      }
+    }
+
+    if (this.els.diningStyleChips) {
+      const dinings =
+        Array.isArray(criteria.diningStyles) && criteria.diningStyles.length > 0
+          ? criteria.diningStyles
+          : ['Cuisine familiale / Bistrot'];
+      let matchedDining = false;
+      this.els.diningStyleChips.querySelectorAll('.choice-chip').forEach((chip) => {
+        const isOn = dinings.includes(chip.dataset.dining);
+        chip.classList.toggle('active', isOn);
+        if (isOn) matchedDining = true;
+      });
+      if (!matchedDining) {
+        const def = this.els.diningStyleChips.querySelector('[data-dining="Cuisine familiale / Bistrot"]');
         if (def) def.classList.add('active');
       }
     }

@@ -114,6 +114,7 @@ class AppStore {
     this.sourceMode = 'demo'; // 'demo' | 'gemini-web' | 'json-import'
     this.activeTab = 'circuits'; // 'circuits' | 'flights' | 'tours' | 'summary'
     this.activeDayNumber = 1;
+    this.expandedDays = new Set([1]);
     this.expandAllDays = false;
     this.checklistState = {};
     this.customChecklistItems = [];
@@ -153,6 +154,7 @@ class AppStore {
     this.sourceMode = sourceMode;
     this.selectedCircuitId = selectedCircuitId || plan?.circuits?.[0]?.id || null;
     this.activeDayNumber = 1;
+    this.expandedDays = new Set([1]);
     this.expandAllDays = false;
     this.checklistState = { ...checklistState };
     this.customChecklistItems = [...customChecklistItems];
@@ -178,6 +180,7 @@ class AppStore {
     if (!this.plan?.circuits?.some((c) => c.id === circuitId)) return;
     this.selectedCircuitId = circuitId;
     this.activeDayNumber = 1;
+    this.expandedDays = new Set([1]);
     this.forceRoundTripPreview = this.criteria?.returnAirportMode === 'same';
   }
 

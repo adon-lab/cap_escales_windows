@@ -240,6 +240,12 @@ Précise clairement dans chaque journée et dans flightPlan la combinaison de tr
    - operators (noms et URLs officielles des compagnies/loueurs/opérateurs),
    - estimatedBudgetEur (part estimée du budget groupe pour ce moyen), tips (conseil pratique concret).`;
 
+  const diningStylesList =
+    Array.isArray(criteria.diningStyles) && criteria.diningStyles.length > 0
+      ? criteria.diningStyles
+      : ['Cuisine familiale / Bistrot'];
+  const diningStylesText = diningStylesList.join(', ');
+
   return `Tu es un expert en création de voyages sur mesure et logistique de transport francophone.
 Conçois exactement 3 propositions de circuits DISTINCTS et complémentaires en français pour les critères suivants :
 
@@ -252,6 +258,7 @@ Conçois exactement 3 propositions de circuits DISTINCTS et complémentaires en 
 - Tempérament & appétence aventure : ${adventureMeta.label}
 - Types d'hébergement souhaités : ${criteria.accommodations.join(', ')}
 - Gamme / standing d'hôtels souhaité : ${hotelStandingsText}
+- Types de restauration souhaités : ${diningStylesText}
 - Rythme souhaité : ${criteria.pace}
 - Détail du planning quotidien : ${planningDetailMeta.label}
 - Guide sur place : ${localGuideMeta.label}${ecoLine}${expectationsLine}
@@ -272,13 +279,14 @@ Consignes impératives :
 4. COMPARATIF CIRCUITS ORGANISÉS EXISTANTS (organizedToursComparison) : propose AU MOINS 6 VRAIS circuits organisés comparables proposés par des voyagistes reconnus dans cette zone (ex. Leclerc Voyages, Fram, TUI / Nouvelles Frontières, Evaneos, Comptoir des Voyages, Nomade Aventure, Terres d'Aventure, Allibert Trekking, Salaün Holidays, Marco Vasco, Kuoni, Voyageurs du Monde...) en ciblant l'échelle de budget demandée : ${organizedScaleText}. Renseigne pour chacun operatorName, tourTitle (titre EXACT du circuit sur le site du voyagiste), durationDays proche de ${criteria.durationDays} jours, estimatedPricePerPersonEur réaliste en €, includes, excludes, styleNote et url : mets UNIQUEMENT l'URL directe et vérifiée de LA PAGE PRÉCISE DE CE CIRCUIT (jamais une simple page d'accueil générique comme https://www.evaneos.fr/ ou https://www.tui.fr/). Si tu n'as pas l'URL exacte vérifiée de la fiche du circuit, laisse IMPÉRATIVEMENT "url": "" (l'application ouvrira alors automatiquement la recherche ciblée sur la fiche de ce circuit).
 5. Chaque circuit sur mesure comporte exactement ${criteria.durationDays} jours (dayNumber de 1 à ${criteria.durationDays}), avec de vraies coordonnées GPS (lat, lng).
 6. TRANSPORT : ${transportInstructionsByMode[transportMode] || transportInstructionsByMode.flight}
-7. HÉBERGEMENTS RÉELS (accommodationOptions) : sur chaque nuitée (sauf le dernier jour retour où estimatedNightEur = 0 ; en croisière indique le navire/catégorie de cabine ou l'hôtel d'étape), propose 2 VRAIS établissements existants et réputés dans la ville/zone d'étape correspondant aux types souhaités (${criteria.accommodations.join(', ')}) ET à la gamme/standing demandée (${hotelStandingsText} — si plusieurs gammes sont choisies, propose une option différente pour refléter ces gammes ; si "Écologique / Labellisé" est choisi, cible des établissements éco-engagés/écolabellisés), avec la configuration adaptée au groupe, le tarif/nuit estimé en € et l'URL officielle si connue (sinon "").
+7. HÉBERGEMENTS RÉELS (accommodationOptions) : sur chaque nuitée (sauf le dernier jour retour où estimatedNightEur = 0 ; en croisière indique le navire/catégorie de cabine ou l'hôtel d'étape), propose 3 à 4 VRAIS établissements existants et réputés dans la ville/zone d'étape correspondant aux types souhaités (${criteria.accommodations.join(', ')}) ET à la gamme/standing demandée (${hotelStandingsText} — varie les adresses pour refléter ces gammes ; si "Écologique / Labellisé" est choisi, cible des établissements éco-engagés/écolabellisés), avec roomConfig adaptée au groupe, estimatedNightEur réaliste, websiteUrl officielle si connue (sinon ""), rating (note vérifiée ex: "4.6/5") et reviewSnippet (court résumé d'avis vérifiés de voyageurs).
 8. ACTIVITÉS & FRAIS PAYANTS (activities) : pour CHAQUE visite ou activité payante (musées, parcs nationaux, bains, excursions croisière, ferries, ET frais importants comme vol en hélicoptère, survol en avion, train panoramique payant, excursion guidée...), renseigne obligatoirement :
    - isPaid: true, estimatedPricePerPersonEur (prix réel estimé en € / personne),
    - isMajorExpense: true si le coût est important (>= 80 €/pers ou transport aérien/hélico/excursion majeure),
-   - providerName (nom réel du prestataire ou de l'organisme officiel) et providerUrl (URL officielle réelle https://..., ou "" si incertain).
-   Pour les activités gratuites (balade, plage, point de vue libre), mets isPaid: false, estimatedPricePerPersonEur: 0, providerName: "", providerUrl: "".
-9. RESTAURANTS MIDI & SOIR (meals.lunch et meals.dinner) : sur CHAQUE étape, propose 1 à 2 VRAIES adresses de restaurants/cafés/tables locales pour le MIDI et 1 à 2 VRAIES adresses pour le SOIR, avec le nom réel de l'établissement, le type de cuisine/spécialité, la fourchette de prix (ex: "18–28 €/pers") et son site web officiel si connu (sinon "").
+   - providerName (nom réel du prestataire ou de l'organisme officiel), providerUrl (URL officielle réelle https://..., ou "" si incertain),
+   - rating (note moyenne ex: "4.8/5" si connue), reviewSnippet (court avis voyageur vérifié) et photoQuery (nom précis du monument/site emblématique pour charger sa photo réelle, ex: "Golden Gate Bridge").
+   Pour les activités gratuites (balade, plage, point de vue libre), mets isPaid: false, estimatedPricePerPersonEur: 0, providerName: "", providerUrl: "", mais renseigne photoQuery et rating/reviewSnippet si c'est un site majeur.
+9. RESTAURANTS MIDI & SOIR (meals.lunch et meals.dinner) : sur CHAQUE étape, propose 3 VRAIES adresses de restaurants/cafés/stands pour le MIDI et 3 VRAIES adresses pour le SOIR respectant les styles demandés (${diningStylesText}), avec name réel, cuisine (type/spécialité), priceRangeEur (ex: "12–20 €/pers"), url officielle si connue (sinon ""), rating (note vérifiée ex: "4.5/5") et reviewSnippet (court retour d'avis vérifiés).
 10. ${childrenGuidance}
    - ${travelerProfileMeta.rule}
    - ${adventureMeta.rule}
@@ -414,7 +422,10 @@ IMPORTANT : Réponds UNIQUEMENT avec un bloc de code JSON valide (\`\`\`json ...
               "isMajorExpense": false,
               "estimatedPricePerPersonEur": 0,
               "providerName": "",
-              "providerUrl": ""
+              "providerUrl": "",
+              "rating": "4.8/5",
+              "reviewSnippet": "Vue panoramique incontournable au lever du soleil",
+              "photoQuery": "Nom exact du lieu emblématique"
             },
             {
               "title": "Excursion majeure (ex: survol hélicoptère ou entrée site)",
@@ -422,26 +433,31 @@ IMPORTANT : Réponds UNIQUEMENT avec un bloc de code JSON valide (\`\`\`json ...
               "isMajorExpense": true,
               "estimatedPricePerPersonEur": 195,
               "providerName": "Nom réel du prestataire",
-              "providerUrl": "https://site-officiel-prestataire.com"
+              "providerUrl": "https://site-officiel-prestataire.com",
+              "rating": "4.9/5",
+              "reviewSnippet": "Organisation impeccable et guide passionné",
+              "photoQuery": "Nom du site visité"
             }
           ],
           "meals": {
             "lunch": [
-              { "name": "Vrai restaurant midi", "cuisine": "Spécialité locale", "priceRangeEur": "15–25 €/pers", "url": "" }
+              { "name": "Vrai restaurant midi 1", "cuisine": "Spécialité locale", "priceRangeEur": "15–25 €/pers", "url": "", "rating": "4.6/5", "reviewSnippet": "Accueil chaleureux, plats faits maison" }
             ],
             "dinner": [
-              { "name": "Vrai restaurant soir", "cuisine": "Table locale / bistrot", "priceRangeEur": "28–45 €/pers", "url": "" }
+              { "name": "Vrai restaurant soir 1", "cuisine": "Table locale / bistrot", "priceRangeEur": "28–45 €/pers", "url": "", "rating": "4.7/5", "reviewSnippet": "Excellente cuisine régionale" }
             ]
           },
           "logisticsTip": "Astuce logistique courte.",
           "accommodationOptions": [
             {
               "name": "Nom réel Hôtel ou Gîte 1",
-              "type": "${criteria.accommodations?.[0] || 'Hôtel confort / charme'}",
+              "type": "${criteria.accommodations?.[0] || 'Hôtel'}",
               "roomConfig": "Configuration adaptée au groupe",
               "estimatedNightEur": 145,
               "websiteUrl": "https://site-hotel-1.com",
-              "note": "Emplacement / point fort"
+              "note": "Emplacement / point fort",
+              "rating": "4.6/5",
+              "reviewSnippet": "Chambres calmes et petit-déjeuner copieux"
             },
             {
               "name": "Nom réel Hôtel ou Gîte 2",
