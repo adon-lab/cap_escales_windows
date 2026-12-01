@@ -86,6 +86,7 @@ function normalizeActivityItem(raw) {
       estimatedPricePerPersonEur: 0,
       providerName: '',
       providerUrl: '',
+      providers: [],
       note: '',
       rating: '',
       reviewSnippet: '',
@@ -94,18 +95,77 @@ function normalizeActivityItem(raw) {
   }
   const price = Math.max(0, Number(raw?.estimatedPricePerPersonEur) || 0);
   const isPaid = Boolean(raw?.isPaid) || price > 0;
+  const providers = Array.isArray(raw?.providers)
+    ? raw.providers
+        .filter((p) => p && (typeof p === 'string' || p.name))
+        .map((p) =>
+          typeof p === 'string'
+            ? { name: p.trim(), url: '', rating: '', estimatedPricePerPersonEur: price, highlight: '' }
+            : {
+                name: String(p.name || '').trim(),
+                url: String(p.url || '').trim(),
+                rating: String(p.rating || '').trim(),
+                estimatedPricePerPersonEur: Math.max(0, Number(p.estimatedPricePerPersonEur) || price),
+                highlight: String(p.highlight || '').trim()
+              }
+        )
+        .filter((p) => p.name)
+    : [];
+
+  const primaryProviderName = String(raw?.providerName || providers[0]?.name || '').trim();
+  const primaryProviderUrl = String(raw?.providerUrl || providers[0]?.url || '').trim();
+
   return {
     title: raw?.title || 'Activité',
     isPaid,
     isMajorExpense: Boolean(raw?.isMajorExpense) || price >= 80,
     estimatedPricePerPersonEur: price,
-    providerName: raw?.providerName || '',
-    providerUrl: raw?.providerUrl || '',
+    providerName: primaryProviderName,
+    providerUrl: primaryProviderUrl,
+    providers,
     note: raw?.note || '',
     rating: String(raw?.rating || '').trim(),
     reviewSnippet: String(raw?.reviewSnippet || '').trim(),
     photoQuery: String(raw?.photoQuery || '').trim()
   };
+}
+
+/**
+ * Normalise la liste des visites / activités / prestataires à éviter sur une étape.
+ */
+function normalizeToAvoidList(rawList) {
+  if (!Array.isArray(rawList)) return [];
+  return rawList
+    .filter((item) => item && (typeof item === 'string' || item.name || item.title))
+    .map((item) => {
+      if (typeof item === 'string') {
+        return {
+          name: item.trim(),
+          category: 'visite',
+          rating: '',
+          reason: '',
+          betterAlternative: ''
+        };
+      }
+      const rawCat = String(item.category || 'visite').toLowerCase();
+      const category = rawCat.includes('prest')
+        ? 'prestataire'
+        : rawCat.includes('activ')
+          ? 'activite'
+          : rawCat.includes('rest')
+            ? 'restaurant'
+            : rawCat.includes('pieg') || rawCat.includes('pièg')
+              ? 'piege'
+              : 'visite';
+      return {
+        name: String(item.name || item.title || '').trim(),
+        category,
+        rating: String(item.rating || '').trim(),
+        reason: String(item.reason || item.note || '').trim(),
+        betterAlternative: String(item.betterAlternative || item.alternative || '').trim()
+      };
+    })
+    .filter((item) => item.name);
 }
 
 /**
@@ -225,6 +285,7 @@ export function validateAndNormalizePlan(rawPlan) {
         },
         travelTime: day.travelTime || 'Sur place',
         activities: Array.isArray(day.activities) ? day.activities.map(normalizeActivityItem) : [],
+        toAvoid: normalizeToAvoidList(day.toAvoid || day.avoidList),
         meals: {
           lunch: normalizeMealList(day.meals?.lunch),
           dinner: normalizeMealList(day.meals?.dinner)

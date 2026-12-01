@@ -29,7 +29,11 @@ const DEMO_STAGE_DIRECTORY = [
       { name: 'Rey Apartments Reykjavík', type: 'Gîte / Appartement', baseNightEur: 215, websiteUrl: 'https://www.reyapartments.is/', note: 'Appartements équipés en plein centre' }
     ],
     lunch: [{ name: 'Bæjarins Beztu Pylsur / Hlemmur Mathöll', cuisine: 'Street-food & halles islandaises', priceRangeEur: '12–22 €/pers', url: 'https://www.hlemmurmatholl.is/' }],
-    dinner: [{ name: 'Messinn Reykjavík', cuisine: 'Poêlées de poissons frais islandais', priceRangeEur: '32–48 €/pers', url: 'https://www.messinn.com/' }]
+    dinner: [{ name: 'Messinn Reykjavík', cuisine: 'Poêlées de poissons frais islandais', priceRangeEur: '32–48 €/pers', url: 'https://www.messinn.com/' }],
+    toAvoid: [
+      { name: 'Boutiques souvenirs attrape-touristes de Laugavegur (pulls importés)', category: 'piege', rating: '3.2/5', reason: 'Pulls industriels vendus au prix de la laine islandaise authentique', betterAlternative: 'Handknitting Association of Iceland (Skólavörðustígur 19)' },
+      { name: 'Excursions bus géants de 60 places vers les aurores', category: 'prestataire', rating: '3.4/5', reason: 'Groupes bruyants et peu de flexibilité météo', betterAlternative: 'Sortie minibus petit groupe (12–16 pers max)' }
+    ]
   },
   {
     match: ['selfoss', 'fludir', 'reykholt'],
@@ -47,7 +51,10 @@ const DEMO_STAGE_DIRECTORY = [
       { name: 'Black Beach Suites', type: 'Gîte / Appartement', baseNightEur: 245, websiteUrl: 'https://www.blackbeachsuites.com/', note: 'Studios panoramiques face à l\'océan' }
     ],
     lunch: [{ name: 'The Soup Company (Vík)', cuisine: 'Soupes islandaises dans du pain de lave', priceRangeEur: '16–24 €/pers', url: 'https://www.thesoupcompanyiceland.com/' }],
-    dinner: [{ name: 'Suður-Vík', cuisine: 'Agneau islandais, poissons & pizzas artisanales', priceRangeEur: '30–46 €/pers', url: 'https://www.sudurvik.is/' }]
+    dinner: [{ name: 'Suður-Vík', cuisine: 'Agneau islandais, poissons & pizzas artisanales', priceRangeEur: '30–46 €/pers', url: 'https://www.sudurvik.is/' }],
+    toAvoid: [
+      { name: 'Épave d’avion DC-3 de Sólheimasandur à pied par mauvais temps', category: 'visite', rating: '3.3/5', reason: '8 km A/R monotones sur sable noir exposé au vent pour une carcasse très encombrée', betterAlternative: 'Cap Dyrhólaey & falaises de Reynisfjara en restant loin des vagues' }
+    ]
   },
   {
     match: ['skaftafell', 'kirkjubaejarklaustur'],
@@ -65,7 +72,10 @@ const DEMO_STAGE_DIRECTORY = [
       { name: 'Hali Country Hotel', type: 'Gîte / Appartement', baseNightEur: 220, websiteUrl: 'https://www.hali.is/', note: 'À 12 km seulement de Jökulsárlón' }
     ],
     lunch: [{ name: 'Heimahumar (Food Truck langoustines)', cuisine: 'Lobster rolls frais de Höfn', priceRangeEur: '18–26 €/pers', url: '' }],
-    dinner: [{ name: 'Pakkhús Restaurant (Höfn)', cuisine: 'Langoustines de Höfn & poissons locaux', priceRangeEur: '38–58 €/pers', url: 'https://www.pakkhus.is/' }]
+    dinner: [{ name: 'Pakkhús Restaurant (Höfn)', cuisine: 'Langoustines de Höfn & poissons locaux', priceRangeEur: '38–58 €/pers', url: 'https://www.pakkhus.is/' }],
+    toAvoid: [
+      { name: 'Navigation Zodiac sans réservation aux heures de pointe (11h–15h)', category: 'activite', rating: '3.5/5', reason: 'Complet sur place et forte affluence sur la rive principale de Jökulsárlón', betterAlternative: 'Premier départ du matin (9h) ou lagune voisine de Fjallsárlón' }
+    ]
   },
   {
     match: ['hvolsvollur', 'hveragerdi'],
@@ -166,7 +176,11 @@ const DEMO_STAGE_DIRECTORY = [
       { name: 'Hotel El Silencio del Campo', type: 'Hôtel confort / charme', baseNightEur: 225, websiteUrl: 'https://www.hotelsilenciodelcampo.com/', note: 'Villas individuelles avec sources thermales privées' }
     ],
     lunch: [{ name: 'Soda Víquez (La Fortuna)', cuisine: 'Cuisine tica authentique et généreuse', priceRangeEur: '10–15 €/pers', url: '' }],
-    dinner: [{ name: 'Don Rufino ou Jalapas Restaurant', cuisine: 'Cuisine costaricienne moderne vue volcan', priceRangeEur: '24–38 €/pers', url: 'https://www.donrufino.com/' }]
+    dinner: [{ name: 'Don Rufino ou Jalapas Restaurant', cuisine: 'Cuisine costaricienne moderne vue volcan', priceRangeEur: '24–38 €/pers', url: 'https://www.donrufino.com/' }],
+    toAvoid: [
+      { name: 'Tabacón en entrée journée sans réservation (tarif très élevé aux heures de foule)', category: 'activite', rating: '3.7/5', reason: 'Très fréquenté entre 11h et 16h et budget élevé', betterAlternative: 'Ecotermales Fortuna (jauge limitée) ou Baldi/Paradise en soirée' },
+      { name: 'Excursions en quad bruyantes près des zones naturelles', category: 'activite', rating: '3.3/5', reason: 'Poussière, bruit et peu d’observation de faune', betterAlternative: 'Ponts suspendus Mistico tôt le matin avec guide naturaliste' }
+    ]
   },
   {
     match: ['bijagua', 'tenorio'],
@@ -184,7 +198,10 @@ const DEMO_STAGE_DIRECTORY = [
       { name: 'Trapp Family Lodge Monteverde', type: 'Hôtel confort / charme', baseNightEur: 165, websiteUrl: 'https://www.trappfamilylodge.com/', note: 'Tout proche de l\'entrée de la réserve' }
     ],
     lunch: [{ name: 'Soda La Amistad (Santa Elena)', cuisine: 'Casados familiaux & café de Monteverde', priceRangeEur: '10–15 €/pers', url: '' }],
-    dinner: [{ name: 'Tree House Restaurant ou Celajes (Hotel Belmar)', cuisine: 'Cuisine de la ferme à la table en forêt de nuages', priceRangeEur: '22–38 €/pers', url: 'https://www.hotelbelmar.net/dining' }]
+    dinner: [{ name: 'Tree House Restaurant ou Celajes (Hotel Belmar)', cuisine: 'Cuisine de la ferme à la table en forêt de nuages', priceRangeEur: '22–38 €/pers', url: 'https://www.hotelbelmar.net/dining' }],
+    toAvoid: [
+      { name: 'Réserve de Monteverde sans réservation créneau matinal (en haute saison)', category: 'visite', rating: '3.6/5', reason: 'Foule importante après 10h qui disperse les oiseaux et quetzals', betterAlternative: 'Réserve Curi-Cancha à 7h00 (moins fréquentée, faune plus visible)' }
+    ]
   },
   {
     match: ['samara', 'carrillo', 'nosara', 'guaitil', 'nicoya'],
@@ -229,7 +246,10 @@ const DEMO_STAGE_DIRECTORY = [
       { name: 'Hotel San Bada Resort & Spa', type: 'Hôtel confort / charme', baseNightEur: 195, websiteUrl: 'https://www.hotelsanbada.com/', note: 'À 2 min à pied de l\'entrée du parc Manuel Antonio' }
     ],
     lunch: [{ name: 'Café Milagro (Manuel Antonio)', cuisine: 'Torréfacteur local, poissons & salades fraîches', priceRangeEur: '14–22 €/pers', url: 'https://www.cafemilagro.com/' }],
-    dinner: [{ name: 'El Avión Restaurant', cuisine: 'Restaurant insolite dans un avion cargo avec vue coucher de soleil', priceRangeEur: '22–38 €/pers', url: 'https://www.elavion.net/' }]
+    dinner: [{ name: 'El Avión Restaurant', cuisine: 'Restaurant insolite dans un avion cargo avec vue coucher de soleil', priceRangeEur: '22–38 €/pers', url: 'https://www.elavion.net/' }],
+    toAvoid: [
+      { name: 'Faux rabatteurs de parking & guides non certifiés à l’entrée du parc', category: 'piege', rating: '2.6/5', reason: 'Surfacturation fréquente et visites bâclées hors sentiers officiels', betterAlternative: 'Achat officiel sur serviciosenlinea.sinac.go.cr + guide certifié ICT' }
+    ]
   },
   {
     match: ['poas'],
@@ -249,15 +269,39 @@ const PAID_ACTIVITY_RULES = [
   { match: 'secret lagoon', price: 28, major: false, provider: 'Secret Lagoon (Gamla Laugin)', url: 'https://secretlagoon.is/' },
   { match: 'sky lagoon', price: 88, major: true, provider: 'Sky Lagoon Iceland', url: 'https://www.skylagoon.com/' },
   { match: 'blue lagoon', price: 95, major: true, provider: 'Blue Lagoon Iceland', url: 'https://www.bluelagoon.com/' },
-  { match: 'zodiac', price: 98, major: true, provider: 'Ice Lagoon Zodiac Boat Tours', url: 'https://icelagoon.is/' },
-  { match: 'crampons', price: 120, major: true, provider: 'Arctic Adventures — Glacier Walk', url: 'https://adventures.is/' },
+  {
+    match: 'zodiac', price: 98, major: true, provider: 'Ice Lagoon Zodiac Boat Tours', url: 'https://icelagoon.is/',
+    providers: [
+      { name: 'Ice Lagoon Zodiac Boat Tours', url: 'https://icelagoon.is/', rating: '4.9/5 (1 450 avis)', estimatedPricePerPersonEur: 98, highlight: 'Embarquement direct sur Jökulsárlón, approche proche des icebergs' },
+      { name: 'Fjallsárlón Glacier Boat Tours', url: 'https://fjallsarlon.is/', rating: '4.8/5 (890 avis)', estimatedPricePerPersonEur: 89, highlight: 'Lagune plus intime au pied du glacier, moins de foule' }
+    ]
+  },
+  {
+    match: 'crampons', price: 120, major: true, provider: 'Arctic Adventures — Glacier Walk', url: 'https://adventures.is/',
+    providers: [
+      { name: 'Arctic Adventures — Glacier Walk', url: 'https://adventures.is/', rating: '4.9/5 (2 100 avis)', estimatedPricePerPersonEur: 120, highlight: 'Matériel fourni, petits groupes et guides certifiés' },
+      { name: 'Troll Expeditions — Skaftafell', url: 'https://troll.is/', rating: '4.8/5 (1 680 avis)', estimatedPricePerPersonEur: 112, highlight: 'Départs fréquents toute la journée, très bon rapport qualité/prix' }
+    ]
+  },
   { match: 'lava centre', price: 32, major: false, provider: 'LAVA Centre Hvolsvöllur', url: 'https://lavacentre.is/' },
   { match: 'lava show', price: 46, major: false, provider: 'Icelandic Lava Show (Vík)', url: 'https://www.icelandiclavashow.com/' },
   { match: 'krauma', price: 49, major: false, provider: 'Krauma Geothermal Baths', url: 'https://www.krauma.is/' },
   { match: 'hvammsvik', price: 58, major: false, provider: 'Hvammsvík Hot Springs', url: 'https://hvammsvik.com/' },
   { match: 'perlan', price: 39, major: false, provider: 'Perlan Wonders of Iceland', url: 'https://www.perlan.is/' },
-  { match: 'husavik', price: 85, major: true, provider: 'North Sailing (Bateaux électriques)', url: 'https://www.northsailing.is/' },
-  { match: 'observation des baleines au depart', price: 92, major: true, provider: 'Elding Whale Watching Reykjavík', url: 'https://elding.is/' },
+  {
+    match: 'husavik', price: 85, major: true, provider: 'North Sailing (Bateaux électriques)', url: 'https://www.northsailing.is/',
+    providers: [
+      { name: 'North Sailing (Bateaux électriques)', url: 'https://www.northsailing.is/', rating: '4.9/5 (1 920 avis)', estimatedPricePerPersonEur: 85, highlight: 'Voiliers silencieux zéro émission, idéal pour approcher les baleines' },
+      { name: 'Gentle Giants Whale Watching', url: 'https://www.gentlegiants.is/', rating: '4.8/5 (1 340 avis)', estimatedPricePerPersonEur: 88, highlight: 'Option semi-rigide rapide pour couvrir plus de large' }
+    ]
+  },
+  {
+    match: 'observation des baleines au depart', price: 92, major: true, provider: 'Elding Whale Watching Reykjavík', url: 'https://elding.is/',
+    providers: [
+      { name: 'Elding Whale Watching Reykjavík', url: 'https://elding.is/', rating: '4.7/5 (2 400 avis)', estimatedPricePerPersonEur: 92, highlight: 'Pionnier éco-certifié au départ du Vieux-Port, combinaison chaude fournie' },
+      { name: 'Special Tours Reykjavík', url: 'https://specialtours.is/', rating: '4.6/5 (1 520 avis)', estimatedPricePerPersonEur: 89, highlight: 'Bateaux stables avec pont d’observation panoramique' }
+    ]
+  },
   { match: 'musee folklorique de skogar', price: 20, major: false, provider: 'Skógar Museum', url: 'https://www.skogasafn.is/' },
   { match: 'settlement center', price: 22, major: false, provider: 'The Settlement Center Borgarnes', url: 'https://www.landnam.is/' },
   { match: 'fridheimar', price: 32, major: false, provider: 'Friðheimar Greenhouse', url: 'https://www.fridheimar.is/en' },
@@ -267,12 +311,30 @@ const PAID_ACTIVITY_RULES = [
   { match: 'cascade de la fortuna', price: 18, major: false, provider: 'Catarata Río Fortuna (ADIFORT)', url: 'https://www.arenalwaterfall.com/' },
   { match: 'rio celeste', price: 15, major: false, provider: 'SINAC — Parc National Volcan Tenorio', url: 'https://serviciosenlinea.sinac.go.cr/' },
   { match: 'curi-cancha', price: 22, major: false, provider: 'Reserva Curi-Cancha Monteverde', url: 'https://reservacuricancha.com/' },
-  { match: 'tyroliennes', price: 75, major: false, provider: 'Selvatura Adventure Park Monteverde', url: 'https://selvatura.com/' },
+  {
+    match: 'tyroliennes', price: 75, major: false, provider: 'Selvatura Adventure Park Monteverde', url: 'https://selvatura.com/',
+    providers: [
+      { name: 'Selvatura Adventure Park Monteverde', url: 'https://selvatura.com/', rating: '4.8/5 (2 300 avis)', estimatedPricePerPersonEur: 75, highlight: '15 câbles en pleine forêt de nuages + ponts suspendus' },
+      { name: 'Sky Adventures Monteverde Park', url: 'https://skyadventures.travel/', rating: '4.8/5 (1 750 avis)', estimatedPricePerPersonEur: 82, highlight: 'Télécabine Sky Tram et longs câbles panoramiques' }
+    ]
+  },
   { match: 'isla chora', price: 55, major: false, provider: 'Sámara Adventures Kayak & Snorkel', url: 'https://samaraadventures.com/' },
   { match: 'nauyaca', price: 12, major: false, provider: 'Nauyaca Waterfalls Nature Park', url: 'https://nauyacawaterfallscr.com/' },
   { match: 'sierpe', price: 22, major: false, provider: 'Bateaux collectifs Sierpe – Drake Bay', url: '' },
-  { match: 'sirena', price: 135, major: true, provider: 'Surcos Tours — Expédition Corcovado Sirena (SINAC)', url: 'https://www.surcostours.com/' },
-  { match: 'isla del cano', price: 98, major: true, provider: 'Drake Bay Snorkeling — Isla del Caño', url: 'https://www.surcostours.com/' },
+  {
+    match: 'sirena', price: 135, major: true, provider: 'Surcos Tours — Expédition Corcovado Sirena (SINAC)', url: 'https://www.surcostours.com/',
+    providers: [
+      { name: 'Surcos Tours (Guides naturalistes certifiés)', url: 'https://www.surcostours.com/', rating: '4.9/5 (940 avis)', estimatedPricePerPersonEur: 135, highlight: 'Guides naturalistes experts en faune, permis SINAC inclus' },
+      { name: 'Osa Wild Travel — Drake Bay', url: 'https://osawild.travel/', rating: '4.9/5 (620 avis)', estimatedPricePerPersonEur: 139, highlight: 'Petits groupes (6 pers max) au départ matinal de Drake Bay' }
+    ]
+  },
+  {
+    match: 'isla del cano', price: 98, major: true, provider: 'Drake Bay Snorkeling — Isla del Caño', url: 'https://www.surcostours.com/',
+    providers: [
+      { name: 'Surcos Tours — Snorkeling Isla del Caño', url: 'https://www.surcostours.com/', rating: '4.8/5 (780 avis)', estimatedPricePerPersonEur: 98, highlight: 'Matériel fourni, collation plage et observation tortues/raies' },
+      { name: 'Costa Rica Adventure Divers', url: 'https://www.costaricadiving.com/', rating: '4.9/5 (540 avis)', estimatedPricePerPersonEur: 105, highlight: 'Encadrement plongée/snorkeling très rigoureux' }
+    ]
+  },
   { match: 'parc manuel antonio', price: 18, major: false, provider: 'SINAC — Parc National Manuel Antonio', url: 'https://serviciosenlinea.sinac.go.cr/' },
   { match: 'volcan poas', price: 16, major: false, provider: 'SINAC — Parc National Volcan Poás', url: 'https://serviciosenlinea.sinac.go.cr/' },
   { match: 'la paz waterfall', price: 52, major: false, provider: 'La Paz Waterfall Gardens', url: 'https://waterfallgardens.com/' },
@@ -295,6 +357,7 @@ function enrichActivityText(activityText) {
       estimatedPricePerPersonEur: rule.price,
       providerName: rule.provider,
       providerUrl: rule.url,
+      providers: Array.isArray(rule.providers) ? rule.providers : [],
       note: ''
     };
   }
@@ -305,6 +368,7 @@ function enrichActivityText(activityText) {
     estimatedPricePerPersonEur: 0,
     providerName: '',
     providerUrl: '',
+    providers: [],
     note: ''
   };
 }
@@ -691,6 +755,7 @@ function adaptDemoPlan(basePlan, criteria, demoKey = 'islande') {
       return {
         ...day,
         activities: enrichedActivities,
+        toAvoid: Array.isArray(day.toAvoid) && day.toAvoid.length > 0 ? day.toAvoid : stageMeta?.toAvoid || [],
         meals,
         accommodation: accommodationOptions[0],
         accommodationOptions

@@ -183,6 +183,38 @@
   z-index: 1;
 }
 
+.map-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.map-card--fullscreen {
+  position: fixed !important;
+  inset: 0;
+  z-index: 9999;
+  width: 100vw;
+  height: 100vh;
+  max-height: 100vh;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  padding: 14px 18px !important;
+  background: var(--white);
+  display: flex;
+  flex-direction: column;
+}
+
+.map-card--fullscreen .leaflet-map-container {
+  flex: 1 1 auto;
+  height: auto !important;
+  min-height: 0;
+}
+
+body.map-fullscreen-open {
+  overflow: hidden;
+}
+
 /* Squelettes de chargement */
 .loading-state {
   display: flex;

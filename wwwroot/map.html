@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Carte interactive — Cap &amp; Escales</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <link rel="stylesheet" href="css/tokens.css" />
+  <link rel="stylesheet" href="css/layout.css" />
+  <link rel="stylesheet" href="css/components.css" />
+  <style>
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background: var(--sand-50);
+    }
+    .detached-map-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100vw;
+    }
+    .detached-map-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 16px;
+      background: var(--white);
+      border-bottom: 1px solid var(--border-subtle);
+      flex-wrap: wrap;
+      z-index: 10;
+    }
+    .detached-map-title {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .detached-map-title strong {
+      font-size: 0.96rem;
+      color: var(--ocean-900);
+    }
+    .detached-map-title span {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+    .detached-map-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .detached-days-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 16px;
+      background: var(--sand-100);
+      border-bottom: 1px solid var(--border-subtle);
+      overflow-x: auto;
+      z-index: 9;
+    }
+    .detached-day-pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--white);
+      color: var(--text-primary);
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .detached-day-pill:hover,
+    .detached-day-pill.active {
+      background: var(--ocean-700);
+      border-color: var(--ocean-700);
+      color: #ffffff;
+    }
+    #detachedMapCanvas {
+      flex: 1 1 auto;
+      width: 100%;
+      min-height: 0;
+      background: var(--ocean-50);
+    }
+  </style>
+</head>
+<body>
+  <div class="detached-map-shell">
+    <header class="detached-map-topbar">
+      <div class="detached-map-title">
+        <strong id="detachedTitle">Carte de l'itinéraire — Cap &amp; Escales</strong>
+        <span id="detachedSub">Chargement des étapes…</span>
+      </div>
+      <div class="detached-map-actions">
+        <button type="button" id="btnDetachedRecenter" class="btn btn-ghost btn-sm">Recentrer</button>
+        <button type="button" id="btnDetachedFullscreen" class="btn btn-outline btn-sm">⛶ Plein écran</button>
+        <a id="btnDetachedGmaps" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">📍 Google Maps ↗</a>
+        <button type="button" id="btnDetachedClose" class="btn btn-outline btn-sm">Fermer</button>
+      </div>
+    </header>
+
+    <div id="detachedDaysStrip" class="detached-days-strip" role="navigation" aria-label="Étapes du circuit"></div>
+
+    <div id="detachedMapCanvas" aria-label="Carte interactive détaillée"></div>
+  </div>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  <script>
+    (function () {
+      function escapeHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function haversineKm(a, b) {
+        const toRad = (deg) => (deg * Math.PI) / 180;
+        const R = 6371;
+        const dLat = toRad(b[0] - a[0]);
+        const dLon = toRad(b[1] - a[1]);
+        const s =
+          Math.sin(dLat / 2) ** 2 +
+          Math.cos(toRad(a[0])) * Math.cos(toRad(b[0])) * Math.sin(dLon / 2) ** 2;
+        return 2 * R * Math.asin(Math.sqrt(s));
+      }
+
+      let payload = null;
+      try {
+        payload = JSON.parse(localStorage.getItem('cap_escales_detached_map_v1') || 'null');
+      } catch {
+        payload = null;
+      }
+
+      if (payload?.theme) {
+        document.documentElement.setAttribute('data-theme', payload.theme);
+      }
+
+      const titleEl = document.getElementById('detachedTitle');
+      const subEl = document.getElementById('detachedSub');
+      const stripEl = document.getElementById('detachedDaysStrip');
+      const canvasEl = document.getElementById('detachedMapCanvas');
+      const gmapsEl = document.getElementById('btnDetachedGmaps');
+
+      const circuit = payload?.circuit;
+      const destination = payload?.destination || '';
+
+      if (!circuit || !Array.isArray(circuit.days) || circuit.days.length === 0) {
+        titleEl.textContent = 'Aucune carte disponible';
+        subEl.textContent = 'Ouvrez d’abord un voyage dans Cap & Escales puis cliquez sur « Onglet séparé ».';
+        canvasEl.innerHTML = '<div style="display:grid;place-items:center;height:100%;color:#4a5e6d;">Aucun itinéraire chargé.</div>';
+        return;
+      }
+
+      titleEl.textContent = `${destination ? destination + ' — ' : ''}${circuit.title || 'Itinéraire'}`;
+      subEl.textContent = `${circuit.days.length} étapes • Zoomez pour afficher les noms d’étapes, distances et visites principales`;
+
+      if (typeof window.L === 'undefined') {
+        canvasEl.innerHTML = '<div style="display:grid;place-items:center;height:100%;color:#4a5e6d;">Carte indisponible hors connexion.</div>';
+        return;
+      }
+
+      const L = window.L;
+      const map = L.map(canvasEl, { zoomControl: true, scrollWheelZoom: true }).setView([48.85, 2.35], 4);
+
+      const osmStandard = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors',
+        maxZoom: 19
+      });
+      const osmFrance = L.tileLayer('https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap France',
+        maxZoom: 19
+      });
+      const openTopo = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenTopoMap',
+        maxZoom: 17
+      });
+
+      osmStandard.addTo(map);
+      L.control.layers({ 'OpenStreetMap': osmStandard, 'OSM France (clair)': osmFrance, 'Relief (Topo)': openTopo }, null, { position: 'topright' }).addTo(map);
+
+      const routeLayer = L.layerGroup().addTo(map);
+      const markersLayer = L.layerGroup().addTo(map);
+      const detailLayer = L.layerGroup().addTo(map);
+
+      const validDays = [];
+      const validPoints = [];
+      const markersByDay = new Map();
+      let routePolylines = [];
+
+      circuit.days.forEach((day, idx) => {
+        const lat = Number(day.coordinates?.lat);
+        const lng = Number(day.coordinates?.lng);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) return;
+        const latLng = [lat, lng];
+        validPoints.push(latLng);
+        validDays.push({ ...day, latLng });
+
+        const isEndpoint = idx === 0 || idx === circuit.days.length - 1;
+        const icon = L.divIcon({
+          className: 'custom-map-pin-wrapper',
+          html: `<div class="custom-map-pin ${isEndpoint ? 'custom-map-pin--airport' : ''}">${day.dayNumber}</div>`,
+          iconSize: [30, 30],
+          iconAnchor: [15, 15],
+          popupAnchor: [0, -14]
+        });
+
+        const topActs = (day.activities || [])
+          .slice(0, 2)
+          .map((a) => escapeHtml(typeof a === 'string' ? a : a.title || ''))
+          .filter(Boolean)
+          .join('<br>• ');
+
+        const gpsUrl = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+        const popupHtml = `
+          <div style="min-width:220px;font-family:Inter,Segoe UI,sans-serif;">
+            <div style="font-size:11px;font-weight:700;color:#0b6e99;text-transform:uppercase;">Jour ${day.dayNumber} • ${escapeHtml(day.locationName)}</div>
+            <div style="font-weight:700;font-size:13px;margin:3px 0;color:#152530;">${escapeHtml(day.title)}</div>
+            <div style="font-size:12px;color:#4a5e6d;margin-bottom:4px;">Trajet : ${escapeHtml(day.travelTime || 'Sur place')}</div>
+            ${topActs ? `<div style="font-size:11.5px;color:#1e2f3b;margin-bottom:5px;">• ${topActs}</div>` : ''}
+            <a href="${gpsUrl}" target="_blank" rel="noopener noreferrer" style="font-size:11.5px;font-weight:700;color:#0b6e99;">Ouvrir dans Google Maps ↗</a>
+          </div>
+        `;
+        const marker = L.marker(latLng, { icon }).bindPopup(popupHtml).addTo(markersLayer);
+        markersByDay.set(day.dayNumber, marker);
+      });
+
+      // Lien Google Maps multi-étapes (jusqu'à 9 points)
+      if (validPoints.length >= 2) {
+        const step = Math.max(1, Math.floor(validPoints.length / 9));
+        const sampled = validPoints.filter((_, i) => i === 0 || i === validPoints.length - 1 || i % step === 0).slice(0, 10);
+        gmapsEl.href = `https://www.google.com/maps/dir/${sampled.map((p) => `${p[0]},${p[1]}`).join('/')}`;
+      } else if (validPoints.length === 1) {
+        gmapsEl.href = `https://www.google.com/maps/search/?api=1&query=${validPoints[0][0]},${validPoints[0][1]}`;
+      }
+
+      // Pastilles d'accès direct par jour
+      stripEl.innerHTML = validDays
+        .map(
+          (d) => `<button type="button" class="detached-day-pill" data-day="${d.dayNumber}">J${d.dayNumber} • ${escapeHtml(d.locationName)}</button>`
+        )
+        .join('');
+
+      stripEl.querySelectorAll('.detached-day-pill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const dayNum = Number(btn.dataset.day);
+          stripEl.querySelectorAll('.detached-day-pill').forEach((b) => b.classList.toggle('active', b === btn));
+          const m = markersByDay.get(dayNum);
+          if (m) {
+            map.flyTo(m.getLatLng(), Math.max(map.getZoom(), 10), { duration: 0.6 });
+            m.openPopup();
+          }
+        });
+      });
+
+      if (validPoints.length >= 2) {
+        const line = L.polyline(validPoints, { color: '#0b6e99', weight: 3.5, opacity: 0.8, dashArray: '8, 7' }).addTo(routeLayer);
+        routePolylines.push({ line, isAir: false });
+      }
+
+      const bounds = validPoints.length > 0 ? L.latLngBounds(validPoints) : null;
+      if (bounds) {
+        map.fitBounds(bounds, { padding: [36, 36], maxZoom: 11 });
+      }
+
+      function renderZoomDetails() {
+        const zoom = map.getZoom();
+        detailLayer.clearLayers();
+        routePolylines.forEach((item) => {
+          if (!item.isAir) item.line.setStyle({ weight: zoom >= 10 ? 5 : 3.5 });
+        });
+        subEl.textContent =
+          zoom >= 10
+            ? `Zoom détaillé (${zoom}×) : tracé précis, distances et visites principales affichés`
+            : zoom >= 7
+              ? `Zoom intermédiaire (${zoom}×) : étapes et temps de trajet affichés`
+              : `Vue d'ensemble (${zoom}×) — zoomez pour afficher les détails`;
+
+        if (zoom < 7 || validDays.length === 0) return;
+        const showActivities = zoom >= 10;
+        const labeledCoords = new Set();
+
+        validDays.forEach((day) => {
+          const key = `${day.latLng[0].toFixed(3)},${day.latLng[1].toFixed(3)}`;
+          if (labeledCoords.has(key) && !showActivities) return;
+          labeledCoords.add(key);
+
+          const topActs = showActivities
+            ? (day.activities || []).slice(0, 2).map((a) => escapeHtml(typeof a === 'string' ? a : a.title || '')).filter(Boolean)
+            : [];
+
+          const html = `
+            <div class="map-step-label">
+              <strong>J${day.dayNumber} • ${escapeHtml(day.locationName)}</strong>
+              ${topActs.length > 0 ? `<small>${topActs.join(' • ')}</small>` : ''}
+            </div>
+          `;
+          L.marker(day.latLng, {
+            interactive: false,
+            icon: L.divIcon({ className: 'map-step-label-wrapper', html, iconSize: [0, 0], iconAnchor: [-16, 12] })
+          }).addTo(detailLayer);
+        });
+
+        for (let i = 0; i < validDays.length - 1; i += 1) {
+          const a = validDays[i];
+          const b = validDays[i + 1];
+          const distKm = Math.round(haversineKm(a.latLng, b.latLng));
+          if (distKm < 8) continue;
+          const mid = [(a.latLng[0] + b.latLng[0]) / 2, (a.latLng[1] + b.latLng[1]) / 2];
+          const legText = b.travelTime && b.travelTime !== 'Sur place' ? b.travelTime : `~${distKm} km`;
+          L.marker(mid, {
+            interactive: false,
+            icon: L.divIcon({
+              className: 'map-leg-distance-wrapper',
+              html: `<div class="map-leg-distance">${escapeHtml(legText)}</div>`,
+              iconSize: [0, 0],
+              iconAnchor: [0, 0]
+            })
+          }).addTo(detailLayer);
+        }
+      }
+
+      map.on('zoomend', renderZoomDetails);
+      renderZoomDetails();
+
+      // Tracé routier réel OSRM en arrière-plan
+      (async function loadRoad() {
+        if (validDays.length < 2) return;
+        const resolved = [];
+        for (let i = 0; i < validDays.length - 1; i += 1) {
+          const from = validDays[i].latLng;
+          const to = validDays[i + 1].latLng;
+          const distKm = haversineKm(from, to);
+          if (distKm < 0.3) continue;
+          if (distKm > 1800) {
+            resolved.push({ coords: [from, to], isAir: true });
+            continue;
+          }
+          try {
+            const url = `https://router.project-osrm.org/route/v1/driving/${from[1]},${from[0]};${to[1]},${to[0]}?overview=full&geometries=geojson`;
+            const resp = await fetch(url);
+            if (!resp.ok) throw new Error('osrm');
+            const data = await resp.json();
+            const rawCoords = data?.routes?.[0]?.geometry?.coordinates;
+            if (Array.isArray(rawCoords) && rawCoords.length >= 2) {
+              resolved.push({ coords: rawCoords.map(([lng, lat]) => [lat, lng]), isAir: false });
+              continue;
+            }
+          } catch {
+            // ignore
+          }
+          resolved.push({ coords: [from, to], isAir: false, dashed: true });
+        }
+
+        if (resolved.length === 0) return;
+        routeLayer.clearLayers();
+        routePolylines = [];
+        const roadWeight = map.getZoom() >= 10 ? 5 : 3.5;
+        resolved.forEach((seg) => {
+          const line = L.polyline(seg.coords, {
+            color: seg.isAir ? '#e86a50' : '#0b6e99',
+            weight: seg.isAir ? 2.5 : roadWeight,
+            opacity: seg.isAir ? 0.85 : 0.88,
+            dashArray: seg.isAir ? '6, 8' : seg.dashed ? '8, 7' : null
+          }).addTo(routeLayer);
+          routePolylines.push({ line, isAir: seg.isAir });
+        });
+      })();
+
+      document.getElementById('btnDetachedRecenter').addEventListener('click', () => {
+        if (bounds) {
+          map.invalidateSize();
+          map.fitBounds(bounds, { padding: [36, 36], maxZoom: 11 });
+        }
+      });
+
+      document.getElementById('btnDetachedFullscreen').addEventListener('click', async () => {
+        try {
+          if (!document.fullscreenElement) {
+            await document.documentElement.requestFullscreen();
+          } else {
+            await document.exitFullscreen();
+          }
+          setTimeout(() => map.invalidateSize(), 120);
+        } catch {
+          // ignore
+        }
+      });
+
+      document.getElementById('btnDetachedClose').addEventListener('click', () => {
+        window.close();
+      });
+    })();
+  </script>
+</body>
+</html>

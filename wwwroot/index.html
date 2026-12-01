@@ -47,7 +47,7 @@
           </svg>
         </div>
         <div class="splash-titles">
-          <span class="splash-version-pill">Version 1.10.1 • Application Bureau Windows</span>
+          <span class="splash-version-pill">Version 1.11.0 • Application Bureau Windows</span>
           <h1 id="splashTitle">Cap &amp; Escales</h1>
           <p class="splash-tagline">Assistant de planification de vacances, circuits IA &amp; recherche de transports</p>
           <p class="splash-author">Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés</p>
@@ -362,9 +362,22 @@
                 </div>
                 <p class="field-meta" id="dateSummaryMeta">Retour estimé le ...</p>
               </div>
+
+              <!-- Villes / Étapes majeures à inclure (équilibre la colonne gauche) -->
+              <div class="field-group prep-subpanel">
+                <div class="field-label-row">
+                  <span class="field-label">
+                    Villes / Étapes majeures à inclure
+                    <span class="optional-tag">optionnel</span>
+                  </span>
+                  <button type="button" id="btnAddMajorStop" class="btn btn-secondary btn-xs">+ Ajouter une étape</button>
+                </div>
+                <div id="majorStopsList" class="major-stops-list"></div>
+                <p class="field-meta" id="majorStopsMeta">Ajoutez autant d'étapes que souhaité avec la durée sur place (en jours). Laissez vide pour laisser l'IA tracer tout le parcours.</p>
+              </div>
             </div>
 
-            <!-- Colonne droite : Voyageurs + Envies libres -->
+            <!-- Colonne droite : Voyageurs + Profil + Tempérament -->
             <div class="prep-col">
               <div class="field-group">
                 <span class="field-label">Voyageurs</span>
@@ -442,34 +455,33 @@
                   Équilibre entre découvertes authentiques, sécurité et confort de voyage.
                 </p>
               </div>
-
-              <div class="field-group">
-                <label for="inputTravelWishes" class="field-label">
-                  Envies particulières &amp; consignes libres
-                  <span class="optional-tag">optionnel</span>
-                </label>
-                <textarea
-                  id="inputTravelWishes"
-                  name="wishes"
-                  class="form-textarea"
-                  rows="3"
-                  placeholder="Ex : Voir en priorité le Serengeti, le Ngorongoro, le Masaï Mara et finir 3 jours à Zanzibar. Inclure un vol en montgolfière, éviter les trajets de plus de 5h..."
-                ></textarea>
-              </div>
             </div>
           </div>
 
-          <!-- Villes / Étapes majeures à inclure (liées directement au choix de la destination) -->
-          <div class="field-group prep-subpanel">
-            <div class="field-label-row">
-              <span class="field-label">
-                Villes / Étapes majeures à inclure dans cette destination
-                <span class="optional-tag">optionnel</span>
-              </span>
-              <button type="button" id="btnAddMajorStop" class="btn btn-secondary btn-xs">+ Ajouter une étape</button>
+          <!-- Champ de texte libre mis en valeur en pleine largeur : envies + exclusions -->
+          <div class="wishes-spotlight-box">
+            <div class="wishes-spotlight-header">
+              <div>
+                <label for="inputTravelWishes" class="field-label wishes-spotlight-label">
+                  <span>✍️ Vos envies, coups de cœur &amp; ce que vous NE voulez PAS faire</span>
+                  <span class="tag tag-ocean">Prioritaire • Champ libre</span>
+                </label>
+                <p class="wishes-spotlight-desc">
+                  Décrivez ici avec vos mots <strong>tout ce que vous aimeriez vivre</strong> ET <strong>tout ce que vous voulez éviter</strong> — l'assistant respectera impérativement vos envies comme vos refus.
+                </p>
+              </div>
             </div>
-            <div id="majorStopsList" class="major-stops-list"></div>
-            <p class="field-meta" id="majorStopsMeta">Ajoutez autant d'étapes que souhaité avec la durée sur place (en jours). Laissez vide pour laisser l'IA tracer tout le parcours.</p>
+            <div class="wishes-spotlight-hints">
+              <span class="wishes-hint-pill wishes-hint-pill--want">✅ <strong>Envies à inclure :</strong> lieux précis, activités rêvées, rythme, couchers de soleil, pauses plage…</span>
+              <span class="wishes-hint-pill wishes-hint-pill--avoid">🚫 <strong>Choses à ne pas faire :</strong> visites ou quartiers à exclure, trajets &gt; 4h, foules, vertige, bateaux…</span>
+            </div>
+            <textarea
+              id="inputTravelWishes"
+              name="wishes"
+              class="form-textarea wishes-spotlight-textarea"
+              rows="4"
+              placeholder="Ex : Nous voulons absolument voir le Serengeti, le Ngorongoro et finir 3 jours à Zanzibar. À ÉVITER : pas de trajet de plus de 4h d'affilée, pas de musées fermés l'après-midi, pas de sortie en quad ni d'attractions trop touristiques."
+            ></textarea>
           </div>
         </section>
 
@@ -1142,13 +1154,17 @@
 
             <div class="detail-split">
               <!-- Carte interactive Leaflet -->
-              <div class="card map-card no-print">
+              <div id="mapCardContainer" class="card map-card no-print">
                 <div class="map-card-header">
                   <div>
                     <h3>Carte interactive de l'itinéraire</h3>
                     <p id="mapSubtitle">Cliquez sur un marqueur ou un jour</p>
                   </div>
-                  <button type="button" id="btnRecenterMap" class="btn btn-ghost btn-sm">Recentrer</button>
+                  <div class="map-header-actions">
+                    <button type="button" id="btnRecenterMap" class="btn btn-ghost btn-sm" title="Recentrer sur tout le parcours">Recentrer</button>
+                    <button type="button" id="btnMapFullscreen" class="btn btn-outline btn-sm" title="Afficher la carte en plein écran">⛶ Plein écran</button>
+                    <button type="button" id="btnMapOpenTab" class="btn btn-secondary btn-sm" title="Ouvrir la carte dans une fenêtre / onglet séparé">↗ Onglet séparé</button>
+                  </div>
                 </div>
                 <div id="itineraryMap" class="leaflet-map-container" aria-label="Carte de l'itinéraire"></div>
                 <div class="map-legend">

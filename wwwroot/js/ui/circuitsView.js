@@ -11,6 +11,7 @@
 import {
   buildAccommodationSearchLinks,
   buildFranceDiplomatieUrl,
+  buildGoogleTouristPhotosUrl,
   buildVerifiedReviewsLinks,
   fetchDayHighlightPhotosAsync,
   getStepStayDates,
@@ -424,6 +425,55 @@ function renderActivityRow(act, destination, totalTravelers, locationName = '') 
   const pricePerPers = act.estimatedPricePerPersonEur;
   const groupEstimate = pricePerPers > 0 && totalTravelers > 1 ? ` (~${formatEur(pricePerPers * totalTravelers)} groupe)` : '';
   const priceLabel = pricePerPers > 0 ? `~${formatEur(pricePerPers)} / pers${groupEstimate}` : 'Payant';
+  const providersList = Array.isArray(act.providers) ? act.providers : [];
+
+  const providersHtml =
+    providersList.length >= 2
+      ? `
+        <div class="activity-providers-compare">
+          <div class="activity-providers-heading">Prestataires les mieux notés (${providersList.length} options au choix)</div>
+          <div class="activity-providers-grid">
+            ${providersList
+              .map((prov, pIdx) => {
+                const pLink = resolveProviderUrl(prov.name, act.title, destination, prov.url);
+                const pRev = buildVerifiedReviewsLinks(prov.name, locationName, destination);
+                const pPrice = prov.estimatedPricePerPersonEur > 0 ? `~${formatEur(prov.estimatedPricePerPersonEur)}/pers` : '';
+                return `
+                  <div class="activity-provider-card ${pIdx === 0 ? 'activity-provider-card--top' : ''}">
+                    <div class="activity-provider-card-top">
+                      <span class="tag ${pIdx === 0 ? 'tag-lagoon' : 'tag-ocean'}">${pIdx === 0 ? '#1 Top avis' : `#${pIdx + 1} Très bien noté`}</span>
+                      ${prov.rating ? `<span class="review-rating-pill">★ ${escapeHtml(prov.rating)}</span>` : ''}
+                    </div>
+                    <strong class="activity-provider-name">${escapeHtml(prov.name)}</strong>
+                    ${pPrice ? `<span class="activity-provider-price">${escapeHtml(pPrice)}</span>` : ''}
+                    ${prov.highlight ? `<small class="activity-provider-highlight">${escapeHtml(prov.highlight)}</small>` : ''}
+                    <div class="activity-provider-links no-print">
+                      <a href="${escapeHtml(pLink.url)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link">
+                        <span>${pLink.isDirect ? 'Site / Réserver' : 'Voir tarifs'}</span>
+                        ${EXTERNAL_LINK_SVG}
+                      </a>
+                      <a href="${escapeHtml(pRev.googleReviewsUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link">Avis Google ${EXTERNAL_LINK_SVG}</a>
+                      <a href="${escapeHtml(pRev.tripAdvisorUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link">TripAdvisor ${EXTERNAL_LINK_SVG}</a>
+                    </div>
+                  </div>
+                `;
+              })
+              .join('')}
+          </div>
+        </div>
+      `
+      : `
+        <div class="activity-provider-row">
+          <span class="provider-label">
+            Prestataire : <strong>${escapeHtml(act.providerName || 'Site officiel / Billetterie')}</strong>
+            ${act.note ? ` — ${escapeHtml(act.note)}` : ''}
+          </span>
+          <a href="${escapeHtml(providerLink.url)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link">
+            <span>${providerLink.isDirect ? 'Site du prestataire' : 'Voir tarifs & site'}</span>
+            ${EXTERNAL_LINK_SVG}
+          </a>
+        </div>
+      `;
 
   return `
     <li class="activity-row ${act.isMajorExpense ? 'activity-row--major' : 'activity-row--paid'}">
@@ -434,17 +484,51 @@ function renderActivityRow(act, destination, totalTravelers, locationName = '') 
         </span>
       </div>
       ${renderVerifiedReviewBlock(act, act.photoQuery || act.title, locationName, destination)}
-      <div class="activity-provider-row">
-        <span class="provider-label">
-          Prestataire : <strong>${escapeHtml(act.providerName || 'Site officiel / Billetterie')}</strong>
-          ${act.note ? ` — ${escapeHtml(act.note)}` : ''}
-        </span>
-        <a href="${escapeHtml(providerLink.url)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link">
-          <span>${providerLink.isDirect ? 'Site du prestataire' : 'Voir tarifs & site'}</span>
-          ${EXTERNAL_LINK_SVG}
-        </a>
-      </div>
+      ${providersHtml}
     </li>
+  `;
+}
+
+const AVOID_CATEGORY_LABELS = {
+  visite: 'Visite à éviter',
+  activite: 'Activité déconseillée',
+  prestataire: 'Prestataire mal noté',
+  restaurant: 'Resto déconseillé',
+  piege: 'Piège à touristes'
+};
+
+function renderToAvoidBlock(toAvoid, locationName, destination) {
+  const list = Array.isArray(toAvoid) ? toAvoid.filter((x) => x && x.name) : [];
+  if (list.length === 0) return '';
+
+  return `
+    <div class="day-avoid-block">
+      <div class="day-avoid-header">
+        <strong>⚠️ À éviter sur cette étape (visites déconseillées &amp; prestataires mal notés)</strong>
+      </div>
+      <ul class="day-avoid-list">
+        ${list
+          .map((item) => {
+            const catLabel = AVOID_CATEGORY_LABELS[item.category] || 'À éviter';
+            const rev = buildVerifiedReviewsLinks(item.name, locationName, destination);
+            return `
+              <li class="day-avoid-item">
+                <div class="day-avoid-top">
+                  <span class="avoid-cat-pill">${escapeHtml(catLabel)}</span>
+                  <strong>${escapeHtml(item.name)}</strong>
+                  ${item.rating ? `<span class="avoid-rating-pill">★ ${escapeHtml(item.rating)}</span>` : ''}
+                </div>
+                ${item.reason ? `<p class="day-avoid-reason">${escapeHtml(item.reason)}</p>` : ''}
+                <div class="day-avoid-footer">
+                  ${item.betterAlternative ? `<span class="avoid-alt-line">✅ <strong>Mieux vaut :</strong> ${escapeHtml(item.betterAlternative)}</span>` : '<span></span>'}
+                  <a href="${escapeHtml(rev.googleReviewsUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link no-print" style="font-size:0.73rem;">Vérifier les avis ${EXTERNAL_LINK_SVG}</a>
+                </div>
+              </li>
+            `;
+          })
+          .join('')}
+      </ul>
+    </div>
   `;
 }
 
@@ -790,6 +874,7 @@ export function renderCircuitsTab({
         const activitiesHtml = (day.activities || [])
           .map((act) => renderActivityRow(act, plan.destination, totalTravelers, day.locationName))
           .join('');
+        const avoidHtml = renderToAvoidBlock(day.toAvoid, day.locationName, plan.destination);
         const tipHtml = day.logisticsTip
           ? `<div class="day-tip"><strong>Conseil logistique :</strong> ${escapeHtml(day.logisticsTip)}</div>`
           : '';
@@ -818,6 +903,7 @@ export function renderCircuitsTab({
               <ul class="activity-list">
                 ${activitiesHtml}
               </ul>
+              ${avoidHtml}
               ${tipHtml}
               ${mealsHtml}
               ${accomHtml}
@@ -840,7 +926,7 @@ export function renderCircuitsTab({
       })
       .join('');
 
-    // Charge les photos réelles des points d'intérêt pour les journées dépliées
+    // Charge les vraies photos touristiques de la zone pour les journées dépliées
     days
       .filter((day) => store.expandAllDays || store.expandedDays.has(day.dayNumber))
       .forEach((day) => {
@@ -848,10 +934,11 @@ export function renderCircuitsTab({
         if (!stripEl) return;
         fetchDayHighlightPhotosAsync(day, plan.destination).then((photos) => {
           if (!stripEl.isConnected || !Array.isArray(photos) || photos.length === 0) return;
-          stripEl.innerHTML = photos
+          const moreUrl = buildGoogleTouristPhotosUrl(day.locationName, plan.destination);
+          stripEl.innerHTML = `${photos
             .map(
               (p) => `
-              <a href="${escapeHtml(p.pageUrl)}" target="_blank" rel="noopener noreferrer" class="day-photo-card" title="Voir sur ${escapeHtml(p.source)}">
+              <a href="${escapeHtml(p.pageUrl)}" target="_blank" rel="noopener noreferrer" class="day-photo-card" title="${escapeHtml(p.caption)} — ${escapeHtml(p.source)}">
                 <img src="${escapeHtml(p.imageUrl)}" alt="${escapeHtml(p.caption)}" loading="lazy" />
                 <div class="day-photo-caption">
                   <strong>${escapeHtml(p.caption)}</strong>
@@ -860,7 +947,11 @@ export function renderCircuitsTab({
               </a>
             `
             )
-            .join('');
+            .join('')}
+            <a href="${escapeHtml(moreUrl)}" target="_blank" rel="noopener noreferrer" class="day-photo-more-card" title="Voir plus de photos touristiques de ${escapeHtml(day.locationName)}">
+              <span>📷 + de photos</span>
+              <small>${escapeHtml(day.locationName)} ↗</small>
+            </a>`;
           stripEl.hidden = false;
         });
       });

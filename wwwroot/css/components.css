@@ -4396,13 +4396,16 @@ textarea.form-textarea:focus {
    Photos des points de visite, Avis vérifiés, Grille hôtels & Zoom Carte Leaflet
    ========================================================================== */
 .day-photos-strip {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin-bottom: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 8px;
+  margin-bottom: 10px;
 }
 
 .day-photo-card {
+  width: 152px;
+  flex: 0 0 152px;
   display: flex;
   flex-direction: column;
   border-radius: var(--radius-sm);
@@ -4420,28 +4423,66 @@ textarea.form-textarea:focus {
 
 .day-photo-card img {
   width: 100%;
-  aspect-ratio: 16 / 10;
+  height: 86px;
   object-fit: cover;
   display: block;
   background: var(--sand-200);
 }
 
 .day-photo-caption {
-  padding: 7px 9px;
+  padding: 5px 7px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
 }
 
 .day-photo-caption strong {
-  font-size: 0.77rem;
+  font-size: 0.72rem;
   color: var(--ocean-900);
-  line-height: 1.25;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .day-photo-caption span {
-  font-size: 0.69rem;
+  font-size: 0.65rem;
   color: var(--text-muted);
+}
+
+.day-photo-more-card {
+  width: 112px;
+  flex: 0 0 112px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 8px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border-strong);
+  background: var(--sand-100);
+  color: var(--ocean-800);
+  text-align: center;
+  text-decoration: none !important;
+  font-size: 0.72rem;
+  font-weight: 700;
+  transition: background var(--ease-fast), border-color var(--ease-fast);
+}
+
+.day-photo-more-card:hover {
+  background: var(--ocean-50);
+  border-color: var(--ocean-700);
+}
+
+.day-photo-more-card small {
+  font-size: 0.65rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .verified-reviews-row {
@@ -4485,8 +4526,12 @@ textarea.form-textarea:focus {
 }
 
 @media (max-width: 680px) {
-  .day-photos-strip {
-    grid-template-columns: 1fr;
+  .day-photo-card {
+    width: 132px;
+    flex: 0 0 132px;
+  }
+  .day-photo-card img {
+    height: 76px;
   }
 }
 
@@ -4586,6 +4631,241 @@ textarea.form-textarea:focus {
 
 @media (max-width: 720px) {
   .live-advantage-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Mise en valeur du champ de texte libre (envies & choses à ne pas faire) */
+.wishes-spotlight-box {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--ocean-700);
+  background: linear-gradient(135deg, rgba(14, 116, 144, 0.06), rgba(31, 138, 112, 0.05));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wishes-spotlight-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.92rem;
+  color: var(--ocean-900);
+}
+
+.wishes-spotlight-desc {
+  margin: 4px 0 0;
+  font-size: 0.81rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.wishes-spotlight-hints {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.wishes-hint-pill {
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 0.77rem;
+  line-height: 1.35;
+  color: var(--text-primary);
+}
+
+.wishes-hint-pill--want {
+  background: rgba(31, 138, 112, 0.1);
+  border: 1px solid rgba(31, 138, 112, 0.28);
+}
+
+.wishes-hint-pill--avoid {
+  background: rgba(232, 106, 80, 0.1);
+  border: 1px solid rgba(232, 106, 80, 0.3);
+}
+
+.wishes-spotlight-textarea {
+  background: var(--white);
+  border: 1.5px solid var(--border-strong);
+  font-size: 0.88rem;
+  line-height: 1.5;
+  min-height: 92px;
+}
+
+.wishes-spotlight-textarea:focus {
+  border-color: var(--ocean-700);
+  box-shadow: 0 0 0 3px rgba(11, 110, 153, 0.16);
+}
+
+@media (max-width: 760px) {
+  .wishes-spotlight-hints {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Grille comparative de prestataires (≥ 2 options bien notées par activité) */
+.activity-providers-compare {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.activity-providers-heading {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--ocean-900);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.activity-providers-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.activity-provider-card {
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--white);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.activity-provider-card--top {
+  border-color: var(--lagoon-700);
+  background: rgba(31, 138, 112, 0.05);
+}
+
+.activity-provider-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.activity-provider-name {
+  font-size: 0.82rem;
+  color: var(--ocean-900);
+  line-height: 1.25;
+}
+
+.activity-provider-price {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--ocean-800);
+}
+
+.activity-provider-highlight {
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+  line-height: 1.35;
+}
+
+.activity-provider-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 3px;
+  font-size: 0.73rem;
+}
+
+/* Bloc Visites à ne pas faire & Prestataires mal notés */
+.day-avoid-block {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(232, 106, 80, 0.42);
+  background: rgba(232, 106, 80, 0.07);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.day-avoid-header strong {
+  font-size: 0.8rem;
+  color: var(--coral-600);
+}
+
+.day-avoid-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.day-avoid-item {
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--white);
+  border: 1px solid rgba(232, 106, 80, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.day-avoid-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.82rem;
+}
+
+.avoid-cat-pill {
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: rgba(232, 106, 80, 0.16);
+  color: var(--coral-600);
+  font-size: 0.69rem;
+  font-weight: 800;
+}
+
+.avoid-rating-pill {
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: rgba(192, 57, 43, 0.12);
+  color: #b91c1c;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.day-avoid-reason {
+  margin: 0;
+  font-size: 0.77rem;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.day-avoid-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.avoid-alt-line {
+  font-size: 0.76rem;
+  color: var(--lagoon-700);
+}
+
+@media (max-width: 720px) {
+  .activity-providers-grid {
     grid-template-columns: 1fr;
   }
 }

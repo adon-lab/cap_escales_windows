@@ -54,8 +54,11 @@ class VacancesApp {
       stepNavigatorBar: document.getElementById('stepNavigatorBar'),
       daysTimeline: document.getElementById('daysTimeline'),
       daysCountLabel: document.getElementById('daysCountLabel'),
+      mapCardContainer: document.getElementById('mapCardContainer'),
       mapSubtitle: document.getElementById('mapSubtitle'),
       btnRecenterMap: document.getElementById('btnRecenterMap'),
+      btnMapFullscreen: document.getElementById('btnMapFullscreen'),
+      btnMapOpenTab: document.getElementById('btnMapOpenTab'),
       flightsContent: document.getElementById('flightsContent'),
       summaryContent: document.getElementById('summaryContent')
     };
@@ -308,6 +311,52 @@ class VacancesApp {
     this.els.btnRecenterMap.addEventListener('click', () => {
       this.mapController.recenter();
     });
+
+    // Mode Plein écran pour la carte Leaflet
+    const toggleMapFullscreen = (forceState = null) => {
+      const card = this.els.mapCardContainer;
+      const btn = this.els.btnMapFullscreen;
+      if (!card || !btn) return;
+      const nextState = forceState === null ? !card.classList.contains('map-card--fullscreen') : Boolean(forceState);
+      card.classList.toggle('map-card--fullscreen', nextState);
+      document.body.classList.toggle('map-fullscreen-open', nextState);
+      btn.textContent = nextState ? '✕ Quitter plein écran' : '⛶ Plein écran';
+      setTimeout(() => {
+        this.mapController.refreshSize(true);
+      }, 120);
+    };
+
+    if (this.els.btnMapFullscreen) {
+      this.els.btnMapFullscreen.addEventListener('click', () => toggleMapFullscreen());
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && this.els.mapCardContainer?.classList.contains('map-card--fullscreen')) {
+          toggleMapFullscreen(false);
+        }
+      });
+    }
+
+    // Ouvrir la carte dans un onglet / fenêtre séparée autonome
+    if (this.els.btnMapOpenTab) {
+      this.els.btnMapOpenTab.addEventListener('click', () => {
+        const circuit = store.getSelectedCircuit();
+        if (!store.plan || !circuit) return;
+        try {
+          const payload = {
+            destination: store.plan.destination || '',
+            circuit,
+            criteria: store.criteria || {},
+            theme: document.documentElement.getAttribute('data-theme') || 'light'
+          };
+          localStorage.setItem('cap_escales_detached_map_v1', JSON.stringify(payload));
+          const win = window.open('map.html', '_blank', 'width=1360,height=880,resizable=yes');
+          if (!win) {
+            this.modalController.showToast('La fenêtre séparée a été bloquée : utilisez « Plein écran » ou autorisez l\'ouverture.', 'info');
+          }
+        } catch {
+          this.modalController.showToast('Impossible d\'ouvrir la carte dans un onglet séparé.', 'error');
+        }
+      });
+    }
 
     // Actions sur l'écran d'erreur globale
     document.getElementById('btnErrorRetry').addEventListener('click', () => {

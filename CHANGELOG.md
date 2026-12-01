@@ -6,6 +6,22 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [1.11.0] — 2026-12-01
+### Ajouts & Améliorations majeures (Carte plein écran & onglet séparé, Photos touristiques compactes, Multi-prestataires, À éviter & Équilibrage section 01)
+- **Équilibrage de l'étape 01 & mise en valeur du champ libre** (`index.html`, `components.css`, `geminiApi.js`) :
+  - Déplacement du bloc *Villes / Étapes majeures à inclure* dans la colonne gauche sous *Dates & durée* pour équilibrer visuellement les deux colonnes.
+  - Mise en avant en pleine largeur du champ de texte libre (*Vos envies, coups de cœur & ce que vous NE voulez PAS faire*) avec badges clairs précisant qu'il sert autant à indiquer vos envies qu'à exclure ce que vous ne voulez pas faire.
+- **Carte interactive en plein écran & onglet séparé** (`index.html`, `map.html`, `mapController.js`, `app.js`, `layout.css`) :
+  - Ajout des boutons **⛶ Plein écran** (avec sortie par `Échap`) et **↗ Onglet séparé** (ouvrant la carte autonome [map.html](wwwroot/map.html) avec accès rapide par jour `J1..Jn`, tracé OSRM, détails au zoom et Google Maps).
+- **Photos touristiques compactes sans Wikipédia** (`bookingLinks.js`, `circuitsView.js`, `components.css`) :
+  - Suppression complète des appels Wikipédia / Wikimedia Commons au profit de vraies photos touristiques de la zone (Openverse / Flickr + flux public Flickr) filtrées contre les cartes/logos/blasons.
+  - Affichage en vignettes beaucoup plus compactes (`152 × 86 px`) avec lien direct `+ de photos`.
+- **Multi-prestataires (≥ 2 les mieux notés) & Visites / prestataires à éviter** (`geminiApi.js`, `validators.js`, `demoData.js`, `circuitsView.js`, `exporter.js`, `components.css`) :
+  - Lorsque plusieurs opérateurs existent dans une zone pour une activité, proposition d'**au moins 2 prestataires différents parmi les mieux notés** (note, volume d'avis, tarif, point fort, liens réservation & avis).
+  - Ajout d'une section **⚠️ À éviter sur cette étape** par journée indiquant les visites déconseillées, pièges à touristes et activités ou prestataires mal notés, avec alternative recommandée (visible dans l'application, l'export Word et le Road Book Smartphone HTML).
+
+---
+
 ## [1.10.1] — 2026-12-01
 ### Amélioration (Onglet Transport — Vols en direct au niveau de la recherche approfondie)
 - **Remontée du module « Vols en direct (temps réel) »** (`flightsView.js`) :

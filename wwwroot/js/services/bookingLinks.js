@@ -1042,79 +1042,162 @@ export function buildVerifiedReviewsLinks(placeName, locationName = '', destinat
 
 const DAY_PHOTOS_CACHE = new Map();
 
-async function fetchWikipediaSummaryPhoto(lang, titleQuery) {
-  const clean = String(titleQuery || '').trim();
+const NON_TOURIST_PHOTO_RE =
+  /\b(map|carte|flag|drapeau|coat of arms|blason|logo|diagram|schema|plan|portrait|document|scan|stamp|timbre|coin|screenshot|icon|chart|graph|coat|emblem)\b/i;
+
+function isTouristPhotoCandidate(title, url, width = 0, height = 0) {
+  const cleanUrl = String(url || '').trim();
+  if (!cleanUrl || /\.svg(\?|$)/i.test(cleanUrl)) return false;
+  if (/wikipedia\.org|wikimedia\.org/i.test(cleanUrl)) return false;
+  if (width > 0 && height > 0 && width < height * 1.05) return false;
+  const hay = `${title || ''} ${cleanUrl}`;
+  if (NON_TOURIST_PHOTO_RE.test(hay)) return false;
+  return true;
+}
+
+function tokenizeQueryWords(text) {
+  return normalizeText(text)
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 3);
+}
+
+async function fetchOpenverseTouristPhoto(query, locationHints = [], sourceFilter = 'flickr') {
+  const clean = String(query || '').trim();
   if (!clean) return null;
 
   try {
-    // 1. Recherche du titre exact via l'API Wikipédia (CORS natif avec origin=*)
-    const searchUrl = `https://${lang}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(clean)}&srlimit=1&format=json&origin=*`;
-    const searchResp = await fetch(searchUrl);
-    if (!searchResp.ok) return null;
-    const searchData = await searchResp.json();
-    const firstTitle = searchData?.query?.search?.[0]?.title;
-    if (!firstTitle) return null;
+    const srcParam = sourceFilter ? `&source=${encodeURIComponent(sourceFilter)}` : '';
+    const url = `https://api.openverse.org/v1/images/?q=${encodeURIComponent(clean)}&category=photograph&aspect_ratio=wide&mature=false&page_size=8${srcParam}`;
+    const resp = await fetch(url);
+    if (!resp.ok) return null;
+    const data = await resp.json();
+    const results = Array.isArray(data?.results) ? data.results : [];
+    const hintWords = tokenizeQueryWords(locationHints.join(' '));
 
-    // 2. Récupération du résumé REST avec miniature haute netteté
-    const summaryUrl = `https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(firstTitle.replace(/ /g, '_'))}`;
-    const sumResp = await fetch(summaryUrl);
-    if (!sumResp.ok) return null;
-    const sumData = await sumResp.json();
-    const imageUrl = sumData?.thumbnail?.source || sumData?.originalimage?.source || '';
-    if (!imageUrl || /\.svg$/i.test(imageUrl)) return null;
+    const valid = results.filter((item) => {
+      const src = String(item?.source || '').toLowerCase();
+      if (src.includes('wikimedia') || src.includes('wikipedia')) return false;
+      const imgUrl = item?.thumbnail || item?.url || '';
+      return isTouristPhotoCandidate(item?.title, imgUrl, Number(item?.width) || 0, Number(item?.height) || 0);
+    });
 
+    if (valid.length === 0) return null;
+
+    // Priorise les photos dont le titre ou les tags mentionnent explicitement le lieu/zone
+    valid.sort((a, b) => {
+      const aText = normalizeText(`${a.title || ''} ${(a.tags || []).map((t) => t.name || '').join(' ')}`);
+      const bText = normalizeText(`${b.title || ''} ${(b.tags || []).map((t) => t.name || '').join(' ')}`);
+      const aScore = hintWords.reduce((s, w) => s + (aText.includes(w) ? 1 : 0), 0);
+      const bScore = hintWords.reduce((s, w) => s + (bText.includes(w) ? 1 : 0), 0);
+      return bScore - aScore;
+    });
+
+    const best = valid[0];
+    const imageUrl = best.thumbnail || best.url;
+    const isFlickr = String(best.source || '').toLowerCase().includes('flickr');
     return {
       imageUrl,
-      caption: sumData.title || firstTitle,
-      pageUrl: sumData?.content_urls?.desktop?.page || `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(firstTitle.replace(/ /g, '_'))}`,
-      source: `Wikipédia (${lang.toUpperCase()})`
+      caption: best.title || clean,
+      pageUrl: best.foreign_landing_url || best.url || 'https://openverse.org/',
+      source: isFlickr ? 'Photo voyageur (Flickr)' : 'Photo touristique'
     };
   } catch {
     return null;
   }
 }
 
-async function fetchWikimediaCommonsPhoto(query) {
-  const clean = String(query || '').trim();
-  if (!clean) return null;
-  try {
-    const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(clean)}&gsrlimit=2&prop=imageinfo&iiprop=url|mime&iiurlwidth=640&format=json&origin=*`;
-    const resp = await fetch(url);
-    if (!resp.ok) return null;
-    const data = await resp.json();
-    const pages = Object.values(data?.query?.pages || {});
-    for (const p of pages) {
-      const info = p?.imageinfo?.[0];
-      const thumb = info?.thumburl || info?.url || '';
-      const mime = info?.mime || '';
-      if (thumb && /image\/(jpeg|jpg|png|webp)/i.test(mime)) {
-        return {
-          imageUrl: thumb,
-          caption: clean,
-          pageUrl: info?.descriptionurl || 'https://commons.wikimedia.org/',
-          source: 'Wikimedia Commons'
-        };
+function fetchFlickrPublicTouristPhoto(query, locationHints = []) {
+  const tags = tokenizeQueryWords(query).slice(0, 4).join(',');
+  if (!tags) return Promise.resolve(null);
+
+  return new Promise((resolve) => {
+    const cbName = `capEscalesFlickrCb_${Date.now()}_${Math.floor(Math.random() * 100000)}`;
+    const script = document.createElement('script');
+    let settled = false;
+
+    const cleanup = () => {
+      if (script.parentNode) script.parentNode.removeChild(script);
+      try {
+        delete window[cbName];
+      } catch {
+        window[cbName] = undefined;
       }
-    }
-  } catch {
-    // ignore offline/network errors
-  }
-  return null;
+    };
+
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(null);
+    }, 4500);
+
+    window[cbName] = (data) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      cleanup();
+
+      const items = Array.isArray(data?.items) ? data.items : [];
+      const hintWords = tokenizeQueryWords(locationHints.join(' '));
+      const valid = items.filter((item) => isTouristPhotoCandidate(item?.title, item?.media?.m));
+      if (valid.length === 0) {
+        resolve(null);
+        return;
+      }
+      valid.sort((a, b) => {
+        const aText = normalizeText(`${a.title || ''} ${a.tags || ''}`);
+        const bText = normalizeText(`${b.title || ''} ${b.tags || ''}`);
+        const aScore = hintWords.reduce((s, w) => s + (aText.includes(w) ? 1 : 0), 0);
+        const bScore = hintWords.reduce((s, w) => s + (bText.includes(w) ? 1 : 0), 0);
+        return bScore - aScore;
+      });
+      const best = valid[0];
+      const thumb = String(best.media?.m || '').replace(/_m\.(jpg|jpeg|png)$/i, '_w.$1');
+      resolve({
+        imageUrl: thumb,
+        caption: best.title || query,
+        pageUrl: best.link || 'https://www.flickr.com/',
+        source: 'Photo voyageur (Flickr)'
+      });
+    };
+
+    script.src = `https://www.flickr.com/services/feeds/photos_public.gne?tags=${encodeURIComponent(tags)}&tagmode=all&format=json&jsoncallback=${cbName}`;
+    script.onerror = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      cleanup();
+      resolve(null);
+    };
+    document.head.appendChild(script);
+  });
 }
 
 /**
- * Récupère de vraies photos (jusqu'à 3) des principaux points d'intérêt d'une journée
- * via Wikipédia FR / EN et Wikimedia Commons (100 % gratuit, sans clé API, avec cache mémoire).
+ * Construit le lien vers des photos touristiques de la zone (Google Images).
+ */
+export function buildGoogleTouristPhotosUrl(locationName, destination = '') {
+  const query = [locationName, destination, 'tourisme paysage'].filter(Boolean).join(' ');
+  return `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(query)}`;
+}
+
+/**
+ * Récupère jusqu'à 3 vraies photos touristiques correspondant à la zone et aux visites de l'étape
+ * via Openverse (Flickr & collections photo) + flux public Flickr (zéro Wikipédia).
  */
 export async function fetchDayHighlightPhotosAsync(day, destination = '') {
   if (!day) return [];
-  const cacheKey = `${destination}|${day.dayNumber}|${day.locationName}|${(day.activities || []).map((a) => a.photoQuery || a.title).slice(0, 3).join('|')}`;
+  const cacheKey = `tourist|${destination}|${day.dayNumber}|${day.locationName}|${(day.activities || []).map((a) => a.photoQuery || a.title).slice(0, 3).join('|')}`;
   if (DAY_PHOTOS_CACHE.has(cacheKey)) {
     return DAY_PHOTOS_CACHE.get(cacheKey);
   }
 
+  const locationHints = [day.locationName, destination].filter(Boolean);
   const candidates = [];
   const seenQueries = new Set();
+  const isLogisticOnly = (text) =>
+    /^(?:arrivée|départ|vol retour|restitution|transfert|enregistrement|check-in|récupération du véhicule|aéroport)\b/i.test(String(text || '').trim());
+
   const pushCandidate = (q, label = '') => {
     const clean = String(q || '')
       .replace(/^\d{1,2}h\d{0,2}\s*[–-]\s*\d{1,2}h\d{0,2}\s*:\s*/i, '')
@@ -1127,32 +1210,37 @@ export async function fetchDayHighlightPhotosAsync(day, destination = '') {
     candidates.push({ query: clean, label: label || clean });
   };
 
-  // Priorité aux photoQuery explicites puis aux activités payantes / majeures puis au lieu d'étape
+  // Priorité aux photoQuery explicites associés à la zone, puis aux visites photogéniques + lieu d'étape
   (day.activities || []).forEach((act) => {
-    if (act && typeof act === 'object') {
-      if (act.photoQuery) pushCandidate(act.photoQuery, act.photoQuery);
+    if (act && typeof act === 'object' && act.photoQuery && !isLogisticOnly(act.photoQuery)) {
+      const q = day.locationName && !normalizeText(act.photoQuery).includes(normalizeText(day.locationName))
+        ? `${act.photoQuery} ${day.locationName}`
+        : act.photoQuery;
+      pushCandidate(q, act.photoQuery);
     }
   });
   (day.activities || []).forEach((act) => {
-    if (act && typeof act === 'object' && act.title) {
-      pushCandidate(`${act.title} ${day.locationName || ''}`, act.title);
+    const title = typeof act === 'string' ? act : act?.title;
+    if (title && !isLogisticOnly(title)) {
+      pushCandidate(`${title} ${day.locationName || ''}`, title);
     }
   });
   if (day.locationName) {
-    pushCandidate(`${day.locationName} ${destination || ''}`, day.locationName);
+    pushCandidate(`${day.locationName} ${destination || ''} landscape`.trim(), day.locationName);
+    pushCandidate(`${day.locationName} ${destination || ''}`.trim(), day.locationName);
   }
 
   const results = [];
   const usedUrls = new Set();
 
-  for (const cand of candidates.slice(0, 4)) {
+  for (const cand of candidates.slice(0, 5)) {
     if (results.length >= 3) break;
-    let photo = await fetchWikipediaSummaryPhoto('fr', cand.query);
+    let photo = await fetchOpenverseTouristPhoto(cand.query, locationHints, 'flickr');
     if (!photo) {
-      photo = await fetchWikipediaSummaryPhoto('en', cand.query);
+      photo = await fetchOpenverseTouristPhoto(cand.query, locationHints, '');
     }
     if (!photo) {
-      photo = await fetchWikimediaCommonsPhoto(cand.query);
+      photo = await fetchFlickrPublicTouristPhoto(cand.query, locationHints);
     }
     if (photo && photo.imageUrl && !usedUrls.has(photo.imageUrl)) {
       usedUrls.add(photo.imageUrl);

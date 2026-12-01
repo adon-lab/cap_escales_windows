@@ -22,7 +22,7 @@ function buildTravelPrompt(criteria) {
       : 'Groupe composé uniquement d\'adultes.';
 
   const wishesBlock = criteria.wishes?.trim()
-    ? `\n- PRIORITÉS, ÉTAPES SOUHAITÉES & CONSIGNES PARTICULIÈRES (À RESPECTER IMPÉRATIVEMENT) :\n  """${criteria.wishes.trim()}"""`
+    ? `\n- PRIORITÉS, ENVIES & EXCLUSIONS (Y COMPRIS TOUT CE QUE LES VOYAGEURS NE VEULENT PAS FAIRE — À RESPECTER IMPÉRATIVEMENT) :\n  """${criteria.wishes.trim()}"""`
     : '';
 
   const majorStopsBlock =
@@ -305,21 +305,26 @@ Consignes impératives :
 5. Chaque circuit sur mesure comporte exactement ${criteria.durationDays} jours (dayNumber de 1 à ${criteria.durationDays}), avec de vraies coordonnées GPS (lat, lng).
 6. TRANSPORT : ${transportInstructionsByMode[transportMode] || transportInstructionsByMode.flight}
 7. HÉBERGEMENTS RÉELS (accommodationOptions) : sur chaque nuitée (sauf le dernier jour retour où estimatedNightEur = 0 ; en croisière indique le navire/catégorie de cabine ou l'hôtel d'étape), propose 3 à 4 VRAIS établissements existants et réputés dans la ville/zone d'étape correspondant aux types souhaités (${criteria.accommodations.join(', ')}) ET à la gamme/standing demandée (${hotelStandingsText} — varie les adresses pour refléter ces gammes ; si "Écologique / Labellisé" est choisi, cible des établissements éco-engagés/écolabellisés), avec roomConfig adaptée au groupe, estimatedNightEur réaliste, websiteUrl officielle si connue (sinon ""), rating (note vérifiée ex: "4.6/5") et reviewSnippet (court résumé d'avis vérifiés de voyageurs).
-8. ACTIVITÉS & FRAIS PAYANTS (activities) : pour CHAQUE visite ou activité payante (musées, parcs nationaux, bains, excursions croisière, ferries, ET frais importants comme vol en hélicoptère, survol en avion, train panoramique payant, excursion guidée...), renseigne obligatoirement :
+8. ACTIVITÉS & PRESTATAIRES MULTIPLES (activities) : pour CHAQUE visite ou activité payante (musées, parcs nationaux, bains, excursions croisière, ferries, ET frais importants comme vol en hélicoptère, survol en avion, train panoramique payant, excursion guidée...), renseigne obligatoirement :
    - isPaid: true, estimatedPricePerPersonEur (prix réel estimé en € / personne),
    - isMajorExpense: true si le coût est important (>= 80 €/pers ou transport aérien/hélico/excursion majeure),
-   - providerName (nom réel du prestataire ou de l'organisme officiel), providerUrl (URL officielle réelle https://..., ou "" si incertain),
-   - rating (note moyenne ex: "4.8/5" si connue), reviewSnippet (court avis voyageur vérifié) et photoQuery (nom précis du monument/site emblématique pour charger sa photo réelle, ex: "Golden Gate Bridge").
-   Pour les activités gratuites (balade, plage, point de vue libre), mets isPaid: false, estimatedPricePerPersonEur: 0, providerName: "", providerUrl: "", mais renseigne photoQuery et rating/reviewSnippet si c'est un site majeur.
-9. RESTAURANTS MIDI & SOIR (meals.lunch et meals.dinner) : sur CHAQUE étape, propose 3 VRAIES adresses de restaurants/cafés/stands pour le MIDI et 3 VRAIES adresses pour le SOIR respectant les styles demandés (${diningStylesText}), avec name réel, cuisine (type/spécialité), priceRangeEur (ex: "12–20 €/pers"), url officielle si connue (sinon ""), rating (note vérifiée ex: "4.5/5") et reviewSnippet (court retour d'avis vérifiés).
-10. ${childrenGuidance}
+   - providerName (nom réel du meilleur prestataire ou de l'organisme officiel), providerUrl (URL officielle réelle https://..., ou "" si incertain),
+   - providers : DÈS QU'UNE ACTIVITÉ / EXCURSION DANS LA ZONE PEUT ÊTRE ASSURÉE PAR PLUSIEURS PRESTATAIRES (bateau, kayak, snorkeling, baleines, rando glacier, tyrolienne, visite guidée, safari, cours de cuisine, 4x4…), renseigne OBLIGATOIREMENT "providers" avec AU MOINS 2 prestataires réels différents choisis parmi les MIEUX NOTÉS ({ name, url, rating (avec volume d'avis ex: "4.9/5 (1 240 avis)"), estimatedPricePerPersonEur, highlight }). Laisse providers: [] uniquement s'il n'existe qu'un guichet officiel unique (ex: parc national).
+   - rating (note moyenne ex: "4.8/5" si connue), reviewSnippet (court avis voyageur vérifié) et photoQuery (nom précis du monument/site emblématique pour charger sa photo touristique, ex: "Golden Gate Bridge").
+   Pour les activités gratuites (balade, plage, point de vue libre), mets isPaid: false, estimatedPricePerPersonEur: 0, providerName: "", providerUrl: "", providers: [], mais renseigne photoQuery et rating/reviewSnippet si c'est un site majeur.
+9. VISITES À NE PAS FAIRE & ACTIVITÉS / PRESTATAIRES MAL NOTÉS (toAvoid) : sur CHAQUE journée (days[i].toAvoid), renseigne 2 à 3 éléments concrets concernant l'étape ou les activités du jour :
+   - les visites ou pièges à touristes qui ne valent pas le détour (category: "visite" ou "piege"),
+   - les activités ou prestataires/opérateurs réputés mal notés ou décevants dans cette zone (category: "activite", "prestataire" ou "restaurant"),
+   avec pour chaque entrée : name, category, rating (note ou niveau d'avis négatif ex: "3.1/5 — avis très mitigés"), reason (pourquoi éviter) et betterAlternative (quoi faire / quel prestataire choisir à la place).
+10. RESTAURANTS MIDI & SOIR (meals.lunch et meals.dinner) : sur CHAQUE étape, propose 3 VRAIES adresses de restaurants/cafés/stands pour le MIDI et 3 VRAIES adresses pour le SOIR respectant les styles demandés (${diningStylesText}), avec name réel, cuisine (type/spécialité), priceRangeEur (ex: "12–20 €/pers"), url officielle si connue (sinon ""), rating (note vérifiée ex: "4.5/5") et reviewSnippet (court retour d'avis vérifiés).
+11. ${childrenGuidance}
    - ${travelerProfileMeta.rule}
    - ${adventureMeta.rule}
-11. Pour budgetEstimateEur : estime de façon réaliste en euros (€) pour TOUT le groupe (flightsTotal = coût du transport principal avion/train/carburant-péages/croisière, accommodationTotal, localTransportTotal, activitiesAndFoodTotal incluant activités payantes + repas, grandTotal = somme exacte).
-12. ${planningDetailMeta.rule}
-13. ${localGuideMeta.rule}
-14. ${hikingMeta.rule}
-15. Génère une checklist de préparation (3 catégories, 3 à 4 éléments chacune) adaptée au pays, à la saison et au mode de transport.${ecoRule}
+12. Pour budgetEstimateEur : estime de façon réaliste en euros (€) pour TOUT le groupe (flightsTotal = coût du transport principal avion/train/carburant-péages/croisière, accommodationTotal, localTransportTotal, activitiesAndFoodTotal incluant activités payantes + repas, grandTotal = somme exacte).
+13. ${planningDetailMeta.rule}
+14. ${localGuideMeta.rule}
+15. ${hikingMeta.rule}
+16. Génère une checklist de préparation (3 catégories, 3 à 4 éléments chacune) adaptée au pays, à la saison et au mode de transport.${ecoRule}
 ${combinedTransportRule}
 
 Réponds uniquement en JSON valide respectant strictement le schéma fourni.`;
@@ -339,7 +344,7 @@ RECHERCHE WEB : Utilise ta capacité de recherche web pour vérifier :
 - les risques actuels du pays (sécurité, santé/vaccins, risques naturels/route — référence France Diplomatie),
 - AU MOINS 6 vrais circuits organisés existants chez des voyagistes reconnus correspondant à l'échelle de budget demandée (avec le titre exact, le tarif actuel/pers et UNIQUEMENT l'URL profonde vérifiée de la page exacte du circuit — jamais une simple page d'accueil générique ; laisse "" si non vérifiée),
 - les éventuels vols intérieurs du circuit (domesticFlights avec codes IATA, compagnie locale et tarif),
-- de vrais noms d'hôtels/gîtes dans les gammes demandées, prestataires d'activités payantes (tarifs & URLs), restaurants midi/soir et compagnies de transport.
+- de vrais noms d'hôtels/gîtes dans les gammes demandées, au moins 2 prestataires les mieux notés par activité multi-opérateurs, les visites/pièges à éviter et prestataires mal notés par journée, restaurants midi/soir et compagnies de transport.
 Ne mets une URL que si tu es sûr qu'elle existe et qu'elle mène à la page précise du voyage/établissement (sinon laisse "").
 
 IMPORTANT : Réponds UNIQUEMENT avec un bloc de code JSON valide (\`\`\`json ... \`\`\`), sans aucun texte avant ni après, en respectant EXACTEMENT cette structure :
@@ -458,11 +463,36 @@ IMPORTANT : Réponds UNIQUEMENT avec un bloc de code JSON valide (\`\`\`json ...
               "isPaid": true,
               "isMajorExpense": true,
               "estimatedPricePerPersonEur": 195,
-              "providerName": "Nom réel du prestataire",
-              "providerUrl": "https://site-officiel-prestataire.com",
+              "providerName": "Nom réel du prestataire #1",
+              "providerUrl": "https://site-officiel-prestataire-1.com",
+              "providers": [
+                {
+                  "name": "Prestataire #1 le mieux noté",
+                  "url": "https://site-officiel-prestataire-1.com",
+                  "rating": "4.9/5 (980 avis)",
+                  "estimatedPricePerPersonEur": 195,
+                  "highlight": "Petit groupe, guide francophone très bien noté"
+                },
+                {
+                  "name": "Prestataire #2 alternatif fiable",
+                  "url": "https://site-officiel-prestataire-2.com",
+                  "rating": "4.8/5 (640 avis)",
+                  "estimatedPricePerPersonEur": 185,
+                  "highlight": "Horaires souples et annulation gratuite 24h"
+                }
+              ],
               "rating": "4.9/5",
               "reviewSnippet": "Organisation impeccable et guide passionné",
               "photoQuery": "Nom du site visité"
+            }
+          ],
+          "toAvoid": [
+            {
+              "name": "Nom de la visite ou du prestataire à éviter",
+              "category": "visite | activite | prestataire | restaurant | piege",
+              "rating": "3.1/5 — avis très mitigés",
+              "reason": "Trop cher / trop touristique / mauvaise organisation fréquemment signalée",
+              "betterAlternative": "Alternative concrète mieux notée dans la même zone"
             }
           ],
           "meals": {
@@ -584,6 +614,7 @@ export function buildCircuitPatchPrompt(
       coordinates: d.coordinates,
       travelTime: d.travelTime,
       activities: d.activities,
+      toAvoid: d.toAvoid || [],
       meals: d.meals,
       logisticsTip: d.logisticsTip,
       accommodationOptions: d.accommodationOptions

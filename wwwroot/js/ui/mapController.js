@@ -364,4 +364,15 @@ export class MapController {
       this.map.invalidateSize();
     }, 60);
   }
+
+  /**
+   * Recalcule les dimensions après bascule plein écran (et recentre si demandé).
+   */
+  refreshSize(shouldFit = false) {
+    if (!this.map) return;
+    this.map.invalidateSize();
+    if (shouldFit && this.currentBounds) {
+      this.map.fitBounds(this.currentBounds, { padding: [36, 36], maxZoom: 11 });
+    }
+  }
 }

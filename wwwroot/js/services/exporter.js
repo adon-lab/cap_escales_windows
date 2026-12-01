@@ -543,10 +543,36 @@ export function buildTripDocxBytes({ criteria, plan, circuit, checklistState = {
         const majorTag = act.isMajorExpense ? '[Frais important] ' : '';
         const priceStr = act.estimatedPricePerPersonEur > 0 ? ` (~${formatEur(act.estimatedPricePerPersonEur)}/pers)` : ' (Payant)';
         parts.push(wBullet(majorTag, `${act.title}${priceStr} — ${act.providerName || 'Prestataire'} (${prov.url})`));
+        if (Array.isArray(act.providers) && act.providers.length >= 2) {
+          act.providers.forEach((p, pIdx) => {
+            const pUrl = resolveProviderUrl(p.name, act.title, plan.destination, p.url).url;
+            parts.push(
+              wBullet(
+                `  Prestataire #${pIdx + 1} : `,
+                `${p.name}${p.rating ? ` (★ ${p.rating})` : ''}${p.estimatedPricePerPersonEur > 0 ? ` • ~${formatEur(p.estimatedPricePerPersonEur)}/pers` : ''}${p.highlight ? ` — ${p.highlight}` : ''} (${pUrl})`,
+                '0B6E99'
+              )
+            );
+          });
+        }
       } else {
         parts.push(wBullet('', `${act.title} (accès libre)`, '1F8A70'));
       }
     });
+
+    if (Array.isArray(day.toAvoid) && day.toAvoid.length > 0) {
+      day.toAvoid.forEach((item) => {
+        if (!item?.name) return;
+        const alt = item.betterAlternative ? ` → Mieux vaut : ${item.betterAlternative}` : '';
+        parts.push(
+          wBullet(
+            'À éviter : ',
+            `${item.name}${item.rating ? ` (★ ${item.rating})` : ''}${item.reason ? ` — ${item.reason}` : ''}${alt}`,
+            'C0392B'
+          )
+        );
+      });
+    }
 
     if (day.logisticsTip) {
       parts.push(wPara(day.logisticsTip, 'Conseil logistique : ', { italic: true, color: '4A5E6D' }));
@@ -787,6 +813,32 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
           const rev = buildVerifiedReviewsLinks(act.title, day.locationName, plan.destination);
           const pPers = act.estimatedPricePerPersonEur > 0 ? `~${formatEur(act.estimatedPricePerPersonEur)}/pers` : 'Payant';
           const pGrp = act.estimatedPricePerPersonEur > 0 && totalTravelers > 1 ? ` (~${formatEur(act.estimatedPricePerPersonEur * totalTravelers)} groupe)` : '';
+          const multiProvHtml =
+            Array.isArray(act.providers) && act.providers.length >= 2
+              ? act.providers
+                  .map((p, pIdx) => {
+                    const pLink = resolveProviderUrl(p.name, act.title, plan.destination, p.url);
+                    const pRev = buildVerifiedReviewsLinks(p.name, day.locationName, plan.destination);
+                    return `
+                      <div class="act-sub" style="margin-top:6px;padding-top:6px;border-top:1px dashed #d7e2ea;">
+                        <span><strong>#${pIdx + 1} ${escapeHtml(p.name)}</strong>${p.rating ? ` • ★ ${escapeHtml(p.rating)}` : ''}${p.highlight ? ` — ${escapeHtml(p.highlight)}` : ''}</span>
+                        <div class="btn-row" style="margin-top:0;">
+                          <a href="${escapeHtml(pLink.url)}" target="_blank" rel="noopener" class="mini-btn">Réserver ↗</a>
+                          <a href="${escapeHtml(pRev.googleReviewsUrl)}" target="_blank" rel="noopener" class="mini-btn">Avis ↗</a>
+                        </div>
+                      </div>
+                    `;
+                  })
+                  .join('')
+              : `
+                <div class="act-sub">
+                  <span>Prestataire : ${escapeHtml(act.providerName || 'Site officiel')}</span>
+                  <div class="btn-row" style="margin-top:0;">
+                    <a href="${escapeHtml(prov.url)}" target="_blank" rel="noopener" class="mini-btn">Réserver ↗</a>
+                    <a href="${escapeHtml(rev.googleReviewsUrl)}" target="_blank" rel="noopener" class="mini-btn">Avis ↗</a>
+                  </div>
+                </div>
+              `;
           return `
             <li class="act-item ${act.isMajorExpense ? 'act-major' : 'act-paid'}">
               <div class="act-top">
@@ -794,17 +846,26 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
                 <span class="badge ${act.isMajorExpense ? 'badge-coral' : 'badge-ocean'}">${escapeHtml(pPers + pGrp)}</span>
               </div>
               ${act.rating || act.reviewSnippet ? `<div class="muted" style="margin-top:4px;">${act.rating ? `<span class="badge badge-amber">★ ${escapeHtml(act.rating)}</span> ` : ''}${escapeHtml(act.reviewSnippet || '')}</div>` : ''}
-              <div class="act-sub">
-                <span>Prestataire : ${escapeHtml(act.providerName || 'Site officiel')}</span>
-                <div class="btn-row" style="margin-top:0;">
-                  <a href="${escapeHtml(prov.url)}" target="_blank" rel="noopener" class="mini-btn">Réserver ↗</a>
-                  <a href="${escapeHtml(rev.googleReviewsUrl)}" target="_blank" rel="noopener" class="mini-btn">Avis ↗</a>
-                </div>
-              </div>
+              ${multiProvHtml}
             </li>
           `;
         })
         .join('');
+
+      const avoidHtml =
+        Array.isArray(day.toAvoid) && day.toAvoid.length > 0
+          ? `<div class="tip-box" style="border-color:#e86a50;background:rgba(232,106,80,0.08);">
+              <strong>⚠️ À éviter sur cette étape :</strong>
+              <ul style="margin:6px 0 0;padding-left:16px;">
+                ${day.toAvoid
+                  .map(
+                    (it) =>
+                      `<li style="margin-bottom:4px;"><strong>${escapeHtml(it.name)}</strong>${it.rating ? ` (★ ${escapeHtml(it.rating)})` : ''}${it.reason ? ` — ${escapeHtml(it.reason)}` : ''}${it.betterAlternative ? ` <br><span style="color:#166c57;">✅ Mieux vaut : ${escapeHtml(it.betterAlternative)}</span>` : ''}</li>`
+                  )
+                  .join('')}
+              </ul>
+            </div>`
+          : '';
 
       return `
         <article id="rb-day-${day.dayNumber}" class="card day-card">
@@ -816,6 +877,7 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
             </div>
           </div>
           <ul class="act-list">${actsHtml || '<li class="act-item act-free">Journée libre sur place</li>'}</ul>
+          ${avoidHtml}
           ${day.logisticsTip ? `<div class="tip-box"><strong>💡 Logistique :</strong> ${escapeHtml(day.logisticsTip)}</div>` : ''}
           <a href="${escapeHtml(gpsUrl)}" target="_blank" rel="noopener" class="tap-btn tap-btn--outline">📍 Ouvrir l'étape dans Google Maps ↗</a>
         </article>
