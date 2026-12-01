@@ -1001,6 +1001,7 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
                     ${m.reviewSnippet ? `<div class="muted" style="margin-top:3px;font-style:italic;">« ${escapeHtml(m.reviewSnippet)} »</div>` : ''}
                     <div class="btn-row">
                       <a href="${escapeHtml(rLink.url)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(rLink.label)} ↗</a>
+                      <a href="${escapeHtml(rev.primaryUrl)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(rev.primaryLabel)} ↗</a>
                       <a href="${escapeHtml(rev.secondaryUrl)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(rev.secondaryLabel)} ↗</a>
                     </div>
                   </div>

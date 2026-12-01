@@ -524,14 +524,34 @@ const DEMO_COUNTRY_RISKS = {
 const DEMO_ORGANIZED_TOURS = {
   islande: [
     {
-      operatorName: 'Terres d\'Aventure',
-      tourTitle: 'La côte sud en hiver — Icebergs de Jökulsárlón, Blue Lagoon & Reykjavík',
+      operatorName: 'Nomade Aventure',
+      tourTitle: 'Voyage Islande hiver : Un hiver en Islande',
       durationDays: 8,
-      estimatedPricePerPersonEur: 2200,
-      includes: 'Voyage sur mesure en liberté (8 jours) : véhicule 4x4, hébergements sélectionnés, observation des aurores boréales, côte sud & Jökulsárlón',
-      excludes: 'Selon dates et options choisies (entrées bains géothermiques, repas libres, assurances)',
-      styleNote: 'Voyage sur mesure en 4x4 (fiche officielle vérifiée)',
-      url: 'https://www.terdav.com/ps-islande/tp-voyage-sur-mesure/at-aurores-boreales/isll50--cote-sud-hiver'
+      estimatedPricePerPersonEur: 1590,
+      includes: 'Voyage en liberté (8 jours) : chasse aux aurores boréales, Cercle d\'Or, glaciers de la côte sud, Blue Lagoon, hébergements',
+      excludes: 'Repas libres, options complémentaires, assurances',
+      styleNote: 'Circuit liberté hiver (fiche officielle vérifiée)',
+      url: 'https://www.nomade-aventure.com/voyage-aventure/islande/voyage-islande-hiver/isl18l'
+    },
+    {
+      operatorName: 'Nomade Aventure',
+      tourTitle: 'Road trip Islande Van : L\'Islande au naturel',
+      durationDays: 12,
+      estimatedPricePerPersonEur: 1590,
+      includes: 'Road trip en van aménagé en liberté (12 jours) : Cercle d\'Or, Landmannalaugar, Skaftafell, sites emblématiques de l\'île',
+      excludes: 'Carburant, repas, entrées bains & campings, assurances',
+      styleNote: 'Road trip van en liberté (fiche officielle vérifiée)',
+      url: 'https://www.nomade-aventure.com/voyage-aventure/islande/road-trip-islande-van/isl14l'
+    },
+    {
+      operatorName: 'Voyageurs du Monde',
+      tourTitle: 'Autotour à la découverte des plus impressionnants sites d\'Islande',
+      durationDays: 8,
+      estimatedPricePerPersonEur: 2100,
+      includes: 'Voyage sur mesure (8 jours) : Cercle d\'Or, côte sud, fjords de l\'Est, lac Mývatn & Reykjavík, location de voiture, hébergements sélectionnés',
+      excludes: 'Déjeuners, dîners, carburant, entrées payantes optionnelles',
+      styleNote: 'Autotour sur mesure de geysers en glaciers (fiche officielle vérifiée)',
+      url: 'https://www.voyageursdumonde.fr/voyage-sur-mesure/voyage-islande-cercle-d-or-cote-sud-fjords-de-l-est-lac-myvatn-reykjavik/autotour-a-la-decouverte-des-plus-impressionnants-sites-d-islande/pei5607'
     },
     {
       operatorName: 'Terres d\'Aventure',
@@ -544,6 +564,16 @@ const DEMO_ORGANIZED_TOURS = {
       url: 'https://www.terdav.com/ps-islande/tp-voyage-sur-mesure/at-aurores-boreales/isll60--objectif-neige-aurores-boreales'
     },
     {
+      operatorName: 'Voyageurs du Monde',
+      tourTitle: 'Voyage en Islande en famille — Plages, fjords et volcans',
+      durationDays: 10,
+      estimatedPricePerPersonEur: 2500,
+      includes: 'Voyage sur mesure en famille (10 jours) : vallée de Reykholt, Cercle d\'Or, côte sud, Selfoss, Höfn & Vík, voiture & hébergements adaptés',
+      excludes: 'Repas libres, carburant, activités optionnelles',
+      styleNote: 'Road-trip islandais en famille sur mesure (fiche officielle vérifiée)',
+      url: 'https://www.voyageursdumonde.fr/voyage-sur-mesure/voyage-islande-vallee-de-reykholt-cercle-d-or-cote-sud-selfoss-hofn-vik/voyage-en-islande-en-famille-plages-fjords-et-volcans/pei5610'
+    },
+    {
       operatorName: 'Terres d\'Aventure',
       tourTitle: 'Laugavegur : le trek incontournable',
       durationDays: 8,
@@ -552,16 +582,6 @@ const DEMO_ORGANIZED_TOURS = {
       excludes: 'Équipement personnel de randonnée, repas libres à Reykjavík, assurances',
       styleNote: 'Trek accompagné en petit groupe (fiche officielle vérifiée)',
       url: 'https://www.terdav.com/ps-islande/tp-circuit-accompagne/at-trek/isl052--laugavegur-trek-incontournable'
-    },
-    {
-      operatorName: 'Terres d\'Aventure',
-      tourTitle: 'Islande — Aurores boréales et découverte hivernale',
-      durationDays: 8,
-      estimatedPricePerPersonEur: 4390,
-      includes: 'Circuit accompagné en petit groupe (8 jours) : randonnées en raquettes sur la côte sud, marche sur glacier, grotte de glace, hébergement en hôtel',
-      excludes: 'Dépenses personnelles, boissons, assurances',
-      styleNote: 'Circuit accompagné multi-activités en petit groupe (fiche officielle vérifiée)',
-      url: 'https://www.terdav.com/ps-islande/tp-circuit-accompagne/at-aurores-boreales/isl060--islande-aurores-boreales-decouverte-hivernale'
     }
   ],
   costa_rica: [
@@ -586,24 +606,44 @@ const DEMO_ORGANIZED_TOURS = {
       url: 'https://www.terdav.com/ps-costa-rica/rn-cote-caraibe/tp-voyage-sur-mesure/at-observation-animaux/cosl22--safari-exotique-costa-rica'
     },
     {
-      operatorName: 'Terres d\'Aventure',
-      tourTitle: 'La nature à l\'état pur — Rincón de la Vieja, Quetzal & Corcovado',
-      durationDays: 14,
-      estimatedPricePerPersonEur: 3990,
-      includes: 'Circuit accompagné randonnée (14 jours) : vols directs Air France (selon départs), forêt éternelle des enfants, Carara, Corcovado, volcan Rincón de la Vieja, guide expert',
-      excludes: 'Dépenses personnelles, pourboires, assurances',
-      styleNote: 'Circuit accompagné nature & faune (fiche officielle vérifiée)',
-      url: 'https://www.terdav.com/ps-costa-rica/rn-corcovado/tp-circuit-accompagne/at-randonnee/cos004--nature-etat-pur'
+      operatorName: 'Voyageurs du Monde',
+      tourTitle: 'Partir à deux au Costa Rica — Volcans, Vallée Centrale & côte Pacifique',
+      durationDays: 10,
+      estimatedPricePerPersonEur: 3800,
+      includes: 'Voyage sur mesure en couple (10 jours) : caféiers, Vallée Centrale, région des volcans et plages du Pacifique, hébergements sélectionnés',
+      excludes: 'Repas libres, options complémentaires, assurances',
+      styleNote: 'Voyage sur mesure en tête-à-tête (fiche officielle vérifiée)',
+      url: 'https://www.voyageursdumonde.fr/voyage-sur-mesure/voyage-costa-rica-vallee-centrale-region-des-volcans-cote-pacifique/partir-a-deux-au-costa-rica-volcans-vallee-centrale-cote-pacifique/pbi5638'
     },
     {
-      operatorName: 'Terres d\'Aventure',
-      tourTitle: 'Nature et sensations fortes au Costa Rica — Tortuguero, Sarapiquí & Corcovado',
+      operatorName: 'Nomade Aventure',
+      tourTitle: 'Voyage Nicaragua Costa Rica : Entre volcans et Pacifique',
+      durationDays: 16,
+      estimatedPricePerPersonEur: 4199,
+      includes: 'Circuit combiné (16 jours) : randonnées de forêts en volcans, baignades, snorkeling dans le Pacifique et rencontres locales',
+      excludes: 'Repas libres, frais frontaliers éventuels, pourboires, assurances',
+      styleNote: 'Circuit accompagné nature & volcans (fiche officielle vérifiée)',
+      url: 'https://www.nomade-aventure.com/voyage-aventure/costa-rica/voyage-nicaragua-costa-rica/cos100'
+    },
+    {
+      operatorName: 'Nomade Aventure',
+      tourTitle: 'Parcs Nationaux Costa Rica : Le Costa Rica sans concession',
       durationDays: 14,
-      estimatedPricePerPersonEur: 4490,
-      includes: 'Circuit accompagné multi-activités (14 jours) : vols directs Air France (selon départs), rafting Sarapiquí, canyoning Los Campesinos, bateau/cheval/marche vers le Corcovado',
-      excludes: 'Dépenses personnelles, boissons, assurances',
-      styleNote: 'Circuit accompagné multi-activités nature (fiche officielle vérifiée)',
-      url: 'https://www.terdav.com/ps-costa-rica/rn-cote-caraibe/tp-circuit-accompagne/at-multi-activites/cos009--nature-sensations-fortes-costa-rica'
+      estimatedPricePerPersonEur: 4299,
+      includes: 'Circuit accompagné (14 jours) : le meilleur des parcs nationaux de Tortuguero au Corcovado en passant par Cahuita, Manuel Antonio & le volcan Arenal',
+      excludes: 'Repas libres, activités optionnelles, assurances',
+      styleNote: 'Circuit accompagné grands parcs nationaux (fiche officielle vérifiée)',
+      url: 'https://www.nomade-aventure.com/voyage-aventure/costa-rica/parcs-nationaux-costa-rica/cos08'
+    },
+    {
+      operatorName: 'Voyageurs du Monde',
+      tourTitle: 'Périple à la découverte du Costa Rica hors des sentiers battus',
+      durationDays: 12,
+      estimatedPricePerPersonEur: 4800,
+      includes: 'Road-trip sur mesure (12 jours) : San José, Turrialba, Caño Negro, Playa Naranjo, Dominical & Puriscal, véhicule & lodges sélectionnés',
+      excludes: 'Repas libres, carburant, entrées de parcs optionnelles',
+      styleNote: 'Road-trip sur mesure hors des sentiers battus (fiche officielle vérifiée)',
+      url: 'https://www.voyageursdumonde.fr/voyage-sur-mesure/voyage-costa-rica-san-jose-turrialba-cano-negro-playa-naranjo-dominical-pluriscal/periple-a-la-decouverte-du-costa-rica-hors-des-sentiers-battus/pbi7096'
     }
   ]
 };

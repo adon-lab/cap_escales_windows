@@ -1126,17 +1126,17 @@ export function resolveProviderUrl(providerName, activityTitle, destination, pro
 }
 
 /**
- * Retourne un lien fiable vers un restaurant (domaine racine propre ou fiche TripAdvisor).
+ * Retourne un lien fiable vers un restaurant (domaine racine propre ou recherche Google classique).
  */
 export function resolveRestaurantUrl(restaurantName, locationName, destination, providedUrl = '') {
   const cleanProvided = sanitizeExternalUrl(providedUrl);
   if (cleanProvided && isRootOrShortUrl(cleanProvided)) {
     return { url: cleanProvided, label: 'Site officiel' };
   }
-  const query = [restaurantName, locationName, destination].filter(Boolean).join(' ');
+  const query = [restaurantName, locationName, destination, 'restaurant'].filter(Boolean).join(' ');
   return {
-    url: `https://www.tripadvisor.fr/Search?q=${encodeURIComponent(query)}`,
-    label: 'TripAdvisor'
+    url: `https://www.google.com/search?q=${encodeURIComponent(query)}`,
+    label: 'Fiche Google'
   };
 }
 
@@ -1209,33 +1209,51 @@ export function buildAccommodationSearchLinks({
 }
 
 /**
- * Construit les liens directs vers des plateformes d'avis de voyageurs validés (> 50 avis, sans Google Maps)
- * pour un lieu, une activité, un prestataire, un restaurant ou un hébergement.
+ * Construit les liens directs vers des avis de voyageurs validés (> 50 avis, sans Google Maps) :
+ *  - Restaurants & Visites/Activités : Google Recherche (« ... avis ») + TripAdvisor
+ *  - Hébergements : TripAdvisor + Booking.com
+ *  - Prestataires / Éléments à éviter : TripAdvisor + Trustpilot
  */
 export function buildVerifiedReviewsLinks(placeName, locationName = '', destination = '', category = 'activity') {
   const taQuery = [placeName, locationName, destination].filter(Boolean).join(' ').trim();
   const entityQuery = [placeName, destination].filter(Boolean).join(' ').trim();
   const tripAdvisorUrl = `https://www.tripadvisor.fr/Search?q=${encodeURIComponent(taQuery)}`;
 
-  let secondaryUrl = `https://fr.trustpilot.com/search?query=${encodeURIComponent(entityQuery || taQuery)}`;
-  let secondaryLabel = 'Avis Trustpilot';
+  if (category === 'restaurant') {
+    return {
+      primaryUrl: `https://www.google.com/search?q=${encodeURIComponent(`${taQuery} restaurant avis`)}`,
+      primaryLabel: 'Avis Google',
+      secondaryUrl: tripAdvisorUrl,
+      secondaryLabel: 'Avis TripAdvisor',
+      tripAdvisorUrl
+    };
+  }
+
+  if (category === 'activity') {
+    return {
+      primaryUrl: `https://www.google.com/search?q=${encodeURIComponent(`${taQuery} avis`)}`,
+      primaryLabel: 'Avis Google',
+      secondaryUrl: tripAdvisorUrl,
+      secondaryLabel: 'Avis TripAdvisor',
+      tripAdvisorUrl
+    };
+  }
 
   if (category === 'hotel') {
-    secondaryUrl = `https://www.booking.com/searchresults.fr.html?ss=${encodeURIComponent(taQuery)}&order=review_score_and_price`;
-    secondaryLabel = 'Avis Booking';
-  } else if (category === 'restaurant') {
-    secondaryUrl = `https://www.thefork.fr/search?queryText=${encodeURIComponent(taQuery)}`;
-    secondaryLabel = 'Avis TheFork';
-  } else if (category === 'activity') {
-    secondaryUrl = `https://www.getyourguide.fr/s/?q=${encodeURIComponent(taQuery)}`;
-    secondaryLabel = 'Avis GetYourGuide';
+    return {
+      primaryUrl: tripAdvisorUrl,
+      primaryLabel: 'Avis TripAdvisor',
+      secondaryUrl: `https://www.booking.com/searchresults.fr.html?ss=${encodeURIComponent(taQuery)}&order=review_score_and_price`,
+      secondaryLabel: 'Avis Booking',
+      tripAdvisorUrl
+    };
   }
 
   return {
     primaryUrl: tripAdvisorUrl,
     primaryLabel: 'Avis TripAdvisor',
-    secondaryUrl,
-    secondaryLabel,
+    secondaryUrl: `https://fr.trustpilot.com/search?query=${encodeURIComponent(entityQuery || taQuery)}`,
+    secondaryLabel: 'Avis Trustpilot',
     tripAdvisorUrl
   };
 }

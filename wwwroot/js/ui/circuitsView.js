@@ -548,7 +548,12 @@ function renderToAvoidBlock(toAvoid, locationName, destination) {
         ${list
           .map((item) => {
             const catLabel = AVOID_CATEGORY_LABELS[item.category] || 'À éviter';
-            const revCat = item.category === 'restaurant' ? 'restaurant' : 'avoid';
+            const revCat =
+              item.category === 'restaurant'
+                ? 'restaurant'
+                : item.category === 'prestataire'
+                  ? 'avoid'
+                  : 'activity';
             const rev = buildVerifiedReviewsLinks(item.name, locationName, destination, revCat);
             return `
               <li class="day-avoid-item">

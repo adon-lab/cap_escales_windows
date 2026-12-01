@@ -6,6 +6,15 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [1.16.2] — 2026-12-01
+### Améliorations (Voyagistes diversifiés & Avis Google Recherche pour restos/visites)
+- **Plusieurs organismes de voyages différents** (`demoData.js`, `geminiApi.js`) :
+  - Diversification du comparatif de circuits organisés avec 3 grands voyagistes distincts en mode Démo (**Nomade Aventure**, **Terres d'Aventure**, **Voyageurs du Monde** — 6 fiches vérifiées HTTP 200 pour l'Islande et 6 pour le Costa Rica) et consigne explicite de diversité multi-organismes pour l'IA.
+- **Avis restaurants & visites via Google Recherche** (`bookingLinks.js`, `circuitsView.js`, `exporter.js`, `geminiApi.js`) :
+  - Suppression de *TheFork* et remplacement par **Google Recherche (`Avis Google`)** + **TripAdvisor** pour les restaurants et les visites/activités (toujours sans Google Maps pour les avis).
+
+---
+
 ## [1.16.1] — 2026-12-01
 ### Correctif (Bandeau voyage toujours visible et immobile au défilement)
 - **En-tête sticky permanent pour le choix du voyage** (`index.html`, `layout.css`, `components.css`, `print.css`, `app.js`) :
