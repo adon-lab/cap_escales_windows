@@ -207,7 +207,8 @@ export function buildKayakUrl({
   childrenAges = [],
   forceRoundTrip = false,
   oneWay = false,
-  stopsFilter = 'any'
+  stopsFilter = 'any',
+  airlineCodes = []
 }) {
   const orig = originIata.toUpperCase();
   const arr = arrivalIata.toUpperCase();
@@ -233,10 +234,20 @@ export function buildKayakUrl({
   }
 
   const query = new URLSearchParams({ sort: 'bestflight_a' });
+  const fsParts = [];
   if (stopsFilter === 'direct') {
-    query.set('fs', 'stops=0');
+    fsParts.push('stops=0');
   } else if (stopsFilter === 'one_stop') {
-    query.set('fs', 'stops=~1');
+    fsParts.push('stops=~1');
+  }
+  const cleanAirlines = Array.isArray(airlineCodes)
+    ? [...new Set(airlineCodes.map((c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 2)).filter((c) => c.length === 2))]
+    : [];
+  if (cleanAirlines.length > 0) {
+    fsParts.push(`airlines=${cleanAirlines.join(',')}`);
+  }
+  if (fsParts.length > 0) {
+    query.set('fs', fsParts.join(';'));
   }
 
   return `https://www.kayak.fr/flights/${pathSegments.join('/')}?${query.toString()}`;

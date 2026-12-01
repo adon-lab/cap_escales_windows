@@ -6,6 +6,18 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [1.12.0] — 2026-12-01
+### Améliorations (Barre de navigation unifiée, Import voyage IA très visible, Escales SerpApi & Liens de vols pré-remplis)
+- **Menus Préparation & Résultats intégrés dans la barre du haut** (`index.html`, `layout.css`) :
+  - Fusion des 5 onglets (*Préparer & Générer*, *Voyage & Itinéraire*, *Comparatifs*, *Vols & Voiture*, *Synthèse & Export*) directement dans l'en-tête fixe sur un bandeau bleu océan très contrasté, supprimant la barre flottante intermédiaire.
+- **Accès clair pour recoller un voyage déjà préparé dans une IA** (`index.html`, `app.js`, `modalController.js`, `components.css`) :
+  - Ajout du bouton permanent **Coller un voyage IA** dans la barre du haut, rappel explicite dans le bandeau d'accueil et guide en 3 étapes sans jargon technique dans la modale d'import.
+- **Détails des escales SerpApi & liens de réservation pré-remplis** (`liveFlightsApi.js`, `flightLinks.js`, `flightsView.js`, `components.css`) :
+  - Affichage détaillé de chaque tronçon (numéro de vol, compagnie, appareil, horaires) et de chaque escale (aéroport + durée + mention nuit) sur les résultats en direct SerpApi et Duffel.
+  - Les liens vers les compagnies ouvrent désormais le trajet pré-rempli (aéroports, dates, voyageurs et filtre compagnie) et un bouton **🎫 Réserver ce vol exact** permet de récupérer les tarifs/bagages et le lien direct Google Flights verrouillé sur l'itinéraire choisi.
+
+---
+
 ## [1.11.0] — 2026-12-01
 ### Ajouts & Améliorations majeures (Carte plein écran & onglet séparé, Photos touristiques compactes, Multi-prestataires, À éviter & Équilibrage section 01)
 - **Équilibrage de l'étape 01 & mise en valeur du champ libre** (`index.html`, `components.css`, `geminiApi.js`) :

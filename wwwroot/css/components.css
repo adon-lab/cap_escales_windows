@@ -4869,3 +4869,135 @@ textarea.form-textarea:focus {
     grid-template-columns: 1fr;
   }
 }
+
+.prepare-hero-import-hint {
+  font-size: 0.76rem;
+  color: rgba(255, 255, 255, 0.86);
+  text-align: right;
+  max-width: 280px;
+  line-height: 1.3;
+}
+
+.import-guide-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--ocean-50);
+  border: 1px solid rgba(11, 110, 153, 0.25);
+  font-size: 0.82rem;
+  color: var(--text-primary);
+  line-height: 1.4;
+}
+
+/* Détails des tronçons, escales et liens de réservation directs (SerpApi / Duffel) */
+.live-legs-details {
+  margin-top: 6px;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--sand-50);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.78rem;
+}
+
+.live-legs-details summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--ocean-800);
+  user-select: none;
+}
+
+.live-legs-timeline {
+  margin-top: 6px;
+  padding-left: 8px;
+  border-left: 2px solid var(--ocean-600);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.live-leg-item {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--text-primary);
+}
+
+.live-leg-badge {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--ocean-100);
+  color: var(--ocean-900);
+  font-weight: 700;
+  font-size: 0.72rem;
+}
+
+.live-layover-item {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--amber-100);
+  color: var(--text-primary);
+  font-size: 0.75rem;
+}
+
+.live-offer-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.matched-return-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 0;
+  border-bottom: 1px dashed var(--border-subtle);
+}
+
+.matched-return-card:last-child {
+  border-bottom: none;
+}
+
+.live-booking-options-box {
+  margin-top: 8px;
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--lagoon-600);
+  background: rgba(31, 138, 112, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.live-booking-options-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: var(--ocean-900);
+}
+
+.live-booking-options-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.live-booking-option-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--white);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.78rem;
+}

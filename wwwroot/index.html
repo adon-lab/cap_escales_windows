@@ -47,7 +47,7 @@
           </svg>
         </div>
         <div class="splash-titles">
-          <span class="splash-version-pill">Version 1.11.0 • Application Bureau Windows</span>
+          <span class="splash-version-pill">Version 1.12.0 • Application Bureau Windows</span>
           <h1 id="splashTitle">Cap &amp; Escales</h1>
           <p class="splash-tagline">Assistant de planification de vacances, circuits IA &amp; recherche de transports</p>
           <p class="splash-author">Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés</p>
@@ -127,6 +127,14 @@
           <span id="modeBadgeLabel">Exemples gratuits</span>
         </button>
 
+        <button type="button" id="btnHeaderPasteAiTrip" class="btn btn-header-paste-ai" title="Vous avez déjà la réponse de Gemini, ChatGPT ou Claude ? Cliquez ici pour la coller et afficher votre voyage">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+            <rect x="8" y="2" width="8" height="4" rx="1" ry="1" />
+          </svg>
+          <span>Coller un voyage IA</span>
+        </button>
+
         <button type="button" id="btnOpenHistory" class="btn btn-ghost" title="Retrouver vos recherches précédentes ou importer un voyage">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="12" cy="12" r="10" />
@@ -171,62 +179,69 @@
         </button>
       </div>
     </div>
+
+    <!-- Barre de navigation intégrée dans l'en-tête : Préparation & Résultats -->
+    <div class="header-nav-strip">
+      <div class="header-nav-inner">
+        <nav id="mainTabsBar" class="tabs-bar main-tabs-bar" role="tablist" aria-label="Étapes de votre voyage">
+          <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="prepare">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z" />
+            </svg>
+            <span>1. Préparer &amp; Générer</span>
+          </button>
+
+          <span class="nav-group-divider" aria-hidden="true"></span>
+
+          <button type="button" class="tab-btn tab-btn--needs-trip" role="tab" aria-selected="false" data-tab="circuits">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6" />
+              <line x1="8" y1="2" x2="8" y2="18" />
+              <line x1="16" y1="6" x2="16" y2="22" />
+            </svg>
+            <span>2. Voyage &amp; Itinéraire</span>
+          </button>
+
+          <button type="button" class="tab-btn tab-btn--needs-trip" role="tab" aria-selected="false" data-tab="tours">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
+              <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
+            </svg>
+            <span>3. Comparatifs</span>
+            <span id="toursTabCount" class="tab-count-pill" hidden>6</span>
+          </button>
+
+          <button type="button" class="tab-btn tab-btn--needs-trip" role="tab" aria-selected="false" data-tab="flights">
+            <span id="tabTransportIcon" class="tab-icon-wrap" aria-hidden="true">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />
+              </svg>
+            </span>
+            <span id="tabTransportLabel">4. Vols &amp; Voiture</span>
+          </button>
+
+          <button type="button" class="tab-btn tab-btn--needs-trip" role="tab" aria-selected="false" data-tab="summary">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9 11l3 3L22 4" />
+              <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+            </svg>
+            <span>5. Synthèse &amp; Export</span>
+          </button>
+
+          <button type="button" id="btnAdjustTrip" class="btn btn-coral btn-sm tab-adjust-btn" hidden title="Changer les dates, la durée, les voyageurs ou adapter une étape sans tout recommencer">
+            <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M12 20h9" />
+              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+            </svg>
+            <span>Modifier ce voyage</span>
+          </button>
+        </nav>
+      </div>
+    </div>
   </header>
 
   <!-- Conteneur principal pleine largeur organisé en 5 onglets logiques -->
   <main class="app-shell">
-    <!-- Barre de navigation principale (5 onglets : Préparation -> Voyage -> Comparatifs -> Transport -> Synthèse) -->
-    <nav id="mainTabsBar" class="tabs-bar main-tabs-bar no-print" role="tablist" aria-label="Étapes de votre voyage">
-      <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="prepare">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z" />
-        </svg>
-        <span>1. Préparer &amp; Générer</span>
-      </button>
-
-      <button type="button" class="tab-btn tab-btn--needs-trip" role="tab" aria-selected="false" data-tab="circuits">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6" />
-          <line x1="8" y1="2" x2="8" y2="18" />
-          <line x1="16" y1="6" x2="16" y2="22" />
-        </svg>
-        <span>2. Voyage &amp; Itinéraire</span>
-      </button>
-
-      <button type="button" class="tab-btn tab-btn--needs-trip" role="tab" aria-selected="false" data-tab="tours">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
-          <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
-        </svg>
-        <span>3. Comparatifs</span>
-        <span id="toursTabCount" class="tab-count-pill" hidden>6</span>
-      </button>
-
-      <button type="button" class="tab-btn tab-btn--needs-trip" role="tab" aria-selected="false" data-tab="flights">
-        <span id="tabTransportIcon" class="tab-icon-wrap" aria-hidden="true">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />
-          </svg>
-        </span>
-        <span id="tabTransportLabel">4. Vols &amp; Voiture</span>
-      </button>
-
-      <button type="button" class="tab-btn tab-btn--needs-trip" role="tab" aria-selected="false" data-tab="summary">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M9 11l3 3L22 4" />
-          <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
-        </svg>
-        <span>5. Synthèse &amp; Export</span>
-      </button>
-
-      <button type="button" id="btnAdjustTrip" class="btn btn-coral btn-sm tab-adjust-btn" hidden title="Changer les dates, la durée, les voyageurs ou adapter une étape sans tout recommencer">
-        <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-          <path d="M12 20h9" />
-          <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-        </svg>
-        <span>Modifier ce voyage</span>
-      </button>
-    </nav>
 
     <!-- ======================================================================
          ONGLET 1 : Préparation logique & Génération du voyage (pleine largeur)
@@ -244,8 +259,9 @@
         </div>
         <div class="prepare-hero-actions">
           <button type="button" id="btnOpenDirectJsonImport" class="btn btn-hero-ghost">
-            <span>Importer un voyage déjà préparé</span>
+            <span>📋 Coller un voyage déjà préparé (IA)</span>
           </button>
+          <span class="prepare-hero-import-hint">Réponse déjà générée sur Gemini, ChatGPT, Claude… ? Collez-la ici en 1 clic.</span>
           <div class="prepare-hero-demos">
             <span>Exemples rapides :</span>
             <button type="button" id="btnQuickDemoIceland" class="hero-demo-chip">Islande (10j)</button>
@@ -1458,25 +1474,30 @@
         <div id="historyTabImportPanel" hidden>
           <div class="gemini-web-step">
             <div class="step-header-row">
-              <span class="step-badge step-badge--coral">Import direct</span>
-              <strong>Collez une réponse de voyage déjà générée pour l'afficher immédiatement</strong>
+              <span class="step-badge step-badge--coral">Coller un voyage IA</span>
+              <strong>Affichez immédiatement un voyage déjà généré dans votre assistant IA</strong>
             </div>
-            <p class="field-meta">
-              Utile pour recharger un ancien résultat sauvegardé (format JSON) sans refaire la demande.
-            </p>
+            <div class="import-guide-steps">
+              <div><strong>1.</strong> Copiez toute la réponse complète fournie par votre assistant IA (Gemini, ChatGPT, Claude, Mistral, Perplexity ou Copilot).</div>
+              <div><strong>2.</strong> Cliquez sur <strong>« Coller depuis le presse-papiers »</strong> ci-dessous (ou faites <strong>Ctrl+V</strong> dans la zone).</div>
+              <div><strong>3.</strong> Cliquez sur <strong>« Afficher mon voyage »</strong> : vos 3 circuits, la carte et les vols apparaissent aussitôt.</div>
+            </div>
             <textarea
               id="textareaDirectJsonInput"
               class="json-paste-area"
               rows="11"
-              placeholder="Collez ici le texte complet de votre voyage..."
+              placeholder="Collez ici toute la réponse générée par votre assistant IA..."
               spellcheck="false"
             ></textarea>
             <div id="directJsonErrorBox" class="alert alert-error" hidden></div>
             <div class="step-actions-row">
-              <button type="button" id="btnPasteDirectJson" class="btn btn-secondary btn-sm">Coller</button>
+              <button type="button" id="btnPasteDirectJson" class="btn btn-secondary btn-sm">Coller depuis le presse-papiers</button>
               <button type="button" id="btnCopyCurrentPlanJson" class="btn btn-outline btn-sm">Copier le voyage affiché</button>
-              <button type="button" id="btnRunDirectJsonImport" class="btn btn-primary btn-sm">Afficher ce voyage</button>
+              <button type="button" id="btnRunDirectJsonImport" class="btn btn-primary btn-sm">Afficher mon voyage</button>
             </div>
+            <p class="field-meta" style="margin-top:8px;">
+              💡 <strong>Astuce :</strong> vous pouvez ouvrir cet écran à tout moment grâce au bouton <strong>Coller un voyage IA</strong> tout en haut de l'application.
+            </p>
           </div>
         </div>
       </div>

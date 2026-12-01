@@ -30,7 +30,11 @@ import {
   getTransportModeMeta,
   resolveAirlineUrl
 } from '../services/bookingLinks.js';
-import { getActiveLiveFlightProvider, searchLiveFlightOffers } from '../services/liveFlightsApi.js';
+import {
+  fetchLiveFlightBookingOptions,
+  getActiveLiveFlightProvider,
+  searchLiveFlightOffers
+} from '../services/liveFlightsApi.js';
 import { findAirportByIata, findAirportsWithinRadius, getAirportParkingInfo } from '../data/airports.js';
 import { store } from '../state/store.js';
 import { addDaysToIso, escapeHtml, formatDateFr, formatEur, formatTravelersSummary } from '../utils/formatters.js';
@@ -623,7 +627,7 @@ export function renderFlightsTab(container, { criteria, circuit, onOpenSettings,
           store.settings
         );
         store.liveFlightsCache[`retToken:${segKey}:${offerIdx}`] = retOffers;
-        retZone.innerHTML = renderMatchedReturnOffersHtml(retOffers, totalTravelers);
+        retZone.innerHTML = renderMatchedReturnOffersHtml(retOffers, totalTravelers, seg);
         btn.textContent = 'Vols retour affichés';
       } catch (err) {
         retZone.innerHTML = `<div class="alert alert-error" style="margin-top:6px;">${escapeHtml(err.message)}</div>`;
@@ -631,6 +635,34 @@ export function renderFlightsTab(container, { criteria, circuit, onOpenSettings,
         btn.textContent = 'Réessayer retour';
       }
     });
+  });
+
+  // Délégation pour les boutons « Réserver ce vol exact (compagnie) » (SerpApi booking_token)
+  container.addEventListener('click', async (e) => {
+    const btn = e.target.closest('.js-fetch-booking-options');
+    if (!btn) return;
+
+    const segKey = btn.dataset.segKey;
+    const bookingToken = btn.dataset.bookingToken;
+    const cacheKey = btn.dataset.bookCacheKey;
+    const seg = tripFlightSegments.find((s) => s.key === segKey);
+    const zone = container.querySelector(`.js-booking-options-zone[data-book-zone="${CSS.escape(cacheKey)}"]`);
+    if (!seg || !bookingToken || !zone) return;
+
+    btn.disabled = true;
+    btn.textContent = 'Chargement des liens...';
+    zone.innerHTML = `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;font-size:0.8rem;"><div class="spinner" style="width:16px;height:16px;border-width:2px;"></div><span>Récupération des liens directs de réservation compagnie...</span></div>`;
+
+    try {
+      const result = await fetchLiveFlightBookingOptions(bookingToken, seg.params, store.settings);
+      store.liveFlightsCache[cacheKey] = result;
+      zone.innerHTML = renderBookingOptionsHtml(result, seg);
+      btn.textContent = 'Liens de réservation affichés';
+    } catch (err) {
+      zone.innerHTML = `<div class="alert alert-error" style="margin-top:6px;">${escapeHtml(err.message)}</div>`;
+      btn.disabled = false;
+      btn.textContent = 'Réessayer réservation';
+    }
   });
 
   if (carComboPlan) {
@@ -1556,7 +1588,102 @@ function renderLiveTripTotalsBanner(segments, totalTravelers) {
   `;
 }
 
-function renderMatchedReturnOffersHtml(retOffers, totalTravelers) {
+function formatStopsSummaryText(leg) {
+  if (!leg || leg.stops === 0) return 'Direct';
+  const layovers = Array.isArray(leg.layovers) ? leg.layovers : [];
+  if (layovers.length > 0) {
+    const details = layovers
+      .map((l) => `${l.id || l.name}${l.duration && l.duration !== '—' ? ` (${l.duration})` : ''}`)
+      .join(', ');
+    return `${leg.stops} escale${leg.stops > 1 ? 's' : ''} : ${details}`;
+  }
+  return `${leg.stops} escale${leg.stops > 1 ? 's' : ''}`;
+}
+
+function renderItineraryStopsDetailHtml(leg) {
+  const legs = Array.isArray(leg?.legs) ? leg.legs : [];
+  const layovers = Array.isArray(leg?.layovers) ? leg.layovers : [];
+  if (legs.length <= 1 && layovers.length === 0) return '';
+
+  const stepsHtml = legs
+    .map((seg, idx) => {
+      const lay = layovers[idx];
+      const legLine = `
+        <div class="live-leg-item">
+          <span class="live-leg-badge">✈️ ${escapeHtml(seg.flightNumber || seg.airline)}</span>
+          <span>
+            <strong>${escapeHtml(seg.from)}</strong> (${escapeHtml(seg.departureAt)}) → <strong>${escapeHtml(seg.to)}</strong> (${escapeHtml(seg.arrivalAt)})
+            • ${escapeHtml(seg.duration)} • ${escapeHtml(seg.airline)}${seg.airplane ? ` • ${escapeHtml(seg.airplane)}` : ''}
+          </span>
+        </div>
+      `;
+      const layoverLine = lay
+        ? `
+          <div class="live-layover-item">
+            <span>⏱️ Escale à <strong>${escapeHtml(lay.name)}${lay.id && lay.name !== lay.id ? ` (${escapeHtml(lay.id)})` : ''}</strong> — ${escapeHtml(lay.duration)}${lay.overnight ? ' <span class="tag tag-amber">🌙 Nuit</span>' : ''}</span>
+          </div>
+        `
+        : '';
+      return legLine + layoverLine;
+    })
+    .join('');
+
+  return `
+    <details class="live-legs-details" open>
+      <summary>Détail des tronçons et escales (${legs.length} vol${legs.length > 1 ? 's' : ''})</summary>
+      <div class="live-legs-timeline">${stepsHtml}</div>
+    </details>
+  `;
+}
+
+function renderBookingOptionsHtml(bookingResult, seg) {
+  if (!bookingResult) return '';
+  const options = Array.isArray(bookingResult.options) ? bookingResult.options : [];
+  const gfUrl = bookingResult.googleFlightsBookingUrl || (seg ? buildGoogleFlightsUrl(seg.params) : '');
+
+  return `
+    <div class="live-booking-options-box">
+      <div class="live-booking-options-head">
+        <strong>🎫 Réserver cet itinéraire exact (pré-rempli)</strong>
+        ${
+          gfUrl
+            ? `<a href="${escapeHtml(gfUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-xs">Google Flights — Réserver ce vol exact ${EXT_ICON}</a>`
+            : ''
+        }
+      </div>
+      ${
+        options.length > 0
+          ? `<div class="live-booking-options-list">
+              ${options
+                .map(
+                  (opt) => `
+                  <div class="live-booking-option-row">
+                    <div>
+                      <strong>${escapeHtml(opt.bookWith)}</strong>
+                      ${opt.isAirlineDirect ? '<span class="tag tag-lagoon" style="margin-left:5px;">Compagnie directe</span>' : ''}
+                      ${opt.optionTitle ? `<small style="color:var(--text-muted);margin-left:6px;">${escapeHtml(opt.optionTitle)}</small>` : ''}
+                      ${opt.baggageNotes ? `<div style="font-size:0.73rem;color:var(--text-secondary);">${escapeHtml(opt.baggageNotes)}</div>` : ''}
+                    </div>
+                    <div style="display:flex;align-items:center;gap:8px;">
+                      ${opt.priceEur > 0 ? `<strong>${formatEur(opt.priceEur)}</strong>` : ''}
+                      ${
+                        opt.directUrl
+                          ? `<a href="${escapeHtml(opt.directUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link">Ouvrir ${EXT_ICON}</a>`
+                          : ''
+                      }
+                    </div>
+                  </div>
+                `
+                )
+                .join('')}
+            </div>`
+          : '<p class="field-meta" style="margin:4px 0 0;">Ouvrez le lien Google Flights ci-dessus pour accéder directement à la page de réservation compagnie pré-remplie.</p>'
+      }
+    </div>
+  `;
+}
+
+function renderMatchedReturnOffersHtml(retOffers, totalTravelers, seg = null) {
   if (!Array.isArray(retOffers) || retOffers.length === 0) {
     return `<p class="field-meta" style="margin-top:6px;">Aucun vol retour détaillé renvoyé pour ce créneau.</p>`;
   }
@@ -1566,19 +1693,36 @@ function renderMatchedReturnOffersHtml(retOffers, totalTravelers) {
       <div class="subblock-heading" style="font-size:0.72rem;margin-bottom:4px;">Vols retour disponibles avec cet aller :</div>
       ${retOffers
         .slice(0, 4)
-        .map((rOffer) => {
+        .map((rOffer, rIdx) => {
           const leg = rOffer.itineraries?.[0];
           if (!leg) return '';
-          const primaryCarrier = String(leg.carrierName || '').split('/')[0].trim();
-          const carrierLink = resolveAirlineUrl(primaryCarrier);
+          const kayakCarrierUrl = seg
+            ? buildKayakUrl({ ...seg.params, airlineCodes: rOffer.airlineCodes || [] })
+            : resolveAirlineUrl(String(leg.carrierName || '').split('/')[0].trim()).url;
+          const gfUrl = rOffer.googleFlightsUrl || (seg ? buildGoogleFlightsUrl(seg.params) : '');
+          const bookCacheKey = seg && rOffer.bookingToken ? `book:${seg.key}:ret:${rIdx}:${rOffer.bookingToken.slice(0, 14)}` : '';
+          const cachedBooking = bookCacheKey ? store.liveFlightsCache[bookCacheKey] : null;
           return `
-            <div class="matched-return-row">
-              <span>
-                <strong>Retour :</strong> ${escapeHtml(leg.from)} (${escapeHtml(leg.departureAt)}) → ${escapeHtml(leg.to)} (${escapeHtml(leg.arrivalAt)})
-                • ${escapeHtml(leg.duration)} • ${leg.stops === 0 ? 'Direct' : `${leg.stops} escale${leg.stops > 1 ? 's' : ''}`}
-                • <a href="${escapeHtml(carrierLink.url)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link"><strong>${escapeHtml(leg.carrierName)}</strong> ${EXT_ICON}</a>
-              </span>
-              ${rOffer.totalEur > 0 ? `<strong>${formatEur(rOffer.totalEur)} (~${formatEur(rOffer.totalEur / Math.max(1, totalTravelers))}/p)</strong>` : ''}
+            <div class="matched-return-card">
+              <div class="matched-return-row">
+                <span>
+                  <strong>Retour :</strong> ${escapeHtml(leg.from)} (${escapeHtml(leg.departureAt)}) → ${escapeHtml(leg.to)} (${escapeHtml(leg.arrivalAt)})
+                  • ${escapeHtml(leg.duration)} • ${escapeHtml(formatStopsSummaryText(leg))}
+                  • <a href="${escapeHtml(kayakCarrierUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link" title="Rechercher ce trajet sur ${escapeHtml(leg.carrierName)} (dates et voyageurs pré-remplis)"><strong>${escapeHtml(leg.carrierName)} (trajet pré-rempli)</strong> ${EXT_ICON}</a>
+                </span>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  ${rOffer.totalEur > 0 ? `<strong>${formatEur(rOffer.totalEur)} (~${formatEur(rOffer.totalEur / Math.max(1, totalTravelers))}/p)</strong>` : ''}
+                  ${
+                    seg && rOffer.bookingToken
+                      ? `<button type="button" class="btn btn-primary btn-xs js-fetch-booking-options" data-seg-key="${escapeHtml(seg.key)}" data-booking-token="${escapeHtml(rOffer.bookingToken)}" data-book-cache-key="${escapeHtml(bookCacheKey)}">${cachedBooking ? 'Actualiser réservation' : '🎫 Réserver ce vol exact'}</button>`
+                      : gfUrl
+                        ? `<a href="${escapeHtml(gfUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link">Google Flights ${EXT_ICON}</a>`
+                        : ''
+                  }
+                </div>
+              </div>
+              ${renderItineraryStopsDetailHtml(leg)}
+              ${bookCacheKey ? `<div class="js-booking-options-zone" data-book-zone="${escapeHtml(bookCacheKey)}">${cachedBooking ? renderBookingOptionsHtml(cachedBooking, seg) : ''}</div>` : ''}
             </div>
           `;
         })
@@ -1598,16 +1742,21 @@ function renderLiveOffersHtml(offers, totalTravelers, seg = null) {
       ${offers
         .map((offer, idx) => {
           const perPers = offer.totalEur / Math.max(1, totalTravelers);
+          const kayakCarrierUrl = seg
+            ? buildKayakUrl({ ...seg.params, airlineCodes: offer.airlineCodes || [] })
+            : '';
+          const gfUrl = offer.googleFlightsUrl || (seg ? buildGoogleFlightsUrl(seg.params) : '');
           const legsHtml = offer.itineraries
             .map((leg) => {
               const primaryCarrier = String(leg.carrierName || '').split('/')[0].trim();
-              const carrierLink = resolveAirlineUrl(primaryCarrier);
+              const carrierHref = kayakCarrierUrl || resolveAirlineUrl(primaryCarrier).url;
               return `
                 <div style="font-size:0.83rem;">
                   <strong>${escapeHtml(leg.label)} :</strong>
                   ${escapeHtml(leg.from)} (${escapeHtml(leg.departureAt)}) → ${escapeHtml(leg.to)} (${escapeHtml(leg.arrivalAt)})
-                  • ${escapeHtml(leg.duration)} • ${leg.stops === 0 ? 'Direct' : `${leg.stops} escale${leg.stops > 1 ? 's' : ''}`}
-                  • <a href="${escapeHtml(carrierLink.url)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link"><strong>${escapeHtml(leg.carrierName)}</strong> ${EXT_ICON}</a>
+                  • ${escapeHtml(leg.duration)} • ${escapeHtml(formatStopsSummaryText(leg))}
+                  • <a href="${escapeHtml(carrierHref)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link" title="Ouvrir ${escapeHtml(leg.carrierName)} sur ce trajet et ces dates exactes"><strong>${escapeHtml(leg.carrierName)} (trajet pré-rempli)</strong> ${EXT_ICON}</a>
+                  ${renderItineraryStopsDetailHtml(leg)}
                 </div>
               `;
             })
@@ -1615,6 +1764,9 @@ function renderLiveOffersHtml(offers, totalTravelers, seg = null) {
 
           const retCacheKey = seg ? `retToken:${seg.key}:${idx}` : '';
           const cachedRet = retCacheKey ? store.liveFlightsCache[retCacheKey] : null;
+          const bookCacheKey = seg && offer.bookingToken ? `book:${seg.key}:main:${idx}:${offer.bookingToken.slice(0, 14)}` : '';
+          const cachedBooking = bookCacheKey ? store.liveFlightsCache[bookCacheKey] : null;
+
           const returnBtnHtml =
             seg && offer.departureToken
               ? `
@@ -1624,20 +1776,47 @@ function renderLiveOffersHtml(offers, totalTravelers, seg = null) {
                 data-seg-key="${escapeHtml(seg.key)}"
                 data-departure-token="${escapeHtml(offer.departureToken)}"
                 data-offer-idx="${idx}"
-                style="margin-top:6px;align-self:flex-start;"
               >
                 ${cachedRet ? 'Actualiser les vols retour' : 'Voir les vols retour correspondants'}
               </button>
             `
               : '';
 
+          const directBookingBtnHtml =
+            seg && offer.bookingToken
+              ? `
+              <button
+                type="button"
+                class="btn btn-primary btn-xs js-fetch-booking-options"
+                data-seg-key="${escapeHtml(seg.key)}"
+                data-booking-token="${escapeHtml(offer.bookingToken)}"
+                data-book-cache-key="${escapeHtml(bookCacheKey)}"
+              >
+                ${cachedBooking ? 'Actualiser réservation' : '🎫 Réserver ce vol exact'}
+              </button>
+            `
+              : '';
+
           return `
             <div class="offer-row" style="flex-direction:column;align-items:stretch;">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;">
-                <div style="display:flex;flex-direction:column;gap:4px;">
+              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;">
+                <div style="display:flex;flex-direction:column;gap:5px;flex:1 1 420px;min-width:0;">
                   ${legsHtml}
                   ${offer.note ? `<small style="color:var(--text-muted);">${escapeHtml(offer.provider)} — ${escapeHtml(offer.note)}</small>` : ''}
-                  ${returnBtnHtml}
+                  <div class="live-offer-actions no-print">
+                    ${returnBtnHtml}
+                    ${directBookingBtnHtml}
+                    ${
+                      gfUrl
+                        ? `<a href="${escapeHtml(gfUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-xs">Google Flights (ce trajet) ${EXT_ICON}</a>`
+                        : ''
+                    }
+                  </div>
+                  ${
+                    offer.departureToken && !offer.bookingToken && !cachedRet
+                      ? `<small style="color:var(--text-muted);">Astuce : cliquez sur « Voir les vols retour correspondants » pour afficher les escales du retour et le lien direct de réservation compagnie.</small>`
+                      : ''
+                  }
                 </div>
                 <div style="text-align:right;">
                   <div class="offer-price">${formatEur(offer.totalEur)}</div>
@@ -1645,8 +1824,9 @@ function renderLiveOffersHtml(offers, totalTravelers, seg = null) {
                 </div>
               </div>
               <div class="js-return-offers-zone" data-ret-id="${escapeHtml(seg ? `${seg.key}:${idx}` : '')}">
-                ${cachedRet ? renderMatchedReturnOffersHtml(cachedRet, totalTravelers) : ''}
+                ${cachedRet ? renderMatchedReturnOffersHtml(cachedRet, totalTravelers, seg) : ''}
               </div>
+              ${bookCacheKey ? `<div class="js-booking-options-zone" data-book-zone="${escapeHtml(bookCacheKey)}">${cachedBooking ? renderBookingOptionsHtml(cachedBooking, seg) : ''}</div>` : ''}
             </div>
           `;
         })

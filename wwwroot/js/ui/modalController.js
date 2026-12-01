@@ -386,7 +386,7 @@ export class ModalController {
         }
         this.els.textareaDirectJsonInput.value = clip;
         this.els.directJsonErrorBox.hidden = true;
-        this.showToast('JSON collé depuis le presse-papiers.', 'success');
+        this.showToast('Réponse de voyage collée depuis le presse-papiers.', 'success');
       } catch {
         this.showToast('Collez directement avec Ctrl+V dans la zone ci-dessus.', 'warning');
         this.els.textareaDirectJsonInput.focus();

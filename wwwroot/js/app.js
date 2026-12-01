@@ -240,6 +240,13 @@ class VacancesApp {
       this.modalController.openHistoryModal('import');
     });
 
+    const btnHeaderPasteAiTrip = document.getElementById('btnHeaderPasteAiTrip');
+    if (btnHeaderPasteAiTrip) {
+      btnHeaderPasteAiTrip.addEventListener('click', () => {
+        this.modalController.openHistoryModal('import');
+      });
+    }
+
     document.getElementById('btnAdjustTrip').addEventListener('click', () => {
       this.modalController.openAdjustTripModal('ai');
     });

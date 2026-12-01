@@ -112,8 +112,14 @@ function formatIsoDuration(isoDur) {
 /* ==========================================================================
    1. SERPAPI — GOOGLE FLIGHTS ENGINE (A/R, Open-Jaw, Aller simple & Retour token)
    ========================================================================== */
+function extractAirlineCode(flightNumber) {
+  const match = String(flightNumber || '').trim().toUpperCase().match(/^([A-Z0-9]{2})\b/);
+  return match ? match[1] : '';
+}
+
 function normalizeSerpApiOffers(data, { orig, arr, legLabel, noteText, isReturnQuery = false }) {
   const rawOffers = [...(data.best_flights || []), ...(data.other_flights || [])].slice(0, 6);
+  const googleFlightsUrl = data?.search_metadata?.google_flights_url || '';
 
   return rawOffers.map((item, idx) => {
     const segments = item.flights || [];
@@ -121,11 +127,49 @@ function normalizeSerpApiOffers(data, { orig, arr, legLabel, noteText, isReturnQ
     const last = segments[segments.length - 1];
     const airlines = [...new Set(segments.map((s) => s.airline).filter(Boolean))];
 
+    const legs = segments.map((s) => {
+      const fNum = String(s.flight_number || '').trim();
+      const depTimeRaw = String(s.departure_airport?.time || '');
+      const arrTimeRaw = String(s.arrival_airport?.time || '');
+      return {
+        from: s.departure_airport?.id || '—',
+        fromName: s.departure_airport?.name || s.departure_airport?.id || '—',
+        to: s.arrival_airport?.id || '—',
+        toName: s.arrival_airport?.name || s.arrival_airport?.id || '—',
+        departureAt: depTimeRaw.slice(11, 16) || '—',
+        arrivalAt: arrTimeRaw.slice(11, 16) || '—',
+        departureDate: depTimeRaw.slice(0, 10) || '',
+        arrivalDate: arrTimeRaw.slice(0, 10) || '',
+        duration: formatMinutes(s.duration),
+        airline: s.airline || 'Compagnie',
+        airlineCode: extractAirlineCode(fNum),
+        flightNumber: fNum,
+        airplane: s.airplane || '',
+        legroom: s.legroom || '',
+        overnight: Boolean(s.overnight)
+      };
+    });
+
+    const layovers = Array.isArray(item.layovers)
+      ? item.layovers.map((l) => ({
+          id: l.id || '',
+          name: l.name || l.id || 'Escale',
+          duration: formatMinutes(l.duration),
+          durationMin: Number(l.duration) || 0,
+          overnight: Boolean(l.overnight)
+        }))
+      : [];
+
+    const airlineCodes = [...new Set(legs.map((l) => l.airlineCode).filter(Boolean))];
+
     return {
       id: `serp-${isReturnQuery ? 'ret-' : ''}${idx}`,
       provider: 'Google Flights (SerpApi)',
       totalEur: Number(item.price) || 0,
       departureToken: isReturnQuery ? '' : (item.departure_token || ''),
+      bookingToken: item.booking_token || '',
+      googleFlightsUrl,
+      airlineCodes,
       note: noteText,
       itineraries: [
         {
@@ -136,7 +180,9 @@ function normalizeSerpApiOffers(data, { orig, arr, legLabel, noteText, isReturnQ
           arrivalAt: last?.arrival_airport?.time?.slice(11, 16) || '—',
           duration: formatMinutes(item.total_duration),
           stops: Math.max(0, segments.length - 1),
-          carrierName: airlines.join(' / ') || 'Compagnie régulière'
+          carrierName: airlines.join(' / ') || 'Compagnie régulière',
+          legs,
+          layovers
         }
       ]
     };
@@ -314,10 +360,47 @@ async function searchViaDuffel(params, token) {
   offers.sort((a, b) => Number(a.total_amount || 0) - Number(b.total_amount || 0));
 
   return offers.slice(0, 6).map((offer) => {
+    const airlineCodesSet = new Set();
     const itineraries = (offer.slices || []).map((slice, idx) => {
       const segs = slice.segments || [];
       const first = segs[0];
       const last = segs[segs.length - 1];
+      const legs = segs.map((s) => {
+        const code = String(s.operating_carrier?.iata_code || s.marketing_carrier?.iata_code || '').toUpperCase().slice(0, 2);
+        if (code) airlineCodesSet.add(code);
+        return {
+          from: s.origin?.iata_code || '—',
+          fromName: s.origin?.name || s.origin?.iata_code || '—',
+          to: s.destination?.iata_code || '—',
+          toName: s.destination?.name || s.destination?.iata_code || '—',
+          departureAt: s.departing_at?.slice(11, 16) || '—',
+          arrivalAt: s.arriving_at?.slice(11, 16) || '—',
+          departureDate: s.departing_at?.slice(0, 10) || '',
+          arrivalDate: s.arriving_at?.slice(0, 10) || '',
+          duration: formatIsoDuration(s.duration),
+          airline: s.operating_carrier?.name || s.marketing_carrier?.name || offer.owner?.name || 'Compagnie',
+          airlineCode: code,
+          flightNumber: s.operating_carrier_flight_number ? `${code} ${s.operating_carrier_flight_number}`.trim() : '',
+          airplane: s.aircraft?.name || '',
+          legroom: '',
+          overnight: false
+        };
+      });
+      const layovers = [];
+      for (let i = 0; i < segs.length - 1; i += 1) {
+        const arrMs = Date.parse(segs[i]?.arriving_at || '');
+        const depMs = Date.parse(segs[i + 1]?.departing_at || '');
+        const diffMin = Number.isFinite(arrMs) && Number.isFinite(depMs) && depMs > arrMs
+          ? Math.round((depMs - arrMs) / 60000)
+          : 0;
+        layovers.push({
+          id: segs[i]?.destination?.iata_code || '',
+          name: segs[i]?.destination?.name || segs[i]?.destination?.iata_code || 'Escale',
+          duration: diffMin > 0 ? formatMinutes(diffMin) : '—',
+          durationMin: diffMin,
+          overnight: false
+        });
+      }
       return {
         label: oneWay ? 'Aller simple' : idx === 0 ? 'Aller' : 'Retour',
         from: slice.origin?.iata_code || first?.origin?.iata_code || '—',
@@ -326,7 +409,9 @@ async function searchViaDuffel(params, token) {
         arrivalAt: last?.arriving_at?.slice(11, 16) || '—',
         duration: formatIsoDuration(slice.duration),
         stops: Math.max(0, segs.length - 1),
-        carrierName: offer.owner?.name || first?.operating_carrier?.name || 'Compagnie'
+        carrierName: offer.owner?.name || first?.operating_carrier?.name || 'Compagnie',
+        legs,
+        layovers
       };
     });
 
@@ -336,10 +421,78 @@ async function searchViaDuffel(params, token) {
       totalEur: Number(offer.total_amount || 0),
       currency: offer.total_currency || 'EUR',
       departureToken: '',
+      bookingToken: '',
+      googleFlightsUrl: '',
+      airlineCodes: Array.from(airlineCodesSet),
       note: offer.owner?.name ? `Opéré par ${offer.owner.name}` : '',
       itineraries
     };
   });
+}
+
+/**
+ * Récupère les options de réservation et le lien Google Flights verrouillé sur un vol exact (SerpApi booking_token).
+ */
+export async function fetchLiveFlightBookingOptions(bookingToken, params, settings) {
+  const apiKey = settings?.serpApiKey?.trim();
+  if (!apiKey || !bookingToken) {
+    throw new Error('Jeton de réservation ou clé SerpApi manquant.');
+  }
+
+  const pax = splitPassengers(params.adults, params.childrenAges);
+  const query = new URLSearchParams({
+    engine: 'google_flights',
+    booking_token: bookingToken,
+    currency: 'EUR',
+    hl: 'fr',
+    gl: 'fr',
+    adults: String(pax.airlineAdults),
+    api_key: apiKey
+  });
+
+  if (pax.childrenCount > 0) query.set('children', String(pax.childrenCount));
+  if (pax.infantsCount > 0) query.set('infants_on_lap', String(pax.infantsCount));
+
+  const resp = await nativeHttpRequest({
+    url: `https://serpapi.com/search.json?${query.toString()}`,
+    method: 'GET',
+    headers: { Accept: 'application/json' }
+  });
+
+  let data = null;
+  try {
+    data = JSON.parse(resp.text);
+  } catch {
+    // ignore
+  }
+
+  if (!resp.ok || data?.error) {
+    throw new Error(`Impossible de charger les liens de réservation (${data?.error || resp.status}).`);
+  }
+
+  const rawOptions = Array.isArray(data?.booking_options) ? data.booking_options : [];
+  const options = [];
+  rawOptions.forEach((opt) => {
+    const together = opt?.together || opt?.departing || opt;
+    if (!together) return;
+    const bookWith = together.book_with || 'Compagnie / Agence';
+    const priceEur = Number(together.price) || 0;
+    const reqUrl = together.booking_request?.url || '';
+    const hasPostData = Boolean(together.booking_request?.post_data);
+    options.push({
+      bookWith,
+      priceEur,
+      optionTitle: together.option_title || '',
+      isAirlineDirect: Boolean(together.airline),
+      baggageNotes: Array.isArray(together.baggage_prices) ? together.baggage_prices.join(' • ') : '',
+      directUrl: !hasPostData && /^https?:\/\//i.test(reqUrl) ? reqUrl : ''
+    });
+  });
+
+  return {
+    googleFlightsBookingUrl: data?.search_metadata?.google_flights_url || '',
+    options: options.slice(0, 6)
+  };
 }
 
 /**
