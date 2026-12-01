@@ -6,6 +6,21 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [1.14.0] — 2026-12-01
+### Améliorations (Aide & Mentions légales + Changelog complet, Bandeau supérieur fixe & Disclaimer onglet 2)
+- **Regroupement Aide, Mentions légales & Changelog complet** (`index.html`, `modalController.js`, `app.js`, `components.css`, `AGENTS.md`) :
+  - Fusion des boutons d'en-tête en **Aide & Infos** regroupant le guide d'utilisation, la rubrique **6. Mentions légales** et la rubrique **7. Nouveautés & Changelog** (affichant tout l'historique des versions depuis la `v1.0.0` via `changelog.md`).
+- **Bandeau supérieur à hauteur constante, sélecteur toujours en bas & espacement aéré** (`circuitsView.js`, `components.css`, `layout.css`) :
+  - Le sélecteur pour passer d'un voyage à l'autre est désormais toujours ancré en bas du bandeau supérieur, et la hauteur du bandeau s'aligne automatiquement sur le circuit le plus grand pour ne plus varier d'un voyage à l'autre.
+  - Espacement vertical renforcé (`20px`) entre le bandeau supérieur, l'avertissement IA et les alertes météo/risques.
+- **Disclaimer IA uniquement sur l'onglet 2** (`index.html`) :
+  - Déplacement du bandeau d'avertissement IA à l'intérieur de l'onglet **2. Voyage & Itinéraire**.
+- **Fiabilisation à 100 % des liens** (`bookingLinks.js`, `circuitsView.js`, `flightsView.js`, `demoData.js`) :
+  - **Circuits tour-opérateurs** : recherche ciblée directe sur le domaine du voyagiste avec mots-clés pertinents + destination (fini les 404 ou pages d'accueil génériques).
+  - **Compagnies aériennes, activités, restaurants, hôtels & transports combinés** : liens compagnies pré-remplis sur le trajet exact, nettoyage des noms de villes/codes IATA pour Trainline / Omio / Rome2Rio, fiches Google Maps et Booking/Google Hotels fiabilisées.
+
+---
+
 ## [1.13.0] — 2026-12-01
 ### Améliorations (Bouton unique Coller un voyage IA, Onglet Transport adaptatif, Escales & Classe de vol, Météo onglet 2 & Thèmes pastel par voyage)
 - **Un seul bouton « Coller un voyage IA »** (`index.html`, `app.js`) :

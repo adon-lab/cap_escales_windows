@@ -6,7 +6,7 @@ Après chaque modification de code, ajout de fonctionnalité ou correction de bu
    - Correctif / ajustement mineur → incrémenter le numéro `CORRECTIF` (`1.6.1`, `1.6.2`…).
    - Nouvelle fonctionnalité notable → incrémenter le numéro `MINEUR` (`1.7.0`…).
    - Harmoniser `<Version>`, `<FileVersion>`, `<AssemblyVersion>` dans `CapEtEscales.csproj`, ainsi que les mentions de version dans `SplashForm.cs` et `wwwroot/index.html` lors d'un changement de version.
-2. **Synchroniser & vérifier** : copier `wwwroot\*` vers `App\wwwroot\` et vérifier les 18 modules ES6 (imports/exports et IDs DOM).
+2. **Synchroniser & vérifier** : copier `CHANGELOG.md` vers `wwwroot\changelog.md`, puis copier `wwwroot\*` vers `App\wwwroot\` et vérifier les 18 modules ES6 (imports/exports et IDs DOM).
 3. **Regénérer systématiquement la version portable autonome (`CapEtEscales.exe`)** :
    - Vérifier si `Portable\CapEtEscales.exe` est libre (sans jamais fermer de force une instance en cours d'exécution).
    - Compiler le fichier unique `win-x64` (`dotnet publish CapEtEscales.csproj -c Release -r win-x64 --self-contained true --no-restore -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:DebugSymbols=false -p:CopyWwwrootToOutput=false -o <dossier>`) dans `Portable\` s'il n'est pas verrouillé, sinon dans `Portable_vX.Y.Z\`, puis supprimer `*.xml` et vérifier `FileVersion`.

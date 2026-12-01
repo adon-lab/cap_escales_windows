@@ -47,7 +47,7 @@
           </svg>
         </div>
         <div class="splash-titles">
-          <span class="splash-version-pill">Version 1.13.0 • Application Bureau Windows</span>
+          <span class="splash-version-pill">Version 1.14.0 • Application Bureau Windows</span>
           <h1 id="splashTitle">Cap &amp; Escales</h1>
           <p class="splash-tagline">Assistant de planification de vacances, circuits IA &amp; recherche de transports</p>
           <p class="splash-author">Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés</p>
@@ -152,22 +152,13 @@
           <span id="savedTripsCount" class="count-badge" hidden>0</span>
         </button>
 
-        <button type="button" id="btnOpenHelp" class="btn btn-ghost" title="Ouvrir le guide d'utilisation détaillé">
+        <button type="button" id="btnOpenHelp" class="btn btn-ghost" title="Guide d'utilisation, mentions légales et historique complet des versions">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="12" cy="12" r="10" />
             <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
             <line x1="12" y1="17" x2="12.01" y2="17" />
           </svg>
-          <span>Aide</span>
-        </button>
-
-        <button type="button" id="btnOpenAbout" class="btn btn-ghost" title="Afficher l'écran d'accueil et les mentions légales">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="10" />
-            <line x1="12" y1="16" x2="12" y2="12" />
-            <line x1="12" y1="8" x2="12.01" y2="8" />
-          </svg>
-          <span>Mentions légales</span>
+          <span>Aide &amp; Infos</span>
         </button>
 
         <button type="button" id="btnOpenSettings" class="btn btn-outline">
@@ -1168,17 +1159,17 @@
         <!-- Bandeau synthèse voyage & saisonnalité -->
         <div id="tripOverviewBanner" class="card overview-banner"></div>
 
-        <!-- Disclaimer IA : aide à la préparation sans garantie -->
-        <div class="ai-disclaimer-banner" role="note">
-          <span class="ai-disclaimer-icon" aria-hidden="true">ℹ️</span>
-          <div>
-            <strong>Avertissement — Contenus générés par IA (aide à la préparation uniquement) :</strong>
-            Les résultats proposés (itinéraires, tarifs, horaires, avis, prestataires et conseils) sont générés par intelligence artificielle <strong>sans garantie d'exactitude</strong> et peuvent contenir des <strong>erreurs, oublis ou anomalies</strong>. Ils ne doivent être considérés que comme une <strong>aide à la préparation</strong> : vérifiez systématiquement les disponibilités, conditions, formalités et prix réels auprès des sites officiels avant toute réservation.
-          </div>
-        </div>
-
-        <!-- Onglet 2 : Voyage obtenu, Météo/Risques, 3 circuits, Carte Leaflet & Étapes jour par jour -->
+        <!-- Onglet 2 : Voyage obtenu, Disclaimer IA, Météo/Risques, 3 circuits, Carte Leaflet & Étapes jour par jour -->
         <section id="tabCircuits" class="tab-panel active" role="tabpanel">
+          <!-- Disclaimer IA : aide à la préparation sans garantie (onglet 2 uniquement) -->
+          <div class="ai-disclaimer-banner" role="note">
+            <span class="ai-disclaimer-icon" aria-hidden="true">ℹ️</span>
+            <div>
+              <strong>Avertissement — Contenus générés par IA (aide à la préparation uniquement) :</strong>
+              Les résultats proposés (itinéraires, tarifs, horaires, avis, prestataires et conseils) sont générés par intelligence artificielle <strong>sans garantie d'exactitude</strong> et peuvent contenir des <strong>erreurs, oublis ou anomalies</strong>. Ils ne doivent être considérés que comme une <strong>aide à la préparation</strong> : vérifiez systématiquement les disponibilités, conditions, formalités et prix réels auprès des sites officiels avant toute réservation.
+            </div>
+          </div>
+
           <!-- Alertes Météo (période déconseillée / favorable) & Risques inhérents au pays -->
           <div id="advisoriesBanner" class="advisories-stack"></div>
 
@@ -1672,19 +1663,21 @@
     <div class="modal-dialog modal-dialog--wide">
       <div class="modal-header">
         <div>
-          <h2 id="helpModalTitle">Guide d'utilisation — Cap &amp; Escales</h2>
-          <p>Tout comprendre en 2 minutes pour créer, ajuster, comparer et exporter vos voyages</p>
+          <h2 id="helpModalTitle">Aide, Mentions légales &amp; Nouveautés — Cap &amp; Escales</h2>
+          <p>Guide d'utilisation, mentions légales et historique complet des versions depuis la v1.0.0</p>
         </div>
         <button type="button" class="icon-close" data-close-modal="helpModal" aria-label="Fermer">&times;</button>
       </div>
 
       <div class="modal-body">
-        <div class="help-tabs-bar" role="tablist" aria-label="Rubriques d'aide">
+        <div class="help-tabs-bar" role="tablist" aria-label="Rubriques d'aide et informations">
           <button type="button" class="toggle-btn active" data-help-tab="start">1. Démarrer</button>
           <button type="button" class="toggle-btn" data-help-tab="tabs">2. Les 5 onglets</button>
           <button type="button" class="toggle-btn" data-help-tab="modify">3. Modifier un voyage</button>
           <button type="button" class="toggle-btn" data-help-tab="transport">4. Vols &amp; Route</button>
-          <button type="button" class="toggle-btn" data-help-tab="tips">5. Sauvegarde &amp; Astuces</button>
+          <button type="button" class="toggle-btn" data-help-tab="tips">5. Astuces</button>
+          <button type="button" class="toggle-btn" data-help-tab="legal">6. Mentions légales</button>
+          <button type="button" class="toggle-btn" data-help-tab="changelog">7. Nouveautés &amp; Changelog</button>
         </div>
 
         <!-- Rubrique 1 : Démarrer -->
@@ -1821,6 +1814,37 @@
               <p><code>Échap</code> ferme n'importe quelle fenêtre ouverte • <code>F5</code> recharge l'interface • Cliquez sur un marqueur de la carte pour ouvrir directement la fiche du jour correspondant.</p>
             </div>
           </div>
+        </div>
+
+        <!-- Rubrique 6 : Mentions légales -->
+        <div class="help-tab-panel" data-help-panel="legal" hidden>
+          <div class="help-callout-box">
+            <strong>Cap &amp; Escales — Version 1.14.0 • Application Bureau Windows</strong>
+            <p>Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés.</p>
+          </div>
+          <div class="help-guide-grid">
+            <div class="help-guide-card">
+              <strong>Éditeur &amp; Propriété intellectuelle</strong>
+              <p>Application logicielle <em>Cap &amp; Escales</em> réalisée par <strong>Arnaud Donne</strong>. L'interface, la structure logicielle et les contenus originaux de démonstration sont protégés au titre du droit d'auteur (© 2026 Arnaud Donne).</p>
+            </div>
+            <div class="help-guide-card">
+              <strong>Données personnelles &amp; stockage local</strong>
+              <p>Aucune donnée personnelle n'est collectée ni stockée sur un serveur tiers par l'éditeur. Vos paramètres, clés API et voyages sauvegardés restent stockés 100 % localement sur votre ordinateur (<code>localStorage</code>).</p>
+            </div>
+            <div class="help-guide-card">
+              <strong>Contenus IA, tarifs &amp; sécurité</strong>
+              <p>Les résultats proposés générés par IA (itinéraires, tarifs, horaires, avis, prestataires, météo) sont fournis <strong>sans garantie</strong>, peuvent contenir des <strong>erreurs ou anomalies</strong>, et ne doivent être considérés que comme une <strong>aide à la préparation</strong>. Vérifiez toujours les informations auprès des sites officiels et consultez <strong>France Diplomatie</strong> avant le départ.</p>
+            </div>
+            <div class="help-guide-card">
+              <strong>Crédits &amp; services tiers</strong>
+              <p>Cartographie © contributeurs OpenStreetMap (licence ODbL) via Leaflet.js (BSD-2) • Géocodage communes FR via API Adresse / Etalab (Licence Ouverte) • Photos touristiques Openverse / Flickr • Génération de circuits via l'assistant IA de votre choix.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Rubrique 7 : Nouveautés & Changelog complet depuis le début -->
+        <div class="help-tab-panel" data-help-panel="changelog" hidden>
+          <div id="helpChangelogContent" class="help-changelog-list">Chargement de l'historique des versions…</div>
         </div>
       </div>
     </div>

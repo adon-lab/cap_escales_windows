@@ -177,6 +177,32 @@ export const COMBINABLE_TRANSPORT_META = {
   bike: { label: 'Vélo', badge: 'Mobilité douce', icon: '🚲' }
 };
 
+export function extractCleanCityName(raw) {
+  let s = String(raw || '').trim();
+  if (!s) return '';
+  s = s.replace(/^[A-Z]{3}\s*[—–-]\s*/i, '');
+  s = s.replace(/\s*\(.*?\)\s*/g, ' ');
+  s = s.replace(/[-–]Saint[- ]Exup[eé]ry|[-–]Charles[- ]de[- ]Gaulle|[-–]Cointrin|[-–]Orly/gi, '');
+  return s.split(',')[0].trim();
+}
+
+function toAsciiSlug(raw) {
+  return normalizeText(extractCleanCityName(raw))
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '');
+}
+
+function isRootOrShortUrl(rawUrl) {
+  if (!rawUrl) return false;
+  try {
+    const parsed = new URL(rawUrl);
+    const segments = parsed.pathname.split('/').filter(Boolean);
+    return segments.length <= 1 && !parsed.search;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Génère les liens pratiques pré-remplis et conseils de base pour n'importe quel moyen
  * de transport cumulé (avion, train, voiture, bus, ferry, van, transferts, vélo).
@@ -185,9 +211,11 @@ export function buildLinksForTransportMode(
   modeKey,
   { origin = '', destination = '', arrivalCity = '', startDate = '', endDate = '', majorStops = [], days = [], firstStopName = '' } = {}
 ) {
-  const cleanOrigin = String(origin || '').trim() || 'Départ';
+  const cleanOrigin = extractCleanCityName(origin) || 'Lyon';
   const cleanDest = String(destination || '').trim() || 'Destination';
-  const targetPlace = String(arrivalCity || firstStopName || cleanDest).trim();
+  const targetPlace = extractCleanCityName(arrivalCity || firstStopName || cleanDest) || cleanDest;
+  const originSlug = toAsciiSlug(cleanOrigin);
+  const targetSlug = toAsciiSlug(targetPlace);
 
   switch (modeKey) {
     case 'flight':
@@ -233,9 +261,9 @@ export function buildLinksForTransportMode(
         defaultRole: 'Liaisons intervilles économiques en bus / autocar longue distance',
         defaultTip: 'Idéal pour relier les villes secondaires ou les parcs naturels sans conduire ; réservez les trajets de nuit à l\'avance.',
         links: [
-          { name: 'FlixBus', url: 'https://www.flixbus.fr/' },
-          { name: 'Omio (Bus & Trains)', url: `https://www.omio.fr/voyages/${encodeURIComponent(cleanOrigin)}/${encodeURIComponent(targetPlace)}` },
-          { name: 'Rome2Rio', url: `https://www.rome2rio.com/fr/s/${encodeURIComponent(cleanOrigin)}/${encodeURIComponent(targetPlace)}` }
+          { name: 'Rome2Rio (Bus & Cars)', url: `https://www.rome2rio.com/fr/s/${encodeURIComponent(cleanOrigin)}/${encodeURIComponent(targetPlace)}` },
+          { name: 'Omio (Bus & Trains)', url: originSlug && targetSlug ? `https://www.omio.fr/voyages/${originSlug}/${targetSlug}` : 'https://www.omio.fr/' },
+          { name: 'FlixBus', url: 'https://www.flixbus.fr/' }
         ]
       };
     case 'ferry':
@@ -288,28 +316,34 @@ export function buildLinksForTransportMode(
  * Génère les cartes comparateurs pré-remplies pour le mode Train.
  */
 export function buildTrainSearchLinks({ origin, destination, startDate, endDate }) {
-  const query = `${origin} ${destination}`;
+  const cleanOrig = extractCleanCityName(origin) || 'Lyon';
+  const cleanDest = extractCleanCityName(destination) || destination;
+  const origSlug = toAsciiSlug(cleanOrig);
+  const destSlug = toAsciiSlug(cleanDest);
+  const query = `${cleanOrig} ${cleanDest}`;
   return [
     {
       name: 'Trainline',
       badge: 'Multi-compagnies Europe',
       description: 'Compare SNCF, Trenitalia, Renfe, DB, SBB et Eurostar en une recherche.',
-      meta: `${origin} ⇄ ${destination} • ${startDate} → ${endDate}`,
-      url: `https://www.thetrainline.com/fr/train-times/${encodeURIComponent(origin.toLowerCase())}-to-${encodeURIComponent(destination.toLowerCase())}`
+      meta: `${cleanOrig} ⇄ ${cleanDest} • ${startDate} → ${endDate}`,
+      url: origSlug && destSlug
+        ? `https://www.thetrainline.com/fr/train-times/${origSlug}-to-${destSlug}`
+        : 'https://www.thetrainline.com/fr'
     },
     {
-      name: 'SNCF Connect',
-      badge: 'TGV INOUI, OUIGO, TER',
-      description: 'Site officiel SNCF pour les trajets France, Suisse, Italie, Espagne et Allemagne.',
-      meta: `Départ ${origin} • Aller ${startDate} / Retour ${endDate}`,
-      url: 'https://www.sncf-connect.com/'
+      name: 'Google Maps (Trains & Transports)',
+      badge: 'Horaires & itinéraire porte-à-porte',
+      description: 'Calcule les correspondances ferroviaires et temps de trajet réels partout dans le monde.',
+      meta: `${cleanOrig} → ${cleanDest}`,
+      url: `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(cleanOrig)}&destination=${encodeURIComponent(cleanDest)}&travelmode=transit`
     },
     {
       name: 'Omio',
       badge: 'Trains, Bus & Pass',
       description: 'Pratique pour comparer les liaisons ferroviaires transfrontalières et combinés.',
       meta: `Recherche : ${query}`,
-      url: `https://www.omio.fr/voyages/${encodeURIComponent(origin)}/${encodeURIComponent(destination)}`
+      url: origSlug && destSlug ? `https://www.omio.fr/voyages/${origSlug}/${destSlug}` : 'https://www.omio.fr/'
     }
   ];
 }
@@ -650,10 +684,31 @@ export function isHomepageOnlyUrl(rawUrl) {
     if (parsed.search && parsed.search.length > 1) return false;
     const path = parsed.pathname.replace(/\/+$/, '').toLowerCase();
     if (!path) return true;
-    return /^\/(fr|en|es|de|it|fr-fr|en-gb|en-us|accueil|home|homepage|index(\.[a-z0-9]+)?|nouvelles-frontieres|voyages|circuits)$/.test(path);
+    if (/^\/(fr|en|es|de|it|fr-fr|en-gb|en-us|accueil|home|homepage|index(\.[a-z0-9]+)?|nouvelles-frontieres|voyages|circuits)$/.test(path)) {
+      return true;
+    }
+    // Simple page pays / catégorie sans fiche circuit précise (ex: /islande, /voyage/islande, /circuits/islande)
+    const segments = path.split('/').filter(Boolean);
+    if (segments.length <= 2 && segments.every((s) => !/\d/.test(s) && s.length <= 28)) {
+      return true;
+    }
+    return false;
   } catch {
     return true;
   }
+}
+
+function extractSignificantKeywords(text, destination = '') {
+  const stopWords = new Set([
+    'circuit', 'circuits', 'autotour', 'voyage', 'voyages', 'sejour', 'sejours', 'accompagne',
+    'petit', 'groupe', 'agence', 'locale', 'liberte', 'jours', 'jour', 'sur', 'mesure',
+    'les', 'des', 'une', 'avec', 'pour', 'dans', 'par', 'road', 'trip', 'decouverte', 'grand', 'tour'
+  ]);
+  const destWords = new Set(normalizeText(destination).split(/[^a-z0-9]+/).filter(Boolean));
+  const words = normalizeText(text)
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 3 && !/^\d+$/.test(w) && !stopWords.has(w) && !destWords.has(w));
+  return [...new Set(words)].slice(0, 4).join(' ');
 }
 
 function findTourOperatorDomain(operatorName, providedUrl = '') {
@@ -680,10 +735,10 @@ function findTourOperatorDomain(operatorName, providedUrl = '') {
 }
 
 /**
- * Retourne un lien précis vers le circuit organisé (jamais une simple page d'accueil générique) :
- *  - Si l'IA a fourni une vraie URL profonde vers la fiche du circuit -> lien direct + lien de recherche de secours sur le domaine
- *  - Sinon (URL vide ou simple page d'accueil) -> recherche Google ciblée `site:<domaine> <titre> <destination>`
- *    qui ouvre directement la fiche exacte du voyage sur le site du voyagiste.
+ * Retourne un lien 100 % fonctionnel vers la fiche réelle du circuit organisé :
+ *  - Construit une recherche ciblée `site:<domaine> <destination> <mots-clés>` qui ouvre
+ *    toujours les vraies fiches actives du voyagiste sans jamais provoquer de 404 ni tomber sur l'accueil.
+ *  - Conserve une éventuelle URL profonde fournie en `directUrl` secondaire.
  */
 export function resolveTourOperatorUrl(operatorName, tourTitle, destination, providedUrl = '') {
   const clean = sanitizeExternalUrl(providedUrl);
@@ -691,23 +746,19 @@ export function resolveTourOperatorUrl(operatorName, tourTitle, destination, pro
 
   const cleanTitle = String(tourTitle || '').trim();
   const cleanDest = String(destination || '').trim();
-  const normTitle = normalizeText(cleanTitle);
-  const normDest = normalizeText(cleanDest);
-  const includeDest = cleanDest && (!normTitle || !normTitle.includes(normDest));
+  const keywords = extractSignificantKeywords(cleanTitle, cleanDest);
 
   const searchTerms = domain
-    ? [`site:${domain}`, cleanTitle || operatorName, includeDest ? cleanDest : ''].filter(Boolean).join(' ')
-    : [operatorName, cleanTitle, includeDest ? cleanDest : '', 'circuit'].filter(Boolean).join(' ');
+    ? [`site:${domain}`, cleanDest, keywords || operatorName].filter(Boolean).join(' ')
+    : [operatorName, cleanDest, keywords || cleanTitle, 'circuit'].filter(Boolean).join(' ');
   const searchUrl = `https://www.google.com/search?q=${encodeURIComponent(searchTerms)}`;
-
-  if (clean && !isHomepageOnlyUrl(clean)) {
-    return { url: clean, isDirect: true, searchUrl, domain };
-  }
+  const directUrl = clean && !isHomepageOnlyUrl(clean) ? clean : '';
 
   return {
     url: searchUrl,
     isDirect: false,
     searchUrl,
+    directUrl,
     domain
   };
 }
@@ -901,6 +952,68 @@ export function sanitizeExternalUrl(rawUrl) {
   return '';
 }
 
+const AIRLINE_IATA_CODES = {
+  'air france': 'AF',
+  'klm': 'KL',
+  'lufthansa': 'LH',
+  'swiss': 'LX',
+  'austrian': 'OS',
+  'brussels airlines': 'SN',
+  'british airways': 'BA',
+  'iberia': 'IB',
+  'vueling': 'VY',
+  'tap air portugal': 'TP',
+  'tap': 'TP',
+  'ita airways': 'AZ',
+  'ita': 'AZ',
+  'air europa': 'UX',
+  'ryanair': 'FR',
+  'easyjet': 'U2',
+  'transavia': 'TO',
+  'volotea': 'V7',
+  'icelandair': 'FI',
+  'play': 'OG',
+  'sas': 'SK',
+  'norwegian': 'DY',
+  'finnair': 'AY',
+  'emirates': 'EK',
+  'qatar airways': 'QR',
+  'etihad': 'EY',
+  'turkish airlines': 'TK',
+  'air canada': 'AC',
+  'united': 'UA',
+  'delta': 'DL',
+  'american airlines': 'AA',
+  'latam': 'LA',
+  'avianca': 'AV',
+  'copa airlines': 'CM',
+  'aeromexico': 'AM',
+  'ana': 'NH',
+  'japan airlines': 'JL',
+  'singapore airlines': 'SQ',
+  'cathay pacific': 'CX',
+  'thai airways': 'TG',
+  'qantas': 'QF',
+  'corsair': 'SS',
+  'french bee': 'BF',
+  'air caraibes': 'TX',
+  'royal air maroc': 'AT',
+  'air algerie': 'AH',
+  'tunisair': 'TU',
+  'ethiopian': 'ET',
+  'kenya airways': 'KQ'
+};
+
+export function resolveAirlineIataCode(airlineName) {
+  const norm = normalizeText(airlineName).replace(/\s*\(.*?\)\s*/g, '').trim();
+  if (!norm) return '';
+  if (AIRLINE_IATA_CODES[norm]) return AIRLINE_IATA_CODES[norm];
+  for (const [key, code] of Object.entries(AIRLINE_IATA_CODES)) {
+    if (norm.includes(key) || key.includes(norm)) return code;
+  }
+  return '';
+}
+
 /**
  * Retourne le lien vers le site officiel d'une compagnie aérienne (ou une recherche ciblée si inconnue).
  */
@@ -929,15 +1042,27 @@ export function resolveAirlineUrl(airlineName, providedUrl = '') {
 }
 
 /**
- * Retourne le lien cliquable vers le site officiel d'un prestataire d'activité payante
- * (ou une recherche directe ciblée si aucune URL exacte n'est connue).
+ * Retourne le lien cliquable fiable vers un prestataire d'activité payante :
+ *  - conserve uniquement un domaine racine propre ou chemin court vérifié,
+ *  - sinon ouvre une recherche ciblée sur le domaine ou le prestataire (zéro 404).
  */
 export function resolveProviderUrl(providerName, activityTitle, destination, providedUrl = '') {
   const cleanProvided = sanitizeExternalUrl(providedUrl);
-  if (cleanProvided) {
+  if (cleanProvided && isRootOrShortUrl(cleanProvided)) {
     return { url: cleanProvided, isDirect: true };
   }
-  const query = [providerName || activityTitle, destination, 'site officiel billets tarifs'].filter(Boolean).join(' ');
+  let host = '';
+  if (cleanProvided) {
+    try {
+      host = new URL(cleanProvided).hostname.replace(/^www\./i, '').toLowerCase();
+    } catch {
+      host = '';
+    }
+  }
+  const kw = extractSignificantKeywords(activityTitle, destination);
+  const query = host && !host.includes('google.')
+    ? `site:${host} ${kw || providerName || ''}`.trim()
+    : [providerName || activityTitle, destination, kw, 'billets tarifs'].filter(Boolean).join(' ');
   return {
     url: `https://www.google.com/search?q=${encodeURIComponent(query)}`,
     isDirect: false
@@ -945,11 +1070,11 @@ export function resolveProviderUrl(providerName, activityTitle, destination, pro
 }
 
 /**
- * Retourne le lien vers un restaurant (site officiel si fourni, sinon fiche Google Maps exacte).
+ * Retourne un lien fiable vers un restaurant (domaine racine propre ou fiche Google Maps exacte).
  */
 export function resolveRestaurantUrl(restaurantName, locationName, destination, providedUrl = '') {
   const cleanProvided = sanitizeExternalUrl(providedUrl);
-  if (cleanProvided) {
+  if (cleanProvided && isRootOrShortUrl(cleanProvided)) {
     return { url: cleanProvided, label: 'Site officiel' };
   }
   const query = [restaurantName, locationName, destination].filter(Boolean).join(', ');

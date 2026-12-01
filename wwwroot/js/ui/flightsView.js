@@ -28,6 +28,7 @@ import {
   buildTrainSearchLinks,
   getTransportIconSvg,
   getTransportModeMeta,
+  resolveAirlineIataCode,
   resolveAirlineUrl
 } from '../services/bookingLinks.js';
 import {
@@ -353,7 +354,18 @@ export function renderFlightsTab(container, { criteria, circuit, onOpenSettings,
           </div>
         </div>
 
-        ${renderOperatorsBlock(airlineEntries, modeMeta.operatorTitle)}
+        ${renderOperatorsBlock(airlineEntries, modeMeta.operatorTitle, {
+          originIata: activeOriginIata,
+          arrivalIata: fp.arrivalAirport.iata,
+          departureIata: fp.departureAirport.iata,
+          startDate: criteria.startDate,
+          endDate: criteria.endDate,
+          adults: criteria.adults,
+          childrenAges: criteria.childrenAges,
+          forceRoundTrip,
+          stopsFilter,
+          cabinClass
+        })}
 
         ${fp.bookingTip ? `<div class="day-tip" style="margin-bottom:0;"><strong>Conseil aérien :</strong> ${escapeHtml(fp.bookingTip)}</div>` : ''}
       </section>
@@ -1555,27 +1567,35 @@ function renderMixedComplementaryLinks(criteria, circuit) {
   `;
 }
 
-function renderOperatorsBlock(entries, title) {
+function renderOperatorsBlock(entries, title, flightRouteParams = null) {
   if (!entries || entries.length === 0) return '';
   return `
     <div class="airlines-direct-block">
       <div class="subblock-heading">${escapeHtml(title)}</div>
       <div class="airlines-links-grid">
         ${entries
-          .map(
-            (op) => `
-            <a
-              href="${escapeHtml(op.url)}"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="airline-link-pill"
-              title="Ouvrir le site officiel de ${escapeHtml(op.name)}"
-            >
-              <span>${escapeHtml(op.name)}</span>
-              ${EXT_ICON}
-            </a>
-          `
-          )
+          .map((op) => {
+            const iata = flightRouteParams ? resolveAirlineIataCode(op.name) : '';
+            const href =
+              iata && flightRouteParams
+                ? buildKayakUrl({ ...flightRouteParams, airlineCodes: [iata] })
+                : op.url;
+            const hint = iata && flightRouteParams
+              ? `Voir les vols ${op.name} sur ce trajet exact (dates et passagers pré-remplis)`
+              : `Ouvrir le site officiel de ${op.name}`;
+            return `
+              <a
+                href="${escapeHtml(href)}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="airline-link-pill"
+                title="${escapeHtml(hint)}"
+              >
+                <span>${escapeHtml(op.name)}</span>
+                ${EXT_ICON}
+              </a>
+            `;
+          })
           .join('')}
       </div>
     </div>

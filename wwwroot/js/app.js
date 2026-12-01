@@ -185,7 +185,6 @@ class VacancesApp {
     const progressWrap = document.getElementById('splashProgressWrap');
     const btnDismiss = document.getElementById('btnDismissSplash');
     const btnPause = document.getElementById('btnSplashPause');
-    const btnOpenAbout = document.getElementById('btnOpenAbout');
 
     if (!splash) return;
 
@@ -196,16 +195,7 @@ class VacancesApp {
       }, 250);
     };
 
-    const showAbout = () => {
-      splash.hidden = false;
-      splash.classList.remove('splash-hiding');
-      if (progressWrap) progressWrap.hidden = true;
-      if (btnPause) btnPause.hidden = true;
-      if (btnDismiss) btnDismiss.textContent = 'Fermer';
-    };
-
     if (btnDismiss) btnDismiss.addEventListener('click', dismissSplash);
-    if (btnOpenAbout) btnOpenAbout.addEventListener('click', showAbout);
 
     document.addEventListener('keydown', (e) => {
       if (!splash.hidden && (e.key === 'Escape' || e.key === 'Enter')) {

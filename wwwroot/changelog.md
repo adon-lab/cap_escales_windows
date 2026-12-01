@@ -1,0 +1,239 @@
+# Changelog — Cap & Escales
+
+Toutes les évolutions notables de **Cap & Escales** (conçu par Arnaud Donne — © 2026 Arnaud Donne) sont documentées dans ce fichier.
+
+Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le projet respecte le [Versioning Sémantique (SemVer)](https://semver.org/lang/fr/) (`MAJEUR.MINEUR.CORRECTIF`).
+
+---
+
+## [1.14.0] — 2026-12-01
+### Améliorations (Aide & Mentions légales + Changelog complet, Bandeau supérieur fixe & Disclaimer onglet 2)
+- **Regroupement Aide, Mentions légales & Changelog complet** (`index.html`, `modalController.js`, `app.js`, `components.css`, `AGENTS.md`) :
+  - Fusion des boutons d'en-tête en **Aide & Infos** regroupant le guide d'utilisation, la rubrique **6. Mentions légales** et la rubrique **7. Nouveautés & Changelog** (affichant tout l'historique des versions depuis la `v1.0.0` via `changelog.md`).
+- **Bandeau supérieur à hauteur constante, sélecteur toujours en bas & espacement aéré** (`circuitsView.js`, `components.css`, `layout.css`) :
+  - Le sélecteur pour passer d'un voyage à l'autre est désormais toujours ancré en bas du bandeau supérieur, et la hauteur du bandeau s'aligne automatiquement sur le circuit le plus grand pour ne plus varier d'un voyage à l'autre.
+  - Espacement vertical renforcé (`20px`) entre le bandeau supérieur, l'avertissement IA et les alertes météo/risques.
+- **Disclaimer IA uniquement sur l'onglet 2** (`index.html`) :
+  - Déplacement du bandeau d'avertissement IA à l'intérieur de l'onglet **2. Voyage & Itinéraire**.
+- **Fiabilisation à 100 % des liens** (`bookingLinks.js`, `circuitsView.js`, `flightsView.js`, `demoData.js`) :
+  - **Circuits tour-opérateurs** : recherche ciblée directe sur le domaine du voyagiste avec mots-clés pertinents + destination (fini les 404 ou pages d'accueil génériques).
+  - **Compagnies aériennes, activités, restaurants, hôtels & transports combinés** : liens compagnies pré-remplis sur le trajet exact, nettoyage des noms de villes/codes IATA pour Trainline / Omio / Rome2Rio, fiches Google Maps et Booking/Google Hotels fiabilisées.
+
+---
+
+## [1.13.0] — 2026-12-01
+### Améliorations (Bouton unique Coller un voyage IA, Onglet Transport adaptatif, Escales & Classe de vol, Météo onglet 2 & Thèmes pastel par voyage)
+- **Un seul bouton « Coller un voyage IA »** (`index.html`, `app.js`) :
+  - Suppression du bouton doublon dans l'onglet 1 ; le bouton **Coller un voyage IA** reste unique et toujours accessible dans la barre du haut.
+- **Onglet Transport adaptatif** (`index.html`, `app.js`, `bookingLinks.js`) :
+  - Renommage de l'onglet 4 pour qu'il s'adapte dynamiquement aux moyens de transport choisis (ex. *4. Transport & Trajets*, *4. Avion + Voiture*, *4. Train & Gares*, *4. Route & Voiture*…).
+- **Options complètes de vol (escales & classe)** (`index.html`, `formController.js`, `store.js`, `geminiApi.js`, `flightLinks.js`, `liveFlightsApi.js`, `flightsView.js`) :
+  - Ajout du choix d'escales (**Indifférent**, **Vols directs**, **1 escale**, **Plus d'1 escale**) et de la **classe de vol** (**Économique**, **Éco Premium**, **Affaires**, **Première**) dès la préparation et dans la *Recherche approfondie*, appliqués aux comparateurs (Google Flights, Skyscanner, Kayak) et aux tarifs en direct (SerpApi / Duffel).
+- **Météo & risques uniquement sur l'onglet 2** (`index.html`, `circuitsView.js`) :
+  - Déplacement du bloc météo, saisonnalité, affluence et risques pays exclusivement dans l'onglet **2. Voyage & Itinéraire**.
+- **Dominante pastel distincte par voyage & bandeau permanent du voyage actif** (`tokens.css`, `components.css`, `circuitsView.js`, `app.js`) :
+  - Changement automatique de l'ambiance pastel de l'interface selon le circuit sélectionné (Bleu Glacier, Vert Sauge, Pêche, Lavande) avec cartes différenciées et bandeau permanent mettant en valeur le **type**, le **titre** et un sélecteur rapide du voyage actif.
+
+---
+
+## [1.12.1] — 2026-12-01
+### Ajout (Disclaimer IA — Aide à la préparation sans garantie)
+- **Avertissement visible sur les contenus générés par IA** (`index.html`, `components.css`, `exporter.js`) :
+  - Ajout d'un bandeau dédié dans la zone de résultats, d'un rappel dans l'étape de préparation, d'une mention explicite dans les *Mentions légales* et d'un avertissement dans les exports Word (`.docx`) et Road Book Smartphone HTML indiquant que les résultats générés par IA sont fournis **sans garantie**, peuvent contenir des **erreurs ou anomalies**, et ne doivent être considérés que comme une **aide à la préparation**.
+
+---
+
+## [1.12.0] — 2026-12-01
+### Améliorations (Barre de navigation unifiée, Import voyage IA très visible, Escales SerpApi & Liens de vols pré-remplis)
+- **Menus Préparation & Résultats intégrés dans la barre du haut** (`index.html`, `layout.css`) :
+  - Fusion des 5 onglets (*Préparer & Générer*, *Voyage & Itinéraire*, *Comparatifs*, *Vols & Voiture*, *Synthèse & Export*) directement dans l'en-tête fixe sur un bandeau bleu océan très contrasté, supprimant la barre flottante intermédiaire.
+- **Accès clair pour recoller un voyage déjà préparé dans une IA** (`index.html`, `app.js`, `modalController.js`, `components.css`) :
+  - Ajout du bouton permanent **Coller un voyage IA** dans la barre du haut, rappel explicite dans le bandeau d'accueil et guide en 3 étapes sans jargon technique dans la modale d'import.
+- **Détails des escales SerpApi & liens de réservation pré-remplis** (`liveFlightsApi.js`, `flightLinks.js`, `flightsView.js`, `components.css`) :
+  - Affichage détaillé de chaque tronçon (numéro de vol, compagnie, appareil, horaires) et de chaque escale (aéroport + durée + mention nuit) sur les résultats en direct SerpApi et Duffel.
+  - Les liens vers les compagnies ouvrent désormais le trajet pré-rempli (aéroports, dates, voyageurs et filtre compagnie) et un bouton **🎫 Réserver ce vol exact** permet de récupérer les tarifs/bagages et le lien direct Google Flights verrouillé sur l'itinéraire choisi.
+
+---
+
+## [1.11.0] — 2026-12-01
+### Ajouts & Améliorations majeures (Carte plein écran & onglet séparé, Photos touristiques compactes, Multi-prestataires, À éviter & Équilibrage section 01)
+- **Équilibrage de l'étape 01 & mise en valeur du champ libre** (`index.html`, `components.css`, `geminiApi.js`) :
+  - Déplacement du bloc *Villes / Étapes majeures à inclure* dans la colonne gauche sous *Dates & durée* pour équilibrer visuellement les deux colonnes.
+  - Mise en avant en pleine largeur du champ de texte libre (*Vos envies, coups de cœur & ce que vous NE voulez PAS faire*) avec badges clairs précisant qu'il sert autant à indiquer vos envies qu'à exclure ce que vous ne voulez pas faire.
+- **Carte interactive en plein écran & onglet séparé** (`index.html`, `map.html`, `mapController.js`, `app.js`, `layout.css`) :
+  - Ajout des boutons **⛶ Plein écran** (avec sortie par `Échap`) et **↗ Onglet séparé** (ouvrant la carte autonome [map.html](wwwroot/map.html) avec accès rapide par jour `J1..Jn`, tracé OSRM, détails au zoom et Google Maps).
+- **Photos touristiques compactes sans Wikipédia** (`bookingLinks.js`, `circuitsView.js`, `components.css`) :
+  - Suppression complète des appels Wikipédia / Wikimedia Commons au profit de vraies photos touristiques de la zone (Openverse / Flickr + flux public Flickr) filtrées contre les cartes/logos/blasons.
+  - Affichage en vignettes beaucoup plus compactes (`152 × 86 px`) avec lien direct `+ de photos`.
+- **Multi-prestataires (≥ 2 les mieux notés) & Visites / prestataires à éviter** (`geminiApi.js`, `validators.js`, `demoData.js`, `circuitsView.js`, `exporter.js`, `components.css`) :
+  - Lorsque plusieurs opérateurs existent dans une zone pour une activité, proposition d'**au moins 2 prestataires différents parmi les mieux notés** (note, volume d'avis, tarif, point fort, liens réservation & avis).
+  - Ajout d'une section **⚠️ À éviter sur cette étape** par journée indiquant les visites déconseillées, pièges à touristes et activités ou prestataires mal notés, avec alternative recommandée (visible dans l'application, l'export Word et le Road Book Smartphone HTML).
+
+---
+
+## [1.10.1] — 2026-12-01
+### Amélioration (Onglet Transport — Vols en direct au niveau de la recherche approfondie)
+- **Remontée du module « Vols en direct (temps réel) »** (`flightsView.js`) :
+  - Déplacement de la section *Vols en direct (temps réel)* juste sous la *Recherche approfondie* (avant les comparaisons multi-aéroports, parkings, locations de voiture, itinéraires routiers et liaisons complémentaires), pour qu'elle reste immédiatement accessible même lorsqu'un voyage combine plusieurs moyens de transport.
+  - Prise en charge renforcée des combinaisons multi-transports incluant l'avion (`criteria.transportModes`).
+- **Comparatif clair des avantages** (`flightsView.js`, `components.css`) :
+  - Ajout d'un encadré comparatif en langage clair entre le **rapport des vols de base** (estimations indicatives et ouverture manuelle d'onglets externes) et les **vols en direct (temps réel)** (vrais tarifs et horaires actualisés directement dans l'application, tous les vols du voyage en 1 clic, calcul automatique du total cumulé pour le groupe et par voyageur, gratuit et sans carte bancaire).
+
+---
+
+## [1.10.0] — 2026-12-01
+### Correctif & Ajout (Export HTML Smartphone & Longueur des randonnées à pied)
+- **Correction définitive de l'export Road Book Smartphone (`.html`)** (`exporter.js`) :
+  - Correction du crash `Cannot read properties of undefined (reading 'map')` sur les circuits voiture/van (`carPlan.googleMapsSegments` remplacé par `carPlan.fullGoogleMapsUrl`, `carPlan.googleMapsChunks` et `carPlan.legs` avec liens directs Google Maps étape par étape + ViaMichelin).
+  - Sécurisation de toutes les listes itérées dans `buildMobileRoadbookHtml()`.
+- **Critère « Longueur des randonnées à pied »** (`index.html`, `formController.js`, `geminiApi.js`, `circuitsView.js`, `exporter.js`) :
+  - Ajout de 5 niveaux dans la carte *04 Visites, rythme & attentes du parcours* : **🚫 Aucune (< 2 km)**, **🚶 Courtes (< 5 km)**, **🥾 Modérées (5–12 km)**, **⛰️ Longues (12–20 km)** et **🏔️ Treks (> 20 km)**.
+  - Pris en compte dans les consignes IA (distances, durées, dénivelés et matériel), le récapitulatif en direct, le bandeau du voyage, l'export Word et le Road Book Smartphone.
+
+---
+
+## [1.9.0] — 2026-12-01
+### Correctifs & Améliorations majeures (Export HTML, Carte pleine largeur & Zoom, Accordéon, Photos, Avis, Restauration & Splash Screen)
+- **Correction de l'export Road Book Smartphone (`.html`)** (`exporter.js`, `summaryView.js`) :
+  - Correction du bug `owLinks[0].url` lors de l'export d'un circuit comportant des vols intérieurs (`generateOneWayFlightLinks` retourne `{ googleFlights, skyscanner, kayak }` et attend `fromIata`, `toIata`, `date`), et ajout de garde-fous `try/catch` avec notification utilisateur.
+- **Itinéraire pleine largeur sous la carte & Carte détaillée au zoom** (`layout.css`, `mapController.js`, `components.css`) :
+  - La carte interactive s'affiche désormais en pleine largeur au-dessus du descriptif journalier (qui exploite toute la largeur de la page).
+  - Tracé routier réel chargé en arrière-plan via OSRM pour les trajets routiers (`< 1 800 km`), et détails progressifs au zoom (`zoom >= 7` : badges d'étapes + temps/distances sur les liaisons ; `zoom >= 10` : tracé épaissi + visites principales).
+- **Accordéon journée corrigé (flèche réduire / agrandir)** (`store.js`, `circuitsView.js`) :
+  - Cliquer sur une journée ou sur sa flèche à droite permet désormais de **réduire** ou d'**agrandir** individuellement n'importe quelle journée (y compris lorsqu'elle est déjà ouverte ou en mode *Tout déplier*).
+- **Types de restauration & Plus de choix d'hôtels / restaurants** (`index.html`, `formController.js`, `geminiApi.js`) :
+  - Ajout du sélecteur **Type de restauration recherché** (*Street food / Local*, *Fast-food / Rapide*, *Cuisine familiale / Bistrot*, *Gastronomique*, *Végétarien / Healthy*, *Marchés & spécialités*, *Varié / Mixte*).
+  - Augmentation du nombre de suggestions demandées à l'IA : **3 à 4 hôtels/gîtes** par nuitée (affichés en 2 colonnes) et **3 restaurants le midi + 3 le soir**.
+- **Photos réelles & Avis vérifiés** (`bookingLinks.js`, `circuitsView.js`, `validators.js`, `exporter.js`) :
+  - Galerie photo automatique des principaux points de visite de chaque journée (via Wikipédia FR/EN & Wikimedia Commons, avec cache mémoire).
+  - Notes vérifiées (`★`), extraits d'avis et liens directs **Avis Google** & **TripAdvisor** sur les activités, restaurants et hébergements.
+- **Splash Screen agrandi & DPI-safe + Copyright « Arnaud Donne »** (`SplashForm.cs`, `MainForm.cs`, `index.html`, `exporter.js`, `AGENTS.md`, `CHANGELOG.md`) :
+  - Passage à `760 × 450` logiques avec mise à l'échelle HiDPI (`g.ScaleTransform`, polices `GraphicsUnit.Pixel` dans des `using` sans fuite GDI) et mise à jour du copyright vers **Arnaud Donne (`© 2026 Arnaud Donne`)**.
+
+---
+
+## [1.8.0] — 2026-12-01
+### Ajouts majeurs (Road Book Smartphone HTML, Profils voyageurs/aventure, Transports cumulables & Délai IA)
+- **Export Road Book Smartphone HTML (`.html`) autonome hors-ligne (`exporter.js`, `summaryView.js`)** :
+  - Nouveau bouton **« 📱 Road Book Smartphone (.html) »** dans l'onglet *5. Synthèse & Export*.
+  - Fichier HTML autonome optimisé pour téléphone (barre de navigation fixe en bas, thème clair/sombre commutable) séparant strictement :
+    1. **`🗺️ Visites`** : sélecteur rapide `J1..Jn`, programme de visite pur très détaillé (activités libres/payantes/frais importants, tarifs, prestataires, logistique, bouton Google Maps GPS).
+    2. **`🛏️ Logements`** : nuits avec dates check-in/check-out, établissements, tarifs et boutons tactiles Booking / Google Hotels / Airbnb / Maps.
+    3. **`🍽️ Restos`** : adresses séparées **Midi** et **Soir** avec liens directs.
+    4. **`✈️ Transports`** : fiches détaillées par moyen de transport cumulé, vols, parkings, voiture et itinéraire routier.
+    5. **`📋 Infos`** : profil, météo, risques pays (France Diplomatie), budget et **checklist interactive** mémorisée sur le smartphone.
+- **Profil des voyageurs & Tempérament d'aventure (`index.html`, `formController.js`, `geminiApi.js`, `circuitsView.js`, `exporter.js`)** :
+  - Choix du profil : **Couple**, **Couple avec enfants** (adaptation fine selon chaque âge saisi), **Backpacker (Homme)**, **Backpacker (Femme)** (hébergements sûrs et conseils sécurité adaptés), **Solo classique** et **Entre amis**.
+  - Choix du tempérament : **🕊️ Tranquillité & Sérénité**, **🌿 Équilibré & Curieux**, **🧭 Aventurier & Explorateur** et **⚡ Adrénaline & Sensations** (accepte le danger mesuré avec prestataires certifiés).
+- **Moyens de transport cumulables & fiches dédiées (`index.html`, `formController.js`, `bookingLinks.js`, `flightsView.js`, `validators.js`)** :
+  - Cases à cocher cumulables (*Avion*, *Train*, *Voiture / location*, *Bus / autocar*, *Ferry / bateau*, *Van / camping-car*, *Transferts / taxi*, *Vélo*) avec message explicatif clair.
+  - Fiche détaillée par moyen de transport choisi dans l'onglet **4. Transport** (rôle dans le voyage, trajets dédiés, budget, conseils et liens pratiques) + plan routier si Voiture/Van est cumulé.
+- **Villes / Étapes majeures déplacées au niveau de la Destination** (carte *01 Destination, étapes, dates & voyageurs*) pour un enchaînement plus logique.
+- **Indication claire du délai IA** : avertissement visible dans la modale de génération, la modale d'ajustement, l'aide et les toasts précisant que la réponse de l'IA peut prendre plusieurs minutes.
+
+---
+
+## [1.7.0] — 2026-11-30
+### Refonte complète de la page d'accueil & Navigation unifiée en 5 onglets
+- **Fin de la colonne latérale étroite** : passage à un **studio pleine largeur** guidé par une **barre principale de 5 onglets logiques** (`index.html`, `layout.css`, `components.css`, `app.js`, `bookingLinks.js`) :
+  1. **1. Préparer & Générer** — dédié à la préparation du projet et à la génération du voyage.
+  2. **2. Voyage & Itinéraire** — les 3 circuits obtenus, météo, risques pays, carte interactive et programme jour par jour.
+  3. **3. Comparatifs** — comparatif avec 6+ circuits organisés voyagistes et liens directs.
+  4. **4. Transport** (*Vols & Voiture*, *Train & Liaisons*, *Route & Trajet*, *Croisière & Mer* ou *Transport & Liaisons*).
+  5. **5. Synthèse & Export** — budget détaillé, checklist interactive, sauvegarde, Word (`.docx`) et PDF.
+- **Suite logique de préparation en 5 cartes distinctes** dans l'onglet 1 (avec bandeau héro, fil d'Ariane cliquable et grille 2 colonnes aérée) :
+  - **01 — Destination, dates & voyageurs** (+ envies libres).
+  - **02 — Trajet, transport & étapes majeures** (modes de transport sur toute la largeur + ville d'origine / rayon aéroports + étapes imposées).
+  - **03 — Hébergement & gamme d'hôtels** (types de logements + standings Basique, Confort, Charme/4★, Luxe, Écologique, Boutique, Insolite, Tout-inclus).
+  - **04 — Visites, rythme & attentes du parcours** (rythme, slider planning, guide sur place + « ✨ Laisse la magie opérer » et 12 attentes prioritaires).
+  - **05 — Budget, comparatifs & options** (budget, comparatif multi-budgets et option « 🌿 Voyage éco-responsable »).
+- **Bandeau de lancement mis en valeur (`.generate-launchpad`)** : barre flottante en bas d'écran avec **récapitulatif dynamique en direct** de vos choix (`formController.js`) et bouton principal **« Créer mon voyage »** très visible.
+- **Aide intégrée & impression PDF (`print.css`)** mises à jour pour la nouvelle architecture 5 onglets + regénération de l'exécutable portable autonome `v1.7.0`.
+
+---
+
+## [1.6.0] — 2026-11-30
+### Ajouts & Correctifs (Liens directs voyagistes, Gammes d'hôtels & Attentes parcours)
+- **Correction des liens vers les circuits organisés (`bookingLinks.js`, `circuitsView.js`, `geminiApi.js`)** :
+  - Ajout de la détection `isHomepageOnlyUrl()` pour empêcher qu'un lien de circuit organisé ne renvoie vers la page d'accueil générique du voyagiste (ex. `https://www.evaneos.fr/` ou `https://www.tui.fr/`).
+  - Lorsque l'IA fournit une vraie URL profonde vers la fiche du circuit, le bouton ouvre directement la fiche (*« Voir la fiche du circuit »*) avec un lien de secours *« Page déplacée ? Chercher ce circuit sur … »*.
+  - Lorsque l'URL est absente ou générique (y compris sur les voyages déjà importés et les exemples), l'application ouvre automatiquement une recherche ciblée `site:<domaine-voyagiste> <titre du circuit> <destination>` pour accéder immédiatement à la bonne fiche voyage.
+  - Renforcement des consignes IA : interdiction de renvoyer une simple page d'accueil dans `organizedToursComparison[].url`.
+- **Gammes & standings d'hôtels multi-choix (`index.html`, `formController.js`, `geminiApi.js`, `exporter.js`)** :
+  - Ajout de 8 gammes d'hôtels cumulables : **Basique (1–2★)**, **Confort (3★)**, **Charme / 4★**, **Luxe (5★)**, **🌿 Écologique / Labellisé**, **Boutique / Design**, **Insolite** et **Tout-inclus / Spa**.
+  - Enrichissement des types d'hébergement (**Hôtel**, **Gîte / Appart**, **Chambre d'hôtes**, **Lodge / Écolodge**, **Camping / Van**, **Auberge**, **Resort / Club**, **Mixte**) avec rétrocompatibilité pour les voyages sauvegardés.
+- **Attentes prioritaires avant génération & option « ✨ Laisse la magie opérer » (`index.html`, `components.css`, `formController.js`, `geminiApi.js`, `circuitsView.js`, `exporter.js`)** :
+  - Nouvelle section optionnelle juste avant *Créer mon voyage* permettant de cocher jusqu'à 12 attentes prioritaires (*Culture & patrimoine*, *Nature & paysages*, *Randonnée*, *Plages & farniente*, *Gastronomie & marchés*, *Hors sentiers battus*, *Faune sauvage*, *Bien-être & spa*, *Activités famille*, *Panoramas & photo*, *Vie locale & shopping*, *Aventure & sport*).
+  - Option **`✨ Laisse la magie opérer`** activée par défaut pour donner carte blanche à l'IA (se décoche automatiquement dès qu'une attente précise est cochée, et se réactive si toutes les cases sont décochées).
+- **Maintenance, Portable & Règles projet** : mise à jour de `AGENTS.md` pour systématiser après chaque modification la regénération de l'exécutable portable autonome (`Portable\CapEtEscales.exe`, `FileVersion 1.6.0.0`), la mise à jour de `CHANGELOG.md`, la synchronisation `App\wwwroot\` et le suivi Git (commits + tags SemVer).
+
+---
+
+## [1.5.0] — 2026-11-30
+### Ajouts majeurs (Portable, Export Word, Éco-responsable, Aide & Documentation)
+- **Splash screen natif design (`SplashForm.cs`)** pour le lancement de la version portable : fenêtre flottante sans bordure à coins arrondis (`640 × 372`), rendu GDI+ vectoriel haute netteté (dégradé océan → lagon, halos corail/lagon, arcs cartographiques, boussole vectorielle, barre de progression animée à reflet et fondu d'entrée/sortie).
+- **Exécutable portable 100 % autonome (`CapEtEscales.exe` fichier unique win-x64)** : runtime `.NET 8`, `WebView2Loader.dll`, icône et les 24 ressources `wwwroot/` embarqués et compressés dans un seul `.exe`, stockage portable `CapEtEscales_Data\` à côté de l'exécutable + script `build-portable.ps1`.
+- **Export Microsoft Word natif (`.docx`)** remplaçant l'export Markdown dans l'onglet *4. Budget & Export* : générateur OpenXML + ZIP pur JavaScript 100 % hors-ligne sans dépendance externe (mise en page complète, tableaux budget & voyagistes, météo colorée, itinéraire jour par jour et checklist cochée).
+- **Option « 🌿 Voyage éco-responsable »** : privilégie mobilités bas-carbone, hébergements engagés / labellisés, activités durables hors surtourisme, restauration locavore et checklist éco-voyageur (affichée dans le bandeau résultats et l'export Word).
+- **Curseur « Détail du planning quotidien » (1/5 à 5/5)** : de *Journée libre* à *Très détaillé (heure par heure)* + sélecteur **« Guide sur place »** (*Sans guide*, *Visites clés*, *Guide dédié*).
+- **Choix « Aéroport du vol retour »** (*Au mieux*, *Même aéroport*, *Aéroport différent*) dans le formulaire et bandeau explicite dans l'onglet Vols (*Aller-Retour boucle sans frais d'abandon* vs *Multi-destinations / Open-Jaw*).
+- **Aide détaillée intégrée (`Aide` dans l'en-tête)** : guide complet en 5 rubriques accessibles à tout public (*Démarrer*, *Les 4 onglets*, *Modifier un voyage*, *Vols & Route*, *Sauvegarde & Astuces*).
+- **Documentation complète de reconstruction IA (`Documentation_Cap_et_Escales.docx`)** : cahier des charges, architecture, schémas JSON, algorithmes clés et Prompt Maître prêt à copier.
+- **Versioning & Git local** : ajout de `.gitignore`, `CHANGELOG.md` et `init-git.ps1`.
+
+---
+
+## [1.4.0] — 2026-11-30
+### Multi-IA universel, simplification grand public & modification ciblée
+- **Sélecteur multi-IA web gratuit** avec mémorisation de l'assistant par défaut : **Google Gemini, ChatGPT (OpenAI), Claude (Anthropic), Le Chat (Mistral AI), Perplexity et Microsoft Copilot**.
+- **Suppression de l'API Google Gemini intégrée** pour une expérience zéro configuration, zéro erreur 404/503 et 100 % grand public (bouton principal neutre **« Créer mon voyage »**).
+- **Guide pas-à-pas (4 étapes)** dans *Réglages IA & Vols* expliquant simplement à quoi servent les tarifs vols temps réel (SerpApi / Duffel) et comment obtenir une clé gratuite en 2 minutes.
+- **Modale « Modifier ce voyage » (sans tout regénérer)** :
+  - *Onglet 1 (Dates, durée ou étapes)* : impose la mise à jour ciblée sur le circuit actif afin d'actualiser ensemble météo, visites ouvertes, hôtels saisonniers et budget.
+  - *Onglet 2 (Voyageurs ou départ)* : recalcul local instantané de tous les liens et budgets.
+  - Boutons directs sur chaque journée : **`+ 1 nuit ici`**, **`Retirer ce jour`** et **`Adapter cette journée…`**.
+- **Correction météo lors d'un changement de dates** : alignement des clés `weatherVerdict` / `weatherAlertTitle` / `weatherAlertDetail`, remplacement intégral de `seasonSummary` à la fusion, et synchronisation dynamique de `weatherBadge` (y compris en mode exemples).
+
+---
+
+## [1.3.0] — 2026-11-30
+### Tarifs aériens temps réel multi-vols, Road-trip détaillé & Lisibilité
+- **Tarifs aériens temps réel sur TOUS les vols du voyage** (SerpApi Google Flights & Duffel API v2 via bridge HTTP natif `.NET` sans CORS) :
+  - Vol international A/R ou Open-Jaw + bouton **« Voir les vols retour correspondants »** (`departure_token` SerpApi).
+  - Chaque **vol intérieur** du circuit (`type=2` aller simple SerpApi / slice unique Duffel) avec raccourci direct sur sa ligne.
+  - Vol retour seul (référence), bouton global **« Rechercher tous les vols »** et **bandeau cumulatif des meilleurs tarifs** (groupe & par personne).
+- **Plan routier détaillé (Voiture / Road-trip)** : frise de toutes les grandes étapes journalières, ouverture du circuit complet pré-rempli dans **Google Maps** (avec découpage automatique en tronçons *Partie 1 / Partie 2…* au-delà de 9 étapes intermédiaires), liens jour par jour, bouton **ViaMichelin** (`https://www.viamichelin.fr/`) avec copie des étapes en 1 clic.
+- **Corrections & Lisibilité** :
+  - Refonte de la carte **Liaison aérienne** (connecteur central fixe `136px` + encarts durées/escales en dessous découpés en puces) pour éviter tout écrasement sur les trajets longs.
+  - Correction de la 404 ViaMichelin (`/web/Itineraires` supprimé → `https://www.viamichelin.fr/`) et dédoublonnage sans accents des villes voiture (ex. `Évreux` au lieu de `Évreux, evreux`).
+
+---
+
+## [1.2.0] — 2026-11-30
+### Historique, Mode Sombre, Loueurs voiture, Navigation étapes & Google Flights Protobuf
+- **Encodeur Protobuf binaire `tfs=` Base64URL pour Google Flights** (`flightLinks.js`) : prise en compte exacte des aéroports, dates, passagers (adultes / enfants / bébés) et filtre d'escales.
+- **Historique des recherches (30 entrées)** conservant critères, demandes et résultats + **Import direct** sans repasser par une demande.
+- **Thème Clair / Sombre / Système** (`tokens.css`) avec suivi en temps réel du thème Windows et persistance `localStorage`.
+- **Loueurs de voiture à l'aéroport d'arrivée** (comparateurs DiscoverCars, Rentalcars, Kayak Cars + loueurs locaux très bien notés + agences internationales, avec prise en charge aller simple Open-Jaw).
+- **Navigation clarifiée par étapes** : passage à 4 onglets distincts, barre rapide `J1..Jn` (*Précédent / Suivant / Tout déplier*) et accordéon à 1 journée ouverte par défaut.
+- **Mentions légales** dédiées (© 2026 Arnaud), accessibles depuis l'en-tête (écran de démarrage désactivé sur la version dossier).
+
+---
+
+## [1.1.0] — 2026-11-30
+### Multi-modalité, Multi-aéroports géocodés, Parkings, Vols intérieurs & Voyagistes
+- **5 modes de transport avec icônes SVG adaptatives** : Avion, Train, Voiture / Road-trip (ville d'arrivée optionnelle), Croisière / Ferry et Mixte.
+- **Étapes / Villes majeures à inclure** avec nombre de jours sur place (ajout dynamique illimité, tous modes).
+- **Détection multi-aéroports dans un rayon autour du domicile** : géocodage temps réel des 35 000+ communes françaises (`api-adresse.data.gouv.fr`) + fallback mondial (`geocoding-api.open-meteo.com`) + calcul Haversine + filtre d'escales (Direct / Max 1 escale / Tous).
+- **Vols intérieurs inclus** dans l'onglet Vols avec compagnies locales et liens aller simple.
+- **Parkings à l'aéroport de départ** : parkings officiels (tarifs estimés sur la durée du voyage) et parkings privés/voituriers notés `> 4,5/5`.
+- **Alertes météo (période déconseillée / mitigée / favorable)**, **Risques inhérents au pays** (+ lien France Diplomatie) et **Comparatif avec 6+ circuits organisés** filtrables par tranches de budget.
+
+---
+
+## [1.0.0] — 2026-11-30
+### Version initiale
+- **Application bureau Windows `.NET 8 + Microsoft.Web.WebView2`** hébergeant une interface web modulaire zéro-build (`https://cap-escales.local/`).
+- **Génération de 3 propositions de circuits distincts** (Classique, Nature & Hors des sentiers battus, Détente & Culture) avec carte interactive **Leaflet + OpenStreetMap** (Standard, OSM France, OpenTopoMap).
+- **Détail jour par jour** : activités payantes avec prestataires officiels, restaurants Midi & Soir, suggestions réelles d'hôtels/gîtes avec liens pré-remplis Booking.com, Google Hotels et Airbnb.
+- **Exemples hors-ligne complets** (Islande 10j Aller-Retour & Costa Rica 12j Open-Jaw), budget détaillé, checklist interactive, sauvegarde locale (`localStorage`) et impression / export PDF A4 propre (`print.css`).

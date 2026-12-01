@@ -79,6 +79,7 @@ export class ModalController {
       adjustTripModal: document.getElementById('adjustTripModal'),
       helpModal: document.getElementById('helpModal'),
       btnHelpOpenFlightSettings: document.getElementById('btnHelpOpenFlightSettings'),
+      helpChangelogContent: document.getElementById('helpChangelogContent'),
       adjustTripSubtitle: document.getElementById('adjustTripSubtitle'),
       adjustTabLocalPanel: document.getElementById('adjustTabLocalPanel'),
       adjustTabAiPanel: document.getElementById('adjustTabAiPanel'),
@@ -585,6 +586,78 @@ export class ModalController {
     document.querySelectorAll('[data-help-panel]').forEach((panel) => {
       panel.hidden = panel.dataset.helpPanel !== tabName;
     });
+    if (tabName === 'changelog' && !this.changelogLoaded) {
+      this.loadAndRenderChangelog();
+    }
+  }
+
+  async loadAndRenderChangelog() {
+    const target = this.els.helpChangelogContent;
+    if (!target) return;
+    target.innerHTML = '<p class="field-meta">Chargement de l\'historique des versions…</p>';
+    try {
+      const resp = await fetch('changelog.md', { cache: 'no-cache' });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const md = await resp.text();
+      target.innerHTML = this.renderChangelogMarkdown(md);
+      this.changelogLoaded = true;
+    } catch {
+      target.innerHTML = '<div class="alert alert-error">Impossible de charger l\'historique des versions depuis changelog.md.</div>';
+    }
+  }
+
+  renderChangelogMarkdown(mdText) {
+    const formatInline = (txt) =>
+      escapeHtml(txt)
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+        .replace(/`([^`]+)`/g, '<code>$1</code>');
+
+    const blocks = String(mdText || '').split(/^##\s+\[/m).slice(1);
+    if (blocks.length === 0) {
+      return '<p class="field-meta">Aucune version enregistrée.</p>';
+    }
+
+    return blocks
+      .map((block) => {
+        const lines = block.split(/\r?\n/);
+        const headLine = (lines[0] || '').trim();
+        const headMatch = headLine.match(/^([^\]]+)\]\s*(?:—|-)?\s*(.*)$/);
+        const version = headMatch ? headMatch[1].trim() : headLine;
+        const dateStr = headMatch ? headMatch[2].trim() : '';
+
+        let subtitle = '';
+        const items = [];
+        for (let i = 1; i < lines.length; i += 1) {
+          const line = lines[i].trim();
+          if (!line || line === '---') continue;
+          if (line.startsWith('### ')) {
+            subtitle = line.slice(4).trim();
+          } else if (line.startsWith('- ')) {
+            items.push({ sub: false, text: line.slice(2).trim() });
+          } else if (/^\s{2,}-\s+/.test(lines[i])) {
+            items.push({ sub: true, text: lines[i].trim().slice(2).trim() });
+          } else if (/^\d+\.\s+/.test(line)) {
+            items.push({ sub: true, text: line });
+          }
+        }
+
+        return `
+          <article class="changelog-release-card">
+            <div class="changelog-release-head">
+              <span class="changelog-version-pill">v${escapeHtml(version)}</span>
+              ${dateStr ? `<span class="changelog-date">${escapeHtml(dateStr)}</span>` : ''}
+            </div>
+            ${subtitle ? `<div class="changelog-release-subtitle">${formatInline(subtitle)}</div>` : ''}
+            <ul class="changelog-items-list">
+              ${items
+                .map((it) => `<li class="${it.sub ? 'changelog-subitem' : ''}">${formatInline(it.text)}</li>`)
+                .join('')}
+            </ul>
+          </article>
+        `;
+      })
+      .join('');
   }
 
   openHistoryModal(initialTab = 'list') {

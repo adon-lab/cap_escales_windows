@@ -59,15 +59,15 @@ export function renderOverviewBanner(container, { criteria, plan, sourceMode, se
   };
   const profileBadge = travelerProfileLabels[criteria.travelerProfile || ''] || '';
 
-  const switcherHtml =
+  const switcherHtmlFor = (targetCircuit) =>
     (plan.circuits || []).length > 1
       ? `
       <div class="overview-circuit-switcher no-print">
-        <span class="overview-switcher-label">Voyage actif (changer d'ambiance) :</span>
+        <span class="overview-switcher-label">Passer d'un voyage à l'autre :</span>
         <div class="overview-switcher-pills">
           ${(plan.circuits || [])
             .map((c, idx) => {
-              const isAct = c.id === activeCircuit?.id;
+              const isAct = c.id === targetCircuit?.id;
               return `
                 <button
                   type="button"
@@ -87,11 +87,11 @@ export function renderOverviewBanner(container, { criteria, plan, sourceMode, se
     `
       : '';
 
-  container.innerHTML = `
+  const buildOverviewInnerHtml = (targetCircuit, targetIdx) => `
     <div class="overview-main">
       <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:6px;">
         <span class="overview-active-type-pill">
-          ✦ Voyage ${activeIdx + 1}/${plan.circuits.length} • ${escapeHtml(activeCircuit?.style || 'Circuit sur mesure')}
+          ✦ Voyage ${targetIdx + 1}/${plan.circuits.length} • ${escapeHtml(targetCircuit?.style || 'Circuit sur mesure')}
         </span>
         <span class="overview-meta-pill">${escapeHtml(modeLabel)}</span>
         <span class="overview-meta-pill">${modeMeta.icon} ${escapeHtml(comboModes || modeMeta.label)}</span>
@@ -100,18 +100,43 @@ export function renderOverviewBanner(container, { criteria, plan, sourceMode, se
         </span>
         ${profileBadge ? `<span class="overview-meta-pill">${escapeHtml(profileBadge)}</span>` : ''}
         ${
-          activeCircuit?.budgetEstimateEur?.grandTotal
-            ? `<span class="overview-meta-pill">💶 ~${formatEur(activeCircuit.budgetEstimateEur.grandTotal)} (${formatEur(activeCircuit.budgetEstimateEur.grandTotal / totalTravelers)}/pers.)</span>`
+          targetCircuit?.budgetEstimateEur?.grandTotal
+            ? `<span class="overview-meta-pill">💶 ~${formatEur(targetCircuit.budgetEstimateEur.grandTotal)} (${formatEur(targetCircuit.budgetEstimateEur.grandTotal / totalTravelers)}/pers.)</span>`
             : ''
         }
       </div>
-      <h2>${escapeHtml(plan.destination)} — ${escapeHtml(activeCircuit?.title || `${plan.circuits.length} propositions`)}</h2>
+      <h2>${escapeHtml(plan.destination)} — ${escapeHtml(targetCircuit?.title || `${plan.circuits.length} propositions`)}</h2>
       <p class="overview-subtitle">
-        Départ ${escapeHtml(originDisplay)}${criteria.transportMode === 'car' && criteria.arrivalCity ? ` → Arrivée ${escapeHtml(criteria.arrivalCity)}` : ''} • ${escapeHtml(travelers)} • Rythme ${escapeHtml(activeCircuit?.pace || criteria.pace)} • ${escapeHtml(criteria.accommodations.join(', '))}
+        Départ ${escapeHtml(originDisplay)}${criteria.transportMode === 'car' && criteria.arrivalCity ? ` → Arrivée ${escapeHtml(criteria.arrivalCity)}` : ''} • ${escapeHtml(travelers)} • Rythme ${escapeHtml(targetCircuit?.pace || criteria.pace)} • ${escapeHtml(criteria.accommodations.join(', '))}
       </p>
     </div>
-    ${switcherHtml}
+    ${switcherHtmlFor(targetCircuit)}
   `;
+
+  container.innerHTML = buildOverviewInnerHtml(activeCircuit, activeIdx);
+
+  // Calcule la hauteur maximale parmi les circuits pour garder un bandeau supérieur de taille constante
+  if ((plan.circuits || []).length > 1) {
+    const measuredWidth = container.clientWidth || container.parentElement?.clientWidth || 960;
+    const probe = document.createElement('div');
+    probe.className = container.className;
+    probe.style.cssText = `position:fixed;left:-99999px;top:0;visibility:hidden;pointer-events:none;width:${measuredWidth}px;min-height:0;`;
+    document.body.appendChild(probe);
+
+    let maxHeight = 0;
+    (plan.circuits || []).forEach((c, idx) => {
+      probe.innerHTML = buildOverviewInnerHtml(c, idx);
+      const h = probe.getBoundingClientRect().height;
+      if (h > maxHeight) maxHeight = h;
+    });
+
+    document.body.removeChild(probe);
+    if (maxHeight > 0) {
+      container.style.minHeight = `${Math.ceil(maxHeight)}px`;
+    }
+  } else {
+    container.style.minHeight = '';
+  }
 
   if (typeof onSelectCircuit === 'function') {
     container.querySelectorAll('[data-switch-circuit]').forEach((btn) => {
@@ -352,12 +377,12 @@ export function renderOrganizedToursComparison(container, { plan, criteria, sele
 
                 <div class="tour-link-actions no-print">
                   <a href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm btn-full">
-                    <span>${link.isDirect ? 'Voir la fiche du circuit' : `Trouver ce circuit sur ${escapeHtml(tour.operatorName)}`}</span>
+                    <span>Trouver ce circuit sur ${escapeHtml(tour.operatorName)}</span>
                     ${EXTERNAL_LINK_SVG}
                   </a>
                   ${
-                    link.isDirect
-                      ? `<span class="tour-link-subnote">Page déplacée ? <a href="${escapeHtml(link.searchUrl)}" target="_blank" rel="noopener noreferrer">Chercher ce circuit sur ${escapeHtml(tour.operatorName)}</a></span>`
+                    link.directUrl
+                      ? `<span class="tour-link-subnote">Accès direct ciblé sur ${escapeHtml(link.domain || tour.operatorName)} • <a href="${escapeHtml(link.directUrl)}" target="_blank" rel="noopener noreferrer">Lien direct IA ↗</a></span>`
                       : `<span class="tour-link-subnote">Recherche ciblée directe sur ${escapeHtml(link.domain || tour.operatorName)}</span>`
                   }
                 </div>
@@ -631,14 +656,15 @@ function renderAccommodationsBlock(day, criteria, destination) {
                   <small>${escapeHtml(opt.type)} • ${escapeHtml(opt.roomConfig)}${opt.note ? ` — ${escapeHtml(opt.note)}` : ''}</small>
                   ${opt.reviewSnippet ? `<small class="review-snippet-text" style="display:block;margin-top:3px;">« ${escapeHtml(opt.reviewSnippet)} »</small>` : ''}
                   <div class="accom-option-links">
+                    <a href="${escapeHtml(hotelSearch.bookingUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link">Dispo Booking ${EXTERNAL_LINK_SVG}</a>
+                    <a href="${escapeHtml(hotelSearch.googleHotelsUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link">Google Hotels ${EXTERNAL_LINK_SVG}</a>
+                    <a href="${escapeHtml(rev.googleReviewsUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link">Avis Google ${EXTERNAL_LINK_SVG}</a>
+                    <a href="${escapeHtml(rev.tripAdvisorUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link">TripAdvisor ${EXTERNAL_LINK_SVG}</a>
                     ${
-                      officialUrl
+                      officialUrl && /^https?:\/\/[^/]+\/?$/i.test(officialUrl)
                         ? `<a href="${escapeHtml(officialUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link">Site officiel ${EXTERNAL_LINK_SVG}</a>`
                         : ''
                     }
-                    <a href="${escapeHtml(hotelSearch.bookingUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link">Dispo Booking ${EXTERNAL_LINK_SVG}</a>
-                    <a href="${escapeHtml(rev.googleReviewsUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link">Avis Google ${EXTERNAL_LINK_SVG}</a>
-                    <a href="${escapeHtml(rev.tripAdvisorUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link">TripAdvisor ${EXTERNAL_LINK_SVG}</a>
                   </div>
                 </div>
                 <span class="accom-price">~${formatEur(opt.estimatedNightEur)} / nuit</span>

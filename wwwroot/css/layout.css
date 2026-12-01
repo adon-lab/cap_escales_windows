@@ -77,6 +77,12 @@
   gap: 18px;
 }
 
+.results-container {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
 /* Cartes de base */
 .card {
   background: var(--white);

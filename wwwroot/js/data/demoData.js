@@ -541,7 +541,7 @@ const DEMO_ORGANIZED_TOURS = {
       includes: 'Vols A/R, autocar grand tourisme, guide francophone, hôtels 3*, demi-pension',
       excludes: 'Déjeuners, boissons, sorties zodiac ou bains optionnels',
       styleNote: 'Circuit accompagné classique en groupe',
-      url: 'https://www.tui.fr/circuits/islande/'
+      url: ''
     },
     {
       operatorName: 'Evaneos',
@@ -551,7 +551,7 @@ const DEMO_ORGANIZED_TOURS = {
       includes: 'Conception agence locale francophone, SUV, guesthouses de charme, petits-déjeuners, assistance 24/7',
       excludes: 'Vols internationaux (~350 €/pers), essence, déjeuners et dîners',
       styleNote: 'Circuit liberté conçu avec agence locale',
-      url: 'https://www.evaneos.fr/islande/'
+      url: ''
     },
     {
       operatorName: 'Comptoir des Voyages',
@@ -561,7 +561,7 @@ const DEMO_ORGANIZED_TOURS = {
       includes: 'Vols A/R, location voiture 10 jours, 9 nuits en hôtels/guesthouses de charme avec petits-déjeuners, carnet de route',
       excludes: 'Carburant, déjeuners, dîners, bains géothermiques & sorties bateau',
       styleNote: 'Autotour sur mesure clé en main',
-      url: 'https://www.comptoir.fr/voyage/islande'
+      url: ''
     },
     {
       operatorName: 'Nomade Aventure',
@@ -571,7 +571,7 @@ const DEMO_ORGANIZED_TOURS = {
       includes: 'Vols A/R, guide francophone, transport 4x4/minibus, hébergements guesthouses/refuges, pension quasi complète',
       excludes: 'Dîners à Reykjavík, bains payants optionnels, boissons',
       styleNote: 'Circuit randonnée en petit groupe (8–14 pers.)',
-      url: 'https://www.nomade-aventure.com/voyage-aventure/islande'
+      url: ''
     },
     {
       operatorName: 'Voyageurs du Monde',
@@ -581,7 +581,7 @@ const DEMO_ORGANIZED_TOURS = {
       includes: 'Vols A/R, 4x4 premium, hôtels boutique & lodges d\'exception, Sky Lagoon, conciergerie francophone 24/7',
       excludes: 'Déjeuners & dîners gastronomiques, options hélicoptère privatif',
       styleNote: 'Voyage sur mesure haut de gamme / luxe',
-      url: 'https://www.voyageursdumonde.fr/voyage-sur-mesure/voyage-islande'
+      url: ''
     }
   ],
   costa_rica: [
