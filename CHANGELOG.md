@@ -6,6 +6,13 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [1.12.1] — 2026-12-01
+### Ajout (Disclaimer IA — Aide à la préparation sans garantie)
+- **Avertissement visible sur les contenus générés par IA** (`index.html`, `components.css`, `exporter.js`) :
+  - Ajout d'un bandeau dédié dans la zone de résultats, d'un rappel dans l'étape de préparation, d'une mention explicite dans les *Mentions légales* et d'un avertissement dans les exports Word (`.docx`) et Road Book Smartphone HTML indiquant que les résultats générés par IA sont fournis **sans garantie**, peuvent contenir des **erreurs ou anomalies**, et ne doivent être considérés que comme une **aide à la préparation**.
+
+---
+
 ## [1.12.0] — 2026-12-01
 ### Améliorations (Barre de navigation unifiée, Import voyage IA très visible, Escales SerpApi & Liens de vols pré-remplis)
 - **Menus Préparation & Résultats intégrés dans la barre du haut** (`index.html`, `layout.css`) :

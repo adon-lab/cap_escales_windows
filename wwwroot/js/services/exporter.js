@@ -663,6 +663,14 @@ export function buildTripDocxBytes({ criteria, plan, circuit, checklistState = {
   });
 
   parts.push(
+    wPara(
+      'Les résultats proposés générés par IA (itinéraires, tarifs, horaires, avis, prestataires et conseils) sont fournis sans garantie, peuvent contenir des erreurs ou anomalies, et ne doivent être considérés que comme une aide à la préparation. Vérifiez toujours les informations auprès des sites officiels avant toute réservation.',
+      'Avertissement : ',
+      { italic: true, color: 'C47D17' }
+    )
+  );
+
+  parts.push(
     wPara('Document généré avec Cap & Escales — Assistant de planification de vacances & transports (© 2026 Arnaud Donne).', '', {
       italic: true,
       color: '708391'
@@ -1264,6 +1272,11 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
         <p class="muted">${escapeHtml(s.weatherAlertDetail || s.weatherSummary || '')}</p>
         <p class="muted"><strong>Sécurité :</strong> ${escapeHtml(r.summary || '')}</p>
         <a href="${escapeHtml(buildFranceDiplomatieUrl(plan.destination, r.officialAdvisoryUrl))}" target="_blank" rel="noopener" class="mini-btn">France Diplomatie ↗</a>
+      </article>
+
+      <article class="card" style="border-left:4px solid #c47d17;">
+        <h3>ℹ️ Avertissement — Contenus générés par IA</h3>
+        <p class="muted">Les résultats proposés générés par IA sont fournis <strong>sans garantie</strong> et peuvent contenir des <strong>erreurs ou anomalies</strong>. Ils ne doivent être considérés que comme une <strong>aide à la préparation</strong> : vérifiez toujours les tarifs, horaires et conditions auprès des prestataires officiels.</p>
       </article>
 
       <article class="card">

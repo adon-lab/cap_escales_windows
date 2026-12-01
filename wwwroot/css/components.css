@@ -5001,3 +5001,24 @@ textarea.form-textarea:focus {
   border: 1px solid var(--border-subtle);
   font-size: 0.78rem;
 }
+
+/* Bandeau d'avertissement IA (aide à la préparation sans garantie) */
+.ai-disclaimer-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--amber-100);
+  border: 1px solid rgba(196, 125, 23, 0.38);
+  border-left: 4px solid var(--amber-600);
+  color: var(--text-primary);
+  font-size: 0.81rem;
+  line-height: 1.45;
+}
+
+.ai-disclaimer-icon {
+  font-size: 1rem;
+  line-height: 1.25;
+  flex-shrink: 0;
+}

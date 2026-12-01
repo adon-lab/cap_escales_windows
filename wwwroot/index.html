@@ -47,7 +47,7 @@
           </svg>
         </div>
         <div class="splash-titles">
-          <span class="splash-version-pill">Version 1.12.0 • Application Bureau Windows</span>
+          <span class="splash-version-pill">Version 1.12.1 • Application Bureau Windows</span>
           <h1 id="splashTitle">Cap &amp; Escales</h1>
           <p class="splash-tagline">Assistant de planification de vacances, circuits IA &amp; recherche de transports</p>
           <p class="splash-author">Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés</p>
@@ -66,8 +66,8 @@
             <p>Aucune donnée personnelle n'est collectée ni stockée sur un serveur tiers par l'éditeur. Vos paramètres, clés API et voyages sauvegardés restent stockés 100 % localement sur votre ordinateur (<code>localStorage</code>).</p>
           </div>
           <div class="splash-legal-item">
-            <strong>Tarifs, réservations &amp; sécurité</strong>
-            <p>Les itinéraires, tarifs (vols, trains, parkings, hôtels, activités, tour-opérateurs) et informations météo sont fournis à titre indicatif et non contractuel. Vérifiez toujours les conditions finales auprès des prestataires officiels et consultez <strong>France Diplomatie</strong> avant le départ.</p>
+            <strong>Contenus IA, tarifs &amp; sécurité</strong>
+            <p>Les résultats proposés générés par IA (itinéraires, tarifs, horaires, avis, prestataires, météo) sont fournis <strong>sans garantie</strong>, peuvent contenir des <strong>erreurs ou anomalies</strong>, et ne doivent être considérés que comme une <strong>aide à la préparation</strong>. Vérifiez toujours les informations auprès des sites officiels et consultez <strong>France Diplomatie</strong> avant le départ.</p>
           </div>
           <div class="splash-legal-item">
             <strong>Crédits &amp; services tiers</strong>
@@ -997,6 +997,7 @@
                   En cliquant sur <strong>Créer mon voyage</strong>, Cap &amp; Escales prépare automatiquement une demande sur mesure pour votre assistant IA gratuit (<strong>Gemini, ChatGPT, Claude, Mistral, Perplexity ou Copilot</strong>), puis met en forme votre voyage complet dans les onglets 2 à 5.
                 </p>
                 <p style="margin-top:6px;">⏳ <strong>La réponse de l'IA peut prendre plusieurs minutes</strong> : c'est normal vu la richesse du voyage demandé.</p>
+                <p style="margin-top:6px;font-size:0.77rem;color:var(--text-secondary);">⚠️ <strong>Aide à la préparation sans garantie :</strong> les propositions générées par IA peuvent contenir des erreurs ou anomalies ; vérifiez toujours les tarifs et horaires officiels avant de réserver.</p>
               </div>
             </div>
           </div>
@@ -1154,6 +1155,15 @@
       <div id="resultsContainer" class="results-container" hidden>
         <!-- Bandeau synthèse voyage & saisonnalité -->
         <div id="tripOverviewBanner" class="card overview-banner"></div>
+
+        <!-- Disclaimer IA : aide à la préparation sans garantie -->
+        <div class="ai-disclaimer-banner" role="note">
+          <span class="ai-disclaimer-icon" aria-hidden="true">ℹ️</span>
+          <div>
+            <strong>Avertissement — Contenus générés par IA (aide à la préparation uniquement) :</strong>
+            Les résultats proposés (itinéraires, tarifs, horaires, avis, prestataires et conseils) sont générés par intelligence artificielle <strong>sans garantie d'exactitude</strong> et peuvent contenir des <strong>erreurs, oublis ou anomalies</strong>. Ils ne doivent être considérés que comme une <strong>aide à la préparation</strong> : vérifiez systématiquement les disponibilités, conditions, formalités et prix réels auprès des sites officiels avant toute réservation.
+          </div>
+        </div>
 
         <!-- Alertes Météo (période déconseillée / favorable) & Risques inhérents au pays -->
         <div id="advisoriesBanner" class="advisories-stack"></div>
