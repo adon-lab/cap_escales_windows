@@ -41,6 +41,14 @@ const ADVENTURE_LABELS = {
   adrenaline: 'Adrénaline & Sensations (danger mesuré)'
 };
 
+const HIKING_LABELS = {
+  none: 'Aucune (< 2 km)',
+  short: 'Courtes (< 5 km)',
+  moderate: 'Modérées (5–12 km)',
+  long: 'Longues (12–20 km)',
+  trek: 'Treks (> 20 km)'
+};
+
 /* ==========================================================================
    Mini-moteur ZIP natif (PKZIP STORE, CRC32 IEEE 802.3) — zéro dépendance
    ========================================================================== */
@@ -378,10 +386,11 @@ export function buildTripDocxBytes({ criteria, plan, circuit, checklistState = {
   const diningStr = Array.isArray(criteria.diningStyles) && criteria.diningStyles.length > 0
     ? ` • Restauration : ${criteria.diningStyles.join(', ')}`
     : '';
+  const hikingStr = HIKING_LABELS[criteria.hikingLevel || 'moderate'] || HIKING_LABELS.moderate;
 
   const summaryLines = [
     `Transports : ${comboModesList} • Départ : ${criteria.originLabel || criteria.originIata}${criteria.transportMode === 'car' && criteria.arrivalCity ? ` → Arrivée : ${criteria.arrivalCity}` : ''}`,
-    `Voyageurs : ${travelers}${profileStr ? ` (${profileStr})` : ''} • Tempérament : ${adventureStr} • Rythme : ${circuit.pace} • Distance : ${circuit.totalDistanceKm} km`,
+    `Voyageurs : ${travelers}${profileStr ? ` (${profileStr})` : ''} • Tempérament : ${adventureStr} • Rythme : ${circuit.pace} • Randonnées : ${hikingStr} • Distance : ${circuit.totalDistanceKm} km`,
     `Hébergement : ${(criteria.accommodations || []).join(', ')}${hotelStandingsStr}${diningStr}`,
     `Planning : ${detailLabels[Number(criteria.planningDetailLevel) || 3]} • Guide : ${guideLabels[criteria.localGuideMode || 'none']}${criteria.ecoResponsible ? ' • Option : Voyage éco-responsable' : ''}`,
     `Attentes parcours : ${magicText}`
@@ -751,11 +760,12 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
   const comboSummary = selectedComboModes.map((m) => COMBINABLE_TRANSPORT_META[m]?.label || m).join(' + ');
 
   // 1. Onglet VISITES PURES (très détaillées, sans hôtels ni restos)
-  const dayQuickChips = circuit.days
+  const circuitDays = Array.isArray(circuit.days) ? circuit.days : [];
+  const dayQuickChips = circuitDays
     .map((d) => `<a href="#rb-day-${d.dayNumber}" class="day-chip">J${d.dayNumber}</a>`)
     .join('');
 
-  const visitsHtml = circuit.days
+  const visitsHtml = circuitDays
     .map((day) => {
       const dayDate = criteria.startDate
         ? formatDateFr(addDaysToIso(criteria.startDate, Math.max(0, day.dayNumber - 1)), true)
@@ -814,7 +824,7 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
     .join('');
 
   // 2. Onglet LOGEMENTS séparé
-  const staysHtml = circuit.days
+  const staysHtml = circuitDays
     .map((day) => {
       const accoms = (day.accommodationOptions || []).filter((a) => a && a.estimatedNightEur > 0);
       if (accoms.length === 0) return '';
@@ -884,7 +894,7 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
     .join('') || '<div class="card">Aucun hébergement renseigné.</div>';
 
   // 3. Onglet RESTAURANTS séparé (Midi & Soir)
-  const mealsHtml = circuit.days
+  const mealsHtml = circuitDays
     .map((day) => {
       const lunch = day.meals?.lunch || [];
       const dinner = day.meals?.dinner || [];
@@ -994,7 +1004,7 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
         <h3>✈️ Liaison aérienne principale</h3>
         <p class="muted"><strong>${escapeHtml(fLinks.routeLabel)}</strong> • ${escapeHtml(fp.avgFlightDuration || '')} • ${escapeHtml(fp.typicalStops || '')}</p>
         ${fp.bookingTip ? `<div class="tip-box">${escapeHtml(fp.bookingTip)}</div>` : ''}
-        <div class="btn-row">${fLinks.providers.map((p) => `<a href="${escapeHtml(p.url)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(p.name)} ↗</a>`).join('')}</div>
+        <div class="btn-row">${(fLinks.providers || []).map((p) => `<a href="${escapeHtml(p.url)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(p.name)} ↗</a>`).join('')}</div>
       </article>
       ${
         (fp.domesticFlights || []).length > 0
@@ -1013,8 +1023,8 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
         <h3>🅿️ Parkings à ${escapeHtml(pk.airportName)} &amp; 🚗 Voiture sur place</h3>
         <div class="muted"><strong>Catégorie voiture conseillée :</strong> ${escapeHtml(carInfo.recommendedCategory)}</div>
         <div class="btn-row" style="margin-top:8px;">
-          ${pk.official.slice(0, 1).map((p) => `<a href="${escapeHtml(p.url)}" target="_blank" rel="noopener" class="mini-btn">Parking officiel (~${formatEur(p.estimatedTotalEur)}) ↗</a>`).join('')}
-          ${carInfo.localRentals.slice(0, 2).map((l) => `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(l.name)} ↗</a>`).join('')}
+          ${(pk.official || []).slice(0, 1).map((p) => `<a href="${escapeHtml(p.url)}" target="_blank" rel="noopener" class="mini-btn">Parking officiel (~${formatEur(p.estimatedTotalEur)}) ↗</a>`).join('')}
+          ${(carInfo.localRentals || []).slice(0, 2).map((l) => `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(l.name)} ↗</a>`).join('')}
         </div>
       </article>
     `;
@@ -1027,18 +1037,27 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
       destination: criteria.destination,
       arrivalCity: criteria.arrivalCity || '',
       majorStops: criteria.majorStops || [],
-      days: circuit.days || [],
+      days: circuitDays,
       startDate: criteria.startDate || '',
-      firstStopName: circuit.days?.[0]?.locationName || criteria.destination
+      firstStopName: circuitDays[0]?.locationName || criteria.destination
     });
-    if (carPlan.stages.length >= 2) {
+    if (Array.isArray(carPlan?.stages) && carPlan.stages.length >= 2) {
+      const chunksHtml = (carPlan.googleMapsChunks || [])
+        .map((c) => `<a href="${escapeHtml(c.url)}" target="_blank" rel="noopener" class="mini-btn mini-btn--dark">Partie ${c.part} (${escapeHtml(c.dayRange)}) ↗</a>`)
+        .join('');
+      const legsHtml = (carPlan.legs || [])
+        .map((leg) => `<div class="sub-card"><div class="sub-card-top"><strong>${escapeHtml(leg.from.label)} → ${escapeHtml(leg.to.label)}</strong><a href="${escapeHtml(leg.googleMapsUrl)}" target="_blank" rel="noopener" class="mini-btn">Maps ↗</a></div>${leg.to.travelTime ? `<div class="muted">${escapeHtml(leg.to.travelTime)}</div>` : ''}</div>`)
+        .join('');
+
       carRoadbookHtml = `
         <article class="card">
-          <h3>🗺️ Itinéraire routier complet</h3>
+          <h3>🗺️ Itinéraire routier complet (${carPlan.stages.length} étapes)</h3>
           <div class="btn-row">
-            ${carPlan.googleMapsSegments.map((s) => `<a href="${escapeHtml(s.url)}" target="_blank" rel="noopener" class="mini-btn mini-btn--dark">${escapeHtml(s.label)} ↗</a>`).join('')}
+            <a href="${escapeHtml(carPlan.fullGoogleMapsUrl)}" target="_blank" rel="noopener" class="mini-btn mini-btn--dark">Google Maps — Itinéraire complet ↗</a>
+            ${chunksHtml}
             <a href="https://www.viamichelin.fr/" target="_blank" rel="noopener" class="mini-btn">ViaMichelin ↗</a>
           </div>
+          ${legsHtml}
         </article>
       `;
     }
@@ -1048,6 +1067,7 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
   const s = plan.seasonSummary || {};
   const r = plan.countryRisks || {};
   const b = circuit.budgetEstimateEur || {};
+  const hikingLabelStr = HIKING_LABELS[criteria.hikingLevel || 'moderate'] || HIKING_LABELS.moderate;
   const allCats = [...(plan.checklist || [])];
   if (customChecklistItems.length > 0) allCats.push({ category: 'Ajouts personnels', items: customChecklistItems });
 
@@ -1055,8 +1075,8 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
     .map(
       (cat, cIdx) => `
       <div class="chk-cat">
-        <h4>${escapeHtml(cat.category)}</h4>
-        ${cat.items
+        <h4>${escapeHtml(cat?.category || 'Préparation')}</h4>
+        ${(cat?.items || [])
           .map((item, iIdx) => {
             const key = `${cIdx}:${iIdx}:${item}`;
             const checked = Boolean(checklistState[key]);
@@ -1171,7 +1191,7 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
       <article class="card">
         <h3>👤 Profil &amp; Budget</h3>
         <div class="muted"><strong>Voyageurs :</strong> ${escapeHtml(travelers)} (${escapeHtml(profileStr)})</div>
-        <div class="muted"><strong>Tempérament :</strong> ${escapeHtml(adventureStr)} • Rythme ${escapeHtml(circuit.pace)}</div>
+        <div class="muted"><strong>Tempérament :</strong> ${escapeHtml(adventureStr)} • Rythme ${escapeHtml(circuit.pace)} • Randonnées : ${escapeHtml(hikingLabelStr)}</div>
         ${Array.isArray(criteria.diningStyles) && criteria.diningStyles.length > 0 ? `<div class="muted"><strong>Restauration :</strong> ${escapeHtml(criteria.diningStyles.join(', '))}</div>` : ''}
         <div class="muted" style="margin-top:6px;"><strong>Total estimé groupe :</strong> ${formatEur(b.grandTotal || 0)} (~${formatEur((b.grandTotal || 0) / totalTravelers)}/pers.)</div>
       </article>

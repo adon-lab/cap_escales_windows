@@ -47,7 +47,7 @@
           </svg>
         </div>
         <div class="splash-titles">
-          <span class="splash-version-pill">Version 1.9.0 • Application Bureau Windows</span>
+          <span class="splash-version-pill">Version 1.10.0 • Application Bureau Windows</span>
           <h1 id="splashTitle">Cap &amp; Escales</h1>
           <p class="splash-tagline">Assistant de planification de vacances, circuits IA &amp; recherche de transports</p>
           <p class="splash-author">Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés</p>
@@ -806,6 +806,20 @@
                 </div>
                 <p class="field-meta" id="localGuideHint">
                   Découverte 100 % en autonomie (sauf sites où un guide officiel est obligatoire).
+                </p>
+              </div>
+
+              <div class="field-group">
+                <span class="field-label">Longueur des randonnées à pied</span>
+                <div class="chips-grid" id="hikingLevelControl" role="radiogroup" aria-label="Longueur des randonnées à pied">
+                  <button type="button" class="choice-chip" data-hiking="none">🚫 Aucune (&lt; 2 km)</button>
+                  <button type="button" class="choice-chip" data-hiking="short">🚶 Courtes (&lt; 5 km)</button>
+                  <button type="button" class="choice-chip active" data-hiking="moderate">🥾 Modérées (5–12 km)</button>
+                  <button type="button" class="choice-chip" data-hiking="long">⛰️ Longues (12–20 km)</button>
+                  <button type="button" class="choice-chip" data-hiking="trek">🏔️ Treks (&gt; 20 km)</button>
+                </div>
+                <p class="field-meta" id="hikingLevelHint">
+                  Randonnées demi-journée accessibles (5 à 12 km, 2 à 4h de marche).
                 </p>
               </div>
             </div>

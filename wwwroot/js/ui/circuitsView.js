@@ -70,6 +70,14 @@ export function renderOverviewBanner(container, { criteria, plan, sourceMode }) 
     : '';
   const profileBadge = travelerProfileLabels[criteria.travelerProfile || ''] || '';
   const adventureBadge = adventureLabels[criteria.adventureProfile || 'balanced'] || '';
+  const hikingLabelsMap = {
+    none: 'Rando : aucune (< 2 km)',
+    short: 'Rando : courtes (< 5 km)',
+    moderate: 'Rando : 5–12 km',
+    long: 'Rando : 12–20 km',
+    trek: 'Trek : > 20 km'
+  };
+  const hikingBadge = hikingLabelsMap[criteria.hikingLevel || ''] || '';
 
   container.innerHTML = `
     <div class="overview-main">
@@ -81,6 +89,7 @@ export function renderOverviewBanner(container, { criteria, plan, sourceMode }) 
         </span>
         ${profileBadge ? `<span class="tag" style="background:rgba(255,255,255,0.2);color:#fff;">${escapeHtml(profileBadge)}</span>` : ''}
         ${adventureBadge ? `<span class="tag" style="background:rgba(255,255,255,0.22);color:#fff;">${escapeHtml(adventureBadge)}</span>` : ''}
+        ${hikingBadge ? `<span class="tag" style="background:rgba(255,255,255,0.2);color:#fff;">🥾 ${escapeHtml(hikingBadge)}</span>` : ''}
         ${criteria.ecoResponsible ? '<span class="tag" style="background:rgba(31,138,112,0.95);color:#fff;">🌿 Éco-responsable</span>' : ''}
         ${isMagicMode ? '<span class="tag" style="background:rgba(255,255,255,0.22);color:#fff;">✨ Laisse la magie opérer</span>' : ''}
       </div>

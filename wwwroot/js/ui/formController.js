@@ -143,6 +143,34 @@ const TRANSPORT_COMBO_LABELS = {
   bike: 'Vélo'
 };
 
+const HIKING_LEVEL_META = {
+  none: {
+    label: 'Aucune randonnée (< 2 km)',
+    shortLabel: 'Sans rando',
+    hint: 'Uniquement des balades plates et très courtes (< 2 km), aucune randonnée sportive.'
+  },
+  short: {
+    label: 'Courtes balades (< 5 km)',
+    shortLabel: 'Rando < 5 km',
+    hint: 'Petites marches faciles de 2 à 5 km (1 à 2h max, faible dénivelé).'
+  },
+  moderate: {
+    label: 'Randonnées modérées (5–12 km)',
+    shortLabel: 'Rando 5–12 km',
+    hint: 'Randonnées demi-journée accessibles (5 à 12 km, 2 à 4h de marche).'
+  },
+  long: {
+    label: 'Longues randonnées (12–20 km)',
+    shortLabel: 'Rando 12–20 km',
+    hint: 'Grandes randonnées à la journée (12 à 20 km, 4 à 7h, dénivelé soutenu).'
+  },
+  trek: {
+    label: 'Treks engagés (> 20 km)',
+    shortLabel: 'Trek > 20 km',
+    hint: 'Itinérances sportives ou étapes de plus de 20 km / fort dénivelé.'
+  }
+};
+
 export class FormController {
   constructor(onSubmit) {
     this.onSubmit = onSubmit;
@@ -211,6 +239,8 @@ export class FormController {
       planningDetailHint: document.getElementById('planningDetailHint'),
       localGuideControl: document.getElementById('localGuideControl'),
       localGuideHint: document.getElementById('localGuideHint'),
+      hikingLevelControl: document.getElementById('hikingLevelControl'),
+      hikingLevelHint: document.getElementById('hikingLevelHint'),
       chkEcoResponsible: document.getElementById('chkEcoResponsible'),
       chkMagicOpere: document.getElementById('chkMagicOpere'),
       tripExpectationsCheckboxes: document.getElementById('tripExpectationsCheckboxes'),
@@ -534,6 +564,14 @@ export class FormController {
       });
     }
 
+    if (this.els.hikingLevelControl) {
+      this.els.hikingLevelControl.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-hiking]');
+        if (!btn) return;
+        this.setHikingLevel(btn.dataset.hiking);
+      });
+    }
+
     // Soumission du formulaire
     this.els.form.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -616,6 +654,22 @@ export class FormController {
     }
   }
 
+  getHikingLevel() {
+    return this.els.hikingLevelControl?.querySelector('[data-hiking].active')?.dataset.hiking || 'moderate';
+  }
+
+  setHikingLevel(level = 'moderate') {
+    const valid = level in HIKING_LEVEL_META ? level : 'moderate';
+    if (this.els.hikingLevelControl) {
+      this.els.hikingLevelControl.querySelectorAll('[data-hiking]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.hiking === valid);
+      });
+    }
+    if (this.els.hikingLevelHint) {
+      this.els.hikingLevelHint.textContent = HIKING_LEVEL_META[valid].hint;
+    }
+  }
+
   getSelectedTransportModes() {
     if (!this.els.transportComboCheckboxes) {
       return [this.transportMode === 'cruise' ? 'ferry' : this.transportMode];
@@ -648,9 +702,10 @@ export class FormController {
     const travelers = `${c.adults} adulte${c.adults > 1 ? 's' : ''}${c.childrenAges.length > 0 ? ` + ${c.childrenAges.length} enfant${c.childrenAges.length > 1 ? 's' : ''}` : ''}`;
     const standing = c.hotelStandings?.[0] ? ` • ${c.hotelStandings.slice(0, 2).join(', ')}` : '';
     const dining = c.diningStyles?.[0] ? ` • ${c.diningStyles[0]}` : '';
+    const hiking = c.hikingLevel && c.hikingLevel !== 'moderate' ? ` • ${HIKING_LEVEL_META[c.hikingLevel]?.shortLabel || ''}` : '';
     const magic = c.magicOpere ? ' • ✨ Magie IA' : ` • ${c.tripExpectations.length} priorité${c.tripExpectations.length > 1 ? 's' : ''}`;
     const eco = c.ecoResponsible ? ' • 🌿 Éco' : '';
-    this.els.prepLiveSummary.textContent = `${dest} • ${c.durationDays} jours • ${profileLabel} (${travelers}) • ${modeText}${advLabel}${standing}${dining}${magic}${eco}`;
+    this.els.prepLiveSummary.textContent = `${dest} • ${c.durationDays} jours • ${profileLabel} (${travelers}) • ${modeText}${advLabel}${standing}${dining}${hiking}${magic}${eco}`;
   }
 
   updateTripExpectationsHint() {
@@ -1155,6 +1210,7 @@ export class FormController {
       accommodations,
       hotelStandings: hotelStandings.length > 0 ? hotelStandings : ['Confort (3★)'],
       diningStyles: diningStyles.length > 0 ? diningStyles : ['Cuisine familiale / Bistrot'],
+      hikingLevel: this.getHikingLevel(),
       magicOpere,
       tripExpectations,
       pace,
@@ -1318,6 +1374,7 @@ export class FormController {
 
     this.setPlanningDetailLevel(criteria.planningDetailLevel || 3);
     this.setLocalGuideMode(criteria.localGuideMode || 'none');
+    this.setHikingLevel(criteria.hikingLevel || 'moderate');
     if (this.els.chkEcoResponsible) {
       this.els.chkEcoResponsible.checked = Boolean(criteria.ecoResponsible);
     }

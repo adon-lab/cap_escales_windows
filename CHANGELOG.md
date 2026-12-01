@@ -6,6 +6,17 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [1.10.0] — 2026-12-01
+### Correctif & Ajout (Export HTML Smartphone & Longueur des randonnées à pied)
+- **Correction définitive de l'export Road Book Smartphone (`.html`)** (`exporter.js`) :
+  - Correction du crash `Cannot read properties of undefined (reading 'map')` sur les circuits voiture/van (`carPlan.googleMapsSegments` remplacé par `carPlan.fullGoogleMapsUrl`, `carPlan.googleMapsChunks` et `carPlan.legs` avec liens directs Google Maps étape par étape + ViaMichelin).
+  - Sécurisation de toutes les listes itérées dans `buildMobileRoadbookHtml()`.
+- **Critère « Longueur des randonnées à pied »** (`index.html`, `formController.js`, `geminiApi.js`, `circuitsView.js`, `exporter.js`) :
+  - Ajout de 5 niveaux dans la carte *04 Visites, rythme & attentes du parcours* : **🚫 Aucune (< 2 km)**, **🚶 Courtes (< 5 km)**, **🥾 Modérées (5–12 km)**, **⛰️ Longues (12–20 km)** et **🏔️ Treks (> 20 km)**.
+  - Pris en compte dans les consignes IA (distances, durées, dénivelés et matériel), le récapitulatif en direct, le bandeau du voyage, l'export Word et le Road Book Smartphone.
+
+---
+
 ## [1.9.0] — 2026-12-01
 ### Correctifs & Améliorations majeures (Export HTML, Carte pleine largeur & Zoom, Accordéon, Photos, Avis, Restauration & Splash Screen)
 - **Correction de l'export Road Book Smartphone (`.html`)** (`exporter.js`, `summaryView.js`) :

@@ -246,6 +246,30 @@ Précise clairement dans chaque journée et dans flightPlan la combinaison de tr
       : ['Cuisine familiale / Bistrot'];
   const diningStylesText = diningStylesList.join(', ');
 
+  const hikingMap = {
+    none: {
+      label: 'Aucune randonnée (< 2 km)',
+      rule: 'LONGUEUR DES RANDONNÉES À PIED : AUCUNE randonnée sportive ! Uniquement des balades plates, courtes et très accessibles (< 2 km, faible dénivelé).'
+    },
+    short: {
+      label: 'Courtes balades (< 5 km)',
+      rule: 'LONGUEUR DES RANDONNÉES À PIED : propose uniquement de courtes balades faciles de 2 à 5 km (1 à 2h max, faible dénivelé) ; précise la distance et le dénivelé.'
+    },
+    moderate: {
+      label: 'Randonnées modérées (5–12 km)',
+      rule: 'LONGUEUR DES RANDONNÉES À PIED : randonnées demi-journée de 5 à 12 km (2 à 4h de marche, dénivelé modéré) bien réparties dans le séjour ; précise distance/durée.'
+    },
+    long: {
+      label: 'Longues randonnées (12–20 km)',
+      rule: 'LONGUEUR DES RANDONNÉES À PIED : intègre de belles randonnées à la journée de 12 à 20 km (4 à 7h, dénivelé soutenu) avec conseils d\'équipement/eau et horaires de départ.'
+    },
+    trek: {
+      label: 'Treks engagés (> 20 km)',
+      rule: 'LONGUEUR DES RANDONNÉES À PIED : propose des randonnées sportives ou treks engagés (> 20 km et/ou fort dénivelé), avec matériel adapté dans la checklist et refuges/étapes cohérentes.'
+    }
+  };
+  const hikingMeta = hikingMap[criteria.hikingLevel || 'moderate'] || hikingMap.moderate;
+
   return `Tu es un expert en création de voyages sur mesure et logistique de transport francophone.
 Conçois exactement 3 propositions de circuits DISTINCTS et complémentaires en français pour les critères suivants :
 
@@ -259,6 +283,7 @@ Conçois exactement 3 propositions de circuits DISTINCTS et complémentaires en 
 - Types d'hébergement souhaités : ${criteria.accommodations.join(', ')}
 - Gamme / standing d'hôtels souhaité : ${hotelStandingsText}
 - Types de restauration souhaités : ${diningStylesText}
+- Longueur des randonnées à pied souhaitée : ${hikingMeta.label}
 - Rythme souhaité : ${criteria.pace}
 - Détail du planning quotidien : ${planningDetailMeta.label}
 - Guide sur place : ${localGuideMeta.label}${ecoLine}${expectationsLine}
@@ -293,7 +318,8 @@ Consignes impératives :
 11. Pour budgetEstimateEur : estime de façon réaliste en euros (€) pour TOUT le groupe (flightsTotal = coût du transport principal avion/train/carburant-péages/croisière, accommodationTotal, localTransportTotal, activitiesAndFoodTotal incluant activités payantes + repas, grandTotal = somme exacte).
 12. ${planningDetailMeta.rule}
 13. ${localGuideMeta.rule}
-14. Génère une checklist de préparation (3 catégories, 3 à 4 éléments chacune) adaptée au pays, à la saison et au mode de transport.${ecoRule}
+14. ${hikingMeta.rule}
+15. Génère une checklist de préparation (3 catégories, 3 à 4 éléments chacune) adaptée au pays, à la saison et au mode de transport.${ecoRule}
 ${combinedTransportRule}
 
 Réponds uniquement en JSON valide respectant strictement le schéma fourni.`;
