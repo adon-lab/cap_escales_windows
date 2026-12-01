@@ -97,7 +97,8 @@ export function buildGoogleFlightsUrl({
   childrenAges = [],
   forceRoundTrip = false,
   oneWay = false,
-  stopsFilter = 'any'
+  stopsFilter = 'any',
+  cabinClass = 'economy'
 }) {
   const orig = String(originIata || '').toUpperCase().slice(0, 3);
   const arr = String(arrivalIata || '').toUpperCase().slice(0, 3);
@@ -132,8 +133,9 @@ export function buildGoogleFlightsUrl({
     rootBytes.push(...encodeFieldVarint(8, 4));
   }
 
-  // Classe cabine (Field 9 : 1 = Économique)
-  rootBytes.push(...encodeFieldVarint(9, 1));
+  // Classe cabine (Field 9 : 1 = Éco, 2 = Éco Premium, 3 = Affaires, 4 = Première)
+  const cabinProtoMap = { economy: 1, premium_economy: 2, business: 3, first: 4 };
+  rootBytes.push(...encodeFieldVarint(9, cabinProtoMap[cabinClass] || 1));
 
   // Type de trajet (Field 19 : 1 = Aller-retour, 2 = Aller simple, 3 = Multi-destinations)
   const tripType = oneWay ? 2 : isOpenJaw ? 3 : 1;
@@ -144,7 +146,7 @@ export function buildGoogleFlightsUrl({
 }
 
 /**
- * Construit l'URL Skyscanner France pré-remplie (A/R, Open-Jaw ou Aller simple, avec filtre direct).
+ * Construit l'URL Skyscanner France pré-remplie (A/R, Open-Jaw ou Aller simple, avec filtre direct & classe).
  */
 export function buildSkyscannerUrl({
   originIata,
@@ -156,7 +158,8 @@ export function buildSkyscannerUrl({
   childrenAges = [],
   forceRoundTrip = false,
   oneWay = false,
-  stopsFilter = 'any'
+  stopsFilter = 'any',
+  cabinClass = 'economy'
 }) {
   const orig = originIata.toLowerCase();
   const arr = arrivalIata.toLowerCase();
@@ -168,10 +171,11 @@ export function buildSkyscannerUrl({
 
   const skyAdults = Math.max(1, Number(adults) || 1) + childrenAges.filter((a) => a >= 16).length;
   const skyChildren = childrenAges.filter((a) => a < 16);
+  const skyCabinMap = { economy: 'economy', premium_economy: 'premiumeconomy', business: 'business', first: 'first' };
 
   const query = new URLSearchParams({
     adults: String(skyAdults),
-    cabinclass: 'economy',
+    cabinclass: skyCabinMap[cabinClass] || 'economy',
     preferdirects: stopsFilter === 'direct' ? 'true' : 'false',
     outboundaltsenabled: 'false',
     inboundaltsenabled: 'false'
@@ -208,6 +212,7 @@ export function buildKayakUrl({
   forceRoundTrip = false,
   oneWay = false,
   stopsFilter = 'any',
+  cabinClass = 'economy',
   airlineCodes = []
 }) {
   const orig = originIata.toUpperCase();
@@ -226,6 +231,10 @@ export function buildKayakUrl({
     pathSegments.push(`${orig}-${arr}`, startDate, endDate);
   }
 
+  const kayakCabinMap = { economy: '', premium_economy: 'premium', business: 'business', first: 'first' };
+  if (kayakCabinMap[cabinClass]) {
+    pathSegments.push(kayakCabinMap[cabinClass]);
+  }
   pathSegments.push(`${adultCount}adults`);
 
   if (childrenAges.length > 0) {
@@ -239,6 +248,8 @@ export function buildKayakUrl({
     fsParts.push('stops=0');
   } else if (stopsFilter === 'one_stop') {
     fsParts.push('stops=~1');
+  } else if (stopsFilter === 'two_plus_stops') {
+    fsParts.push('stops=2');
   }
   const cleanAirlines = Array.isArray(airlineCodes)
     ? [...new Set(airlineCodes.map((c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 2)).filter((c) => c.length === 2))]
@@ -256,7 +267,7 @@ export function buildKayakUrl({
 /**
  * Génère les 3 liens comparateurs pour un vol aller simple (idéal pour les vols intérieurs).
  */
-export function generateOneWayFlightLinks({ fromIata, toIata, date, adults, childrenAges = [] }) {
+export function generateOneWayFlightLinks({ fromIata, toIata, date, adults, childrenAges = [], cabinClass = 'economy' }) {
   const base = {
     originIata: fromIata,
     arrivalIata: toIata,
@@ -265,7 +276,8 @@ export function generateOneWayFlightLinks({ fromIata, toIata, date, adults, chil
     adults,
     childrenAges,
     oneWay: true,
-    stopsFilter: 'any'
+    stopsFilter: 'any',
+    cabinClass
   };
   return {
     googleFlights: buildGoogleFlightsUrl(base),
@@ -285,8 +297,12 @@ export function generateAllFlightLinks(params) {
     params.stopsFilter === 'direct'
       ? ' • Direct sans escale'
       : params.stopsFilter === 'one_stop'
-        ? ' • Max 1 escale'
-        : ' • Avec ou sans escale';
+        ? ' • 1 escale max'
+        : params.stopsFilter === 'two_plus_stops'
+          ? ' • Plus d\'1 escale (2+)'
+          : ' • Avec ou sans escale';
+  const cabinNames = { economy: 'Économique', premium_economy: 'Éco Premium', business: 'Affaires', first: 'Première' };
+  const cabinLabel = cabinNames[params.cabinClass || 'economy'] || 'Économique';
 
   const routeLabel = isOpenJaw
     ? `${params.originIata} → ${arr}  /  ${dep} → ${params.originIata}`
@@ -296,6 +312,7 @@ export function generateAllFlightLinks(params) {
     isOpenJaw,
     routeLabel,
     stopsLabel,
+    cabinLabel,
     providers: [
       {
         id: 'google-flights',

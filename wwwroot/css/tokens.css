@@ -210,12 +210,88 @@ html,
 body {
   margin: 0;
   padding: 0;
-  background-color: var(--sand-100);
+  background-color: var(--trip-bg, var(--sand-100));
   color: var(--text-primary);
   font-family: var(--font-body);
   font-size: 14.5px;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 280ms ease;
+}
+
+/* ==========================================================================
+   Dominante pastel globale selon le voyage sélectionné (4 palettes distinctes)
+   ========================================================================== */
+:root[data-circuit-theme="0"] {
+  --trip-bg: #eef6fc;
+  --trip-surface: #dceefa;
+  --trip-border: #8bc2e6;
+  --trip-accent: #156799;
+  --trip-accent-deep: #093a59;
+  --trip-pill-bg: #cae4f7;
+}
+
+:root[data-circuit-theme="1"] {
+  --trip-bg: #eef8f3;
+  --trip-surface: #d6f0e3;
+  --trip-border: #7bc9a3;
+  --trip-accent: #187755;
+  --trip-accent-deep: #0b4632;
+  --trip-pill-bg: #c3ead7;
+}
+
+:root[data-circuit-theme="2"] {
+  --trip-bg: #fdf4ee;
+  --trip-surface: #fae1d1;
+  --trip-border: #e5a37e;
+  --trip-accent: #b84d29;
+  --trip-accent-deep: #692710;
+  --trip-pill-bg: #f6d3be;
+}
+
+:root[data-circuit-theme="3"] {
+  --trip-bg: #f4f1fc;
+  --trip-surface: #e5ddfa;
+  --trip-border: #b19de6;
+  --trip-accent: #6342a6;
+  --trip-accent-deep: #361f66;
+  --trip-pill-bg: #d9cef7;
+}
+
+:root[data-theme="dark"][data-circuit-theme="0"] {
+  --trip-bg: #0e1b26;
+  --trip-surface: #142a3d;
+  --trip-border: #2c668f;
+  --trip-accent: #5cb8eb;
+  --trip-accent-deep: #d6effc;
+  --trip-pill-bg: #183752;
+}
+
+:root[data-theme="dark"][data-circuit-theme="1"] {
+  --trip-bg: #0d1d18;
+  --trip-surface: #132e25;
+  --trip-border: #2a7859;
+  --trip-accent: #5ed4a6;
+  --trip-accent-deep: #d3f7e8;
+  --trip-pill-bg: #173d30;
+}
+
+:root[data-theme="dark"][data-circuit-theme="2"] {
+  --trip-bg: #1f1410;
+  --trip-surface: #331f18;
+  --trip-border: #9e5438;
+  --trip-accent: #f09775;
+  --trip-accent-deep: #fde3d8;
+  --trip-pill-bg: #45291f;
+}
+
+:root[data-theme="dark"][data-circuit-theme="3"] {
+  --trip-bg: #161322;
+  --trip-surface: #241d38;
+  --trip-border: #6d57a8;
+  --trip-accent: #b39df2;
+  --trip-accent-deep: #eae3fc;
+  --trip-pill-bg: #31274d;
 }
 
 h1, h2, h3, h4 {

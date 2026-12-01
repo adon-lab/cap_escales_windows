@@ -116,6 +116,23 @@ function buildTravelPrompt(criteria) {
       ? `\n- Aéroport du vol retour : ${returnMode === 'same' ? 'MÊME aéroport que l\'arrivée (Aller-Retour boucle obligatoire)' : returnMode === 'different' ? 'Aéroport DIFFÉRENT de l\'arrivée (Multi-destinations / Open-Jaw privilégié)' : 'Au mieux (Aller-Retour ou Multi-destinations selon le circuit)'}`
       : '';
 
+  const flightStopsMap = {
+    any: 'Indifférent (direct ou avec escales)',
+    direct: 'Vols directs privilégiés',
+    one_stop: 'Vols avec 1 escale acceptés',
+    two_plus_stops: 'Vols avec plus d\'1 escale (2+) acceptés pour optimiser le tarif'
+  };
+  const cabinMap = {
+    economy: 'Classe Économique',
+    premium_economy: 'Classe Éco Premium',
+    business: 'Classe Affaires (Business)',
+    first: 'Première Classe (First)'
+  };
+  const flightPrefsLine =
+    (transportMode === 'flight' || transportMode === 'mixed')
+      ? `\n- Préférences de vol : ${flightStopsMap[criteria.flightStopsFilter || 'any'] || flightStopsMap.any} • ${cabinMap[criteria.flightCabinClass || 'economy'] || cabinMap.economy} (adapter les estimations de tarifs aériens à cette classe)`
+      : '';
+
   const transportInstructionsByMode = {
     flight: `Moyen de transport principal : AVION (départ principal : ${criteria.originIata}${nearbyAirportsList ? ` ; autres aéroports dans un rayon de ${criteria.maxAirportDistanceKm || 200} km autour de ${criteria.homeCity || 'la ville de résidence'} : ${nearbyAirportsList}` : ''}).
 Pour flightPlan :
@@ -275,7 +292,7 @@ Conçois exactement 3 propositions de circuits DISTINCTS et complémentaires en 
 
 - Destination(s) : ${criteria.destination}
 - Mode de transport principal : ${transportMode.toUpperCase()}${combinedTransportLine}
-- Point de départ : ${originDisplay}${arrivalCityText}${returnAirportSummaryLine}
+- Point de départ : ${originDisplay}${arrivalCityText}${returnAirportSummaryLine}${flightPrefsLine}
 - Dates : du ${formatDateFr(criteria.startDate)} au ${formatDateFr(criteria.endDate)} (${criteria.durationDays} jours)
 - Voyageurs : ${travelersDesc}
 - Profil des voyageurs : ${travelerProfileMeta.label}

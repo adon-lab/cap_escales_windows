@@ -47,7 +47,7 @@
           </svg>
         </div>
         <div class="splash-titles">
-          <span class="splash-version-pill">Version 1.12.1 • Application Bureau Windows</span>
+          <span class="splash-version-pill">Version 1.13.0 • Application Bureau Windows</span>
           <h1 id="splashTitle">Cap &amp; Escales</h1>
           <p class="splash-tagline">Assistant de planification de vacances, circuits IA &amp; recherche de transports</p>
           <p class="splash-author">Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés</p>
@@ -217,7 +217,7 @@
                 <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />
               </svg>
             </span>
-            <span id="tabTransportLabel">4. Vols &amp; Voiture</span>
+            <span id="tabTransportLabel">4. Transport &amp; Trajets</span>
           </button>
 
           <button type="button" class="tab-btn tab-btn--needs-trip" role="tab" aria-selected="false" data-tab="summary">
@@ -258,10 +258,6 @@
           </p>
         </div>
         <div class="prepare-hero-actions">
-          <button type="button" id="btnOpenDirectJsonImport" class="btn btn-hero-ghost">
-            <span>📋 Coller un voyage déjà préparé (IA)</span>
-          </button>
-          <span class="prepare-hero-import-hint">Réponse déjà générée sur Gemini, ChatGPT, Claude… ? Collez-la ici en 1 clic.</span>
           <div class="prepare-hero-demos">
             <span>Exemples rapides :</span>
             <button type="button" id="btnQuickDemoIceland" class="hero-demo-chip">Islande (10j)</button>
@@ -635,6 +631,22 @@
                 <p class="field-meta" id="flightReturnModeHint">
                   L'assistant choisit librement entre un Aller-Retour classique ou un vol multi-destinations selon le circuit.
                 </p>
+              </div>
+
+              <div class="field-group" id="flightOptionsGroup">
+                <span class="field-label">Escales &amp; classe de vol souhaitées</span>
+                <div class="chips-grid" id="flightStopsPrefControl" role="radiogroup" aria-label="Préférence d'escales">
+                  <button type="button" class="choice-chip active" data-flight-stops="any">Indifférent</button>
+                  <button type="button" class="choice-chip" data-flight-stops="direct">Vols directs</button>
+                  <button type="button" class="choice-chip" data-flight-stops="one_stop">Avec 1 escale</button>
+                  <button type="button" class="choice-chip" data-flight-stops="two_plus_stops">Plus d'1 escale</button>
+                </div>
+                <div class="chips-grid" id="flightCabinClassControl" role="radiogroup" aria-label="Classe de vol" style="margin-top:6px;">
+                  <button type="button" class="choice-chip active" data-cabin-class="economy">Économique</button>
+                  <button type="button" class="choice-chip" data-cabin-class="premium_economy">Éco Premium</button>
+                  <button type="button" class="choice-chip" data-cabin-class="business">Affaires</button>
+                  <button type="button" class="choice-chip" data-cabin-class="first">Première</button>
+                </div>
               </div>
 
               <div class="field-group" id="carArrivalFieldGroup" hidden>
@@ -1165,11 +1177,11 @@
           </div>
         </div>
 
-        <!-- Alertes Météo (période déconseillée / favorable) & Risques inhérents au pays -->
-        <div id="advisoriesBanner" class="advisories-stack"></div>
-
-        <!-- Onglet 2 : Voyage obtenu, 3 circuits, Carte Leaflet & Étapes jour par jour -->
+        <!-- Onglet 2 : Voyage obtenu, Météo/Risques, 3 circuits, Carte Leaflet & Étapes jour par jour -->
         <section id="tabCircuits" class="tab-panel active" role="tabpanel">
+          <!-- Alertes Météo (période déconseillée / favorable) & Risques inhérents au pays -->
+          <div id="advisoriesBanner" class="advisories-stack"></div>
+
           <div id="circuitsCardsGrid" class="circuits-grid"></div>
 
           <div id="selectedCircuitDetail" class="circuit-detail-wrapper">

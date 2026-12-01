@@ -236,10 +236,6 @@ class VacancesApp {
       this.modalController.openHelpModal('start');
     });
 
-    document.getElementById('btnOpenDirectJsonImport').addEventListener('click', () => {
-      this.modalController.openHistoryModal('import');
-    });
-
     const btnHeaderPasteAiTrip = document.getElementById('btnHeaderPasteAiTrip');
     if (btnHeaderPasteAiTrip) {
       btnHeaderPasteAiTrip.addEventListener('click', () => {
@@ -637,6 +633,7 @@ class VacancesApp {
         this.showViewState('empty');
       } else {
         this.showViewState('results');
+        this.applyCircuitTheme();
         this.els.tabCircuits.hidden = tabName !== 'circuits';
         this.els.tabTours.hidden = tabName !== 'tours';
         this.els.tabFlights.hidden = tabName !== 'flights';
@@ -646,11 +643,26 @@ class VacancesApp {
           this.mapController.invalidateSize();
         }
       }
+    } else {
+      document.documentElement.removeAttribute('data-circuit-theme');
     }
 
     if (scrollTop) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
+  }
+
+  /**
+   * Applique une dominante pastel distincte sur l'interface selon le voyage sélectionné.
+   */
+  applyCircuitTheme() {
+    if (!store.plan || store.activeTab === 'prepare') {
+      document.documentElement.removeAttribute('data-circuit-theme');
+      return;
+    }
+    const selected = store.getSelectedCircuit();
+    const idx = Math.max(0, (store.plan.circuits || []).findIndex((c) => c.id === selected?.id));
+    document.documentElement.setAttribute('data-circuit-theme', String(idx % 4));
   }
 
   /**
@@ -662,16 +674,35 @@ class VacancesApp {
     if (!criteria || !plan || !selectedCircuit) return;
 
     this.syncTripTabsAvailability();
+    this.applyCircuitTheme();
 
-    // Met à jour le libellé et l'icône SVG de l'onglet 2 selon le mode de transport choisi
+    // Met à jour le libellé et l'icône SVG de l'onglet 4 selon les moyens de transport choisis
     const mode = criteria.transportMode || 'flight';
+    const comboModes = Array.isArray(criteria.transportModes) ? criteria.transportModes.filter(Boolean) : [];
+    const comboTabNames = {
+      flight: 'Vols',
+      train: 'Train',
+      car: 'Voiture',
+      bus: 'Bus',
+      ferry: 'Ferry',
+      van: 'Van',
+      transfer: 'Transferts',
+      bike: 'Vélo'
+    };
     const tabTransportLabel = document.getElementById('tabTransportLabel');
     const tabTransportIcon = document.getElementById('tabTransportIcon');
     if (tabTransportLabel) {
-      tabTransportLabel.textContent = getTransportModeMeta(mode).tabLabel;
+      if (comboModes.length > 1) {
+        tabTransportLabel.textContent =
+          comboModes.length <= 3
+            ? `4. ${comboModes.map((m) => comboTabNames[m] || m).join(' + ')}`
+            : `4. Transports (${comboModes.length} modes)`;
+      } else {
+        tabTransportLabel.textContent = getTransportModeMeta(mode).tabLabel;
+      }
     }
     if (tabTransportIcon) {
-      tabTransportIcon.innerHTML = getTransportIconSvg(mode, 'icon');
+      tabTransportIcon.innerHTML = getTransportIconSvg(comboModes.length > 1 ? 'mixed' : mode, 'icon');
     }
 
     // Met à jour le badge compteur de l'onglet 3 (Comparatif Voyagistes)
@@ -681,8 +712,18 @@ class VacancesApp {
       this.els.toursTabCount.hidden = toursCount === 0;
     }
 
-    // Bandeau synthèse destination & météo + Alertes Météo & Risques Pays
-    renderOverviewBanner(this.els.tripOverviewBanner, { criteria, plan, sourceMode });
+    // Bandeau permanent du voyage actif + Alertes Météo & Risques Pays (onglet 2 uniquement)
+    renderOverviewBanner(this.els.tripOverviewBanner, {
+      criteria,
+      plan,
+      sourceMode,
+      selectedCircuit,
+      onSelectCircuit: (circuitId) => {
+        store.selectCircuit(circuitId);
+        store.syncCurrentTripIfSaved();
+        this.renderCurrentResults();
+      }
+    });
     renderAdvisoriesBanner(this.els.advisoriesBanner, { plan });
 
     // Onglet 1 : Circuits + Navigation rapide par étapes + Accordéon + Carte

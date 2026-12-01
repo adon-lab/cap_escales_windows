@@ -119,7 +119,8 @@ class AppStore {
     this.checklistState = {};
     this.customChecklistItems = [];
     this.forceRoundTripPreview = false;
-    this.flightStopsFilter = 'any'; // 'any' | 'direct' | 'one_stop'
+    this.flightStopsFilter = 'any'; // 'any' | 'direct' | 'one_stop' | 'two_plus_stops'
+    this.flightCabinClass = 'economy'; // 'economy' | 'premium_economy' | 'business' | 'first'
     this.activeDepartureIata = null;
     this.organizedBudgetFilters = ['eco', 'mid', 'comfort', 'luxury'];
     this.liveFlightsCache = {};
@@ -159,7 +160,8 @@ class AppStore {
     this.checklistState = { ...checklistState };
     this.customChecklistItems = [...customChecklistItems];
     this.forceRoundTripPreview = criteria?.returnAirportMode === 'same';
-    this.flightStopsFilter = 'any';
+    this.flightStopsFilter = criteria?.flightStopsFilter || 'any';
+    this.flightCabinClass = criteria?.flightCabinClass || 'economy';
     this.activeDepartureIata = criteria?.originIata || null;
     this.organizedBudgetFilters =
       Array.isArray(criteria?.organizedBudgetScales) && criteria.organizedBudgetScales.length > 0

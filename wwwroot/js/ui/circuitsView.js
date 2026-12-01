@@ -28,7 +28,7 @@ const STYLE_TAG_CLASSES = ['tag-ocean', 'tag-lagoon', 'tag-coral'];
 
 const EXTERNAL_LINK_SVG = `<svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>`;
 
-export function renderOverviewBanner(container, { criteria, plan, sourceMode }) {
+export function renderOverviewBanner(container, { criteria, plan, sourceMode, selectedCircuit = null, onSelectCircuit = null }) {
   const travelers = formatTravelersSummary(criteria.adults, criteria.childrenAges);
   const modeMeta = getTransportModeMeta(criteria.transportMode || 'flight');
   const originDisplay = criteria.originLabel || criteria.originIata || '—';
@@ -41,16 +41,14 @@ export function renderOverviewBanner(container, { criteria, plan, sourceMode }) 
           ? 'Voyage importé'
           : 'Exemple interactif';
 
-  const detailLevel = Number(criteria.planningDetailLevel) || 3;
-  const detailLabels = { 1: 'Journée libre', 2: 'Planning souple', 3: 'Planning équilibré', 4: 'Planning bien rempli', 5: 'Planning heure par heure' };
-  const guideLabels = { none: '', optional: ' • Guide sur visites clés', dedicated: ' • Guide privé dédié' };
-  const guideSuffix = guideLabels[criteria.localGuideMode || 'none'] || '';
-  const hotelStandingsSuffix =
-    Array.isArray(criteria.hotelStandings) && criteria.hotelStandings.length > 0
-      ? ` (${criteria.hotelStandings.join(', ')})`
-      : '';
-  const expectationsList = Array.isArray(criteria.tripExpectations) ? criteria.tripExpectations.filter(Boolean) : [];
-  const isMagicMode = criteria.magicOpere !== false && expectationsList.length === 0;
+  const activeCircuit = selectedCircuit || plan.circuits?.[0] || null;
+  const activeIdx = Math.max(0, (plan.circuits || []).findIndex((c) => c.id === activeCircuit?.id));
+  const totalTravelers = Math.max(1, (criteria.adults || 2) + (criteria.childrenAges?.length || 0));
+
+  const comboMap = { flight: 'Avion', train: 'Train', car: 'Voiture', bus: 'Bus', ferry: 'Ferry', van: 'Van', transfer: 'Transferts', bike: 'Vélo' };
+  const comboModes = Array.isArray(criteria.transportModes) && criteria.transportModes.length > 1
+    ? criteria.transportModes.map((m) => comboMap[m] || m).join(' + ')
+    : '';
   const travelerProfileLabels = {
     couple: '💑 Couple',
     family: '👨‍👩‍👧‍👦 Couple avec enfants',
@@ -59,77 +57,69 @@ export function renderOverviewBanner(container, { criteria, plan, sourceMode }) 
     solo: '🧭 Solo',
     friends: '👥 Entre amis'
   };
-  const adventureLabels = {
-    serenity: '🕊️ Sérénité',
-    balanced: '',
-    adventurer: '🧭 Aventurier',
-    adrenaline: '⚡ Adrénaline'
-  };
-  const comboMap = { flight: 'Avion', train: 'Train', car: 'Voiture', bus: 'Bus', ferry: 'Ferry', van: 'Van', transfer: 'Transferts', bike: 'Vélo' };
-  const comboModes = Array.isArray(criteria.transportModes) && criteria.transportModes.length > 1
-    ? criteria.transportModes.map((m) => comboMap[m] || m).join(' + ')
-    : '';
   const profileBadge = travelerProfileLabels[criteria.travelerProfile || ''] || '';
-  const adventureBadge = adventureLabels[criteria.adventureProfile || 'balanced'] || '';
-  const hikingLabelsMap = {
-    none: 'Rando : aucune (< 2 km)',
-    short: 'Rando : courtes (< 5 km)',
-    moderate: 'Rando : 5–12 km',
-    long: 'Rando : 12–20 km',
-    trek: 'Trek : > 20 km'
-  };
-  const hikingBadge = hikingLabelsMap[criteria.hikingLevel || ''] || '';
+
+  const switcherHtml =
+    (plan.circuits || []).length > 1
+      ? `
+      <div class="overview-circuit-switcher no-print">
+        <span class="overview-switcher-label">Voyage actif (changer d'ambiance) :</span>
+        <div class="overview-switcher-pills">
+          ${(plan.circuits || [])
+            .map((c, idx) => {
+              const isAct = c.id === activeCircuit?.id;
+              return `
+                <button
+                  type="button"
+                  class="overview-circuit-pill ${isAct ? 'active' : ''}"
+                  data-circuit-idx="${idx % 4}"
+                  data-switch-circuit="${escapeHtml(c.id)}"
+                  title="${escapeHtml(c.title)}"
+                >
+                  <span class="overview-circuit-dot" aria-hidden="true"></span>
+                  <span>${escapeHtml(c.style || `Option ${idx + 1}`)}</span>
+                </button>
+              `;
+            })
+            .join('')}
+        </div>
+      </div>
+    `
+      : '';
 
   container.innerHTML = `
     <div class="overview-main">
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
-        <span class="tag" style="background:rgba(255,255,255,0.2);color:#fff;">${escapeHtml(modeLabel)}</span>
-        <span class="tag" style="background:rgba(255,255,255,0.18);color:#fff;">${modeMeta.icon} ${escapeHtml(comboModes || modeMeta.label)}</span>
-        <span class="tag" style="background:rgba(232,106,80,0.92);color:#fff;">
+      <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:6px;">
+        <span class="overview-active-type-pill">
+          ✦ Voyage ${activeIdx + 1}/${plan.circuits.length} • ${escapeHtml(activeCircuit?.style || 'Circuit sur mesure')}
+        </span>
+        <span class="overview-meta-pill">${escapeHtml(modeLabel)}</span>
+        <span class="overview-meta-pill">${modeMeta.icon} ${escapeHtml(comboModes || modeMeta.label)}</span>
+        <span class="overview-meta-pill">
           ${escapeHtml(formatDateFr(criteria.startDate, true))} → ${escapeHtml(formatDateFr(criteria.endDate, true))} (${criteria.durationDays} j)
         </span>
-        ${profileBadge ? `<span class="tag" style="background:rgba(255,255,255,0.2);color:#fff;">${escapeHtml(profileBadge)}</span>` : ''}
-        ${adventureBadge ? `<span class="tag" style="background:rgba(255,255,255,0.22);color:#fff;">${escapeHtml(adventureBadge)}</span>` : ''}
-        ${hikingBadge ? `<span class="tag" style="background:rgba(255,255,255,0.2);color:#fff;">🥾 ${escapeHtml(hikingBadge)}</span>` : ''}
-        ${criteria.ecoResponsible ? '<span class="tag" style="background:rgba(31,138,112,0.95);color:#fff;">🌿 Éco-responsable</span>' : ''}
-        ${isMagicMode ? '<span class="tag" style="background:rgba(255,255,255,0.22);color:#fff;">✨ Laisse la magie opérer</span>' : ''}
+        ${profileBadge ? `<span class="overview-meta-pill">${escapeHtml(profileBadge)}</span>` : ''}
+        ${
+          activeCircuit?.budgetEstimateEur?.grandTotal
+            ? `<span class="overview-meta-pill">💶 ~${formatEur(activeCircuit.budgetEstimateEur.grandTotal)} (${formatEur(activeCircuit.budgetEstimateEur.grandTotal / totalTravelers)}/pers.)</span>`
+            : ''
+        }
       </div>
-      <h2>${escapeHtml(plan.destination)} — ${plan.circuits.length} propositions de circuits</h2>
+      <h2>${escapeHtml(plan.destination)} — ${escapeHtml(activeCircuit?.title || `${plan.circuits.length} propositions`)}</h2>
       <p class="overview-subtitle">
-        Départ ${escapeHtml(originDisplay)}${criteria.transportMode === 'car' && criteria.arrivalCity ? ` → Arrivée ${escapeHtml(criteria.arrivalCity)}` : ''} • ${escapeHtml(travelers)} • Rythme ${escapeHtml(criteria.pace)} • ${escapeHtml(detailLabels[detailLevel] || 'Planning équilibré')}${escapeHtml(guideSuffix)} • ${escapeHtml(criteria.accommodations.join(', '))}${escapeHtml(hotelStandingsSuffix)}${Array.isArray(criteria.diningStyles) && criteria.diningStyles.length > 0 ? ` • Restos : ${escapeHtml(criteria.diningStyles.join(', '))}` : ''}
+        Départ ${escapeHtml(originDisplay)}${criteria.transportMode === 'car' && criteria.arrivalCity ? ` → Arrivée ${escapeHtml(criteria.arrivalCity)}` : ''} • ${escapeHtml(travelers)} • Rythme ${escapeHtml(activeCircuit?.pace || criteria.pace)} • ${escapeHtml(criteria.accommodations.join(', '))}
       </p>
-      ${
-        expectationsList.length > 0
-          ? `<p class="overview-subtitle" style="margin-top:6px;background:rgba(255,255,255,0.14);padding:5px 10px;border-radius:8px;display:inline-block;"><strong>Attentes choisies :</strong> ${escapeHtml(expectationsList.join(' • '))}</p>`
-          : ''
-      }
-      ${
-        Array.isArray(criteria.majorStops) && criteria.majorStops.length > 0
-          ? `<p class="overview-subtitle" style="margin-top:6px;background:rgba(255,255,255,0.14);padding:5px 10px;border-radius:8px;display:inline-block;"><strong>Étapes imposées :</strong> ${criteria.majorStops.map((s) => `${escapeHtml(s.city)}${s.days ? ` (${s.days} j)` : ''}`).join(' → ')}</p>`
-          : ''
-      }
-      ${
-        criteria.wishes
-          ? `<p class="overview-subtitle" style="margin-top:6px;background:rgba(255,255,255,0.12);padding:6px 10px;border-radius:8px;display:inline-block;"><strong>Vos priorités :</strong> ${escapeHtml(criteria.wishes)}</p>`
-          : ''
-      }
     </div>
-
-    <div class="overview-season">
-      <div class="season-chip">
-        <strong>Météo moyenne</strong>
-        <span>${escapeHtml(plan.seasonSummary.avgTempC)}</span>
-      </div>
-      <div class="season-chip" style="max-width:290px;">
-        <strong>Saisonnalité (${escapeHtml(plan.seasonSummary.periodLabel)})</strong>
-        <span>${escapeHtml(plan.seasonSummary.weatherSummary)}</span>
-      </div>
-      <div class="season-chip">
-        <strong>Affluence</strong>
-        <span>${escapeHtml(plan.seasonSummary.crowdLevel)}</span>
-      </div>
-    </div>
+    ${switcherHtml}
   `;
+
+  if (typeof onSelectCircuit === 'function') {
+    container.querySelectorAll('[data-switch-circuit]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        onSelectCircuit(btn.dataset.switchCircuit);
+      });
+    });
+  }
 }
 
 /**
@@ -194,6 +184,11 @@ export function renderAdvisoriesBanner(container, { plan }) {
       <div class="advisory-weather-body">
         <strong>${weatherStyle.icon} ${escapeHtml(s.weatherAlertTitle || s.periodLabel)}</strong>
         <p>${escapeHtml(s.weatherAlertDetail || s.weatherSummary)}</p>
+        <div class="advisory-weather-metrics">
+          ${s.avgTempC ? `<span class="advisory-metric-chip">🌡️ <strong>Météo moyenne :</strong> ${escapeHtml(s.avgTempC)}</span>` : ''}
+          ${s.periodLabel ? `<span class="advisory-metric-chip">📅 <strong>Saison :</strong> ${escapeHtml(s.periodLabel)}</span>` : ''}
+          ${s.crowdLevel ? `<span class="advisory-metric-chip">👥 <strong>Affluence :</strong> ${escapeHtml(s.crowdLevel)}</span>` : ''}
+        </div>
       </div>
     </div>
 
@@ -682,7 +677,7 @@ export function renderCircuitsTab({
       const perPerson = circuit.budgetEstimateEur.grandTotal / totalTravelers;
 
       return `
-        <article class="circuit-card ${isSelected ? 'selected' : ''}" data-circuit-id="${escapeHtml(circuit.id)}" tabindex="0" role="button" aria-pressed="${isSelected}">
+        <article class="circuit-card ${isSelected ? 'selected' : ''}" data-circuit-id="${escapeHtml(circuit.id)}" data-circuit-idx="${idx % 4}" tabindex="0" role="button" aria-pressed="${isSelected}">
           <div class="circuit-card-top">
             <span class="tag ${tagClass}">${escapeHtml(circuit.style)}</span>
             ${isSelected ? '<span class="selected-indicator">● Sélectionné</span>' : ''}

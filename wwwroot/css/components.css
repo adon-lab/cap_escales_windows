@@ -1181,53 +1181,137 @@ textarea.form-textarea:focus {
 }
 
 /* ==========================================================================
-   Bandeau synthèse destination & saisonnalité
+   Bandeau permanent du voyage sélectionné (pastel selon le circuit actif)
    ========================================================================== */
 .overview-banner {
-  padding: 18px 22px;
-  background: linear-gradient(125deg, var(--ocean-900) 0%, var(--ocean-700) 70%, #1580a8 100%);
-  color: var(--white);
-  border: none;
+  padding: 16px 20px;
+  background: linear-gradient(135deg, var(--trip-surface, var(--ocean-50)) 0%, var(--white) 100%);
+  color: var(--text-primary);
+  border: 2px solid var(--trip-border, var(--ocean-700));
+  border-left: 6px solid var(--trip-accent, var(--ocean-700));
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 14px;
+}
+
+.overview-active-type-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--trip-accent, var(--ocean-700));
+  color: #ffffff;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.overview-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--trip-pill-bg, var(--ocean-100));
+  color: var(--trip-accent-deep, var(--ocean-900));
+  font-size: 0.73rem;
+  font-weight: 700;
 }
 
 .overview-main h2 {
-  color: var(--white);
-  font-size: 1.38rem;
+  color: var(--trip-accent-deep, var(--ocean-900));
+  font-size: 1.32rem;
+  line-height: 1.25;
 }
 
 .overview-subtitle {
-  color: rgba(255, 255, 255, 0.85);
-  font-size: 0.86rem;
+  color: var(--text-secondary);
+  font-size: 0.83rem;
   margin-top: 4px;
 }
 
-.overview-season {
+.overview-circuit-switcher {
   display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: center;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-end;
 }
 
-.season-chip {
-  background: rgba(255, 255, 255, 0.14);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  padding: 7px 12px;
-  border-radius: var(--radius-sm);
-  font-size: 0.8rem;
-  color: var(--white);
-}
-
-.season-chip strong {
-  display: block;
-  font-size: 0.72rem;
+.overview-switcher-label {
+  font-size: 0.71rem;
+  font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  opacity: 0.8;
+  color: var(--text-muted);
+}
+
+.overview-switcher-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.overview-circuit-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--border-strong);
+  background: var(--white);
+  color: var(--text-primary);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all var(--ease-fast);
+}
+
+.overview-circuit-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.overview-circuit-pill[data-circuit-idx="0"] .overview-circuit-dot { background: #156799; }
+.overview-circuit-pill[data-circuit-idx="1"] .overview-circuit-dot { background: #187755; }
+.overview-circuit-pill[data-circuit-idx="2"] .overview-circuit-dot { background: #b84d29; }
+.overview-circuit-pill[data-circuit-idx="3"] .overview-circuit-dot { background: #6342a6; }
+
+.overview-circuit-pill.active {
+  background: var(--trip-accent, var(--ocean-700));
+  border-color: var(--trip-accent, var(--ocean-700));
+  color: #ffffff;
+  box-shadow: var(--shadow-xs);
+}
+
+.overview-circuit-pill.active .overview-circuit-dot {
+  background: #ffffff;
+}
+
+/* Tuiles météo / saisonnalité / affluence sur l'onglet 2 uniquement */
+.advisory-weather-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.advisory-metric-chip {
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  font-size: 0.78rem;
+  color: var(--text-primary);
+}
+
+:root[data-theme="dark"] .advisory-metric-chip {
+  background: rgba(0, 0, 0, 0.22);
+  border-color: rgba(255, 255, 255, 0.12);
 }
 
 /* ==========================================================================
@@ -1246,15 +1330,20 @@ textarea.form-textarea:focus {
   position: relative;
 }
 
+.circuit-card[data-circuit-idx="0"] { border-top: 5px solid #156799; }
+.circuit-card[data-circuit-idx="1"] { border-top: 5px solid #187755; }
+.circuit-card[data-circuit-idx="2"] { border-top: 5px solid #b84d29; }
+.circuit-card[data-circuit-idx="3"] { border-top: 5px solid #6342a6; }
+
 .circuit-card:hover {
-  border-color: var(--ocean-600);
+  border-color: var(--trip-accent, var(--ocean-600));
   transform: translateY(-2px);
   box-shadow: var(--shadow-md);
 }
 
 .circuit-card.selected {
-  border-color: var(--ocean-700);
-  background: linear-gradient(180deg, var(--ocean-50) 0%, var(--white) 48%);
+  border-color: var(--trip-accent, var(--ocean-700));
+  background: linear-gradient(180deg, var(--trip-surface, var(--ocean-50)) 0%, var(--white) 52%);
   box-shadow: 0 8px 24px rgba(11, 110, 153, 0.14);
 }
 

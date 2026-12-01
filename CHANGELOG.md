@@ -6,6 +6,21 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [1.13.0] — 2026-12-01
+### Améliorations (Bouton unique Coller un voyage IA, Onglet Transport adaptatif, Escales & Classe de vol, Météo onglet 2 & Thèmes pastel par voyage)
+- **Un seul bouton « Coller un voyage IA »** (`index.html`, `app.js`) :
+  - Suppression du bouton doublon dans l'onglet 1 ; le bouton **Coller un voyage IA** reste unique et toujours accessible dans la barre du haut.
+- **Onglet Transport adaptatif** (`index.html`, `app.js`, `bookingLinks.js`) :
+  - Renommage de l'onglet 4 pour qu'il s'adapte dynamiquement aux moyens de transport choisis (ex. *4. Transport & Trajets*, *4. Avion + Voiture*, *4. Train & Gares*, *4. Route & Voiture*…).
+- **Options complètes de vol (escales & classe)** (`index.html`, `formController.js`, `store.js`, `geminiApi.js`, `flightLinks.js`, `liveFlightsApi.js`, `flightsView.js`) :
+  - Ajout du choix d'escales (**Indifférent**, **Vols directs**, **1 escale**, **Plus d'1 escale**) et de la **classe de vol** (**Économique**, **Éco Premium**, **Affaires**, **Première**) dès la préparation et dans la *Recherche approfondie*, appliqués aux comparateurs (Google Flights, Skyscanner, Kayak) et aux tarifs en direct (SerpApi / Duffel).
+- **Météo & risques uniquement sur l'onglet 2** (`index.html`, `circuitsView.js`) :
+  - Déplacement du bloc météo, saisonnalité, affluence et risques pays exclusivement dans l'onglet **2. Voyage & Itinéraire**.
+- **Dominante pastel distincte par voyage & bandeau permanent du voyage actif** (`tokens.css`, `components.css`, `circuitsView.js`, `app.js`) :
+  - Changement automatique de l'ambiance pastel de l'interface selon le circuit sélectionné (Bleu Glacier, Vert Sauge, Pêche, Lavande) avec cartes différenciées et bandeau permanent mettant en valeur le **type**, le **titre** et un sélecteur rapide du voyage actif.
+
+---
+
 ## [1.12.1] — 2026-12-01
 ### Ajout (Disclaimer IA — Aide à la préparation sans garantie)
 - **Avertissement visible sur les contenus générés par IA** (`index.html`, `components.css`, `exporter.js`) :

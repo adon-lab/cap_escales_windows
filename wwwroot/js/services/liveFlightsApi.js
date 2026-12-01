@@ -197,14 +197,22 @@ async function searchViaSerpApi(params, apiKey) {
   const isOpenJaw = !oneWay && arr !== dep;
   const pax = splitPassengers(params.adults, params.childrenAges);
 
+  const serpCabinMap = { economy: '1', premium_economy: '2', business: '3', first: '4' };
+  const serpStopsMap = { any: '0', direct: '1', one_stop: '2', two_plus_stops: '0' };
+
   const query = new URLSearchParams({
     engine: 'google_flights',
     currency: 'EUR',
     hl: 'fr',
     gl: 'fr',
     adults: String(pax.airlineAdults),
+    travel_class: serpCabinMap[params.cabinClass || 'economy'] || '1',
     api_key: apiKey.trim()
   });
+
+  if (params.stopsFilter && params.stopsFilter !== 'any' && params.stopsFilter !== 'two_plus_stops') {
+    query.set('stops', serpStopsMap[params.stopsFilter]);
+  }
 
   if (pax.childrenCount > 0) query.set('children', String(pax.childrenCount));
   if (pax.infantsCount > 0) query.set('infants_on_lap', String(pax.infantsCount));
@@ -286,13 +294,23 @@ async function searchViaSerpApi(params, apiKey) {
       ? `Prix total multi-destinations (${orig}→${arr} / ${dep}→${orig})`
       : `Prix total Aller-Retour (${orig} ⇄ ${arr})`;
 
-  return normalizeSerpApiOffers(data, {
+  const normalized = normalizeSerpApiOffers(data, {
     orig,
     arr,
     legLabel,
     noteText,
     isReturnQuery: false
   });
+
+  if (params.stopsFilter === 'two_plus_stops') {
+    const multiStop = normalized.filter((o) => (o.itineraries?.[0]?.stops || 0) >= 2);
+    return multiStop.length > 0 ? multiStop : normalized;
+  }
+  if (params.stopsFilter === 'one_stop') {
+    const exactOne = normalized.filter((o) => (o.itineraries?.[0]?.stops || 0) === 1);
+    return exactOne.length > 0 ? exactOne : normalized;
+  }
+  return normalized;
 }
 
 /* ==========================================================================
@@ -326,7 +344,7 @@ async function searchViaDuffel(params, token) {
     data: {
       slices,
       passengers,
-      cabin_class: 'economy'
+      cabin_class: params.cabinClass || 'economy'
     }
   };
 

@@ -202,6 +202,9 @@ export class FormController {
       flightReturnAirportGroup: document.getElementById('flightReturnAirportGroup'),
       returnAirportModeControl: document.getElementById('returnAirportModeControl'),
       flightReturnModeHint: document.getElementById('flightReturnModeHint'),
+      flightOptionsGroup: document.getElementById('flightOptionsGroup'),
+      flightStopsPrefControl: document.getElementById('flightStopsPrefControl'),
+      flightCabinClassControl: document.getElementById('flightCabinClassControl'),
       carArrivalFieldGroup: document.getElementById('carArrivalFieldGroup'),
       carArrivalCity: document.getElementById('inputCarArrivalCity'),
       btnAddMajorStop: document.getElementById('btnAddMajorStop'),
@@ -549,6 +552,22 @@ export class FormController {
       });
     }
 
+    if (this.els.flightStopsPrefControl) {
+      this.els.flightStopsPrefControl.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-flight-stops]');
+        if (!btn) return;
+        this.setFlightStopsPref(btn.dataset.flightStops);
+      });
+    }
+
+    if (this.els.flightCabinClassControl) {
+      this.els.flightCabinClassControl.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-cabin-class]');
+        if (!btn) return;
+        this.setFlightCabinClass(btn.dataset.cabinClass);
+      });
+    }
+
     if (this.els.planningDetailSlider) {
       this.els.planningDetailSlider.addEventListener('input', () => {
         this.setPlanningDetailLevel(Number(this.els.planningDetailSlider.value));
@@ -775,6 +794,24 @@ export class FormController {
     }
   }
 
+  setFlightStopsPref(stops = 'any') {
+    const valid = ['any', 'direct', 'one_stop', 'two_plus_stops'].includes(stops) ? stops : 'any';
+    if (this.els.flightStopsPrefControl) {
+      this.els.flightStopsPrefControl.querySelectorAll('[data-flight-stops]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.flightStops === valid);
+      });
+    }
+  }
+
+  setFlightCabinClass(cabin = 'economy') {
+    const valid = ['economy', 'premium_economy', 'business', 'first'].includes(cabin) ? cabin : 'economy';
+    if (this.els.flightCabinClassControl) {
+      this.els.flightCabinClassControl.querySelectorAll('[data-cabin-class]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.cabinClass === valid);
+      });
+    }
+  }
+
   bindSegmentedControl(container) {
     container.addEventListener('click', (e) => {
       const btn = e.target.closest('.seg-btn');
@@ -805,6 +842,9 @@ export class FormController {
     }
     if (this.els.flightReturnAirportGroup) {
       this.els.flightReturnAirportGroup.hidden = this.transportMode !== 'flight' && this.transportMode !== 'mixed';
+    }
+    if (this.els.flightOptionsGroup) {
+      this.els.flightOptionsGroup.hidden = this.transportMode !== 'flight' && this.transportMode !== 'mixed';
     }
     if (this.transportMode === 'flight' || this.transportMode === 'mixed') {
       this.els.originAirport.setAttribute('list', 'airportsList');
@@ -1178,6 +1218,10 @@ export class FormController {
 
     const returnAirportMode =
       this.els.returnAirportModeControl?.querySelector('[data-return-mode].active')?.dataset.returnMode || 'auto';
+    const flightStopsFilter =
+      this.els.flightStopsPrefControl?.querySelector('[data-flight-stops].active')?.dataset.flightStops || 'any';
+    const flightCabinClass =
+      this.els.flightCabinClassControl?.querySelector('[data-cabin-class].active')?.dataset.cabinClass || 'economy';
     const planningDetailLevel = Math.max(1, Math.min(5, Number(this.els.planningDetailSlider?.value) || 3));
     const localGuideMode =
       this.els.localGuideControl?.querySelector('[data-guide-mode].active')?.dataset.guideMode || 'none';
@@ -1190,6 +1234,8 @@ export class FormController {
       transportMode: this.transportMode,
       transportModes,
       returnAirportMode,
+      flightStopsFilter,
+      flightCabinClass,
       planningDetailLevel,
       localGuideMode,
       ecoResponsible: Boolean(this.els.chkEcoResponsible?.checked),
@@ -1232,6 +1278,8 @@ export class FormController {
       this.setTransportMode('flight', false);
     }
     this.setReturnAirportMode(criteria.returnAirportMode || 'auto');
+    this.setFlightStopsPref(criteria.flightStopsFilter || 'any');
+    this.setFlightCabinClass(criteria.flightCabinClass || 'economy');
     if (criteria.destination) this.els.destination.value = criteria.destination;
     if (this.els.wishes) this.els.wishes.value = criteria.wishes || '';
     if (this.els.homeCity && criteria.homeCity) {

@@ -94,6 +94,7 @@ export function renderFlightsTab(container, { criteria, circuit, onOpenSettings,
   const originAirport = findAirportByIata(activeOriginIata);
   const forceRoundTrip = Boolean(store.forceRoundTripPreview);
   const stopsFilter = store.flightStopsFilter || 'any';
+  const cabinClass = store.flightCabinClass || 'economy';
 
   const linksBundle = generateAllFlightLinks({
     originIata: activeOriginIata,
@@ -104,7 +105,8 @@ export function renderFlightsTab(container, { criteria, circuit, onOpenSettings,
     adults: criteria.adults,
     childrenAges: criteria.childrenAges,
     forceRoundTrip,
-    stopsFilter
+    stopsFilter,
+    cabinClass
   });
 
   // Aéroports dans le rayon autour de la ville d'origine pour comparaison multi-aéroports
@@ -133,7 +135,7 @@ export function renderFlightsTab(container, { criteria, circuit, onOpenSettings,
   // Construit la liste de TOUS les vols du voyage (Vol international + Retour comparatif + Chaque vol intérieur)
   const tripFlightSegments = [
     {
-      key: `intl:${circuit.id}:${activeOriginIata}:${fp.arrivalAirport.iata}:${returnAirportDisplay.iata}:${criteria.startDate}:${criteria.endDate}:${liveProvider?.id || 'none'}`,
+      key: `intl:${circuit.id}:${activeOriginIata}:${fp.arrivalAirport.iata}:${returnAirportDisplay.iata}:${criteria.startDate}:${criteria.endDate}:${stopsFilter}:${cabinClass}:${liveProvider?.id || 'none'}`,
       kind: 'international',
       title: linksBundle.isOpenJaw
         ? `International (Open-Jaw) : ${activeOriginIata} → ${fp.arrivalAirport.iata} / ${returnAirportDisplay.iata} → ${activeOriginIata}`
@@ -149,7 +151,9 @@ export function renderFlightsTab(container, { criteria, circuit, onOpenSettings,
         adults: criteria.adults,
         childrenAges: criteria.childrenAges,
         forceRoundTrip,
-        oneWay: false
+        oneWay: false,
+        stopsFilter,
+        cabinClass
       }
     },
     ...(fp.domesticFlights || [])
@@ -158,7 +162,7 @@ export function renderFlightsTab(container, { criteria, circuit, onOpenSettings,
       .map(({ df, origIdx }) => {
         const legDate = criteria.startDate ? addDaysToIso(criteria.startDate, Math.max(0, df.dayNumber - 1)) : '';
         return {
-          key: `dom:${circuit.id}:${origIdx}:${df.fromIata}:${df.toIata}:${legDate}:${liveProvider?.id || 'none'}`,
+          key: `dom:${circuit.id}:${origIdx}:${df.fromIata}:${df.toIata}:${legDate}:${cabinClass}:${liveProvider?.id || 'none'}`,
           kind: 'domestic',
           domesticIndex: origIdx,
           dayNumber: df.dayNumber,
@@ -174,12 +178,14 @@ export function renderFlightsTab(container, { criteria, circuit, onOpenSettings,
             adults: criteria.adults,
             childrenAges: criteria.childrenAges,
             forceRoundTrip: false,
-            oneWay: true
+            oneWay: true,
+            stopsFilter: 'any',
+            cabinClass
           }
         };
       }),
     {
-      key: `ret:${circuit.id}:${returnAirportDisplay.iata}:${activeOriginIata}:${criteria.endDate}:${liveProvider?.id || 'none'}`,
+      key: `ret:${circuit.id}:${returnAirportDisplay.iata}:${activeOriginIata}:${criteria.endDate}:${stopsFilter}:${cabinClass}:${liveProvider?.id || 'none'}`,
       kind: 'return_only',
       title: `Vol retour seul (référence) : ${returnAirportDisplay.iata} → ${activeOriginIata}`,
       shortLabel: `Retour seul (${returnAirportDisplay.iata} → ${activeOriginIata})`,
@@ -193,7 +199,9 @@ export function renderFlightsTab(container, { criteria, circuit, onOpenSettings,
         adults: criteria.adults,
         childrenAges: criteria.childrenAges,
         forceRoundTrip: false,
-        oneWay: true
+        oneWay: true,
+        stopsFilter,
+        cabinClass
       }
     }
   ];
@@ -358,12 +366,21 @@ export function renderFlightsTab(container, { criteria, circuit, onOpenSettings,
         <div class="section-heading-row" style="flex-wrap:wrap;gap:10px;">
           <div>
             <h3>Recherche approfondie (${escapeHtml(linksBundle.routeLabel)})</h3>
-            <span class="field-meta">Comparez vols directs (sans escale) ou avec escales sur différentes compagnies</span>
+            <span class="field-meta">Filtrez les escales et la classe de vol — s'applique aux comparateurs et aux tarifs en direct</span>
           </div>
-          <div class="date-mode-toggle" role="group" aria-label="Filtre d'escales">
-            <button type="button" class="toggle-btn ${stopsFilter === 'any' ? 'active' : ''}" data-stops-filter="any">Avec ou sans escale</button>
-            <button type="button" class="toggle-btn ${stopsFilter === 'direct' ? 'active' : ''}" data-stops-filter="direct">Direct uniquement</button>
-            <button type="button" class="toggle-btn ${stopsFilter === 'one_stop' ? 'active' : ''}" data-stops-filter="one_stop">Max 1 escale</button>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <div class="date-mode-toggle" role="group" aria-label="Filtre d'escales">
+              <button type="button" class="toggle-btn ${stopsFilter === 'any' ? 'active' : ''}" data-stops-filter="any">Tous</button>
+              <button type="button" class="toggle-btn ${stopsFilter === 'direct' ? 'active' : ''}" data-stops-filter="direct">Vols directs</button>
+              <button type="button" class="toggle-btn ${stopsFilter === 'one_stop' ? 'active' : ''}" data-stops-filter="one_stop">1 escale</button>
+              <button type="button" class="toggle-btn ${stopsFilter === 'two_plus_stops' ? 'active' : ''}" data-stops-filter="two_plus_stops">+ d'1 escale</button>
+            </div>
+            <div class="date-mode-toggle" role="group" aria-label="Classe de vol">
+              <button type="button" class="toggle-btn ${cabinClass === 'economy' ? 'active' : ''}" data-cabin-class="economy">Éco</button>
+              <button type="button" class="toggle-btn ${cabinClass === 'premium_economy' ? 'active' : ''}" data-cabin-class="premium_economy">Éco+</button>
+              <button type="button" class="toggle-btn ${cabinClass === 'business' ? 'active' : ''}" data-cabin-class="business">Affaires</button>
+              <button type="button" class="toggle-btn ${cabinClass === 'first' ? 'active' : ''}" data-cabin-class="first">Première</button>
+            </div>
           </div>
         </div>
 
@@ -378,7 +395,7 @@ export function renderFlightsTab(container, { criteria, circuit, onOpenSettings,
                 </h4>
                 <p>${escapeHtml(provider.description)}</p>
                 <div class="provider-meta">
-                  <strong>Filtres :</strong> ${escapeHtml(linksBundle.routeLabel)}${escapeHtml(linksBundle.stopsLabel)} • ${escapeHtml(criteria.startDate)} → ${escapeHtml(criteria.endDate)}
+                  <strong>Filtres :</strong> ${escapeHtml(linksBundle.routeLabel)}${escapeHtml(linksBundle.stopsLabel)} • ${escapeHtml(linksBundle.cabinLabel)} • ${escapeHtml(criteria.startDate)} → ${escapeHtml(criteria.endDate)}
                 </div>
                 <a
                   href="${escapeHtml(provider.url)}"
@@ -515,10 +532,18 @@ export function renderFlightsTab(container, { criteria, circuit, onOpenSettings,
     });
   });
 
-  // Filtre d'escales (Tous / Direct / Max 1 escale)
+  // Filtre d'escales (Tous / Direct / 1 escale / + d'1 escale)
   container.querySelectorAll('[data-stops-filter]').forEach((btn) => {
     btn.addEventListener('click', () => {
       store.flightStopsFilter = btn.dataset.stopsFilter;
+      renderFlightsTab(container, { criteria, circuit, onOpenSettings, onToast });
+    });
+  });
+
+  // Classe de vol (Éco / Éco+ / Affaires / Première)
+  container.querySelectorAll('[data-cabin-class]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      store.flightCabinClass = btn.dataset.cabinClass;
       renderFlightsTab(container, { criteria, circuit, onOpenSettings, onToast });
     });
   });
@@ -704,7 +729,8 @@ function renderDomesticFlightsSection(
                     toIata: df.toIata,
                     date: flightDate,
                     adults: criteria.adults,
-                    childrenAges: criteria.childrenAges
+                    childrenAges: criteria.childrenAges,
+                    cabinClass: store.flightCabinClass || 'economy'
                   })
                 : null;
             const groupEst = df.estimatedPricePerPersonEur * totalTravelers;
