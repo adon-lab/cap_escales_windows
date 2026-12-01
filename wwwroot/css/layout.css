@@ -116,6 +116,21 @@ html {
   padding: 6px 24px;
 }
 
+.header-trip-strip {
+  background: var(--sand-100);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.header-trip-strip[hidden] {
+  display: none !important;
+}
+
+.header-trip-inner {
+  max-width: 1560px;
+  margin: 0 auto;
+  padding: 8px 24px 10px;
+}
+
 .tabs-bar {
   display: flex;
   align-items: center;
@@ -404,6 +419,10 @@ body.map-fullscreen-open {
 
   .header-nav-inner {
     padding: 6px 16px;
+  }
+
+  .header-trip-inner {
+    padding: 6px 16px 8px;
   }
 
   .nav-group-divider {

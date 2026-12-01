@@ -40,7 +40,8 @@
 
   /* Masquer tous les contrôles interactifs / UI d'écran */
   .no-print,
-  .app-header,
+  .header-inner,
+  .header-nav-strip,
   .sidebar-panel,
   .tabs-bar,
   .main-tabs-bar,
@@ -108,6 +109,18 @@
   }
 
   /* Bandeau d'en-tête voyage */
+  .app-header,
+  .header-trip-strip,
+  .header-trip-inner {
+    display: block !important;
+    position: static !important;
+    background: transparent !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+  }
+
   .overview-banner {
     display: block !important;
     background: #0b6e99 !important;

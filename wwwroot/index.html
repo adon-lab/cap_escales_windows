@@ -47,7 +47,7 @@
           </svg>
         </div>
         <div class="splash-titles">
-          <span class="splash-version-pill">Version 1.16.0 • Application Bureau Windows</span>
+          <span class="splash-version-pill">Version 1.16.1 • Application Bureau Windows</span>
           <h1 id="splashTitle">Cap &amp; Escales</h1>
           <p class="splash-tagline">Assistant de planification de vacances, circuits IA &amp; recherche de transports</p>
           <p class="splash-author">Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés</p>
@@ -229,12 +229,17 @@
         </nav>
       </div>
     </div>
+
+    <!-- Bandeau permanent du voyage choisi (toujours visible et immobile au défilement) -->
+    <div id="headerTripStrip" class="header-trip-strip" hidden>
+      <div class="header-trip-inner">
+        <div id="tripOverviewBanner" class="card overview-banner" hidden></div>
+      </div>
+    </div>
   </header>
 
   <!-- Conteneur principal pleine largeur organisé en 5 onglets logiques -->
   <main class="app-shell">
-    <!-- Bandeau permanent du voyage choisi (position fixe en haut sur tous les onglets) -->
-    <div id="tripOverviewBanner" class="card overview-banner" hidden></div>
 
     <!-- ======================================================================
          ONGLET 1 : Préparation logique & Génération du voyage (pleine largeur)
@@ -1836,7 +1841,7 @@
         <!-- Rubrique 6 : Mentions légales -->
         <div class="help-tab-panel" data-help-panel="legal" hidden>
           <div class="help-callout-box">
-            <strong>Cap &amp; Escales — Version 1.16.0 • Application Bureau Windows</strong>
+            <strong>Cap &amp; Escales — Version 1.16.1 • Application Bureau Windows</strong>
             <p>Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés.</p>
           </div>
           <div class="help-guide-grid">

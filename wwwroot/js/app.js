@@ -40,6 +40,7 @@ class VacancesApp {
       errorStateTitle: document.getElementById('errorStateTitle'),
       errorStateMessage: document.getElementById('errorStateMessage'),
       resultsContainer: document.getElementById('resultsContainer'),
+      headerTripStrip: document.getElementById('headerTripStrip'),
       tripOverviewBanner: document.getElementById('tripOverviewBanner'),
       advisoriesBanner: document.getElementById('advisoriesBanner'),
       organizedToursSection: document.getElementById('organizedToursSection'),
@@ -589,6 +590,9 @@ class VacancesApp {
     });
     if (this.els.btnAdjustTrip) {
       this.els.btnAdjustTrip.hidden = !hasTrip;
+    }
+    if (this.els.headerTripStrip) {
+      this.els.headerTripStrip.hidden = !hasTrip;
     }
     if (this.els.tripOverviewBanner) {
       this.els.tripOverviewBanner.hidden = !hasTrip;

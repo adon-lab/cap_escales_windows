@@ -6,6 +6,13 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [1.16.1] — 2026-12-01
+### Correctif (Bandeau voyage toujours visible et immobile au défilement)
+- **En-tête sticky permanent pour le choix du voyage** (`index.html`, `layout.css`, `components.css`, `print.css`, `app.js`) :
+  - Intégration de `#tripOverviewBanner` dans l'en-tête fixe (`#headerTripStrip`) avec présentation compacte : le titre du voyage et les boutons de bascule entre les 3 circuits restent désormais **100 % fixes et visibles en permanence pendant tout le défilement**, sur tous les onglets (1 à 5).
+
+---
+
 ## [1.16.0] — 2026-12-01
 ### Améliorations (Transport « Autre » libre, Bandeau voyage fixe & Rendu visuel des notes)
 - **Moyen de transport « Autre » avec champ libre unique** (`index.html`, `formController.js`, `validators.js`, `bookingLinks.js`, `geminiApi.js`, `circuitsView.js`, `flightsView.js`, `summaryView.js`, `exporter.js`, `app.js`) :
