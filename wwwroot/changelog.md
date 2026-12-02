@@ -6,6 +6,22 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [1.21.0] — 2026-12-02
+### Ajouts & Améliorations (Export des 3 solutions, liens hypertexte Word/PDF, noms de fichiers du voyage, effacement de recherche & alerte de fermeture)
+- **Export des 3 solutions proposées** (`store.js`, `summaryView.js`, `exporter.js`, `components.css`, `print.css`) :
+  - Ajout d'un sélecteur **Voyage sélectionné | Les 3 solutions** dans l'onglet *Synthèse & Export* permettant d'exporter au choix le circuit actif ou l'ensemble des 3 propositions (tableau comparatif + détail complet de chaque solution) en **Word (`.docx`)**, **Road Book Smartphone (`.html`)** et **Impression / PDF**.
+- **Liens hypertexte cliquables dans Word (`.docx`) et PDF** (`exporter.js`, `print.css`) :
+  - Remplacement des URL textuelles brutes dans les documents Word générés par de véritables liens hypertexte OpenXML cliquables (`<w:hyperlink>` + relations externes) sur les prestataires, restaurants, hébergements, compagnies aériennes, parkings, loueurs, voyagistes et France Diplomatie.
+  - Mise en valeur des liens hypertexte cliquables (soulignés bleus) dans les exports PDF.
+- **Noms de fichiers basés sur le voyage sélectionné** (`exporter.js`) :
+  - Les fichiers Word, Road Book HTML et impressions PDF utilisent désormais directement le nom lisible du voyage sélectionné (ou `<Destination> - 3 solutions`).
+- **Option pour effacer une recherche et retirer le bandeau** (`store.js`, `circuitsView.js`, `app.js`, `components.css`) :
+  - Ajout du bouton **✕ Effacer cette recherche** dans le bandeau permanent du voyage actif pour réinitialiser l'espace de travail et masquer le bandeau avant de démarrer un nouveau projet.
+- **Avertissement de sauvegarde à la fermeture de l'application** (`MainForm.cs`, `app.js`) :
+  - Lorsqu'un voyage est ouvert, la fermeture de la fenêtre affiche une boîte de dialogue proposant **Oui (Sauvegarder et fermer)**, **Non (Fermer sans sauvegarder)** ou **Annuler**.
+
+---
+
 ## [1.20.0] — 2026-12-02
 ### Ajouts (Repères visuels de génération par IA & Catégorisation / Filtrage des notes personnelles)
 - **Repères visuels de génération en cours selon l'IA choisie** (`store.js`, `index.html`, `modalController.js`, `components.css`) :

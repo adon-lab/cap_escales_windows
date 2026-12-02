@@ -9,9 +9,9 @@
     <AssemblyName>CapEtEscales</AssemblyName>
     <RootNamespace>CapEtEscales</RootNamespace>
     <ApplicationIcon>assets\app.ico</ApplicationIcon>
-    <Version>1.20.0</Version>
-    <FileVersion>1.20.0.0</FileVersion>
-    <AssemblyVersion>1.20.0.0</AssemblyVersion>
+    <Version>1.21.0</Version>
+    <FileVersion>1.21.0.0</FileVersion>
+    <AssemblyVersion>1.21.0.0</AssemblyVersion>
     <Product>Cap &amp; Escales — Assistant Voyage &amp; Vols</Product>
     <Description>Assistant de planification de vacances, génération de circuits IA et recherche de vols</Description>
     <CopyWwwrootToOutput Condition="'$(CopyWwwrootToOutput)' == ''">true</CopyWwwrootToOutput>

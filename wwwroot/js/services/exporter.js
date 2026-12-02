@@ -288,7 +288,11 @@ function wTable(headers, rows, colWidths) {
           const bold = isTotal || idx === 0;
           const color = isTotal ? '064E70' : idx === 0 ? '064E70' : '1E2F3B';
           const bg = isTotal ? 'E5F3F9' : fill;
-          return `<w:tc><w:tcPr><w:tcW w:w="${colWidths[idx]}" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="${bg}"/></w:tcPr><w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>${wRun(val, { bold, color, size: 18 })}</w:p></w:tc>`;
+          const cellContent =
+            val && typeof val === 'object' && typeof val.rawXml === 'string'
+              ? val.rawXml
+              : wRun(val, { bold, color, size: 18 });
+          return `<w:tc><w:tcPr><w:tcW w:w="${colWidths[idx]}" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="${bg}"/></w:tcPr><w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>${cellContent}</w:p></w:tc>`;
         })
         .join('');
       return `<w:tr>${cells}</w:tr>`;
@@ -319,34 +323,71 @@ function wTable(headers, rows, colWidths) {
 }
 
 /**
- * Construit un vrai fichier Microsoft Word (.docx) complet et mis en page pour le voyage sélectionné.
+ * Construit un nom de fichier lisible et compatible Windows à partir du nom du voyage sélectionné.
  */
-export function buildTripDocxBytes({ criteria, plan, circuit, checklistState = {}, customChecklistItems = [], personalNotes = [] }) {
+export function buildExportBaseName(destination, circuitTitle, allCount = 0) {
+  const cleanPart = (val) =>
+    String(val ?? '')
+      .replace(/[<>:"/\\|?*\x00-\x1F]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  const dest = cleanPart(destination);
+  const title = cleanPart(circuitTitle);
+
+  let rawName = '';
+  if (allCount > 1) {
+    rawName = `${dest || 'Voyage'} - ${allCount} solutions`;
+  } else if (dest && title) {
+    rawName = title.toLowerCase().startsWith(dest.toLowerCase()) ? title : `${dest} - ${title}`;
+  } else {
+    rawName = title || dest || 'Cap et Escales - Voyage';
+  }
+
+  return rawName.slice(0, 100).replace(/[\s.]+$/, '') || 'Cap et Escales - Voyage';
+}
+
+/**
+ * Construit un vrai fichier Microsoft Word (.docx) complet avec liens hypertexte cliquables
+ * pour le voyage sélectionné ou pour l'ensemble des solutions proposées.
+ */
+export function buildTripDocxBytes({ criteria, plan, circuit, circuits = null, checklistState = {}, customChecklistItems = [], personalNotes = [] }) {
+  const targetCircuits = Array.isArray(circuits) && circuits.length > 0 ? circuits : [circuit];
+  const isMulti = targetCircuits.length > 1;
+  const primaryCircuit = targetCircuits[0] || circuit;
+
   const travelers = formatTravelersSummary(criteria.adults, criteria.childrenAges);
   const totalTravelers = Math.max(1, criteria.adults + criteria.childrenAges.length);
   const modeMeta = getTransportModeMeta(criteria.transportMode || 'flight');
   const isFlightMode = (criteria.transportMode || 'flight') === 'flight' || (criteria.transportMode !== 'other' && /^[A-Z]{3}$/.test(criteria.originIata || ''));
 
-  const flightLinks = isFlightMode
-    ? generateAllFlightLinks({
-        originIata: criteria.originIata,
-        arrivalIata: circuit.flightPlan.arrivalAirport.iata,
-        departureIata: circuit.flightPlan.departureAirport.iata,
-        startDate: criteria.startDate,
-        endDate: criteria.endDate,
-        adults: criteria.adults,
-        childrenAges: criteria.childrenAges
-      })
-    : {
-        isOpenJaw: false,
-        routeLabel: `${criteria.originLabel || criteria.originIata} ⇄ ${plan.destination}`,
-        providers: []
-      };
+  const hyperlinkRels = [];
+  const hyperlinkIdByUrl = new Map();
+  const registerHyperlink = (rawUrl) => {
+    const clean =
+      sanitizeExternalUrl(rawUrl) ||
+      (typeof rawUrl === 'string' && /^https?:\/\//i.test(rawUrl.trim()) ? rawUrl.trim() : '');
+    if (!clean) return null;
+    if (hyperlinkIdByUrl.has(clean)) return hyperlinkIdByUrl.get(clean);
+    const rId = `rId${hyperlinkRels.length + 2}`;
+    hyperlinkIdByUrl.set(clean, rId);
+    hyperlinkRels.push({ id: rId, url: clean });
+    return rId;
+  };
 
-  const airlineEntries = (circuit.flightPlan.airlineDetails?.length
-    ? circuit.flightPlan.airlineDetails
-    : (circuit.flightPlan.airlines || []).map((name) => ({ name, url: '' }))
-  ).map((a) => ({ name: a.name, ...resolveAirlineUrl(a.name, a.url) }));
+  const wLink = (label, rawUrl, { bold = false, size = 20, color = '0B6E99' } = {}) => {
+    const rId = registerHyperlink(rawUrl);
+    if (!rId) return wRun(label, { bold, color, size });
+    return `<w:hyperlink r:id="${rId}" w:history="1"><w:r><w:rPr><w:rFonts w:ascii="Segoe UI" w:hAnsi="Segoe UI" w:cs="Segoe UI"/>${bold ? '<w:b/>' : ''}<w:color w:val="${color}"/><w:u w:val="single"/><w:sz w:val="${size}"/></w:rPr><w:t xml:space="preserve">${xmlEsc(label)}</w:t></w:r></w:hyperlink>`;
+  };
+
+  const wRichPara = (runsXml) =>
+    `<w:p><w:pPr><w:spacing w:before="30" w:after="80" w:line="264" w:lineRule="auto"/></w:pPr>${runsXml}</w:p>`;
+
+  const wRichBullet = (boldPrefix, runsXml, bulletColor = 'E86A50') =>
+    `<w:p><w:pPr><w:ind w:left="380" w:hanging="200"/><w:spacing w:before="20" w:after="60" w:line="252" w:lineRule="auto"/></w:pPr>${wRun('•  ', { bold: true, color: bulletColor, size: 20 })}${boldPrefix ? wRun(boldPrefix, { bold: true, color: '064E70', size: 20 }) : ''}${runsXml}</w:p>`;
+
+  const wPageBreak = () => `<w:p><w:r><w:br w:type="page"/></w:r></w:p>`;
 
   const detailLabels = {
     1: '1/5 — Journée libre',
@@ -362,12 +403,15 @@ export function buildTripDocxBytes({ criteria, plan, circuit, checklistState = {
   };
 
   const parts = [];
+  const docTitle = isMulti
+    ? `${plan.destination} — Comparatif des ${targetCircuits.length} solutions`
+    : `${plan.destination} — ${primaryCircuit.title}`;
 
   // 1. Titre & synthèse
   parts.push(
     wTitle(
-      `${plan.destination} — ${circuit.title}`,
-      `${circuit.style} • Du ${formatDateFr(criteria.startDate)} au ${formatDateFr(criteria.endDate)} (${criteria.durationDays} jours)`
+      docTitle,
+      `${isMulti ? `${targetCircuits.length} propositions personnalisées` : primaryCircuit.style} • Du ${formatDateFr(criteria.startDate)} au ${formatDateFr(criteria.endDate)} (${criteria.durationDays} jours)`
     )
   );
 
@@ -392,7 +436,7 @@ export function buildTripDocxBytes({ criteria, plan, circuit, checklistState = {
 
   const summaryLines = [
     `Transports : ${comboModesList} • Départ : ${criteria.originLabel || criteria.originIata}${criteria.transportMode === 'car' && criteria.arrivalCity ? ` → Arrivée : ${criteria.arrivalCity}` : ''}`,
-    `Voyageurs : ${travelers}${profileStr ? ` (${profileStr})` : ''} • Tempérament : ${adventureStr} • Rythme : ${circuit.pace} • Randonnées : ${hikingStr} • Distance : ${circuit.totalDistanceKm} km`,
+    `Voyageurs : ${travelers}${profileStr ? ` (${profileStr})` : ''} • Tempérament : ${adventureStr} • Randonnées : ${hikingStr}${!isMulti && primaryCircuit ? ` • Rythme : ${primaryCircuit.pace} • Distance : ${primaryCircuit.totalDistanceKm} km` : ''}`,
     `Hébergement : ${(criteria.accommodations || []).join(', ')}${hotelStandingsStr}${diningStr}`,
     `Planning : ${detailLabels[Number(criteria.planningDetailLevel) || 3]} • Guide : ${guideLabels[criteria.localGuideMode || 'none']}${criteria.ecoResponsible ? ' • Option : Voyage éco-responsable' : ''}`,
     `Attentes parcours : ${magicText}`
@@ -438,186 +482,314 @@ export function buildTripDocxBytes({ criteria, plan, circuit, checklistState = {
   (r.naturalAndRoads || []).forEach((x) => parts.push(wBullet('Nature & Routes : ', x)));
   (r.practicalRules || []).forEach((x) => parts.push(wBullet('Règles & Formalités : ', x)));
   parts.push(
-    wPara(
-      buildFranceDiplomatieUrl(plan.destination, r.officialAdvisoryUrl),
-      'Source officielle France Diplomatie : ',
-      { color: '0B6E99' }
+    wRichPara(
+      wRun('Source officielle France Diplomatie : ', { bold: true, color: '064E70' }) +
+        wLink('Consulter la fiche France Diplomatie', buildFranceDiplomatieUrl(plan.destination, r.officialAdvisoryUrl))
     )
   );
 
-  // Points forts
-  if (Array.isArray(circuit.highlights) && circuit.highlights.length > 0) {
-    parts.push(wH2('Points forts du circuit'));
-    circuit.highlights.forEach((h) => parts.push(wBullet('', h, '1F8A70')));
-  }
-
-  // 3. Transport & Vols
-  parts.push(wH1(`2. Transport & Liaisons (${modeMeta.label})`));
-  if (isFlightMode) {
-    const sameReturn = circuit.flightPlan.arrivalAirport.iata === circuit.flightPlan.departureAirport.iata;
+  if (isMulti) {
+    parts.push(wH1(`Comparatif des ${targetCircuits.length} solutions proposées`));
+    const compRows = targetCircuits.map((c, idx) => {
+      const tot = c.budgetEstimateEur?.grandTotal || 0;
+      return [
+        `Solution ${idx + 1}`,
+        c.style || `Option ${idx + 1}`,
+        c.title || '—',
+        c.pace || '—',
+        `${c.totalDistanceKm || 0} km`,
+        formatEur(tot),
+        formatEur(tot / totalTravelers)
+      ];
+    });
     parts.push(
-      wCallout(
-        sameReturn ? 'Vol retour depuis le même aéroport (Aller-Retour classique)' : 'Vol retour depuis un aéroport différent (Multi-destinations / Open-Jaw)',
-        [
-          `Trajet recommandé : ${flightLinks.routeLabel}`,
-          `Arrivée : ${circuit.flightPlan.arrivalAirport.iata} — ${circuit.flightPlan.arrivalAirport.name} (${circuit.flightPlan.arrivalAirport.city})`,
-          `Départ retour : ${circuit.flightPlan.departureAirport.iata} — ${circuit.flightPlan.departureAirport.name} (${circuit.flightPlan.departureAirport.city})`,
-          `Durée moyenne : ${circuit.flightPlan.avgFlightDuration} • Escales : ${circuit.flightPlan.typicalStops}`,
-          `Fourchette estimée : ${formatEur(circuit.flightPlan.estimatedPricePerPersonEur.min)} – ${formatEur(circuit.flightPlan.estimatedPricePerPersonEur.max)} / pers.`
-        ],
-        sameReturn ? 'E7F6F2' : 'FDF0EC',
-        sameReturn ? '1F8A70' : 'E86A50'
+      wTable(
+        ['Option', 'Style', 'Itinéraire', 'Rythme', 'Distance', 'Total groupe', 'Par pers.'],
+        compRows,
+        [900, 1450, 2650, 1050, 950, 1200, 1160]
       )
     );
+  }
 
-    if (airlineEntries.length > 0) {
-      parts.push(wPara(airlineEntries.map((a) => `${a.name} (${a.url})`).join('  •  '), 'Compagnies : '));
-    }
-    if (circuit.flightPlan.bookingTip) {
-      parts.push(wPara(circuit.flightPlan.bookingTip, 'Conseil réservation : ', { italic: true }));
+  const appendCircuitDetails = (curCircuit, solIdx = null) => {
+    const fp = curCircuit.flightPlan || {};
+    const flightLinks = isFlightMode
+      ? generateAllFlightLinks({
+          originIata: criteria.originIata,
+          arrivalIata: fp.arrivalAirport?.iata,
+          departureIata: fp.departureAirport?.iata,
+          startDate: criteria.startDate,
+          endDate: criteria.endDate,
+          adults: criteria.adults,
+          childrenAges: criteria.childrenAges
+        })
+      : {
+          isOpenJaw: false,
+          routeLabel: `${criteria.originLabel || criteria.originIata} ⇄ ${plan.destination}`,
+          providers: []
+        };
+
+    const airlineEntries = (fp.airlineDetails?.length
+      ? fp.airlineDetails
+      : (fp.airlines || []).map((name) => ({ name, url: '' }))
+    ).map((a) => ({ name: a.name, ...resolveAirlineUrl(a.name, a.url) }));
+
+    if (solIdx !== null) {
+      parts.push(wPageBreak());
+      parts.push(wH1(`Solution ${solIdx + 1}/${targetCircuits.length} — ${curCircuit.style || 'Circuit'} : ${curCircuit.title}`));
+      if (curCircuit.tagline) {
+        parts.push(wPara(curCircuit.tagline, '', { italic: true, color: '4A5E6D' }));
+      }
     }
 
-    if ((circuit.flightPlan.domesticFlights || []).length > 0) {
-      parts.push(wH2('Vols intérieurs inclus dans le circuit'));
-      const domRows = circuit.flightPlan.domesticFlights.map((df) => {
-        const fDate = criteria.startDate ? addDaysToIso(criteria.startDate, Math.max(0, df.dayNumber - 1)) : '—';
-        return [
-          `Jour ${df.dayNumber} (${fDate})`,
-          `${df.fromCity} (${df.fromIata}) → ${df.toCity} (${df.toIata})`,
-          `${df.airlineName} (${df.duration})`,
-          `~${formatEur(df.estimatedPricePerPersonEur)} / pers.`
-        ];
+    // Points forts
+    if (Array.isArray(curCircuit.highlights) && curCircuit.highlights.length > 0) {
+      parts.push(wH2('Points forts du circuit'));
+      curCircuit.highlights.forEach((h) => parts.push(wBullet('', h, '1F8A70')));
+    }
+
+    // Transport & Vols
+    parts.push(wH1(`${solIdx !== null ? 'Transport & Liaisons' : '2. Transport & Liaisons'} (${modeMeta.label})`));
+    if (isFlightMode && fp.arrivalAirport && fp.departureAirport) {
+      const sameReturn = fp.arrivalAirport.iata === fp.departureAirport.iata;
+      parts.push(
+        wCallout(
+          sameReturn ? 'Vol retour depuis le même aéroport (Aller-Retour classique)' : 'Vol retour depuis un aéroport différent (Multi-destinations / Open-Jaw)',
+          [
+            `Trajet recommandé : ${flightLinks.routeLabel}`,
+            `Arrivée : ${fp.arrivalAirport.iata} — ${fp.arrivalAirport.name} (${fp.arrivalAirport.city})`,
+            `Départ retour : ${fp.departureAirport.iata} — ${fp.departureAirport.name} (${fp.departureAirport.city})`,
+            `Durée moyenne : ${fp.avgFlightDuration} • Escales : ${fp.typicalStops}`,
+            `Fourchette estimée : ${formatEur(fp.estimatedPricePerPersonEur?.min || 0)} – ${formatEur(fp.estimatedPricePerPersonEur?.max || 0)} / pers.`
+          ],
+          sameReturn ? 'E7F6F2' : 'FDF0EC',
+          sameReturn ? '1F8A70' : 'E86A50'
+        )
+      );
+
+      if (airlineEntries.length > 0) {
+        parts.push(
+          wRichPara(
+            wRun('Compagnies : ', { bold: true, color: '064E70' }) +
+              airlineEntries.map((a) => wLink(a.name, a.url)).join(wRun('  •  '))
+          )
+        );
+      }
+      if (fp.bookingTip) {
+        parts.push(wPara(fp.bookingTip, 'Conseil réservation : ', { italic: true }));
+      }
+
+      if ((fp.domesticFlights || []).length > 0) {
+        parts.push(wH2('Vols intérieurs inclus dans le circuit'));
+        const domRows = fp.domesticFlights.map((df) => {
+          const fDate = criteria.startDate ? addDaysToIso(criteria.startDate, Math.max(0, df.dayNumber - 1)) : '—';
+          return [
+            `Jour ${df.dayNumber} (${fDate})`,
+            `${df.fromCity} (${df.fromIata}) → ${df.toCity} (${df.toIata})`,
+            `${df.airlineName} (${df.duration})`,
+            `~${formatEur(df.estimatedPricePerPersonEur)} / pers.`
+          ];
+        });
+        parts.push(wTable(['Jour', 'Trajet', 'Compagnie', 'Tarif estimé'], domRows, [1800, 3360, 2400, 1800]));
+      }
+
+      const pk = getAirportParkingInfo(criteria.originIata, criteria.durationDays, criteria.startDate, criteria.endDate);
+      parts.push(wH2(`Parkings à ${pk.airportName} (${pk.durationDays} jours)`));
+      pk.official.forEach((p) =>
+        parts.push(
+          wRichBullet(
+            'Officiel : ',
+            wLink(p.name, p.url, { bold: true }) + wRun(` (${p.type}) • ~${formatEur(p.estimatedTotalEur)}`)
+          )
+        )
+      );
+      pk.nearbyTopRated.forEach((p) =>
+        parts.push(
+          wRichBullet(
+            `Proche (★ ${p.rating.toFixed(1)}/5) : `,
+            wLink(p.name, p.url, { bold: true }) + wRun(` (${p.access}) • ~${formatEur(p.estimatedTotalEur)}`),
+            '1F8A70'
+          )
+        )
+      );
+
+      const carInfo = buildArrivalCarRentalInfo({
+        arrivalIata: fp.arrivalAirport.iata,
+        arrivalCity: fp.arrivalAirport.city,
+        departureIata: fp.departureAirport.iata,
+        departureCity: fp.departureAirport.city,
+        destination: plan.destination,
+        startDate: criteria.startDate,
+        endDate: criteria.endDate,
+        adults: criteria.adults,
+        childrenCount: criteria.childrenAges.length
       });
-      parts.push(wTable(['Jour', 'Trajet', 'Compagnie', 'Tarif estimé'], domRows, [1800, 3360, 2400, 1800]));
+      parts.push(wH2(`Location de voiture à l'arrivée (${carInfo.arrivalIata}${carInfo.isOneWay ? ` → ${carInfo.departureIata}` : ''})`));
+      parts.push(wPara(carInfo.recommendedCategory, 'Catégorie conseillée : '));
+      if (carInfo.localRentals.length > 0) {
+        parts.push(
+          wRichPara(
+            wRun('Loueurs locaux recommandés : ', { bold: true, color: '064E70' }) +
+              carInfo.localRentals.map((l) => wLink(l.name, l.url)).join(wRun(' • '))
+          )
+        );
+      }
+      if (carInfo.internationalRentals.length > 0) {
+        parts.push(
+          wRichPara(
+            wRun('Agences internationales : ', { bold: true, color: '064E70' }) +
+              carInfo.internationalRentals.map((rItem) => wLink(rItem.name, rItem.url)).join(wRun(' • '))
+          )
+        );
+      }
+    } else {
+      parts.push(wPara(`${criteria.originLabel || criteria.originIata} → ${criteria.arrivalCity || plan.destination}`, 'Trajet principal : '));
+      if (fp.avgFlightDuration) parts.push(wPara(fp.avgFlightDuration, 'Durée / distance : '));
+      if (fp.bookingTip) parts.push(wPara(fp.bookingTip, 'Conseil transport : ', { italic: true }));
     }
 
-    const pk = getAirportParkingInfo(criteria.originIata, criteria.durationDays, criteria.startDate, criteria.endDate);
-    parts.push(wH2(`Parkings à ${pk.airportName} (${pk.durationDays} jours)`));
-    pk.official.forEach((p) => parts.push(wBullet('Officiel : ', `${p.name} (${p.type}) • ~${formatEur(p.estimatedTotalEur)} — ${p.url}`)));
-    pk.nearbyTopRated.forEach((p) => parts.push(wBullet(`Proche (★ ${p.rating.toFixed(1)}/5) : `, `${p.name} (${p.access}) • ~${formatEur(p.estimatedTotalEur)} — ${p.url}`, '1F8A70')));
-
-    const carInfo = buildArrivalCarRentalInfo({
-      arrivalIata: circuit.flightPlan.arrivalAirport.iata,
-      arrivalCity: circuit.flightPlan.arrivalAirport.city,
-      departureIata: circuit.flightPlan.departureAirport.iata,
-      departureCity: circuit.flightPlan.departureAirport.city,
-      destination: plan.destination,
-      startDate: criteria.startDate,
-      endDate: criteria.endDate,
-      adults: criteria.adults,
-      childrenCount: criteria.childrenAges.length
-    });
-    parts.push(wH2(`Location de voiture à l'arrivée (${carInfo.arrivalIata}${carInfo.isOneWay ? ` → ${carInfo.departureIata}` : ''})`));
-    parts.push(wPara(carInfo.recommendedCategory, 'Catégorie conseillée : '));
-    if (carInfo.localRentals.length > 0) {
-      parts.push(wPara(carInfo.localRentals.map((l) => `${l.name} (${l.url})`).join(' • '), 'Loueurs locaux recommandés : '));
+    if ((fp.transportBreakdown || []).length > 0) {
+      parts.push(wH2('Détail par moyen de transport cumulé'));
+      const tbRows = fp.transportBreakdown.map((tb) => [
+        tb.label || tb.mode,
+        tb.role || '—',
+        (tb.routes || []).join(' ; ') || '—',
+        tb.estimatedBudgetEur > 0 ? formatEur(tb.estimatedBudgetEur) : 'Inclus'
+      ]);
+      parts.push(wTable(['Moyen', 'Rôle', 'Trajets', 'Budget estimé'], tbRows, [1600, 2600, 3560, 1600]));
     }
-    parts.push(wPara(carInfo.internationalRentals.map((rItem) => rItem.name).join(' • '), 'Agences internationales : '));
-  } else {
-    parts.push(wPara(`${criteria.originLabel || criteria.originIata} → ${criteria.arrivalCity || plan.destination}`, 'Trajet principal : '));
-    if (circuit.flightPlan.avgFlightDuration) parts.push(wPara(circuit.flightPlan.avgFlightDuration, 'Durée / distance : '));
-    if (circuit.flightPlan.bookingTip) parts.push(wPara(circuit.flightPlan.bookingTip, 'Conseil transport : ', { italic: true }));
-  }
 
-  if ((circuit.flightPlan.transportBreakdown || []).length > 0) {
-    parts.push(wH2('Détail par moyen de transport cumulé'));
-    const tbRows = circuit.flightPlan.transportBreakdown.map((tb) => [
-      tb.label || tb.mode,
-      tb.role || '—',
-      (tb.routes || []).join(' ; ') || '—',
-      tb.estimatedBudgetEur > 0 ? formatEur(tb.estimatedBudgetEur) : 'Inclus'
-    ]);
-    parts.push(wTable(['Moyen', 'Rôle', 'Trajets', 'Budget estimé'], tbRows, [1600, 2600, 3560, 1600]));
-  }
+    // Itinéraire jour par jour
+    parts.push(wH1(solIdx !== null ? 'Itinéraire détaillé jour par jour' : '3. Itinéraire détaillé jour par jour'));
+    (curCircuit.days || []).forEach((day) => {
+      const dayDate = criteria.startDate ? formatDateFr(addDaysToIso(criteria.startDate, Math.max(0, day.dayNumber - 1)), true) : '';
+      parts.push(wH2(`Jour ${day.dayNumber}${dayDate ? ` (${dayDate})` : ''} — ${day.title}`));
+      parts.push(wPara(`${day.locationName} • Trajet : ${day.travelTime || '—'}`, 'Étape : '));
 
-  // 4. Itinéraire jour par jour
-  parts.push(wH1('3. Itinéraire détaillé jour par jour'));
-  circuit.days.forEach((day) => {
-    const dayDate = criteria.startDate ? formatDateFr(addDaysToIso(criteria.startDate, Math.max(0, day.dayNumber - 1)), true) : '';
-    parts.push(wH2(`Jour ${day.dayNumber}${dayDate ? ` (${dayDate})` : ''} — ${day.title}`));
-    parts.push(wPara(`${day.locationName} • Trajet : ${day.travelTime || '—'}`, 'Étape : '));
-
-    (day.activities || []).forEach((act) => {
-      if (typeof act === 'string') {
-        parts.push(wBullet('', act));
-      } else if (act.isPaid) {
-        const prov = resolveProviderUrl(act.providerName, act.title, plan.destination, act.providerUrl);
-        const majorTag = act.isMajorExpense ? '[Frais important] ' : '';
-        const priceStr = act.estimatedPricePerPersonEur > 0 ? ` (~${formatEur(act.estimatedPricePerPersonEur)}/pers)` : ' (Payant)';
-        parts.push(wBullet(majorTag, `${act.title}${priceStr} — ${act.providerName || 'Prestataire'} (${prov.url})`));
-        if (Array.isArray(act.providers) && act.providers.length >= 2) {
-          act.providers.forEach((p, pIdx) => {
-            const pUrl = resolveProviderUrl(p.name, act.title, plan.destination, p.url).url;
-            parts.push(
-              wBullet(
-                `  Prestataire #${pIdx + 1} : `,
-                `${p.name}${p.rating ? ` (★ ${p.rating})` : ''}${p.estimatedPricePerPersonEur > 0 ? ` • ~${formatEur(p.estimatedPricePerPersonEur)}/pers` : ''}${p.highlight ? ` — ${p.highlight}` : ''} (${pUrl})`,
-                '0B6E99'
-              )
-            );
-          });
+      (day.activities || []).forEach((act) => {
+        if (typeof act === 'string') {
+          parts.push(wBullet('', act));
+        } else if (act.isPaid) {
+          const prov = resolveProviderUrl(act.providerName, act.title, plan.destination, act.providerUrl);
+          const majorTag = act.isMajorExpense ? '[Frais important] ' : '';
+          const priceStr = act.estimatedPricePerPersonEur > 0 ? ` (~${formatEur(act.estimatedPricePerPersonEur)}/pers)` : ' (Payant)';
+          parts.push(
+            wRichBullet(
+              majorTag,
+              wRun(`${act.title}${priceStr} — `) + wLink(act.providerName || 'Site officiel', prov.url)
+            )
+          );
+          if (Array.isArray(act.providers) && act.providers.length >= 2) {
+            act.providers.forEach((p, pIdx) => {
+              const pUrl = resolveProviderUrl(p.name, act.title, plan.destination, p.url).url;
+              const meta = `${p.rating ? ` (★ ${p.rating})` : ''}${p.estimatedPricePerPersonEur > 0 ? ` • ~${formatEur(p.estimatedPricePerPersonEur)}/pers` : ''}${p.highlight ? ` — ${p.highlight}` : ''}`;
+              parts.push(
+                wRichBullet(
+                  `  Prestataire #${pIdx + 1} : `,
+                  wLink(p.name, pUrl, { bold: true }) + wRun(meta),
+                  '0B6E99'
+                )
+              );
+            });
+          }
+        } else {
+          parts.push(wBullet('', `${act.title} (accès libre)`, '1F8A70'));
         }
-      } else {
-        parts.push(wBullet('', `${act.title} (accès libre)`, '1F8A70'));
+      });
+
+      if (Array.isArray(day.toAvoid) && day.toAvoid.length > 0) {
+        day.toAvoid.forEach((item) => {
+          if (!item?.name) return;
+          const alt = item.betterAlternative ? ` → Mieux vaut : ${item.betterAlternative}` : '';
+          parts.push(
+            wBullet(
+              'À éviter : ',
+              `${item.name}${item.rating ? ` (★ ${item.rating})` : ''}${item.reason ? ` — ${item.reason}` : ''}${alt}`,
+              'C0392B'
+            )
+          );
+        });
+      }
+
+      if (day.logisticsTip) {
+        parts.push(wPara(day.logisticsTip, 'Conseil logistique : ', { italic: true, color: '4A5E6D' }));
+      }
+
+      const lunch = day.meals?.lunch || [];
+      const dinner = day.meals?.dinner || [];
+      if (lunch.length > 0 || dinner.length > 0) {
+        lunch.forEach((m) => {
+          const l = resolveRestaurantUrl(m.name, day.locationName, plan.destination, m.url);
+          parts.push(
+            wRichBullet('Midi : ', wLink(m.name, l.url, { bold: true }) + wRun(` (${m.cuisine} • ${m.priceRangeEur})`), 'C47D17')
+          );
+        });
+        dinner.forEach((m) => {
+          const l = resolveRestaurantUrl(m.name, day.locationName, plan.destination, m.url);
+          parts.push(
+            wRichBullet('Soir : ', wLink(m.name, l.url, { bold: true }) + wRun(` (${m.cuisine} • ${m.priceRangeEur})`), 'C47D17')
+          );
+        });
+      }
+
+      const accoms = (day.accommodationOptions || []).filter((a) => a && a.estimatedNightEur > 0);
+      if (accoms.length > 0) {
+        const { checkIn, checkOut } = getStepStayDates(criteria.startDate, day.dayNumber);
+        accoms.forEach((opt) => {
+          const site = sanitizeExternalUrl(opt.websiteUrl);
+          const nameRun = site ? wLink(opt.name, site, { bold: true }) : wRun(opt.name, { bold: true, color: '166C57' });
+          parts.push(
+            wRichBullet(
+              `Hébergement (${checkIn} → ${checkOut}) : `,
+              nameRun + wRun(` (${opt.type} — ${opt.roomConfig}) • ~${formatEur(opt.estimatedNightEur)}/nuit`),
+              '166C57'
+            )
+          );
+        });
       }
     });
 
-    if (Array.isArray(day.toAvoid) && day.toAvoid.length > 0) {
-      day.toAvoid.forEach((item) => {
-        if (!item?.name) return;
-        const alt = item.betterAlternative ? ` → Mieux vaut : ${item.betterAlternative}` : '';
-        parts.push(
-          wBullet(
-            'À éviter : ',
-            `${item.name}${item.rating ? ` (★ ${item.rating})` : ''}${item.reason ? ` — ${item.reason}` : ''}${alt}`,
-            'C0392B'
-          )
-        );
-      });
-    }
+    // Budget de la solution
+    const b = curCircuit.budgetEstimateEur || { flightsTotal: 0, accommodationTotal: 0, localTransportTotal: 0, activitiesAndFoodTotal: 0, grandTotal: 0 };
+    parts.push(wH1(solIdx !== null ? `Estimation budgétaire — ${curCircuit.style}` : '5. Estimation budgétaire globale'));
+    parts.push(
+      wTable(
+        ['Poste de dépense', 'Estimation groupe'],
+        [
+          [`Transport principal (${flightLinks.routeLabel})`, formatEur(b.flightsTotal)],
+          ['Hébergements', formatEur(b.accommodationTotal)],
+          ['Transport sur place', formatEur(b.localTransportTotal)],
+          ['Activités payantes & Restauration', formatEur(b.activitiesAndFoodTotal)],
+          { _isTotal: true, cells: ['TOTAL GROUPE ESTIMÉ', formatEur(b.grandTotal)] }
+        ],
+        [6560, 2800]
+      )
+    );
+    parts.push(
+      wPara(
+        `Soit environ ${formatEur(b.grandTotal / totalTravelers)} / voyageur ou ${formatEur(b.grandTotal / Math.max(1, criteria.durationDays))} / jour.`,
+        'Répartition : ',
+        { italic: true }
+      )
+    );
+  };
 
-    if (day.logisticsTip) {
-      parts.push(wPara(day.logisticsTip, 'Conseil logistique : ', { italic: true, color: '4A5E6D' }));
-    }
+  if (isMulti) {
+    targetCircuits.forEach((c, idx) => appendCircuitDetails(c, idx));
+    parts.push(wPageBreak());
+  } else {
+    appendCircuitDetails(primaryCircuit, null);
+  }
 
-    const lunch = day.meals?.lunch || [];
-    const dinner = day.meals?.dinner || [];
-    if (lunch.length > 0 || dinner.length > 0) {
-      lunch.forEach((m) => {
-        const l = resolveRestaurantUrl(m.name, day.locationName, plan.destination, m.url);
-        parts.push(wBullet('Midi : ', `${m.name} (${m.cuisine} • ${m.priceRangeEur}) — ${l.url}`, 'C47D17'));
-      });
-      dinner.forEach((m) => {
-        const l = resolveRestaurantUrl(m.name, day.locationName, plan.destination, m.url);
-        parts.push(wBullet('Soir : ', `${m.name} (${m.cuisine} • ${m.priceRangeEur}) — ${l.url}`, 'C47D17'));
-      });
-    }
-
-    const accoms = (day.accommodationOptions || []).filter((a) => a && a.estimatedNightEur > 0);
-    if (accoms.length > 0) {
-      const { checkIn, checkOut } = getStepStayDates(criteria.startDate, day.dayNumber);
-      accoms.forEach((opt) => {
-        const site = sanitizeExternalUrl(opt.websiteUrl);
-        parts.push(
-          wBullet(
-            `Hébergement (${checkIn} → ${checkOut}) : `,
-            `${opt.name} (${opt.type} — ${opt.roomConfig}) • ~${formatEur(opt.estimatedNightEur)}/nuit${site ? ` — ${site}` : ''}`,
-            '166C57'
-          )
-        );
-      });
-    }
-  });
-
-  // 5. Comparatif voyagistes (fiches directes vérifiées uniquement)
+  // Comparatif voyagistes (fiches directes vérifiées uniquement)
   const verifiedTours = filterVerifiedOrganizedTours(plan.organizedToursComparison || [], plan.destination);
   if (verifiedTours.length > 0) {
-    parts.push(wH1('4. Comparatif avec des circuits organisés existants'));
+    parts.push(wH1(isMulti ? 'Comparatif avec des circuits organisés existants' : '4. Comparatif avec des circuits organisés existants'));
     const tourRows = verifiedTours.map((t) => {
       const link = resolveTourOperatorUrl(t.operatorName, t.tourTitle, plan.destination, t.url);
       return [
         t.operatorName,
-        `${t.tourTitle} (${link.url})`,
+        { rawXml: wLink(t.tourTitle, link.url, { size: 18 }) },
         `${t.durationDays} j`,
         formatEur(t.estimatedPricePerPersonEur),
         t.includes
@@ -626,32 +798,8 @@ export function buildTripDocxBytes({ criteria, plan, circuit, checklistState = {
     parts.push(wTable(['Voyagiste', 'Circuit', 'Durée', 'Tarif / pers.', 'Inclus'], tourRows, [1500, 2960, 800, 1200, 2900]));
   }
 
-  // 6. Budget global
-  const b = circuit.budgetEstimateEur;
-  parts.push(wH1('5. Estimation budgétaire globale'));
-  parts.push(
-    wTable(
-      ['Poste de dépense', 'Estimation groupe'],
-      [
-        [`Transport principal (${flightLinks.routeLabel})`, formatEur(b.flightsTotal)],
-        ['Hébergements', formatEur(b.accommodationTotal)],
-        ['Transport sur place', formatEur(b.localTransportTotal)],
-        ['Activités payantes & Restauration', formatEur(b.activitiesAndFoodTotal)],
-        { _isTotal: true, cells: ['TOTAL GROUPE ESTIMÉ', formatEur(b.grandTotal)] }
-      ],
-      [6560, 2800]
-    )
-  );
-  parts.push(
-    wPara(
-      `Soit environ ${formatEur(b.grandTotal / totalTravelers)} / voyageur ou ${formatEur(b.grandTotal / Math.max(1, criteria.durationDays))} / jour.`,
-      'Répartition : ',
-      { italic: true }
-    )
-  );
-
-  // 7. Checklist
-  parts.push(wH1('6. Checklist de préparation'));
+  // Checklist
+  parts.push(wH1(isMulti ? 'Checklist de préparation' : '6. Checklist de préparation'));
   const allCategories = [...(plan.checklist || [])];
   if (customChecklistItems.length > 0) {
     allCategories.push({ category: 'Ajouts personnels', items: customChecklistItems });
@@ -666,7 +814,7 @@ export function buildTripDocxBytes({ criteria, plan, circuit, checklistState = {
   });
 
   if (Array.isArray(personalNotes) && personalNotes.length > 0) {
-    parts.push(wH1('7. Mes notes personnelles'));
+    parts.push(wH1(isMulti ? 'Mes notes personnelles' : '7. Mes notes personnelles'));
     personalNotes.forEach((note) => {
       if (!note?.title && !note?.detail) return;
       const cat = getPersonalNoteCategory(note.category);
@@ -711,9 +859,17 @@ export function buildTripDocxBytes({ criteria, plan, circuit, checklistState = {
   <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/>
 </Relationships>`;
 
+  const hyperlinkRelsXml = hyperlinkRels
+    .map(
+      (rel) =>
+        `  <Relationship Id="${rel.id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${xmlEsc(rel.url)}" TargetMode="External"/>`
+    )
+    .join('\n');
+
   const docRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+${hyperlinkRelsXml}
 </Relationships>`;
 
   const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -726,7 +882,7 @@ export function buildTripDocxBytes({ criteria, plan, circuit, checklistState = {
 
   const coreXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-  <dc:title>${xmlEsc(`${plan.destination} — ${circuit.title}`)}</dc:title>
+  <dc:title>${xmlEsc(docTitle)}</dc:title>
   <dc:creator>Cap &amp; Escales</dc:creator>
   <dcterms:created xsi:type="dcterms:W3CDTF">${nowIso}</dcterms:created>
   <dcterms:modified xsi:type="dcterms:W3CDTF">${nowIso}</dcterms:modified>
@@ -738,7 +894,7 @@ export function buildTripDocxBytes({ criteria, plan, circuit, checklistState = {
 </Properties>`;
 
   const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
   <w:body>
     ${parts.join('\n')}
     <w:sectPr>
@@ -762,14 +918,8 @@ export function buildTripDocxBytes({ criteria, plan, circuit, checklistState = {
 /**
  * Déclenche le téléchargement local du carnet de voyage au format Microsoft Word (.docx).
  */
-export function downloadWordFile(docxBytes, destination, circuitTitle) {
-  const slug = `${destination}-${circuitTitle}`
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/(^-|-$)/g, '')
-    .slice(0, 60);
+export function downloadWordFile(docxBytes, destination, circuitTitle, { allCount = 0 } = {}) {
+  const fileBase = buildExportBaseName(destination, circuitTitle, allCount);
 
   const blob = new Blob([docxBytes], {
     type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
@@ -777,7 +927,7 @@ export function downloadWordFile(docxBytes, destination, circuitTitle) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `voyage-${slug || 'itineraire'}.docx`;
+  link.download = `${fileBase}.docx`;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
@@ -785,20 +935,175 @@ export function downloadWordFile(docxBytes, destination, circuitTitle) {
 }
 
 /**
- * Déclenche la boîte de dialogue d'impression / Export PDF.
+ * Déclenche la boîte de dialogue d'impression / Export PDF (1 solution ou les 3 solutions, avec liens cliquables et nom de fichier du voyage).
  */
-export function triggerPdfPrint() {
+export function triggerPdfPrint(options = null) {
+  const prevTitle = document.title;
+  const isAll = options?.exportScope === 'all' && Array.isArray(options?.circuits) && options.circuits.length > 1;
+  if (options?.plan) {
+    document.title = buildExportBaseName(
+      options.plan.destination,
+      options.circuit?.title,
+      isAll ? options.circuits.length : 0
+    );
+  }
+
+  let container = null;
+  if (isAll) {
+    const { criteria, plan, circuits, checklistState = {}, customChecklistItems = [], personalNotes = [] } = options;
+    const totalTravelers = Math.max(1, (criteria.adults || 2) + (criteria.childrenAges?.length || 0));
+    const s = plan.seasonSummary || {};
+    const r = plan.countryRisks || {};
+    const verifiedTours = filterVerifiedOrganizedTours(plan.organizedToursComparison || [], plan.destination);
+    const allCats = [...(plan.checklist || [])];
+    if (customChecklistItems.length > 0) {
+      allCats.push({ category: 'Ajouts personnels', items: customChecklistItems });
+    }
+
+    const compRowsHtml = circuits
+      .map((c, idx) => {
+        const tot = c.budgetEstimateEur?.grandTotal || 0;
+        return `<tr><td><strong>Solution ${idx + 1}</strong></td><td>${escapeHtml(c.style || '')}</td><td>${escapeHtml(c.title || '')}</td><td>${escapeHtml(c.pace || '—')}</td><td>${c.totalDistanceKm || 0} km</td><td><strong>${formatEur(tot)}</strong></td><td>${formatEur(tot / totalTravelers)}</td></tr>`;
+      })
+      .join('');
+
+    const solutionsHtml = circuits
+      .map((c, idx) => {
+        const fp = c.flightPlan || {};
+        const airlineEntries = (fp.airlineDetails?.length ? fp.airlineDetails : (fp.airlines || []).map((name) => ({ name, url: '' }))).map(
+          (a) => ({ name: a.name, ...resolveAirlineUrl(a.name, a.url) })
+        );
+        const daysHtml = (c.days || [])
+          .map((day) => {
+            const acts = (day.activities || [])
+              .map((act) => {
+                if (typeof act === 'string') return `<li>${escapeHtml(act)}</li>`;
+                if (!act.isPaid) return `<li>${escapeHtml(act.title)} (accès libre)</li>`;
+                const prov = resolveProviderUrl(act.providerName, act.title, plan.destination, act.providerUrl);
+                const price = act.estimatedPricePerPersonEur > 0 ? ` (~${formatEur(act.estimatedPricePerPersonEur)}/pers)` : '';
+                return `<li><strong>${escapeHtml(act.title)}</strong>${escapeHtml(price)} — <a href="${escapeHtml(prov.url)}">${escapeHtml(act.providerName || 'Site officiel')}</a></li>`;
+              })
+              .join('');
+            const meals = [...(day.meals?.lunch || []).map((m) => ({ ...m, slot: 'Midi' })), ...(day.meals?.dinner || []).map((m) => ({ ...m, slot: 'Soir' }))]
+              .map((m) => {
+                const l = resolveRestaurantUrl(m.name, day.locationName, plan.destination, m.url);
+                return `<li><strong>${m.slot} :</strong> <a href="${escapeHtml(l.url)}">${escapeHtml(m.name)}</a> (${escapeHtml(m.cuisine || '')} • ${escapeHtml(m.priceRangeEur || '')})</li>`;
+              })
+              .join('');
+            const accoms = (day.accommodationOptions || [])
+              .filter((a) => a && a.estimatedNightEur > 0)
+              .map((opt) => {
+                const site = sanitizeExternalUrl(opt.websiteUrl);
+                const label = site ? `<a href="${escapeHtml(site)}">${escapeHtml(opt.name)}</a>` : `<strong>${escapeHtml(opt.name)}</strong>`;
+                return `<li><strong>Hébergement :</strong> ${label} (${escapeHtml(opt.type || '')}) • ~${formatEur(opt.estimatedNightEur)}/nuit</li>`;
+              })
+              .join('');
+            return `
+              <div class="print-sol-day">
+                <h4>Jour ${day.dayNumber} — ${escapeHtml(day.title)} <small>(${escapeHtml(day.locationName)} • ${escapeHtml(day.travelTime || '—')})</small></h4>
+                ${acts ? `<ul>${acts}</ul>` : ''}
+                ${meals ? `<ul>${meals}</ul>` : ''}
+                ${accoms ? `<ul>${accoms}</ul>` : ''}
+              </div>
+            `;
+          })
+          .join('');
+        const b = c.budgetEstimateEur || {};
+        return `
+          <section class="print-sol-break print-sol-section">
+            <h2>Solution ${idx + 1}/${circuits.length} — ${escapeHtml(c.style || '')} : ${escapeHtml(c.title || '')}</h2>
+            <p class="print-sol-meta">Rythme : ${escapeHtml(c.pace || '—')} • Distance : ${c.totalDistanceKm || 0} km • Budget total : <strong>${formatEur(b.grandTotal || 0)}</strong> (${formatEur((b.grandTotal || 0) / totalTravelers)}/pers.)</p>
+            ${airlineEntries.length > 0 ? `<p class="print-sol-meta"><strong>Compagnies :</strong> ${airlineEntries.map((a) => `<a href="${escapeHtml(a.url)}">${escapeHtml(a.name)}</a>`).join(' • ')}</p>` : ''}
+            ${daysHtml}
+          </section>
+        `;
+      })
+      .join('');
+
+    const toursHtml =
+      verifiedTours.length > 0
+        ? `<section class="print-sol-break"><h2>Comparatif circuits organisés</h2><table><thead><tr><th>Voyagiste</th><th>Circuit</th><th>Durée</th><th>Tarif / pers.</th></tr></thead><tbody>${verifiedTours
+            .map((t) => {
+              const l = resolveTourOperatorUrl(t.operatorName, t.tourTitle, plan.destination, t.url);
+              return `<tr><td>${escapeHtml(t.operatorName)}</td><td><a href="${escapeHtml(l.url)}">${escapeHtml(t.tourTitle)}</a></td><td>${t.durationDays} j</td><td>${formatEur(t.estimatedPricePerPersonEur)}</td></tr>`;
+            })
+            .join('')}</tbody></table></section>`
+        : '';
+
+    const notesHtml =
+      Array.isArray(personalNotes) && personalNotes.length > 0
+        ? `<section><h2>Mes notes personnelles</h2>${personalNotes
+            .map((n) => {
+              const cat = getPersonalNoteCategory(n.category);
+              return `<div class="print-sol-day"><strong>[${escapeHtml(cat.label)}] ${escapeHtml(n.title || 'Note')}</strong>${n.detail ? `<p>${escapeHtml(n.detail)}</p>` : ''}</div>`;
+            })
+            .join('')}</section>`
+        : '';
+
+    const checklistPrintHtml = `<section><h2>Checklist de préparation</h2>${allCats
+      .map(
+        (cat, cIdx) =>
+          `<h4>${escapeHtml(cat.category)}</h4><ul>${(cat.items || [])
+            .map((item, iIdx) => {
+              const checked = Boolean(checklistState[`${cIdx}:${iIdx}:${item}`]);
+              return `<li>${checked ? '☑' : '☐'} ${escapeHtml(item)}</li>`;
+            })
+            .join('')}</ul>`
+      )
+      .join('')}</section>`;
+
+    container = document.createElement('div');
+    container.id = 'printAllSolutionsContainer';
+    container.innerHTML = `
+      <header class="print-sol-cover">
+        <h1>${escapeHtml(plan.destination)} — Comparatif des ${circuits.length} solutions</h1>
+        <p>${escapeHtml(formatDateFr(criteria.startDate))} → ${escapeHtml(formatDateFr(criteria.endDate))} (${criteria.durationDays} jours) • ${escapeHtml(formatTravelersSummary(criteria.adults, criteria.childrenAges))}</p>
+      </header>
+      <section>
+        <h2>Météo &amp; Risques pays</h2>
+        <p><strong>${escapeHtml(s.weatherAlertTitle || s.periodLabel || 'Météo')} :</strong> ${escapeHtml(s.weatherAlertDetail || s.weatherSummary || '')}</p>
+        <p><strong>Risques pays :</strong> ${escapeHtml(r.summary || '')} — <a href="${escapeHtml(buildFranceDiplomatieUrl(plan.destination, r.officialAdvisoryUrl))}">Consulter France Diplomatie</a></p>
+      </section>
+      <section>
+        <h2>Tableau comparatif des ${circuits.length} solutions</h2>
+        <table><thead><tr><th>Option</th><th>Style</th><th>Itinéraire</th><th>Rythme</th><th>Distance</th><th>Total groupe</th><th>Par pers.</th></tr></thead><tbody>${compRowsHtml}</tbody></table>
+      </section>
+      ${solutionsHtml}
+      ${toursHtml}
+      ${checklistPrintHtml}
+      ${notesHtml}
+    `;
+    document.body.appendChild(container);
+    document.body.classList.add('print-all-solutions');
+  }
+
+  let cleaned = false;
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    document.title = prevTitle;
+    document.body.classList.remove('print-all-solutions');
+    if (container && container.parentNode) {
+      container.parentNode.removeChild(container);
+    }
+    window.removeEventListener('afterprint', cleanup);
+  };
+  window.addEventListener('afterprint', cleanup);
+  setTimeout(cleanup, 60000);
   window.print();
 }
 
 /* ==========================================================================
    Export Road Book Smartphone HTML autonome (5 onglets tactiles séparés)
    ========================================================================== */
-export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistState = {}, customChecklistItems = [], personalNotes = [] }) {
+export function buildMobileRoadbookHtml({ criteria, plan, circuit, circuits = null, checklistState = {}, customChecklistItems = [], personalNotes = [] }) {
+  const targetCircuits = Array.isArray(circuits) && circuits.length > 0 ? circuits : [circuit];
+  const isMulti = targetCircuits.length > 1;
+  const primaryCircuit = targetCircuits[0] || circuit;
+
   const travelers = formatTravelersSummary(criteria.adults, criteria.childrenAges);
   const totalTravelers = Math.max(1, (criteria.adults || 2) + (criteria.childrenAges?.length || 0));
   const modeMeta = getTransportModeMeta(criteria.transportMode || 'flight');
-  const fp = circuit.flightPlan || {};
   const isFlightMode = (criteria.transportMode || 'flight') === 'flight' || (criteria.transportMode !== 'other' && /^[A-Z]{3}$/.test(criteria.originIata || ''));
 
   const profileStr = PROFILE_LABELS[criteria.travelerProfile || ''] || 'Voyageurs';
@@ -808,11 +1113,12 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
     : [criteria.transportMode === 'cruise' ? 'ferry' : (criteria.transportMode || 'flight')];
   const comboSummary = selectedComboModes.map((m) => COMBINABLE_TRANSPORT_META[m]?.label || m).join(' + ');
 
-  // 1. Onglet VISITES PURES (très détaillées, sans hôtels ni restos)
-  const circuitDays = Array.isArray(circuit.days) ? circuit.days : [];
-  const dayQuickChips = circuitDays
-    .map((d) => `<a href="#rb-day-${d.dayNumber}" class="day-chip">J${d.dayNumber}</a>`)
-    .join('');
+  const buildSolutionView = (curCircuit, solIdx) => {
+    const fp = curCircuit.flightPlan || {};
+    const circuitDays = Array.isArray(curCircuit.days) ? curCircuit.days : [];
+    const dayQuickChips = circuitDays
+      .map((d) => `<a href="#rb-sol${solIdx}-day-${d.dayNumber}" class="day-chip">J${d.dayNumber}</a>`)
+      .join('');
 
   const visitsHtml = circuitDays
     .map((day) => {
@@ -893,7 +1199,7 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
           : '';
 
       return `
-        <article id="rb-day-${day.dayNumber}" class="card day-card">
+        <article id="rb-sol${solIdx}-day-${day.dayNumber}" class="card day-card">
           <div class="day-head">
             <span class="day-badge">J${day.dayNumber}</span>
             <div class="day-head-text">
@@ -1151,10 +1457,24 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
     }
   }
 
+    return {
+      dayQuickChips,
+      visitsHtml,
+      staysHtml,
+      mealsHtml,
+      breakdownHtml,
+      flightDetailsHtml,
+      carRoadbookHtml,
+      circuit: curCircuit
+    };
+  };
+
+  const solutionViews = targetCircuits.map((c, idx) => buildSolutionView(c, idx));
+
   // 5. Onglet INFOS (Météo, Risques, Budget, Checklist interactive smartphone)
   const s = plan.seasonSummary || {};
   const r = plan.countryRisks || {};
-  const b = circuit.budgetEstimateEur || {};
+  const b = primaryCircuit.budgetEstimateEur || {};
   const hikingLabelStr = HIKING_LABELS[criteria.hikingLevel || 'moderate'] || HIKING_LABELS.moderate;
   const allCats = [...(plan.checklist || [])];
   if (customChecklistItems.length > 0) allCats.push({ category: 'Ajouts personnels', items: customChecklistItems });
@@ -1183,7 +1503,7 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Road Book — ${escapeHtml(plan.destination)} (${escapeHtml(circuit.title)})</title>
+  <title>Road Book — ${escapeHtml(plan.destination)} (${escapeHtml(isMulti ? `${targetCircuits.length} solutions` : primaryCircuit.title)})</title>
   <style>
     :root { --bg:#f4f7f9; --card:#ffffff; --text:#152530; --muted:#566a78; --border:#dce5ec; --ocean:#0b6e99; --ocean-dark:#064e70; --coral:#e86a50; --green:#1f8a70; --amber:#b8700a; }
     [data-theme="dark"] { --bg:#0d1821; --card:#142431; --text:#ecf3f8; --muted:#9fb4c3; --border:#243a4c; --ocean:#38a5d6; --ocean-dark:#76c8ec; }
@@ -1235,32 +1555,60 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
     .nav-btn { border:none; background:none; color:var(--muted); padding:6px 2px; display:flex; flex-direction:column; align-items:center; gap:2px; font-size:0.69rem; font-weight:700; cursor:pointer; border-radius:8px; }
     .nav-btn.active { color:var(--ocean); background:rgba(11,110,153,0.1); }
     .nav-ico { font-size:1.15rem; line-height:1; }
+    .sol-switcher { display:flex; gap:6px; overflow-x:auto; padding:8px 12px; background:var(--card); border-bottom:1px solid var(--border); }
+    .sol-btn { flex:0 0 auto; border:1px solid var(--border); background:var(--bg); color:var(--text); border-radius:999px; padding:6px 12px; font-size:0.78rem; font-weight:700; cursor:pointer; }
+    .sol-btn.active { background:var(--ocean); border-color:var(--ocean); color:#fff; }
+    .sol-pane[hidden] { display:none !important; }
   </style>
 </head>
 <body>
   <header class="top-bar">
     <div>
-      <h1>${escapeHtml(plan.destination)} — ${escapeHtml(circuit.title)}</h1>
+      <h1>${escapeHtml(plan.destination)} — ${escapeHtml(isMulti ? `${targetCircuits.length} solutions` : primaryCircuit.title)}</h1>
       <small>${escapeHtml(formatDateFr(criteria.startDate, true))} → ${escapeHtml(formatDateFr(criteria.endDate, true))} (${criteria.durationDays} j) • ${escapeHtml(profileStr)}</small>
     </div>
     <button type="button" class="theme-toggle" id="rbThemeBtn">☀️ / 🌙</button>
   </header>
+  ${
+    isMulti
+      ? `<div class="sol-switcher" role="tablist" aria-label="Choisir la solution">${solutionViews
+          .map(
+            (sv, idx) =>
+              `<button type="button" class="sol-btn ${idx === 0 ? 'active' : ''}" data-sol-btn="${idx}">Option ${idx + 1} • ${escapeHtml(sv.circuit.style || `Circuit ${idx + 1}`)}</button>`
+          )
+          .join('')}</div>`
+      : ''
+  }
 
   <main class="wrap">
     <!-- 1. VISITES PURES -->
     <section id="pane-visites" class="tab-pane active">
-      <div class="day-strip">${dayQuickChips}</div>
-      ${visitsHtml}
+      ${solutionViews
+        .map(
+          (sv, idx) =>
+            `<div class="sol-pane" data-sol-idx="${idx}" ${idx === 0 ? '' : 'hidden'}><div class="day-strip">${sv.dayQuickChips}</div>${sv.visitsHtml}</div>`
+        )
+        .join('')}
     </section>
 
     <!-- 2. LOGEMENTS -->
     <section id="pane-logements" class="tab-pane">
-      ${staysHtml}
+      ${solutionViews
+        .map(
+          (sv, idx) =>
+            `<div class="sol-pane" data-sol-idx="${idx}" ${idx === 0 ? '' : 'hidden'}>${sv.staysHtml}</div>`
+        )
+        .join('')}
     </section>
 
     <!-- 3. RESTAURANTS -->
     <section id="pane-restos" class="tab-pane">
-      ${mealsHtml}
+      ${solutionViews
+        .map(
+          (sv, idx) =>
+            `<div class="sol-pane" data-sol-idx="${idx}" ${idx === 0 ? '' : 'hidden'}>${sv.mealsHtml}</div>`
+        )
+        .join('')}
     </section>
 
     <!-- 4. TRANSPORTS -->
@@ -1269,9 +1617,12 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
         <h3>🚦 Moyens de transport du voyage</h3>
         <div class="muted">${escapeHtml(comboSummary)} • Départ : ${escapeHtml(criteria.originLabel || criteria.originIata || '—')}</div>
       </article>
-      ${breakdownHtml ? `<article class="card"><h3>Détail par transport choisi</h3>${breakdownHtml}</article>` : ''}
-      ${flightDetailsHtml}
-      ${carRoadbookHtml}
+      ${solutionViews
+        .map(
+          (sv, idx) =>
+            `<div class="sol-pane" data-sol-idx="${idx}" ${idx === 0 ? '' : 'hidden'}>${sv.breakdownHtml ? `<article class="card"><h3>Détail par transport choisi</h3>${sv.breakdownHtml}</article>` : ''}${sv.flightDetailsHtml}${sv.carRoadbookHtml}</div>`
+        )
+        .join('')}
     </section>
 
     <!-- 5. INFOS, MÉTÉO, BUDGET & CHECKLIST -->
@@ -1279,9 +1630,18 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
       <article class="card">
         <h3>👤 Profil &amp; Budget</h3>
         <div class="muted"><strong>Voyageurs :</strong> ${escapeHtml(travelers)} (${escapeHtml(profileStr)})</div>
-        <div class="muted"><strong>Tempérament :</strong> ${escapeHtml(adventureStr)} • Rythme ${escapeHtml(circuit.pace)} • Randonnées : ${escapeHtml(hikingLabelStr)}</div>
+        <div class="muted"><strong>Tempérament :</strong> ${escapeHtml(adventureStr)} • Rythme ${escapeHtml(primaryCircuit.pace)} • Randonnées : ${escapeHtml(hikingLabelStr)}</div>
         ${Array.isArray(criteria.diningStyles) && criteria.diningStyles.length > 0 ? `<div class="muted"><strong>Restauration :</strong> ${escapeHtml(criteria.diningStyles.join(', '))}</div>` : ''}
-        <div class="muted" style="margin-top:6px;"><strong>Total estimé groupe :</strong> ${formatEur(b.grandTotal || 0)} (~${formatEur((b.grandTotal || 0) / totalTravelers)}/pers.)</div>
+        ${
+          isMulti
+            ? solutionViews
+                .map(
+                  (sv, idx) =>
+                    `<div class="muted" style="margin-top:4px;"><strong>Option ${idx + 1} (${escapeHtml(sv.circuit.style || '')}) :</strong> ${formatEur(sv.circuit.budgetEstimateEur?.grandTotal || 0)} (~${formatEur((sv.circuit.budgetEstimateEur?.grandTotal || 0) / totalTravelers)}/pers.)</div>`
+                )
+                .join('')
+            : `<div class="muted" style="margin-top:6px;"><strong>Total estimé groupe :</strong> ${formatEur(b.grandTotal || 0)} (~${formatEur((b.grandTotal || 0) / totalTravelers)}/pers.)</div>`
+        }
       </article>
 
       <article class="card">
@@ -1340,6 +1700,16 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
           window.scrollTo({ top: 0, behavior: 'smooth' });
         });
       });
+      var solBtns = document.querySelectorAll('.sol-btn');
+      var solPanes = document.querySelectorAll('.sol-pane');
+      solBtns.forEach(function(sb){
+        sb.addEventListener('click', function(){
+          var idx = sb.getAttribute('data-sol-btn');
+          solBtns.forEach(function(x){ x.classList.toggle('active', x === sb); });
+          solPanes.forEach(function(sp){ sp.hidden = sp.getAttribute('data-sol-idx') !== idx; });
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      });
       var themeBtn = document.getElementById('rbThemeBtn');
       if (themeBtn) {
         themeBtn.addEventListener('click', function(){
@@ -1368,20 +1738,14 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
 /**
  * Déclenche le téléchargement local du Road Book Smartphone (.html).
  */
-export function downloadMobileRoadbookHtml(htmlString, destination, circuitTitle) {
-  const slug = `${destination}-${circuitTitle}`
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/(^-|-$)/g, '')
-    .slice(0, 60);
+export function downloadMobileRoadbookHtml(htmlString, destination, circuitTitle, { allCount = 0 } = {}) {
+  const fileBase = buildExportBaseName(destination, circuitTitle, allCount);
 
   const blob = new Blob([htmlString], { type: 'text/html;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `roadbook-smartphone-${slug || 'voyage'}.html`;
+  link.download = `${fileBase} - Road Book.html`;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

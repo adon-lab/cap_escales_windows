@@ -82,6 +82,11 @@ export function renderSummaryTab(
       ? `${notes.length} note${notes.length > 1 ? 's' : ''}`
       : `${filteredNotes.length} / ${notes.length} note${notes.length > 1 ? 's' : ''}`;
 
+  const allCircuits = Array.isArray(plan.circuits) && plan.circuits.length > 0 ? plan.circuits : [circuit];
+  const hasMultipleSolutions = allCircuits.length > 1;
+  const exportScope = hasMultipleSolutions && store.exportScope === 'all' ? 'all' : 'current';
+  const isAllExport = exportScope === 'all';
+
   let totalItems = 0;
   let checkedItems = 0;
   categories.forEach((cat, cIdx) => {
@@ -99,10 +104,22 @@ export function renderSummaryTab(
       <!-- Barre d'actions sauvegarde & exports -->
       <div class="card summary-toolbar no-print">
         <div>
-          <h3>Récapitulatif — ${escapeHtml(circuit.title)}</h3>
+          <h3>Récapitulatif — ${escapeHtml(isAllExport ? `${plan.destination} (${allCircuits.length} solutions)` : circuit.title)}</h3>
           <p class="field-meta">
             ${store.currentTripId ? 'Ce voyage est enregistré dans votre sauvegarde locale.' : 'Sauvegardez ce voyage pour retrouver votre itinéraire et votre checklist plus tard.'}
           </p>
+          ${
+            hasMultipleSolutions
+              ? `<div class="export-scope-switch" role="group" aria-label="Contenu à exporter">
+                  <button type="button" class="export-scope-btn js-export-scope-btn ${!isAllExport ? 'active' : ''}" data-export-scope="current">
+                    Voyage sélectionné (${escapeHtml(circuit.style || 'Option active')})
+                  </button>
+                  <button type="button" class="export-scope-btn js-export-scope-btn ${isAllExport ? 'active' : ''}" data-export-scope="all">
+                    Les ${allCircuits.length} solutions
+                  </button>
+                </div>`
+              : ''
+          }
         </div>
 
         <div class="summary-toolbar-actions">
@@ -120,7 +137,7 @@ export function renderSummaryTab(
               <rect x="7" y="2" width="10" height="20" rx="2" ry="2" />
               <line x1="12" y1="18" x2="12.01" y2="18" />
             </svg>
-            <span>Road Book Smartphone (.html)</span>
+            <span>${isAllExport ? `Road Book ${allCircuits.length} solutions (.html)` : 'Road Book Smartphone (.html)'}</span>
           </button>
 
           <button type="button" id="btnExportWord" class="btn btn-outline">
@@ -131,7 +148,7 @@ export function renderSummaryTab(
               <line x1="16" y1="17" x2="8" y2="17" />
               <polyline points="10 9 9 9 8 9" />
             </svg>
-            <span>Exporter en Word (.docx)</span>
+            <span>${isAllExport ? `Word ${allCircuits.length} solutions (.docx)` : 'Exporter en Word (.docx)'}</span>
           </button>
 
           <button type="button" id="btnExportPdf" class="btn btn-primary">
@@ -140,7 +157,7 @@ export function renderSummaryTab(
               <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
               <rect x="6" y="14" width="12" height="8" />
             </svg>
-            <span>Imprimer / Export PDF</span>
+            <span>${isAllExport ? `Imprimer / PDF (${allCircuits.length} solutions)` : 'Imprimer / Export PDF'}</span>
           </button>
         </div>
       </div>
@@ -531,6 +548,14 @@ export function renderSummaryTab(
     }
   }
 
+  // Sélecteur de périmètre d'export (1 voyage ou les 3 solutions)
+  container.querySelectorAll('.js-export-scope-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      store.exportScope = btn.dataset.exportScope === 'all' ? 'all' : 'current';
+      rerender();
+    });
+  });
+
   // Sauvegarde locale localStorage
   container.querySelector('#btnSaveTrip').addEventListener('click', () => {
     store.saveCurrentTrip();
@@ -546,12 +571,20 @@ export function renderSummaryTab(
         criteria,
         plan,
         circuit,
+        circuits: isAllExport ? allCircuits : null,
         checklistState: store.checklistState,
         customChecklistItems: store.customChecklistItems,
         personalNotes: store.personalNotes
       });
-      downloadMobileRoadbookHtml(htmlStr, plan.destination, circuit.title);
-      onToast('Road Book Smartphone (.html) téléchargé — à ouvrir sur votre téléphone !', 'success');
+      downloadMobileRoadbookHtml(htmlStr, plan.destination, circuit.title, {
+        allCount: isAllExport ? allCircuits.length : 0
+      });
+      onToast(
+        isAllExport
+          ? `Road Book Smartphone (${allCircuits.length} solutions) téléchargé !`
+          : 'Road Book Smartphone (.html) téléchargé — à ouvrir sur votre téléphone !',
+        'success'
+      );
     } catch (err) {
       onToast(`Erreur lors de l'export HTML : ${err.message}`, 'error');
     }
@@ -564,12 +597,20 @@ export function renderSummaryTab(
         criteria,
         plan,
         circuit,
+        circuits: isAllExport ? allCircuits : null,
         checklistState: store.checklistState,
         customChecklistItems: store.customChecklistItems,
         personalNotes: store.personalNotes
       });
-      downloadWordFile(docxBytes, plan.destination, circuit.title);
-      onToast('Carnet de voyage Word (.docx) téléchargé !', 'success');
+      downloadWordFile(docxBytes, plan.destination, circuit.title, {
+        allCount: isAllExport ? allCircuits.length : 0
+      });
+      onToast(
+        isAllExport
+          ? `Carnet de voyage Word (${allCircuits.length} solutions) téléchargé !`
+          : 'Carnet de voyage Word (.docx) téléchargé !',
+        'success'
+      );
     } catch (err) {
       onToast(`Erreur lors de l'export Word : ${err.message}`, 'error');
     }
@@ -577,6 +618,15 @@ export function renderSummaryTab(
 
   // Impression / Export PDF
   container.querySelector('#btnExportPdf').addEventListener('click', () => {
-    triggerPdfPrint();
+    triggerPdfPrint({
+      criteria,
+      plan,
+      circuit,
+      circuits: allCircuits,
+      exportScope,
+      checklistState: store.checklistState,
+      customChecklistItems: store.customChecklistItems,
+      personalNotes: store.personalNotes
+    });
   });
 }

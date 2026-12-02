@@ -1228,6 +1228,41 @@ textarea.form-textarea:focus {
   font-weight: 700;
 }
 
+.btn-clear-active-search {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(192, 57, 43, 0.28);
+  background: rgba(255, 255, 255, 0.78);
+  color: #a93226;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all var(--ease-fast);
+}
+
+.btn-clear-active-search:hover {
+  background: #fdeeee;
+  border-color: #c0392b;
+  color: #922b21;
+}
+
+:root[data-theme="dark"] .btn-clear-active-search {
+  background: rgba(192, 57, 43, 0.16);
+  border-color: rgba(248, 113, 113, 0.35);
+  color: #fca5a5;
+}
+
+:root[data-theme="dark"] .btn-clear-active-search:hover {
+  background: rgba(192, 57, 43, 0.28);
+  border-color: #f87171;
+  color: #fee2e2;
+}
+
 .overview-main h2 {
   color: var(--trip-accent-deep, var(--ocean-900));
   font-size: 1.08rem;
@@ -2590,6 +2625,55 @@ textarea.form-textarea:focus {
   display: flex;
   gap: 10px;
   flex-wrap: wrap;
+}
+
+.export-scope-switch {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 10px;
+  padding: 3px;
+  border-radius: var(--radius-full);
+  background: var(--sand-100);
+  border: 1px solid var(--border-subtle);
+}
+
+.export-scope-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.77rem;
+  font-weight: 700;
+  padding: 5px 12px;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: all var(--ease-fast);
+}
+
+.export-scope-btn:hover {
+  color: var(--text-primary);
+}
+
+.export-scope-btn.active {
+  background: var(--ocean-700);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(11, 110, 153, 0.22);
+}
+
+:root[data-theme="dark"] .export-scope-switch {
+  background: rgba(15, 29, 39, 0.85);
+  border-color: rgba(74, 180, 224, 0.25);
+}
+
+:root[data-theme="dark"] .export-scope-btn.active {
+  background: var(--ocean-500);
+  color: #0b161e;
+}
+
+#printAllSolutionsContainer {
+  display: none;
 }
 
 .summary-grid {

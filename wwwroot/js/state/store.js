@@ -161,6 +161,7 @@ class AppStore {
     this.customChecklistItems = [];
     this.personalNotes = [];
     this.activeNoteCategoryFilter = 'all';
+    this.exportScope = 'current'; // 'current' | 'all'
     this.forceRoundTripPreview = false;
     this.flightStopsFilter = 'any'; // 'any' | 'direct' | 'one_stop' | 'two_plus_stops'
     this.flightCabinClass = 'economy'; // 'economy' | 'premium_economy' | 'business' | 'first'
@@ -206,6 +207,7 @@ class AppStore {
     this.customChecklistItems = [...customChecklistItems];
     this.personalNotes = Array.isArray(personalNotes) ? structuredClone(personalNotes) : [];
     this.activeNoteCategoryFilter = 'all';
+    this.exportScope = 'current';
     this.forceRoundTripPreview = criteria?.returnAirportMode === 'same';
     this.flightStopsFilter = criteria?.flightStopsFilter || 'any';
     this.flightCabinClass = criteria?.flightCabinClass || 'economy';
@@ -214,6 +216,25 @@ class AppStore {
       Array.isArray(criteria?.organizedBudgetScales) && criteria.organizedBudgetScales.length > 0
         ? [...criteria.organizedBudgetScales]
         : ['eco', 'mid', 'comfort', 'luxury'];
+    this.liveFlightsCache = {};
+  }
+
+  clearActivePlan() {
+    this.currentTripId = null;
+    this.criteria = null;
+    this.plan = null;
+    this.selectedCircuitId = null;
+    this.sourceMode = 'demo';
+    this.activeTab = 'prepare';
+    this.activeDayNumber = 1;
+    this.expandedDays = new Set([1]);
+    this.expandAllDays = false;
+    this.activeTransportSubTab = 'primary';
+    this.checklistState = {};
+    this.customChecklistItems = [];
+    this.personalNotes = [];
+    this.activeNoteCategoryFilter = 'all';
+    this.exportScope = 'current';
     this.liveFlightsCache = {};
   }
 

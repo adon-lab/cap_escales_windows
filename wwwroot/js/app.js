@@ -140,8 +140,83 @@ class VacancesApp {
     this.initThemeManager();
     this.initSplashScreen();
     this.bindGlobalEvents();
+    this.bindHostLifecycleBridge();
     this.syncTripTabsAvailability();
     this.switchTab('prepare', { scrollTop: false });
+    this.notifyHostTripState();
+  }
+
+  /**
+   * Synchronise l'état du voyage actif avec l'hôte Windows (.NET WebView2) pour l'avertissement de fermeture.
+   */
+  notifyHostTripState() {
+    const hasActiveTrip = Boolean(store.plan);
+    const selected = hasActiveTrip ? store.getSelectedCircuit() : null;
+    const tripLabel = hasActiveTrip
+      ? [store.plan.destination, selected?.title].filter(Boolean).join(' — ')
+      : '';
+    try {
+      window.chrome?.webview?.postMessage({
+        type: 'trip_state',
+        hasActiveTrip,
+        isTripSaved: Boolean(store.currentTripId),
+        tripLabel
+      });
+    } catch {
+      // hors WebView2
+    }
+  }
+
+  bindHostLifecycleBridge() {
+    if (window.chrome?.webview?.addEventListener) {
+      window.chrome.webview.addEventListener('message', (event) => {
+        const msg = event?.data;
+        if (msg && msg.type === 'save_and_close') {
+          if (store.plan) {
+            store.saveCurrentTrip();
+            this.modalController.refreshHeaderIndicators();
+          }
+          this.notifyHostTripState();
+          try {
+            window.chrome.webview.postMessage({ type: 'close_confirmed' });
+          } catch {
+            // ignore
+          }
+        }
+      });
+    } else {
+      window.addEventListener('beforeunload', (e) => {
+        if (store.plan && !store.currentTripId) {
+          e.preventDefault();
+          e.returnValue = '';
+        }
+      });
+    }
+  }
+
+  /**
+   * Efface complètement la recherche active, retire le bandeau supérieur et revient à l'onglet 1.
+   */
+  clearActiveSearch() {
+    store.clearActivePlan();
+    if (this.els.tripOverviewBanner) {
+      this.els.tripOverviewBanner.innerHTML = '';
+      this.els.tripOverviewBanner.style.minHeight = '';
+    }
+    if (this.els.advisoriesBanner) this.els.advisoriesBanner.innerHTML = '';
+    if (this.els.circuitsCardsGrid) this.els.circuitsCardsGrid.innerHTML = '';
+    if (this.els.selectedCircuitHeader) this.els.selectedCircuitHeader.innerHTML = '';
+    if (this.els.stepNavigatorBar) this.els.stepNavigatorBar.innerHTML = '';
+    if (this.els.daysTimeline) this.els.daysTimeline.innerHTML = '';
+    if (this.els.flightsContent) this.els.flightsContent.innerHTML = '';
+    if (this.els.summaryContent) this.els.summaryContent.innerHTML = '';
+    if (this.els.organizedToursSection) this.els.organizedToursSection.innerHTML = '';
+    if (this.els.toursTabCount) this.els.toursTabCount.hidden = true;
+    this.syncTripTabsAvailability();
+    this.applyCircuitTheme();
+    this.switchTab('prepare');
+    this.notifyHostTripState();
+    this.modalController.showToast('Recherche effacée — vous pouvez préparer un nouveau voyage.', 'info');
   }
 
   /**
@@ -741,7 +816,8 @@ class VacancesApp {
         store.selectCircuit(circuitId);
         store.syncCurrentTripIfSaved();
         this.renderCurrentResults();
-      }
+      },
+      onClearSearch: () => this.clearActiveSearch()
     });
     renderAdvisoriesBanner(this.els.advisoriesBanner, { plan });
 
@@ -823,9 +899,13 @@ class VacancesApp {
       criteria,
       plan,
       circuit: selectedCircuit,
-      onTripSaved: () => this.modalController.refreshHeaderIndicators(),
+      onTripSaved: () => {
+        this.modalController.refreshHeaderIndicators();
+        this.notifyHostTripState();
+      },
       onToast: (msg, variant) => this.modalController.showToast(msg, variant)
     });
+    this.notifyHostTripState();
   }
 }
 

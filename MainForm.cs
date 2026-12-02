@@ -28,6 +28,11 @@ public sealed class MainForm : Form
     private readonly Label _loadingLabel;
     private readonly SplashForm? _splash;
     private bool _splashReleased;
+    private bool _hasActiveTrip;
+    private bool _isTripSaved;
+    private string _activeTripLabel = string.Empty;
+    private bool _allowCloseWithoutPrompt;
+    private bool _closingAfterSave;
 
     public MainForm(SplashForm? splash = null)
     {
@@ -67,6 +72,74 @@ public sealed class MainForm : Form
         Controls.Add(_loadingLabel);
 
         Load += MainForm_Load;
+        FormClosing += MainForm_FormClosing;
+    }
+
+    private void MainForm_FormClosing(object? sender, FormClosingEventArgs e)
+    {
+        if (_allowCloseWithoutPrompt ||
+            e.CloseReason is CloseReason.WindowsShutDown or CloseReason.TaskManagerClosing ||
+            !_hasActiveTrip)
+        {
+            return;
+        }
+
+        var tripSuffix = string.IsNullOrWhiteSpace(_activeTripLabel) ? "" : $" (« {_activeTripLabel} »)";
+        var message = _isTripSaved
+            ? $"Un voyage est actuellement ouvert{tripSuffix}.\n\nPensez à sauvegarder vos dernières modifications avant de quitter.\n\n• Oui : Sauvegarder et fermer\n• Non : Fermer maintenant\n• Annuler : Rester dans l'application"
+            : $"Votre voyage en cours{tripSuffix} n'a pas encore été sauvegardé dans « Mes voyages ».\n\nSouhaitez-vous le sauvegarder avant de fermer Cap & Escales ?\n\n• Oui : Sauvegarder et fermer\n• Non : Fermer sans sauvegarder\n• Annuler : Rester dans l'application";
+
+        var result = MessageBox.Show(
+            this,
+            message,
+            "Cap & Escales — Sauvegarder avant de fermer ?",
+            MessageBoxButtons.YesNoCancel,
+            MessageBoxIcon.Warning,
+            MessageBoxDefaultButton.Button1
+        );
+
+        if (result == DialogResult.Cancel)
+        {
+            e.Cancel = true;
+            return;
+        }
+
+        if (result == DialogResult.No)
+        {
+            _allowCloseWithoutPrompt = true;
+            return;
+        }
+
+        // DialogResult.Yes : demander au frontend de sauvegarder puis fermer
+        e.Cancel = true;
+        if (_closingAfterSave)
+        {
+            return;
+        }
+
+        _closingAfterSave = true;
+        try
+        {
+            _webView.CoreWebView2?.PostWebMessageAsJson("{\"type\":\"save_and_close\"}");
+        }
+        catch
+        {
+            _allowCloseWithoutPrompt = true;
+            BeginInvoke(new Action(Close));
+            return;
+        }
+
+        _ = Task.Delay(900).ContinueWith(_ =>
+        {
+            if (!IsDisposed && IsHandleCreated && !_allowCloseWithoutPrompt)
+            {
+                BeginInvoke(new Action(() =>
+                {
+                    _allowCloseWithoutPrompt = true;
+                    Close();
+                }));
+            }
+        });
     }
 
     private async void MainForm_Load(object? sender, EventArgs e)
@@ -221,9 +294,9 @@ public sealed class MainForm : Form
     }
 
     /// <summary>
-    /// Exécute une requête HTTP autorisée côté .NET et renvoie la réponse au JavaScript WebView2.
+    /// Traite les messages WebView2 (état du voyage pour la fermeture et bridge HTTP autorisé).
     /// </summary>
-    private static async Task HandleWebMessageAsync(CoreWebView2 core, string messageJson)
+    private async Task HandleWebMessageAsync(CoreWebView2 core, string messageJson)
     {
         string requestId = string.Empty;
         try
@@ -231,7 +304,33 @@ public sealed class MainForm : Form
             using var doc = JsonDocument.Parse(messageJson);
             var root = doc.RootElement;
 
-            if (!root.TryGetProperty("type", out var typeProp) || typeProp.GetString() != "http_proxy")
+            if (!root.TryGetProperty("type", out var typeProp))
+            {
+                return;
+            }
+
+            var msgType = typeProp.GetString();
+            if (msgType == "trip_state")
+            {
+                _hasActiveTrip = root.TryGetProperty("hasActiveTrip", out var hasProp) && hasProp.ValueKind == JsonValueKind.True;
+                _isTripSaved = root.TryGetProperty("isTripSaved", out var savedProp) && savedProp.ValueKind == JsonValueKind.True;
+                _activeTripLabel = root.TryGetProperty("tripLabel", out var lblProp) && lblProp.ValueKind == JsonValueKind.String
+                    ? (lblProp.GetString() ?? string.Empty)
+                    : string.Empty;
+                return;
+            }
+
+            if (msgType == "close_confirmed")
+            {
+                _allowCloseWithoutPrompt = true;
+                if (!IsDisposed && IsHandleCreated)
+                {
+                    BeginInvoke(new Action(Close));
+                }
+                return;
+            }
+
+            if (msgType != "http_proxy")
             {
                 return;
             }

@@ -307,8 +307,85 @@
     font-size: 8.6pt !important;
   }
 
-  a {
+  a[href^="http://"],
+  a[href^="https://"] {
+    color: #0b6e99 !important;
+    text-decoration: underline !important;
+    text-underline-offset: 2px;
+  }
+
+  /* Mode impression des 3 solutions */
+  body.print-all-solutions .app-header,
+  body.print-all-solutions .app-shell,
+  body.print-all-solutions .modal-backdrop,
+  body.print-all-solutions .toast-container {
+    display: none !important;
+  }
+
+  body.print-all-solutions #printAllSolutionsContainer {
+    display: block !important;
+    color: #152530 !important;
+    font-size: 9.2pt !important;
+    line-height: 1.42 !important;
+  }
+
+  #printAllSolutionsContainer h1 {
+    font-size: 16pt !important;
+    color: #04364d !important;
+    margin: 0 0 4px !important;
+  }
+
+  #printAllSolutionsContainer h2 {
+    font-size: 12.5pt !important;
     color: #064e70 !important;
-    text-decoration: none !important;
+    border-bottom: 1.5px solid #0b6e99 !important;
+    padding-bottom: 3px !important;
+    margin: 14px 0 8px !important;
+    break-after: avoid !important;
+  }
+
+  #printAllSolutionsContainer h4 {
+    font-size: 9.8pt !important;
+    color: #04364d !important;
+    margin: 8px 0 4px !important;
+    break-after: avoid !important;
+  }
+
+  #printAllSolutionsContainer table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    margin: 8px 0 12px !important;
+    font-size: 8.5pt !important;
+  }
+
+  #printAllSolutionsContainer th,
+  #printAllSolutionsContainer td {
+    border: 1px solid #cbd5e1 !important;
+    padding: 5px 7px !important;
+    text-align: left !important;
+    vertical-align: top !important;
+  }
+
+  #printAllSolutionsContainer th {
+    background: #064e70 !important;
+    color: #ffffff !important;
+  }
+
+  #printAllSolutionsContainer .print-sol-break {
+    break-before: page !important;
+    page-break-before: always !important;
+  }
+
+  #printAllSolutionsContainer .print-sol-day {
+    border: 1px solid #dce5ec !important;
+    border-radius: 7px !important;
+    padding: 7px 10px !important;
+    margin-bottom: 7px !important;
+    break-inside: avoid !important;
+  }
+
+  #printAllSolutionsContainer ul {
+    margin: 3px 0 4px !important;
+    padding-left: 16px !important;
   }
 }
