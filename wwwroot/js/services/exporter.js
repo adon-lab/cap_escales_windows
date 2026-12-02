@@ -323,7 +323,7 @@ function wTable(headers, rows, colWidths) {
 }
 
 /**
- * Construit un nom de fichier lisible et compatible Windows à partir du nom du voyage sélectionné.
+ * Construit un nom de fichier lisible et compatible Windows préfixé par "Cap et Escales - ".
  */
 export function buildExportBaseName(destination, circuitTitle, allCount = 0) {
   const cleanPart = (val) =>
@@ -335,16 +335,45 @@ export function buildExportBaseName(destination, circuitTitle, allCount = 0) {
   const dest = cleanPart(destination);
   const title = cleanPart(circuitTitle);
 
-  let rawName = '';
+  let coreName = '';
   if (allCount > 1) {
-    rawName = `${dest || 'Voyage'} - ${allCount} solutions`;
+    coreName = `${dest || 'Voyage'} - ${allCount} solutions`;
   } else if (dest && title) {
-    rawName = title.toLowerCase().startsWith(dest.toLowerCase()) ? title : `${dest} - ${title}`;
+    coreName = title.toLowerCase().startsWith(dest.toLowerCase()) ? title : `${dest} - ${title}`;
   } else {
-    rawName = title || dest || 'Cap et Escales - Voyage';
+    coreName = title || dest || 'Voyage';
   }
 
-  return rawName.slice(0, 100).replace(/[\s.]+$/, '') || 'Cap et Escales - Voyage';
+  const withPrefix = /^cap\s*(et|&)\s*escales?/i.test(coreName)
+    ? coreName
+    : `Cap et Escales - ${coreName}`;
+
+  return withPrefix.slice(0, 120).replace(/[\s.]+$/, '') || 'Cap et Escales - Voyage';
+}
+
+/**
+ * Construit le nom de fichier global pour la sauvegarde du voyage complet (les 3 propositions),
+ * en utilisant le nom global du voyage (destination + durée + nombre de voyages) et non un circuit isolé.
+ */
+export function buildGlobalTripSaveFileName(plan, criteria) {
+  const cleanPart = (val) =>
+    String(val ?? '')
+      .replace(/[<>:"/\\|?*\x00-\x1F]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  const dest = cleanPart(plan?.destination || criteria?.destination || 'Voyage');
+  const days = Number(criteria?.durationDays) || plan?.circuits?.[0]?.days?.length || 0;
+  const count = Array.isArray(plan?.circuits) ? plan.circuits.length : 1;
+
+  const detailsParts = [];
+  if (days > 0) detailsParts.push(`${days} j`);
+  if (count > 1) detailsParts.push(`${count} voyages`);
+  const details = detailsParts.join(' - ');
+
+  const raw = `Cap et Escales - ${dest}${details ? ` (${details})` : ''}`;
+  const cleanBase = raw.slice(0, 120).replace(/[\s.]+$/, '') || 'Cap et Escales - Voyage';
+  return `${cleanBase}.capescales`;
 }
 
 /**

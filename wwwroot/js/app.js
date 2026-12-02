@@ -20,7 +20,7 @@ import {
 } from './ui/circuitsView.js';
 import { renderFlightsTab } from './ui/flightsView.js';
 import { renderSummaryTab } from './ui/summaryView.js';
-import { buildExportBaseName } from './services/exporter.js';
+import { buildGlobalTripSaveFileName } from './services/exporter.js';
 
 class VacancesApp {
   constructor() {
@@ -77,8 +77,10 @@ class VacancesApp {
       },
       onLoadSavedTrip: (trip) => this.loadSavedTrip(trip),
       onImportGeminiWebPlan: (criteria, plan, promptText, rawJson) => {
+        const clonedCriteria = structuredClone(criteria);
+        this.formController.applyCriteria(clonedCriteria);
         store.addSearchHistoryEntry({
-          criteria,
+          criteria: clonedCriteria,
           prompt: promptText,
           rawJson,
           plan,
@@ -86,7 +88,7 @@ class VacancesApp {
         });
         this.modalController.refreshHeaderIndicators();
         store.setActivePlan({
-          criteria,
+          criteria: clonedCriteria,
           plan,
           sourceMode: 'gemini-web'
         });
@@ -113,6 +115,12 @@ class VacancesApp {
         this.renderCurrentResults();
         this.modalController.showToast(`Voyage mis à jour : ${changeSummary}`, 'success');
       },
+      onEditAllParameters: () => {
+        if (store.criteria) {
+          this.formController.applyCriteria(store.criteria);
+        }
+        this.switchTab('prepare');
+      },
       onDemoDateRegenerate: (datesInfo) => {
         if (!store.criteria) return;
         const updatedCriteria = {
@@ -127,7 +135,11 @@ class VacancesApp {
           criteria: updatedCriteria,
           plan: demoResult.plan,
           sourceMode: 'demo',
-          selectedCircuitId: store.selectedCircuitId
+          selectedCircuitId: store.selectedCircuitId,
+          tripId: store.currentTripId,
+          checklistState: store.checklistState,
+          customChecklistItems: store.customChecklistItems,
+          personalNotes: store.personalNotes
         });
         this.renderCurrentResults();
         this.modalController.showToast('Dates, météo et exemple mis à jour !', 'success');
@@ -226,7 +238,7 @@ class VacancesApp {
 
     const filePayload = store.buildCurrentTripFilePayload();
     const content = JSON.stringify(filePayload, null, 2);
-    const suggestedFileName = `${buildExportBaseName(store.plan.destination, store.getSelectedCircuit()?.title)}.capescales`;
+    const suggestedFileName = buildGlobalTripSaveFileName(store.plan, store.criteria);
 
     if (window.chrome?.webview?.postMessage) {
       const res = await this.requestHostFileAction({
@@ -273,7 +285,7 @@ class VacancesApp {
       if (directory) {
         store.updateSettings({ lastSaveDirectory: directory });
       }
-      const criteria = loaded.criteria || this.buildFallbackCriteriaFromPlan(loaded.plan);
+      const criteria = loaded.criteria ? structuredClone(loaded.criteria) : this.buildFallbackCriteriaFromPlan(loaded.plan);
       this.formController.applyCriteria(criteria);
       store.setActivePlan({
         criteria,
@@ -665,9 +677,10 @@ class VacancesApp {
    * Charge un voyage sauvegardé depuis localStorage.
    */
   loadSavedTrip(trip) {
-    this.formController.applyCriteria(trip.criteria);
+    const criteria = trip.criteria ? structuredClone(trip.criteria) : this.buildFallbackCriteriaFromPlan(trip.plan);
+    this.formController.applyCriteria(criteria);
     store.setActivePlan({
-      criteria: trip.criteria,
+      criteria,
       plan: trip.plan,
       sourceMode: trip.sourceMode || 'demo',
       selectedCircuitId: trip.selectedCircuitId,
@@ -687,10 +700,8 @@ class VacancesApp {
    * Relance / recharge une entrée de l'historique des recherches.
    */
   loadHistoryEntry(entry) {
-    if (entry.criteria) {
-      this.formController.applyCriteria(entry.criteria);
-    }
-    const criteria = entry.criteria || this.buildFallbackCriteriaFromPlan(entry.plan);
+    const criteria = entry.criteria ? structuredClone(entry.criteria) : this.buildFallbackCriteriaFromPlan(entry.plan);
+    this.formController.applyCriteria(criteria);
     store.setActivePlan({
       criteria,
       plan: entry.plan,

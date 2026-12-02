@@ -47,7 +47,7 @@
           </svg>
         </div>
         <div class="splash-titles">
-          <span class="splash-version-pill">Version 1.22.0 • Application Bureau Windows</span>
+          <span class="splash-version-pill">Version 1.23.0 • Application Bureau Windows</span>
           <h1 id="splashTitle">Cap &amp; Escales</h1>
           <p class="splash-tagline">Assistant de planification de vacances, circuits IA &amp; recherche de transports</p>
           <p class="splash-author">Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés</p>
@@ -1569,6 +1569,14 @@
       </div>
 
       <div class="modal-body">
+        <details id="adjustInitialParamsDetails" class="adjust-initial-params">
+          <summary>
+            <span>📋 Paramètres initiaux du voyage</span>
+            <button type="button" id="btnEditAllTripParams" class="btn btn-outline btn-xs">✏️ Modifier tous les paramètres (Onglet 1)</button>
+          </summary>
+          <div id="adjustInitialParamsSummary" class="adjust-initial-params-grid"></div>
+        </details>
+
         <div class="date-mode-toggle" role="tablist" aria-label="Modes de modification du voyage">
           <button type="button" class="toggle-btn active" id="btnAdjustTabAi" data-adjust-tab="ai">1. Dates, durée ou étapes (avec mise à jour météo &amp; visites)</button>
           <button type="button" class="toggle-btn" id="btnAdjustTabLocal" data-adjust-tab="local">2. Voyageurs ou ville de départ (instantané)</button>
@@ -1861,7 +1869,7 @@
         <!-- Rubrique 6 : Mentions légales -->
         <div class="help-tab-panel" data-help-panel="legal" hidden>
           <div class="help-callout-box">
-            <strong>Cap &amp; Escales — Version 1.22.0 • Application Bureau Windows</strong>
+            <strong>Cap &amp; Escales — Version 1.23.0 • Application Bureau Windows</strong>
             <p>Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés.</p>
           </div>
           <div class="help-guide-grid">

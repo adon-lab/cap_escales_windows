@@ -6,6 +6,18 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [1.23.0] — 2026-12-02
+### Améliorations (Préfixe « Cap et Escales » sur les exports, nom global de sauvegarde & restauration complète des paramètres initiaux)
+- **Préfixe « Cap et Escales - » sur tous les exports** (`exporter.js`) :
+  - Tous les fichiers exportés (Word `.docx`, Road Book Smartphone `.html`, titre d'impression PDF et fichiers de sauvegarde `.capescales`) commencent désormais par **`Cap et Escales - `**.
+- **Nom global du voyage pour la sauvegarde des 3 solutions** (`exporter.js`, `store.js`, `app.js`) :
+  - L'enregistrement d'un voyage (fichier `.capescales` et entrée dans *Mes voyages*) utilise désormais le nom global du voyage (`Cap et Escales - <Destination> (<Durée> - 3 voyages).capescales`) plutôt que le titre d'un seul circuit sélectionné.
+- **Restauration complète de tous les paramètres initiaux** (`formController.js`, `app.js`, `index.html`, `modalController.js`, `components.css`) :
+  - Chargement d'un voyage (depuis un fichier, *Mes voyages* ou l'historique) et modification d'un voyage restaurent fidèlement l'ensemble des critères initiaux du formulaire (mode de dates, ville d'arrivée, étapes imposées, rayon d'aéroport, options comparateur, hébergements, restauration, rythme, budget, envies…).
+  - Ajout d'un récapitulatif escamotable **📋 Paramètres initiaux du voyage** et d'un bouton **✏️ Modifier tous les paramètres (Onglet 1)** dans la fenêtre *Modifier ce voyage*.
+
+---
+
 ## [1.22.0] — 2026-12-02
 ### Ajouts (Choix de l'emplacement de sauvegarde & Bouton « Charger un voyage »)
 - **Choix de l'emplacement de sauvegarde sur l'ordinateur** (`MainForm.cs`, `store.js`, `app.js`, `summaryView.js`) :

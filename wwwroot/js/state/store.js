@@ -352,18 +352,30 @@ class AppStore {
   }
 
   /**
+   * Construit le titre global du voyage (destination + durée + nombre de solutions, sans figer un seul circuit).
+   */
+  buildGlobalTripTitle(plan = this.plan, criteria = this.criteria) {
+    const dest = String(plan?.destination || criteria?.destination || 'Voyage').trim();
+    const days = Number(criteria?.durationDays) || plan?.circuits?.[0]?.days?.length || 0;
+    const count = Array.isArray(plan?.circuits) ? plan.circuits.length : 1;
+    const meta = [];
+    if (days > 0) meta.push(`${days} j`);
+    if (count > 1) meta.push(`${count} voyages`);
+    return meta.length > 0 ? `${dest} (${meta.join(' • ')})` : dest;
+  }
+
+  /**
    * Sauvegarde le voyage courant dans localStorage (crée ou met à jour).
    */
   saveCurrentTrip() {
     if (!this.plan || !this.criteria) return null;
-    const circuit = this.getSelectedCircuit();
     const id = this.currentTripId || `trip_${Date.now()}`;
     this.currentTripId = id;
 
     const entry = {
       id,
       savedAt: new Date().toISOString(),
-      title: `${this.plan.destination} — ${circuit?.title || 'Circuit'}`,
+      title: this.buildGlobalTripTitle(),
       criteria: structuredClone(this.criteria),
       plan: structuredClone(this.plan),
       sourceMode: this.sourceMode,
@@ -389,12 +401,11 @@ class AppStore {
    */
   buildCurrentTripFilePayload() {
     if (!this.plan || !this.criteria) return null;
-    const circuit = this.getSelectedCircuit();
     return {
       app: 'Cap & Escales',
       formatVersion: 1,
       savedAt: new Date().toISOString(),
-      title: `${this.plan.destination} — ${circuit?.title || 'Circuit'}`,
+      title: this.buildGlobalTripTitle(),
       criteria: structuredClone(this.criteria),
       plan: structuredClone(this.plan),
       sourceMode: this.sourceMode,
@@ -425,10 +436,9 @@ class AppStore {
     }
 
     const selectedId = parsed?.selectedCircuitId || plan.circuits[0]?.id || null;
-    const selectedCircuit = plan.circuits.find((c) => c.id === selectedId) || plan.circuits[0];
 
     return {
-      title: parsed?.title || `${plan.destination || 'Voyage'} — ${selectedCircuit?.title || 'Circuit'}`,
+      title: parsed?.title || this.buildGlobalTripTitle(plan, parsed?.criteria || null),
       criteria: parsed?.criteria || null,
       plan,
       sourceMode: parsed?.sourceMode || 'json-import',
@@ -444,7 +454,10 @@ class AppStore {
     const idx = this.savedTrips.findIndex((t) => t.id === this.currentTripId);
     if (idx >= 0) {
       if (this.criteria) this.savedTrips[idx].criteria = structuredClone(this.criteria);
-      if (this.plan) this.savedTrips[idx].plan = structuredClone(this.plan);
+      if (this.plan) {
+        this.savedTrips[idx].plan = structuredClone(this.plan);
+        this.savedTrips[idx].title = this.buildGlobalTripTitle();
+      }
       this.savedTrips[idx].checklistState = { ...this.checklistState };
       this.savedTrips[idx].customChecklistItems = [...this.customChecklistItems];
       this.savedTrips[idx].personalNotes = structuredClone(this.personalNotes);

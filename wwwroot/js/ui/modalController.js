@@ -22,6 +22,7 @@ export class ModalController {
     onDirectJsonImport,
     onLocalAdjustApplied,
     onAiPatchApplied,
+    onEditAllParameters,
     onDemoDateRegenerate
   }) {
     this.onSettingsSaved = onSettingsSaved;
@@ -31,6 +32,7 @@ export class ModalController {
     this.onDirectJsonImport = onDirectJsonImport;
     this.onLocalAdjustApplied = onLocalAdjustApplied;
     this.onAiPatchApplied = onAiPatchApplied;
+    this.onEditAllParameters = onEditAllParameters;
     this.onDemoDateRegenerate = onDemoDateRegenerate;
     this.activeGeminiWebCriteria = null;
     this.pendingPatchDates = null;
@@ -82,6 +84,8 @@ export class ModalController {
       btnHelpOpenFlightSettings: document.getElementById('btnHelpOpenFlightSettings'),
       helpChangelogContent: document.getElementById('helpChangelogContent'),
       adjustTripSubtitle: document.getElementById('adjustTripSubtitle'),
+      adjustInitialParamsSummary: document.getElementById('adjustInitialParamsSummary'),
+      btnEditAllTripParams: document.getElementById('btnEditAllTripParams'),
       adjustTabLocalPanel: document.getElementById('adjustTabLocalPanel'),
       adjustTabAiPanel: document.getElementById('adjustTabAiPanel'),
       adjAdults: document.getElementById('adjAdults'),
@@ -155,6 +159,17 @@ export class ModalController {
     }
 
     // Onglets & actions de la modale « Modifier ce voyage »
+    if (this.els.btnEditAllTripParams) {
+      this.els.btnEditAllTripParams.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.closeModal('adjustTripModal');
+        if (typeof this.onEditAllParameters === 'function') {
+          this.onEditAllParameters();
+        }
+      });
+    }
+
     document.querySelectorAll('[data-adjust-tab]').forEach((btn) => {
       btn.addEventListener('click', () => this.switchAdjustTab(btn.dataset.adjustTab));
     });
@@ -999,6 +1014,31 @@ export class ModalController {
     this.renderWebAiPickers();
     this.syncWebAiLabels();
     this.els.adjustTripSubtitle.textContent = `Voyage actif : ${store.plan.destination} — Circuit « ${circuit?.title || ''} »`;
+
+    if (this.els.adjustInitialParamsSummary) {
+      const modeNames = { flight: 'Avion', train: 'Train', car: 'Voiture', cruise: 'Croisière', other: 'Autre', bus: 'Bus', ferry: 'Ferry', van: 'Van', transfer: 'Transferts', bike: 'Vélo' };
+      const comboText = Array.isArray(c.transportModes) && c.transportModes.length > 0
+        ? c.transportModes.map((m) => modeNames[m] || m).join(' + ')
+        : (modeNames[c.transportMode] || c.transportMode || 'Avion');
+      const stopsText = Array.isArray(c.majorStops) && c.majorStops.length > 0
+        ? c.majorStops.map((s) => `${s.city}${s.days ? ` (${s.days} j)` : ''}`).join(' → ')
+        : 'Aucune';
+      const paramItems = [
+        ['Destination', c.destination || store.plan.destination || '—'],
+        ['Dates & durée', `${formatDateFr(c.startDate, true)} → ${formatDateFr(c.endDate, true)} (${c.durationDays || 10} j)`],
+        ['Transport', `${comboText}${c.otherTransportDescription ? ` (${c.otherTransportDescription})` : ''}`],
+        ['Départ / Arrivée', `${c.originLabel || c.originIata || c.homeCity || '—'}${c.arrivalCity ? ` → ${c.arrivalCity}` : ''}`],
+        ['Voyageurs', `${formatTravelersSummary(c.adults || 2, c.childrenAges || [])}${c.travelerProfile ? ` (${c.travelerProfile})` : ''}`],
+        ['Rythme & Budget', `${c.pace || 'Équilibré'} • ${c.budgetLevel || 'Moyen'}${c.budgetCapEur ? ` (plafond ${c.budgetCapEur} €)` : ''}`],
+        ['Hébergements', `${(c.accommodations || []).join(', ') || '—'}${Array.isArray(c.hotelStandings) && c.hotelStandings.length ? ` • ${c.hotelStandings.join(', ')}` : ''}`],
+        ['Restauration', Array.isArray(c.diningStyles) && c.diningStyles.length ? c.diningStyles.join(', ') : '—'],
+        ['Étapes imposées', stopsText],
+        ['Envies & options', `${c.wishes || (c.magicOpere !== false ? 'Laisse la magie opérer' : 'Personnalisé')}${c.ecoResponsible ? ' • Éco-responsable' : ''}`]
+      ];
+      this.els.adjustInitialParamsSummary.innerHTML = paramItems
+        .map(([lbl, val]) => `<div class="adjust-param-chip"><strong>${escapeHtml(lbl)}</strong><span>${escapeHtml(val)}</span></div>`)
+        .join('');
+    }
 
     this.els.adjPatchStartDate.value = c.startDate || '';
     this.els.adjPatchDuration.value = String(circuit?.days?.length || c.durationDays || 10);

@@ -1266,6 +1266,7 @@ export class FormController {
       originLabel,
       arrivalCity,
       majorStops,
+      dateMode: this.dateMode,
       startDate,
       endDate,
       durationDays,
@@ -1303,21 +1304,26 @@ export class FormController {
     if (this.els.otherTransportInput) {
       this.els.otherTransportInput.value = criteria.otherTransportDescription || '';
     }
-    if (criteria.destination) this.els.destination.value = criteria.destination;
+    this.els.destination.value = criteria.destination || '';
     if (this.els.wishes) this.els.wishes.value = criteria.wishes || '';
-    if (this.els.homeCity && criteria.homeCity) {
-      this.els.homeCity.value = criteria.homeCity;
+    if (this.els.homeCity) {
+      this.els.homeCity.value = criteria.homeCity || 'Lyon';
     }
-    if (this.els.maxAirportDistance && criteria.maxAirportDistanceKm) {
-      this.els.maxAirportDistance.value = String(criteria.maxAirportDistanceKm);
+    if (this.els.maxAirportDistance) {
+      this.els.maxAirportDistance.value = String(criteria.maxAirportDistanceKm || 200);
       this.syncRadiusChips();
     }
-    if (this.els.organizedBudgetCheckboxes && Array.isArray(criteria.organizedBudgetScales) && criteria.organizedBudgetScales.length > 0) {
+    if (this.els.organizedBudgetCheckboxes) {
+      const scales =
+        Array.isArray(criteria.organizedBudgetScales) && criteria.organizedBudgetScales.length > 0
+          ? criteria.organizedBudgetScales
+          : ['eco', 'mid', 'comfort', 'luxury'];
       this.els.organizedBudgetCheckboxes.querySelectorAll('input[type="checkbox"]').forEach((box) => {
-        box.checked = criteria.organizedBudgetScales.includes(box.value);
+        box.checked = scales.includes(box.value);
       });
       if (this.els.chkCompareMultiBudgets) {
-        this.els.chkCompareMultiBudgets.checked = criteria.organizedBudgetScales.length > 1;
+        this.els.chkCompareMultiBudgets.checked =
+          typeof criteria.compareMultiBudgets === 'boolean' ? criteria.compareMultiBudgets : scales.length > 1;
       }
     }
     this.refreshNearbyAirports(false);
@@ -1327,6 +1333,9 @@ export class FormController {
     } else if (criteria.originIata) {
       const airport = findAirportByIata(criteria.originIata);
       this.els.originAirport.value = formatAirportLabel(airport);
+      this.syncOriginQuickChips();
+    } else {
+      this.els.originAirport.value = '';
       this.syncOriginQuickChips();
     }
     if (this.els.carArrivalCity) {
@@ -1339,6 +1348,7 @@ export class FormController {
         }))
       : [];
     this.renderMajorStops();
+    this.setDateMode(criteria.dateMode === 'range' ? 'range' : 'duration');
     if (criteria.startDate) this.els.startDate.value = criteria.startDate;
     if (criteria.durationDays) this.els.duration.value = criteria.durationDays;
     if (criteria.endDate) {
@@ -1347,14 +1357,11 @@ export class FormController {
       this.els.endDate.value = addDaysToIso(criteria.startDate, criteria.durationDays);
     }
 
-    if (Number.isInteger(criteria.adults)) {
-      this.adults = criteria.adults;
-      this.els.adultsCount.textContent = String(this.adults);
-    }
-    if (Array.isArray(criteria.childrenAges)) {
-      this.childrenAges = [...criteria.childrenAges];
-      this.renderChildrenAges();
-    }
+    const restoredAdults = Number.isInteger(criteria.adults) ? criteria.adults : 2;
+    this.adults = restoredAdults;
+    this.els.adultsCount.textContent = String(this.adults);
+    this.childrenAges = Array.isArray(criteria.childrenAges) ? [...criteria.childrenAges] : [];
+    this.renderChildrenAges();
 
     if (criteria.travelerProfile) {
       this.setTravelerProfile(criteria.travelerProfile, false);
