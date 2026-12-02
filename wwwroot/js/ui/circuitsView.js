@@ -461,24 +461,72 @@ function renderVerifiedReviewBlock(item, placeName, locationName, destination, c
   `;
 }
 
+function renderCustomBookingActions(customBookingId) {
+  if (!customBookingId) return '';
+  return `
+    <span class="custom-inline-actions no-print">
+      <button type="button" class="checklist-icon-btn js-edit-day-booking" data-booking-id="${escapeHtml(customBookingId)}" title="Modifier cet ajout personnel" aria-label="Modifier">✏️</button>
+      <button type="button" class="checklist-icon-btn checklist-icon-btn--danger js-delete-day-booking" data-booking-id="${escapeHtml(customBookingId)}" title="Supprimer (et rétablir les suggestions le cas échéant)" aria-label="Supprimer">🗑️</button>
+    </span>
+  `;
+}
+
+function renderAttachmentThumbs(attachments) {
+  const list = Array.isArray(attachments)
+    ? attachments.filter((a) => a && typeof a.dataUrl === 'string' && a.dataUrl.startsWith('data:image/'))
+    : [];
+  if (list.length === 0) return '';
+  return `
+    <div class="booking-thumbs-strip">
+      ${list
+        .map((att) => {
+          const kindLabel = att.kind === 'plan' ? '🗺️ Plan' : '📷 Photo';
+          return `
+            <button
+              type="button"
+              class="booking-thumb-btn js-preview-attachment"
+              data-img-src="${escapeHtml(att.dataUrl)}"
+              data-img-name="${escapeHtml(att.name || kindLabel)}"
+              data-img-kind="${escapeHtml(att.kind || 'photo')}"
+              title="Agrandir : ${escapeHtml(att.name || kindLabel)}"
+            >
+              <img src="${escapeHtml(att.dataUrl)}" alt="${escapeHtml(att.name || kindLabel)}" />
+              <span>${kindLabel}</span>
+            </button>
+          `;
+        })
+        .join('')}
+    </div>
+  `;
+}
+
 function renderActivityRow(act, destination, totalTravelers, locationName = '') {
   const customTagHtml = act.isVisitIdea
     ? '<span class="tag tag-ocean" style="margin-right:6px;">💡 Votre idée de visite</span>'
     : act.isUserCustom
       ? '<span class="tag tag-lagoon" style="margin-right:6px;">✓ Votre choix</span>'
       : '';
+  const timeHtml = act.timeLabel
+    ? `<span class="time-pill" style="margin-right:6px;">🕒 ${escapeHtml(act.timeLabel)}</span>`
+    : '';
+  const actionsHtml = act.isUserCustom ? renderCustomBookingActions(act.customBookingId) : '';
+  const thumbsHtml = act.isUserCustom ? renderAttachmentThumbs(act.attachments) : '';
 
   if (!act.isPaid) {
     const showRev = Boolean(act.rating || act.reviewSnippet || act.photoQuery);
     const freeUrl = sanitizeExternalUrl(act.providerUrl);
     return `
-      <li class="activity-row">
+      <li class="activity-row ${act.isScheduleMarker ? 'activity-row--schedule-marker' : ''}">
         <div class="activity-main">
-          <span>${customTagHtml}${escapeHtml(act.title)}</span>
-          <span class="price-pill price-pill--free">${act.isVisitIdea ? 'Idée perso' : 'Accès libre'}</span>
+          <span>${timeHtml}${customTagHtml}${escapeHtml(act.title)}</span>
+          <span class="activity-right-meta">
+            <span class="price-pill price-pill--free">${act.isScheduleMarker ? 'Horaire réservé' : act.isVisitIdea ? 'Idée perso' : 'Accès libre'}</span>
+            ${actionsHtml}
+          </span>
         </div>
         ${act.isUserCustom && act.note ? `<small style="display:block;color:var(--text-secondary);margin-top:4px;">${escapeHtml(act.note)}</small>` : ''}
         ${freeUrl ? `<div class="verified-reviews-links no-print" style="margin-top:4px;"><a href="${escapeHtml(freeUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link">Voir le lien ${EXTERNAL_LINK_SVG}</a></div>` : ''}
+        ${thumbsHtml}
         ${showRev ? renderVerifiedReviewBlock(act, act.photoQuery || act.title, locationName, destination, 'activity') : ''}
       </li>
     `;
@@ -541,11 +589,15 @@ function renderActivityRow(act, destination, totalTravelers, locationName = '') 
   return `
     <li class="activity-row ${act.isMajorExpense ? 'activity-row--major' : 'activity-row--paid'}">
       <div class="activity-main">
-        <span>${customTagHtml}${escapeHtml(act.title)}</span>
-        <span class="price-pill ${act.isMajorExpense ? 'price-pill--major' : 'price-pill--paid'}">
-          ${act.isMajorExpense ? 'Frais important • ' : ''}${escapeHtml(priceLabel)}
+        <span>${timeHtml}${customTagHtml}${escapeHtml(act.title)}</span>
+        <span class="activity-right-meta">
+          <span class="price-pill ${act.isMajorExpense ? 'price-pill--major' : 'price-pill--paid'}">
+            ${act.isMajorExpense ? 'Frais important • ' : ''}${escapeHtml(priceLabel)}
+          </span>
+          ${actionsHtml}
         </span>
       </div>
+      ${thumbsHtml}
       ${renderVerifiedReviewBlock(act, act.photoQuery || act.title, locationName, destination)}
       ${providersHtml}
     </li>
@@ -587,8 +639,10 @@ function renderToAvoidBlock(toAvoid, locationName, destination) {
                   ${item.isUserCustom ? '<span class="tag tag-lagoon">✓ Ajouté par vous</span>' : ''}
                   <strong>${escapeHtml(item.name)}</strong>
                   ${item.rating ? `<span class="avoid-rating-pill" title="Avis voyageurs validés (> 50 avis)">★ ${escapeHtml(item.rating)}</span>` : ''}
+                  ${item.isUserCustom ? renderCustomBookingActions(item.customBookingId) : ''}
                 </div>
                 ${item.reason ? `<p class="day-avoid-reason">${escapeHtml(item.reason)}</p>` : ''}
+                ${item.isUserCustom ? renderAttachmentThumbs(item.attachments) : ''}
                 <div class="day-avoid-footer">
                   ${item.betterAlternative ? `<span class="avoid-alt-line">✅ <strong>Mieux vaut :</strong> ${escapeHtml(item.betterAlternative)}</span>` : '<span></span>'}
                   <span class="verified-reviews-links no-print">
@@ -623,14 +677,19 @@ function renderMealsBlock(meals, locationName, destination) {
                 <div class="meal-item">
                   <div style="min-width:0;flex:1;">
                     <div class="meal-link" style="cursor:default;">
+                      ${r.timeLabel ? `<span class="time-pill" style="margin-right:5px;">🕒 ${escapeHtml(r.timeLabel)}</span>` : ''}
                       <span class="tag tag-lagoon" style="margin-right:5px;">✓ Votre choix</span>
                       <span class="tag tag-ocean" style="margin-right:5px;">🛏️ À l'hébergement</span>
                       <strong>${escapeHtml(r.name)}</strong>
                     </div>
                     <small>${escapeHtml(r.cuisine || 'Repas pris à l\'hébergement')}</small>
                     ${customUrl ? `<div class="verified-reviews-links no-print" style="margin-top:2px;"><a href="${escapeHtml(customUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link" style="font-size:0.72rem;">Lien ${EXTERNAL_LINK_SVG}</a></div>` : ''}
+                    ${renderAttachmentThumbs(r.attachments)}
                   </div>
-                  <span class="meal-price">${escapeHtml(r.priceRangeEur || 'Inclus')}</span>
+                  <div class="meal-item-right">
+                    <span class="meal-price">${escapeHtml(r.priceRangeEur || 'Inclus')}</span>
+                    ${r.isUserCustom ? renderCustomBookingActions(r.customBookingId) : ''}
+                  </div>
                 </div>
               `;
             }
@@ -640,6 +699,7 @@ function renderMealsBlock(meals, locationName, destination) {
               <div class="meal-item">
                 <div style="min-width:0;flex:1;">
                   <a href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer" class="meal-link">
+                    ${r.timeLabel ? `<span class="time-pill" style="margin-right:5px;">🕒 ${escapeHtml(r.timeLabel)}</span>` : ''}
                     ${r.isUserCustom ? '<span class="tag tag-lagoon" style="margin-right:5px;">✓ Votre choix</span>' : ''}<strong>${escapeHtml(r.name)}</strong> ${EXTERNAL_LINK_SVG}
                   </a>
                   <small>${escapeHtml(r.cuisine)}${r.rating ? ` • <span class="review-rating-pill">★ ${escapeHtml(r.rating)}</span>` : ''}</small>
@@ -648,8 +708,12 @@ function renderMealsBlock(meals, locationName, destination) {
                     <a href="${escapeHtml(rev.primaryUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link" style="font-size:0.72rem;">${escapeHtml(rev.primaryLabel)} ${EXTERNAL_LINK_SVG}</a>
                     <a href="${escapeHtml(rev.secondaryUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link" style="font-size:0.72rem;">${escapeHtml(rev.secondaryLabel)} ${EXTERNAL_LINK_SVG}</a>
                   </div>
+                  ${r.isUserCustom ? renderAttachmentThumbs(r.attachments) : ''}
                 </div>
-                <span class="meal-price">${escapeHtml(r.priceRangeEur)}</span>
+                <div class="meal-item-right">
+                  <span class="meal-price">${escapeHtml(r.priceRangeEur)}</span>
+                  ${r.isUserCustom ? renderCustomBookingActions(r.customBookingId) : ''}
+                </div>
               </div>
             `;
           })
@@ -724,15 +788,19 @@ function renderAccommodationsBlock(day, criteria, destination) {
               return `
                 <div class="accom-option-row">
                   <div class="accom-option-info">
-                    <strong><span class="tag tag-lagoon" style="margin-right:6px;">✓ Votre choix</span>${escapeHtml(opt.name)}</strong>
+                    <strong><span class="tag tag-lagoon" style="margin-right:6px;">✓ Votre choix</span>${opt.timeLabel ? `<span class="time-pill" style="margin-right:6px;">🕒 ${escapeHtml(opt.timeLabel)}</span>` : ''}${escapeHtml(opt.name)}</strong>
                     <small>${escapeHtml(opt.type)} • ${escapeHtml(opt.roomConfig)}${opt.note ? ` — ${escapeHtml(opt.note)}` : ''}</small>
                     ${
                       officialUrl
                         ? `<div class="accom-option-links"><a href="${escapeHtml(officialUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link">Site officiel ${EXTERNAL_LINK_SVG}</a></div>`
                         : ''
                     }
+                    ${renderAttachmentThumbs(opt.attachments)}
                   </div>
-                  <span class="accom-price">${escapeHtml(priceLabel)}</span>
+                  <div class="accom-option-right">
+                    <span class="accom-price">${escapeHtml(priceLabel)}</span>
+                    ${renderCustomBookingActions(opt.customBookingId)}
+                  </div>
                 </div>
               `;
             }
@@ -790,7 +858,10 @@ export function renderCircuitsTab({
   onDuplicateDay,
   onRemoveDay,
   onPatchDay,
-  onOpenCustomBookingForDay
+  onOpenCustomBookingForDay,
+  onEditCustomBooking,
+  onDeleteCustomBooking,
+  onPreviewAttachment
 }) {
   const totalTravelers = Math.max(1, criteria.adults + criteria.childrenAges.length);
 
@@ -1183,6 +1254,37 @@ export function renderCircuitsTab({
       btn.addEventListener('click', () => {
         if (typeof onOpenCustomBookingForDay === 'function') {
           onOpenCustomBookingForDay(Number(btn.dataset.dayNumber));
+        }
+      });
+    });
+
+    timelineContainer.querySelectorAll('.js-edit-day-booking').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (typeof onEditCustomBooking === 'function') {
+          onEditCustomBooking(btn.dataset.bookingId);
+        }
+      });
+    });
+
+    timelineContainer.querySelectorAll('.js-delete-day-booking').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (typeof onDeleteCustomBooking === 'function') {
+          onDeleteCustomBooking(btn.dataset.bookingId);
+        }
+      });
+    });
+
+    timelineContainer.querySelectorAll('.js-preview-attachment').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (typeof onPreviewAttachment === 'function') {
+          onPreviewAttachment({
+            src: btn.dataset.imgSrc,
+            name: btn.dataset.imgName,
+            kind: btn.dataset.imgKind
+          });
         }
       });
     });

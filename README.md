@@ -1,4 +1,4 @@
-# Cap & Escales — Assistant de Planification de Vacances & Transports (v2.1.0)
+# Cap & Escales — Assistant de Planification de Vacances & Transports (v2.2.0)
 
 Application Windows autonome (.NET 8 + WebView2) hébergeant une interface web zéro-build (HTML5 / CSS3 / ES6 Modules + Leaflet.js) pour concevoir vos voyages sur mesure avec l'assistant IA gratuit de votre choix, comparer les transports et exporter votre carnet complet vers Word, PDF ou smartphone.
 
@@ -14,7 +14,8 @@ Application Windows autonome (.NET 8 + WebView2) hébergeant une interface web z
 - **Voyage & Carte interactive (Onglet 2)** : 3 propositions de circuits, alertes météo & risques pays (lien France Diplomatie), bascule **OpenStreetMap ↔ Google Maps**, tracé coloré par jour, plein écran, onglet séparé, fiches jour par jour avec avis vérifiés et ajustements en 1 clic.
 - **Comparatifs Voyagistes (Onglet 3)** & **Transports / Logistique (Onglet 4)** : offres de voyagistes vérifiés, comparateurs de vols, tarifs temps réel optionnels (**SerpApi** / **Duffel API v2** via bridge HTTP .NET restreint), parkings notés > 4,5/5, loueurs et itinéraires routiers Google Maps / ViaMichelin.
 - **Synthèse, Choix personnels, Notes, Sauvegarde & Exports (Onglet 5)** :
-  - **Hébergements, restaurants & sorties personnels** : remplace automatiquement les suggestions sur les nuits ou créneaux repas (Midi / Soir) choisis, avec option **Repas pris avec l'hébergement** (budget optionnel) et recalcul budgétaire immédiat.
+  - **Hébergements, restaurants, idées de visite, sorties & points à éviter personnels** : édition et suppression directe depuis l'onglet 2 ou l'onglet 5 (rétablissement automatique des suggestions), option **Repas pris avec l'hébergement** (budget optionnel), **horaires** (heure d'arrivée hôtel, début/fin resto/visites) avec **intercalation chronologique automatique** dans les journées horodatées, et jusqu'à **4 photos ou plans joints** avec visionneuse.
+  - **Dossier de base par défaut & Manuel auto** : choix du dossier de sauvegarde/export par défaut dès le 1er lancement et dans *Réglages*, et extraction automatique de `Manuel_Utilisateur_Cap_et_Escales.docx` à côté de l'exécutable (accessible depuis *Aide*).
   - **Notes personnelles en 8 catégories** & **Checklist interactive**.
   - **Sauvegarde & Chargement `.capescales`** (emplacement choisi sur PC + *Mes voyages* avec titre global) et alerte de sauvegarde à la fermeture.
   - **Road Book Smartphone (.html)** autonome : carte **Google Maps uniquement** avec bouton d'ouverture d'itinéraire dans l'application Google Maps smartphone, étapes, séjour, transports, **onglet dédié Notes personnelles** utilisable hors connexion sur téléphone, et partage **Enregistrer localement / E-mail (client mail ou Gmail web) / Google Drive**.

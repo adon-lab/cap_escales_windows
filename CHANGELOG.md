@@ -6,6 +6,24 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [2.2.0] — 2026-12-02
+### Évolution majeure (Édition/Suppression directe, Photos & Plans, Horaires intercalés, Dossier par défaut & Manuel auto)
+- **Édition & suppression directe sur tous les ajouts personnels + rétablissement des suggestions** (`circuitsView.js`, `summaryView.js`, `app.js`, `store.js`) :
+  - Chaque ajout personnel (hébergement, restaurant, idée de visite, sortie ou point à éviter) affiche désormais les boutons `✏️` et `🗑️` directement dans les cartes journalières de l'onglet 2 (sans quitter la page) ainsi que dans l'onglet 5.
+  - La suppression d'un hébergement ou d'un restaurant personnel rétablit immédiatement les suggestions d'origine et recalcule le budget.
+- **Photos & plans joints + visionneuse intégrée** (`formatters.js`, `store.js`, `index.html`, `modalController.js`, `circuitsView.js`, `summaryView.js`, `exporter.js`) :
+  - Ajoutez jusqu'à 4 photos ou plans compressés automatiquement sur n'importe quel ajout personnel (onglet 2 ou onglet 5).
+  - Cliquez sur une miniature pour l'agrandir dans la visionneuse dédiée ; les images sont aussi embarquées dans le **Road Book Smartphone (.html)** avec visionneuse tactile.
+- **Horaires (début/fin ou heure d'arrivée hôtel) & intercalation chronologique** (`store.js`, `index.html`, `app.js`, `circuitsView.js`, `summaryView.js`, `exporter.js`) :
+  - Heure d'arrivée (*check-in*) uniquement pour les hébergements ; heure de début et/ou heure de fin pour les restaurants, idées de visite et sorties.
+  - Lorsque la journée détaillée propose des horaires, les ajouts personnels horodatés sont automatiquement intercalés au bon moment dans le planning de la journée (y compris repères d'arrivée hôtel et repas), ainsi que dans les exports Word et Road Book.
+- **Dossier de base par défaut au premier lancement & dans Réglages** (`MainForm.cs`, `store.js`, `index.html`, `modalController.js`, `app.js`) :
+  - Une fenêtre dédiée au premier lancement (et une section dans *Réglages*) permet de choisir le dossier de base utilisé par défaut pour toutes les sauvegardes (`.capescales`) et exports (`.html`, `.docx`, `.pdf`).
+- **Manuel utilisateur `.docx` généré automatiquement à côté de l'exécutable + lien dans Aide** (`CapEtEscales.csproj`, `MainForm.cs`, `index.html`, `app.js`, `modalController.js`) :
+  - `Manuel_Utilisateur_Cap_et_Escales.docx` (embarqué dans l'exécutable) est extrait automatiquement à côté de `CapEtEscales.exe` dès le premier lancement et s'ouvre directement depuis la fenêtre *Aide*.
+
+---
+
 ## [2.1.0] — 2026-12-02
 ### Ajouts & Ergonomie (Sous-onglets Transport collants, Grande carte, Ajouts « À éviter » & « Idée de visite », Clic droit Google)
 - **Sous-onglets Transport toujours visibles** (`components.css`, `app.js`) : la barre de choix du mode de transport dans l'onglet 4 reste désormais fixée sous l'en-tête lors du défilement.

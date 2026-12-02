@@ -23,7 +23,8 @@ export class ModalController {
     onLocalAdjustApplied,
     onAiPatchApplied,
     onEditAllParameters,
-    onDemoDateRegenerate
+    onDemoDateRegenerate,
+    onPickDefaultFolder
   }) {
     this.onSettingsSaved = onSettingsSaved;
     this.onLoadSavedTrip = onLoadSavedTrip;
@@ -34,6 +35,7 @@ export class ModalController {
     this.onAiPatchApplied = onAiPatchApplied;
     this.onEditAllParameters = onEditAllParameters;
     this.onDemoDateRegenerate = onDemoDateRegenerate;
+    this.onPickDefaultFolder = onPickDefaultFolder;
     this.activeGeminiWebCriteria = null;
     this.pendingPatchDates = null;
     this.selectedWebAiId = store.settings.preferredWebAi || 'gemini';
@@ -49,6 +51,9 @@ export class ModalController {
       btnToggleSerpApiKey: document.getElementById('btnToggleSerpApiKey'),
       inputDuffelToken: document.getElementById('inputDuffelToken'),
       btnToggleDuffelToken: document.getElementById('btnToggleDuffelToken'),
+      inputDefaultBaseDir: document.getElementById('inputDefaultBaseDir'),
+      btnPickDefaultBaseDir: document.getElementById('btnPickDefaultBaseDir'),
+      btnClearDefaultBaseDir: document.getElementById('btnClearDefaultBaseDir'),
       btnClearApiKeys: document.getElementById('btnClearApiKeys'),
       savedTripsModal: document.getElementById('savedTripsModal'),
       savedTripsList: document.getElementById('savedTripsList'),
@@ -82,7 +87,13 @@ export class ModalController {
       adjustTripModal: document.getElementById('adjustTripModal'),
       roadbookShareModal: document.getElementById('roadbookShareModal'),
       quickDayBookingModal: document.getElementById('quickDayBookingModal'),
+      imagePreviewModal: document.getElementById('imagePreviewModal'),
+      imagePreviewImg: document.getElementById('imagePreviewImg'),
+      imagePreviewTitle: document.getElementById('imagePreviewTitle'),
+      imagePreviewKindBadge: document.getElementById('imagePreviewKindBadge'),
+      firstLaunchFolderModal: document.getElementById('firstLaunchFolderModal'),
       helpModal: document.getElementById('helpModal'),
+      helpManualPathLabel: document.getElementById('helpManualPathLabel'),
       btnHelpOpenFlightSettings: document.getElementById('btnHelpOpenFlightSettings'),
       helpChangelogContent: document.getElementById('helpChangelogContent'),
       adjustTripSubtitle: document.getElementById('adjustTripSubtitle'),
@@ -129,11 +140,14 @@ export class ModalController {
       });
     });
 
-    [this.els.settingsModal, this.els.savedTripsModal, this.els.geminiWebModal, this.els.historyModal, this.els.adjustTripModal, this.els.roadbookShareModal, this.els.quickDayBookingModal, this.els.helpModal].forEach((backdrop) => {
+    [this.els.settingsModal, this.els.savedTripsModal, this.els.geminiWebModal, this.els.historyModal, this.els.adjustTripModal, this.els.roadbookShareModal, this.els.quickDayBookingModal, this.els.imagePreviewModal, this.els.firstLaunchFolderModal, this.els.helpModal].forEach((backdrop) => {
       if (!backdrop) return;
       backdrop.addEventListener('click', (e) => {
         if (e.target === backdrop) {
           backdrop.hidden = true;
+          if (backdrop === this.els.firstLaunchFolderModal && !store.settings.firstLaunchFolderPrompted) {
+            store.updateSettings({ firstLaunchFolderPrompted: true });
+          }
         }
       });
     });
@@ -147,6 +161,13 @@ export class ModalController {
         this.els.adjustTripModal.hidden = true;
         if (this.els.roadbookShareModal) this.els.roadbookShareModal.hidden = true;
         if (this.els.quickDayBookingModal) this.els.quickDayBookingModal.hidden = true;
+        if (this.els.imagePreviewModal) this.els.imagePreviewModal.hidden = true;
+        if (this.els.firstLaunchFolderModal && !this.els.firstLaunchFolderModal.hidden) {
+          this.els.firstLaunchFolderModal.hidden = true;
+          if (!store.settings.firstLaunchFolderPrompted) {
+            store.updateSettings({ firstLaunchFolderPrompted: true });
+          }
+        }
         this.els.helpModal.hidden = true;
       }
     });
@@ -528,6 +549,25 @@ export class ModalController {
       this.toggleFlightProviderFields(this.els.selectFlightApiProvider.value);
     });
 
+    // Choix / réinitialisation du dossier de base dans Réglages
+    if (this.els.btnPickDefaultBaseDir) {
+      this.els.btnPickDefaultBaseDir.addEventListener('click', async () => {
+        if (typeof this.onPickDefaultFolder === 'function') {
+          const picked = await this.onPickDefaultFolder(this.els.inputDefaultBaseDir?.value || '');
+          if (picked && this.els.inputDefaultBaseDir) {
+            this.els.inputDefaultBaseDir.value = picked;
+          }
+        }
+      });
+    }
+    if (this.els.btnClearDefaultBaseDir) {
+      this.els.btnClearDefaultBaseDir.addEventListener('click', () => {
+        if (this.els.inputDefaultBaseDir) {
+          this.els.inputDefaultBaseDir.value = '';
+        }
+      });
+    }
+
     // Sauvegarde des réglages IA & Vols
     this.els.settingsForm.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -538,7 +578,8 @@ export class ModalController {
         preferredWebAi: chosenWebAi,
         flightApiProvider: this.els.selectFlightApiProvider.value,
         serpApiKey: this.els.inputSerpApiKey.value.trim(),
-        duffelToken: this.els.inputDuffelToken.value.trim()
+        duffelToken: this.els.inputDuffelToken.value.trim(),
+        defaultBaseDirectory: this.els.inputDefaultBaseDir?.value.trim() || ''
       });
 
       this.renderWebAiPickers();
@@ -584,6 +625,31 @@ export class ModalController {
     this.els.inputDuffelToken.value = s.duffelToken || '';
     this.els.inputDuffelToken.type = 'password';
     if (this.els.btnToggleDuffelToken) this.els.btnToggleDuffelToken.textContent = 'Afficher';
+    if (this.els.inputDefaultBaseDir) {
+      this.els.inputDefaultBaseDir.value = s.defaultBaseDirectory || '';
+    }
+  }
+
+  openImagePreviewModal({ src, name = 'Aperçu', kind = 'photo' }) {
+    if (!this.els.imagePreviewModal || !src) return;
+    if (this.els.imagePreviewImg) {
+      this.els.imagePreviewImg.src = src;
+      this.els.imagePreviewImg.alt = name || 'Aperçu';
+    }
+    if (this.els.imagePreviewTitle) {
+      this.els.imagePreviewTitle.textContent = name || 'Aperçu';
+    }
+    if (this.els.imagePreviewKindBadge) {
+      this.els.imagePreviewKindBadge.textContent = kind === 'plan' ? '🗺️ Plan / Carte' : '📷 Photo';
+    }
+    this.els.imagePreviewModal.hidden = false;
+  }
+
+  updateManualPathDisplay(manualPath) {
+    if (!this.els.helpManualPathLabel) return;
+    this.els.helpManualPathLabel.textContent = manualPath
+      ? `Fichier prêt : ${manualPath}`
+      : 'Généré automatiquement à côté du logiciel';
   }
 
   openSettingsModal() {
@@ -926,6 +992,9 @@ export class ModalController {
   closeModal(modalId) {
     const el = document.getElementById(modalId);
     if (el) el.hidden = true;
+    if (modalId === 'firstLaunchFolderModal' && !store.settings.firstLaunchFolderPrompted) {
+      store.updateSettings({ firstLaunchFolderPrompted: true });
+    }
   }
 
   refreshHeaderIndicators() {

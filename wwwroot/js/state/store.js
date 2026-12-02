@@ -110,8 +110,67 @@ const DEFAULT_SETTINGS = {
   flightApiProvider: 'serpapi', // 'serpapi' | 'duffel'
   serpApiKey: '',
   duffelToken: '',
-  lastSaveDirectory: ''
+  lastSaveDirectory: '',
+  defaultBaseDirectory: '',
+  firstLaunchFolderPrompted: false
 };
+
+export function normalizeTimeInput(val) {
+  const raw = String(val || '').trim();
+  const match = raw.match(/^([01]?\d|2[0-3]):([0-5]\d)$/);
+  if (!match) return '';
+  return `${match[1].padStart(2, '0')}:${match[2]}`;
+}
+
+export function parseTimeToMinutes(hhmm) {
+  const norm = normalizeTimeInput(hhmm);
+  if (!norm) return null;
+  const [h, m] = norm.split(':').map(Number);
+  return h * 60 + m;
+}
+
+export function extractMinutesFromActivityText(text) {
+  const str = String(text || '').trim();
+  if (!str) return null;
+  const match = str.match(/\b([01]?\d|2[0-3])\s*[hH:]\s*([0-5]\d)?\b/);
+  if (!match) return null;
+  const h = Number(match[1]);
+  const m = match[2] !== undefined ? Number(match[2]) : 0;
+  if (!Number.isFinite(h) || h < 0 || h > 23) return null;
+  return h * 60 + (Number.isFinite(m) ? m : 0);
+}
+
+export function formatTimeFr(hhmm) {
+  const norm = normalizeTimeInput(hhmm);
+  if (!norm) return '';
+  return norm.replace(':', 'h');
+}
+
+export function formatBookingTimeLabel(booking) {
+  if (!booking || booking.type === 'avoid') return '';
+  const start = normalizeTimeInput(booking.startTime);
+  const end = normalizeTimeInput(booking.endTime);
+  if (booking.type === 'accommodation') {
+    return start ? `Arrivée ${formatTimeFr(start)}` : '';
+  }
+  if (start && end) return `${formatTimeFr(start)} – ${formatTimeFr(end)}`;
+  if (start) return formatTimeFr(start);
+  if (end) return `Jusqu'à ${formatTimeFr(end)}`;
+  return '';
+}
+
+export function sanitizeBookingAttachments(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((item) => item && typeof item.dataUrl === 'string' && item.dataUrl.startsWith('data:image/'))
+    .slice(0, 4)
+    .map((item, idx) => ({
+      id: String(item.id || `att_${Date.now()}_${idx}`),
+      name: String(item.name || `Image ${idx + 1}`).trim().slice(0, 80),
+      kind: item.kind === 'plan' ? 'plan' : 'photo',
+      dataUrl: item.dataUrl
+    }));
+}
 
 function safeReadJson(key, fallback) {
   try {
@@ -261,6 +320,12 @@ class AppStore {
     );
   }
 
+  getPreferredSaveDirectory() {
+    const baseDir = String(this.settings?.defaultBaseDirectory || '').trim();
+    if (baseDir) return baseDir;
+    return String(this.settings?.lastSaveDirectory || '').trim();
+  }
+
   selectCircuit(circuitId) {
     if (!this.plan?.circuits?.some((c) => c.id === circuitId)) return;
     this.selectedCircuitId = circuitId;
@@ -374,7 +439,10 @@ class AppStore {
     priceMode = 'total',
     replaceSuggested = true,
     addressOrNote = '',
-    url = ''
+    url = '',
+    startTime = '',
+    endTime = '',
+    attachments = []
   }) {
     const validTypes = ['accommodation', 'restaurant', 'visit_idea', 'activity', 'avoid'];
     const validType = validTypes.includes(type) ? type : 'accommodation';
@@ -392,6 +460,8 @@ class AppStore {
       cleanName = matchingAccom ? `Repas à l'hébergement (${matchingAccom.name})` : 'Repas pris à l\'hébergement';
     }
     if (!cleanName) return null;
+    const cleanStartTime = isAvoid ? '' : normalizeTimeInput(startTime);
+    const cleanEndTime = isAvoid || validType === 'accommodation' ? '' : normalizeTimeInput(endTime);
     const booking = {
       id: `bk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       type: validType,
@@ -405,6 +475,9 @@ class AppStore {
       replaceSuggested: isAvoid ? false : Boolean(replaceSuggested),
       addressOrNote: String(addressOrNote || '').trim(),
       url: String(url || '').trim(),
+      startTime: cleanStartTime,
+      endTime: cleanEndTime,
+      attachments: sanitizeBookingAttachments(attachments),
       updatedAt: new Date().toISOString()
     };
     this.customBookings.push(booking);
@@ -436,6 +509,16 @@ class AppStore {
       cleanName = matchingAccom ? `Repas à l'hébergement (${matchingAccom.name})` : 'Repas pris à l\'hébergement';
     }
     if (!cleanName) return false;
+    const nextStartTime = isAvoid
+      ? ''
+      : normalizeTimeInput(patch?.startTime !== undefined ? patch.startTime : prev.startTime);
+    const nextEndTime =
+      isAvoid || nextType === 'accommodation'
+        ? ''
+        : normalizeTimeInput(patch?.endTime !== undefined ? patch.endTime : prev.endTime);
+    const nextAttachments = sanitizeBookingAttachments(
+      patch?.attachments !== undefined ? patch.attachments : prev.attachments
+    );
     this.customBookings[idx] = {
       ...prev,
       type: nextType,
@@ -449,6 +532,9 @@ class AppStore {
       replaceSuggested: isAvoid ? false : (patch?.replaceSuggested !== undefined ? Boolean(patch.replaceSuggested) : prev.replaceSuggested),
       addressOrNote: String(patch?.addressOrNote !== undefined ? patch.addressOrNote : prev.addressOrNote).trim(),
       url: String(patch?.url !== undefined ? patch.url : prev.url).trim(),
+      startTime: nextStartTime,
+      endTime: nextEndTime,
+      attachments: nextAttachments,
       updatedAt: new Date().toISOString()
     };
     this.syncCustomBookingsToActiveCircuit();
@@ -546,8 +632,19 @@ class AppStore {
     let actFoodDelta = 0;
     const replacedAccomDays = new Set();
     const replacedMealSlots = new Set();
+    const customActivityQueueByDay = new Map();
+    const pushDayActivity = (dayNumber, actItem, sortMinutes) => {
+      if (!customActivityQueueByDay.has(dayNumber)) {
+        customActivityQueueByDay.set(dayNumber, []);
+      }
+      customActivityQueueByDay.get(dayNumber).push({ actItem, sortMinutes });
+    };
 
     this.customBookings.forEach((bk) => {
+      const timeLabel = formatBookingTimeLabel(bk);
+      const attachments = sanitizeBookingAttachments(bk.attachments);
+      const startMinutes = parseTimeToMinutes(bk.startTime);
+
       if (bk.type === 'accommodation') {
         const nights = Math.max(1, Number(bk.nights) || 1);
         const nightPrice = Math.max(0, Number(bk.priceEur) || 0);
@@ -565,9 +662,35 @@ class AppStore {
               estimatedNightEur: nightPrice,
               websiteUrl: bk.url || '',
               note: 'Ajouté par vous',
+              startTime: bk.startTime || '',
+              timeLabel: offset === 0 ? timeLabel : '',
+              attachments: offset === 0 ? attachments : [],
               isUserCustom: true,
               customBookingId: bk.id
             });
+            if (offset === 0 && startMinutes !== null) {
+              pushDayActivity(
+                targetDay.dayNumber,
+                {
+                  title: `🛏️ Arrivée hébergement — ${bk.name}`,
+                  isPaid: false,
+                  isMajorExpense: false,
+                  estimatedPricePerPersonEur: 0,
+                  providerName: 'Votre hébergement',
+                  providerUrl: bk.url || '',
+                  note: bk.addressOrNote || '',
+                  startTime: bk.startTime || '',
+                  endTime: '',
+                  timeLabel,
+                  attachments,
+                  isUserCustom: true,
+                  isScheduleMarker: true,
+                  markerKind: 'accommodation',
+                  customBookingId: bk.id
+                },
+                startMinutes
+              );
+            }
           }
         }
         const totalBk = nightPrice * nights;
@@ -592,9 +715,36 @@ class AppStore {
             priceRangeEur: totalBk > 0 ? `${Math.round(totalBk)} € (groupe)` : (isAtAccom ? 'Inclus / à l\'hébergement' : 'Choix personnel'),
             url: bk.url || '',
             atAccommodation: isAtAccom,
+            startTime: bk.startTime || '',
+            endTime: bk.endTime || '',
+            timeLabel,
+            attachments,
             isUserCustom: true,
             customBookingId: bk.id
           });
+          if (startMinutes !== null) {
+            pushDayActivity(
+              targetDay.dayNumber,
+              {
+                title: `🍽️ ${slot === 'lunch' ? 'Déjeuner' : 'Dîner'} — ${bk.name}`,
+                isPaid: false,
+                isMajorExpense: false,
+                estimatedPricePerPersonEur: 0,
+                providerName: isAtAccom ? 'Repas à l\'hébergement' : 'Votre restaurant',
+                providerUrl: bk.url || '',
+                note: bk.addressOrNote || '',
+                startTime: bk.startTime || '',
+                endTime: bk.endTime || '',
+                timeLabel,
+                attachments,
+                isUserCustom: true,
+                isScheduleMarker: true,
+                markerKind: 'restaurant',
+                customBookingId: bk.id
+              },
+              startMinutes
+            );
+          }
         }
         const estAiMeal = avgAiDayActFood * 0.32;
         actFoodDelta += bk.replaceSuggested ? (totalBk - estAiMeal) : totalBk;
@@ -604,19 +754,26 @@ class AppStore {
         const perPers = totalTravelers > 0 ? Math.round(totalBk / totalTravelers) : Math.round(totalBk);
         const isIdea = bk.type === 'visit_idea';
         if (targetDay) {
-          if (!Array.isArray(targetDay.activities)) targetDay.activities = [];
-          targetDay.activities.unshift({
-            title: bk.name,
-            isPaid: totalBk > 0,
-            isMajorExpense: totalBk >= 150,
-            estimatedPricePerPersonEur: perPers,
-            providerName: isIdea ? (bk.url ? 'Lien personnel' : 'Votre idée de visite') : 'Votre sortie / réservation',
-            providerUrl: bk.url || '',
-            note: bk.addressOrNote || (isIdea ? 'Idée de visite ajoutée par vous' : 'Ajouté par vous'),
-            isUserCustom: true,
-            isVisitIdea: isIdea,
-            customBookingId: bk.id
-          });
+          pushDayActivity(
+            targetDay.dayNumber,
+            {
+              title: bk.name,
+              isPaid: totalBk > 0,
+              isMajorExpense: totalBk >= 150,
+              estimatedPricePerPersonEur: perPers,
+              providerName: isIdea ? (bk.url ? 'Lien personnel' : 'Votre idée de visite') : 'Votre sortie / réservation',
+              providerUrl: bk.url || '',
+              note: bk.addressOrNote || (isIdea ? 'Idée de visite ajoutée par vous' : 'Ajouté par vous'),
+              startTime: bk.startTime || '',
+              endTime: bk.endTime || '',
+              timeLabel,
+              attachments,
+              isUserCustom: true,
+              isVisitIdea: isIdea,
+              customBookingId: bk.id
+            },
+            startMinutes
+          );
         }
         const estAiAct = avgAiDayActFood * 0.35;
         if (totalBk > 0) {
@@ -632,11 +789,61 @@ class AppStore {
             rating: '',
             reason: bk.addressOrNote || 'Signalé par vous',
             betterAlternative: '',
+            attachments,
             isUserCustom: true,
             customBookingId: bk.id
           });
         }
       }
+    });
+
+    // Intercalation chronologique dans day.activities si la journée détaillée propose des horaires
+    circuit.days.forEach((day) => {
+      const queue = customActivityQueueByDay.get(day.dayNumber);
+      if (!queue || queue.length === 0) return;
+      const baseActs = Array.isArray(day.activities) ? day.activities : [];
+      const dayHasScheduleTimes = baseActs.some((a) => {
+        const txt = typeof a === 'string' ? a : a?.title;
+        return extractMinutesFromActivityText(txt) !== null;
+      });
+
+      const untimed = queue
+        .filter((q) => q.sortMinutes === null && !q.actItem.isScheduleMarker)
+        .map((q) => q.actItem);
+      const timed = queue
+        .filter((q) => q.sortMinutes !== null)
+        .sort((a, b) => a.sortMinutes - b.sortMinutes);
+
+      if (!dayHasScheduleTimes || timed.length === 0) {
+        // Sur les journées sans horaires détaillés, on garde les activités/visites perso en tête (sans dupliquer les marqueurs resto/hôtel)
+        const nonMarkers = timed.filter((q) => !q.actItem.isScheduleMarker).map((q) => q.actItem);
+        day.activities = [...untimed, ...nonMarkers, ...baseActs];
+        return;
+      }
+
+      const merged = [...untimed, ...baseActs];
+      const getItemMinutes = (item) => {
+        if (!item) return null;
+        if (typeof item === 'object' && item.startTime) {
+          const m = parseTimeToMinutes(item.startTime);
+          if (m !== null) return m;
+        }
+        const title = typeof item === 'string' ? item : item.title;
+        return extractMinutesFromActivityText(title);
+      };
+
+      timed.forEach(({ actItem, sortMinutes }) => {
+        let insertIdx = merged.length;
+        for (let i = 0; i < merged.length; i += 1) {
+          const m = getItemMinutes(merged[i]);
+          if (m !== null && m > sortMinutes) {
+            insertIdx = i;
+            break;
+          }
+        }
+        merged.splice(insertIdx, 0, actItem);
+      });
+      day.activities = merged;
     });
 
     const nextAccom = Math.max(0, Math.round((Number(base.accommodationTotal) || 0) + accomDelta));

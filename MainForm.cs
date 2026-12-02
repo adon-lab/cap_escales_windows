@@ -35,6 +35,7 @@ public sealed class MainForm : Form
     private bool _closingAfterSave;
     private string _lastRightClickText = string.Empty;
     private DateTime _lastRightClickUtc = DateTime.MinValue;
+    private string _userManualPath = string.Empty;
 
     public MainForm(SplashForm? splash = null)
     {
@@ -151,6 +152,7 @@ public sealed class MainForm : Form
             _splash?.UpdateProgress("Préparation des ressources portables…", 0.28);
 
             var (wwwrootPath, isStandalonePortable) = await Task.Run(ResolveWwwrootPath);
+            _userManualPath = await Task.Run(EnsureUserManualDocxNextToExecutable);
             if (wwwrootPath is null)
             {
                 ReleaseSplashImmediately();
@@ -406,6 +408,133 @@ public sealed class MainForm : Form
                 return;
             }
 
+            if (msgType == "pick_folder")
+            {
+                requestId = root.TryGetProperty("requestId", out var reqIdProp) ? (reqIdProp.GetString() ?? string.Empty) : string.Empty;
+                var initialDir = root.TryGetProperty("initialDirectory", out var initProp) ? (initProp.GetString() ?? string.Empty) : string.Empty;
+                var description = root.TryGetProperty("description", out var descProp) && !string.IsNullOrWhiteSpace(descProp.GetString())
+                    ? descProp.GetString()!
+                    : "Choisissez le dossier par défaut pour vos sauvegardes et exports Cap & Escales";
+
+                if (IsDisposed || !IsHandleCreated) return;
+
+                BeginInvoke(new Action(() =>
+                {
+                    try
+                    {
+                        using var dialog = new FolderBrowserDialog
+                        {
+                            Description = description,
+                            UseDescriptionForTitle = true,
+                            ShowNewFolderButton = true,
+                            InitialDirectory = (!string.IsNullOrWhiteSpace(initialDir) && Directory.Exists(initialDir))
+                                ? initialDir
+                                : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
+                        };
+
+                        if (dialog.ShowDialog(this) == DialogResult.OK && !string.IsNullOrWhiteSpace(dialog.SelectedPath))
+                        {
+                            core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                            {
+                                type = "pick_folder_result",
+                                requestId,
+                                ok = true,
+                                canceled = false,
+                                directory = dialog.SelectedPath
+                            }));
+                        }
+                        else
+                        {
+                            core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                            {
+                                type = "pick_folder_result",
+                                requestId,
+                                ok = false,
+                                canceled = true
+                            }));
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                        {
+                            type = "pick_folder_result",
+                            requestId,
+                            ok = false,
+                            canceled = false,
+                            error = ex.Message
+                        }));
+                    }
+                }));
+                return;
+            }
+
+            if (msgType == "open_user_manual")
+            {
+                requestId = root.TryGetProperty("requestId", out var reqIdProp) ? (reqIdProp.GetString() ?? string.Empty) : string.Empty;
+                var revealOnly = root.TryGetProperty("revealOnly", out var revProp) && revProp.ValueKind == JsonValueKind.True;
+
+                if (IsDisposed || !IsHandleCreated) return;
+
+                BeginInvoke(new Action(() =>
+                {
+                    try
+                    {
+                        if (string.IsNullOrWhiteSpace(_userManualPath) || !File.Exists(_userManualPath))
+                        {
+                            _userManualPath = EnsureUserManualDocxNextToExecutable();
+                        }
+
+                        if (string.IsNullOrWhiteSpace(_userManualPath) || !File.Exists(_userManualPath))
+                        {
+                            core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                            {
+                                type = "open_user_manual_result",
+                                requestId,
+                                ok = false,
+                                error = "Le fichier Manuel_Utilisateur_Cap_et_Escales.docx est introuvable."
+                            }));
+                            return;
+                        }
+
+                        if (revealOnly)
+                        {
+                            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{_userManualPath}\"")
+                            {
+                                UseShellExecute = true
+                            });
+                        }
+                        else
+                        {
+                            Process.Start(new ProcessStartInfo(_userManualPath)
+                            {
+                                UseShellExecute = true
+                            });
+                        }
+
+                        core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                        {
+                            type = "open_user_manual_result",
+                            requestId,
+                            ok = true,
+                            filePath = _userManualPath
+                        }));
+                    }
+                    catch (Exception ex)
+                    {
+                        core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                        {
+                            type = "open_user_manual_result",
+                            requestId,
+                            ok = false,
+                            filePath = _userManualPath,
+                            error = ex.Message
+                        }));
+                    }
+                }));
+                return;
+            }
+
             if (msgType == "save_trip_file")
             {
                 requestId = root.TryGetProperty("requestId", out var reqIdProp) ? (reqIdProp.GetString() ?? string.Empty) : string.Empty;
@@ -564,10 +693,10 @@ public sealed class MainForm : Form
                         if (autoSave)
                         {
                             var downloadsDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
-                            var targetDir = Directory.Exists(downloadsDir)
-                                ? downloadsDir
-                                : (!string.IsNullOrWhiteSpace(lastDir) && Directory.Exists(lastDir)
-                                    ? lastDir
+                            var targetDir = (!string.IsNullOrWhiteSpace(lastDir) && Directory.Exists(lastDir))
+                                ? lastDir
+                                : (Directory.Exists(downloadsDir)
+                                    ? downloadsDir
                                     : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
                             Directory.CreateDirectory(targetDir);
                             savedPath = Path.Combine(targetDir, suggestedName);
@@ -957,7 +1086,7 @@ public sealed class MainForm : Form
         }
     }
 
-    private static void PostHostCapabilities(CoreWebView2 core)
+    private void PostHostCapabilities(CoreWebView2 core)
     {
         try
         {
@@ -969,12 +1098,62 @@ public sealed class MainForm : Form
                 openFileAction = true,
                 binarySave = true,
                 pdfExport = true,
-                version = "2.1.0"
+                folderPicker = true,
+                manualPath = _userManualPath,
+                version = "2.2.0"
             }));
         }
         catch
         {
             // Ignore si la WebView est déjà fermée
+        }
+    }
+
+    private static string EnsureUserManualDocxNextToExecutable()
+    {
+        const string resourceName = "Manuel_Utilisateur_Cap_et_Escales.docx";
+        var asm = Assembly.GetExecutingAssembly();
+
+        string TryWriteManual(string targetPath)
+        {
+            var needsWrite = !File.Exists(targetPath);
+            if (!needsWrite && !string.IsNullOrWhiteSpace(Environment.ProcessPath) && File.Exists(Environment.ProcessPath))
+            {
+                needsWrite = File.GetLastWriteTimeUtc(Environment.ProcessPath) > File.GetLastWriteTimeUtc(targetPath);
+            }
+
+            if (needsWrite)
+            {
+                using var stream = asm.GetManifestResourceStream(resourceName);
+                if (stream is null) return File.Exists(targetPath) ? targetPath : string.Empty;
+                var dir = Path.GetDirectoryName(targetPath);
+                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                using var fs = File.Create(targetPath);
+                stream.CopyTo(fs);
+            }
+            return targetPath;
+        }
+
+        var primaryPath = Path.Combine(AppContext.BaseDirectory, resourceName);
+        try
+        {
+            return TryWriteManual(primaryPath);
+        }
+        catch
+        {
+            try
+            {
+                var fallbackPath = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "CapEtEscales",
+                    resourceName
+                );
+                return TryWriteManual(fallbackPath);
+            }
+            catch
+            {
+                return File.Exists(primaryPath) ? primaryPath : string.Empty;
+            }
         }
     }
 

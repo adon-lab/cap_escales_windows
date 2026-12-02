@@ -5,7 +5,7 @@
 
 import { store } from './state/store.js';
 import { validateTripCriteria } from './utils/validators.js';
-import { addDaysToIso, toIsoDate } from './utils/formatters.js';
+import { addDaysToIso, compressImageFileToDataUrl, escapeHtml, toIsoDate } from './utils/formatters.js';
 import { getDemoPlanForCriteria } from './data/demoData.js';
 import { getTransportIconSvg, getTransportModeMeta, filterVerifiedOrganizedTours, buildCircuitGoogleMapsUrl } from './services/bookingLinks.js';
 import { FormController } from './ui/formController.js';
@@ -150,16 +150,19 @@ class VacancesApp {
         });
         this.renderCurrentResults();
         this.modalController.showToast('Dates, météo et exemple mis à jour !', 'success');
-      }
+      },
+      onPickDefaultFolder: (initialDir) => this.pickFolderAsync(initialDir)
     });
 
     this.lastAttemptedCriteria = null;
     this.loadingTimer = null;
     this.splashInterval = null;
     this.pendingBookingDay = null;
+    this.editingQuickBookingId = null;
+    this.quickBookingAttachments = [];
     this.pendingRoadbookExport = null;
     this.pendingHostFileRequests = new Map();
-    this.hostCapabilities = { ready: false, fileDialogs: false, htmlSave: false, binarySave: false, pdfExport: false };
+    this.hostCapabilities = { ready: false, fileDialogs: false, htmlSave: false, binarySave: false, pdfExport: false, folderPicker: false, manualPath: '' };
     this.hostCapabilityResolvers = [];
 
     this.initThemeManager();
@@ -233,6 +236,68 @@ class VacancesApp {
     const noteInp = document.getElementById('qbkNote');
     const urlWrap = document.getElementById('qbkUrlWrap');
     const replaceWrap = document.getElementById('qbkReplaceWrap');
+    const timeRow = document.getElementById('qbkTimeRow');
+    const startTimeLabel = document.getElementById('qbkStartTimeLabel');
+    const startTimeInp = document.getElementById('qbkStartTime');
+    const endTimeWrap = document.getElementById('qbkEndTimeWrap');
+    const endTimeInp = document.getElementById('qbkEndTime');
+    const attachKindSel = document.getElementById('qbkAttachKind');
+    const btnAddAttach = document.getElementById('btnQbkAddAttach');
+    const attachInput = document.getElementById('qbkAttachInput');
+    const attachPreviewList = document.getElementById('qbkAttachPreviewList');
+    const btnDelete = document.getElementById('btnQbkDelete');
+
+    this._renderQuickBookingAttachments = () => {
+      if (!attachPreviewList) return;
+      const list = Array.isArray(this.quickBookingAttachments) ? this.quickBookingAttachments : [];
+      attachPreviewList.hidden = list.length === 0;
+      attachPreviewList.innerHTML = list
+        .map(
+          (att, idx) => `
+          <div class="booking-attach-preview-item">
+            <img src="${escapeHtml(att.dataUrl)}" alt="${escapeHtml(att.name)}" />
+            <span>${att.kind === 'plan' ? '🗺️ Plan' : '📷 Photo'}</span>
+            <button type="button" class="booking-attach-remove js-remove-qbk-attach" data-idx="${idx}" title="Retirer cette image" aria-label="Retirer">&times;</button>
+          </div>
+        `
+        )
+        .join('');
+      attachPreviewList.querySelectorAll('.js-remove-qbk-attach').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.quickBookingAttachments.splice(Number(btn.dataset.idx), 1);
+          this._renderQuickBookingAttachments();
+        });
+      });
+    };
+
+    btnAddAttach?.addEventListener('click', () => {
+      if ((this.quickBookingAttachments || []).length >= 4) {
+        this.modalController.showToast('Maximum 4 photos ou plans par ajout.', 'warning');
+        return;
+      }
+      attachInput?.click();
+    });
+
+    attachInput?.addEventListener('change', async () => {
+      const files = Array.from(attachInput.files || []);
+      const kind = attachKindSel?.value === 'plan' ? 'plan' : 'photo';
+      for (const f of files) {
+        if ((this.quickBookingAttachments || []).length >= 4) break;
+        try {
+          const dataUrl = await compressImageFileToDataUrl(f);
+          this.quickBookingAttachments.push({
+            id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            name: f.name || 'Image',
+            kind,
+            dataUrl
+          });
+        } catch {
+          this.modalController.showToast(`Impossible d'importer ${f.name || 'ce fichier'}.`, 'warning');
+        }
+      }
+      attachInput.value = '';
+      this._renderQuickBookingAttachments();
+    });
 
     const syncQuickFields = () => {
       const t = typeSel?.value || 'accommodation';
@@ -246,12 +311,26 @@ class VacancesApp {
       if (priceModeWrap) priceModeWrap.hidden = isAvoid;
       if (urlWrap) urlWrap.hidden = isAvoid;
       if (replaceWrap) replaceWrap.hidden = isAvoid;
+      if (timeRow) timeRow.hidden = isAvoid;
+      if (endTimeWrap) endTimeWrap.hidden = t === 'accommodation' || isAvoid;
+      if (startTimeLabel) {
+        startTimeLabel.textContent = t === 'accommodation' ? 'Heure d\'arrivée (optionnel)' : 'Heure de début (optionnel)';
+      }
+      if (t === 'accommodation' && endTimeInp) endTimeInp.value = '';
+      if (isAvoid) {
+        if (startTimeInp) startTimeInp.value = '';
+        if (endTimeInp) endTimeInp.value = '';
+      }
       if (priceLabel) priceLabel.textContent = t === 'accommodation' ? 'Prix (€)' : 'Budget optionnel (€)';
       if (priceModeSel) {
+        const prevMode = priceModeSel.value;
         priceModeSel.innerHTML =
           t === 'accommodation'
             ? '<option value="per_night">Par nuit (€)</option>'
             : '<option value="total">Total groupe (€)</option><option value="per_person">Par personne (€)</option>';
+        if (prevMode && Array.from(priceModeSel.options).some((o) => o.value === prevMode)) {
+          priceModeSel.value = prevMode;
+        }
       }
       if (nameInp) {
         nameInp.required = !isAtAccom;
@@ -269,7 +348,7 @@ class VacancesApp {
       if (noteInp) {
         noteInp.placeholder = isAvoid
           ? 'Pourquoi éviter ? (ex : trop cher, bondé…)'
-          : 'Ex : Centre-ville, 19h30, N° dossier…';
+          : 'Ex : Centre-ville, N° dossier…';
       }
     };
 
@@ -278,10 +357,32 @@ class VacancesApp {
     this._syncQuickDayBookingFields = syncQuickFields;
     syncQuickFields();
 
+    btnDelete?.addEventListener('click', () => {
+      if (!this.editingQuickBookingId) return;
+      const targetBk = store.customBookings.find((b) => b.id === this.editingQuickBookingId);
+      const targetDay = targetBk?.dayNumber || Number(document.getElementById('qbkDay')?.value) || 1;
+      const restoresSuggestions = targetBk && (targetBk.type === 'accommodation' || targetBk.type === 'restaurant');
+      if (store.removeCustomBooking(this.editingQuickBookingId)) {
+        this.editingQuickBookingId = null;
+        this.modalController.closeModal('quickDayBookingModal');
+        store.activeDayNumber = targetDay;
+        this.renderCurrentResults();
+        requestAnimationFrame(() => {
+          highlightDayCard(this.els.daysTimeline, this.els.stepNavigatorBar, targetDay);
+        });
+        this.modalController.showToast(
+          restoresSuggestions
+            ? `Supprimé du Jour ${targetDay} — suggestions d'origine rétablies !`
+            : `Supprimé du Jour ${targetDay}.`,
+          'info'
+        );
+      }
+    });
+
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       const targetDay = Number(document.getElementById('qbkDay')?.value) || 1;
-      const added = store.addCustomBooking({
+      const payload = {
         type: typeSel?.value,
         dayNumber: targetDay,
         nights: Number(document.getElementById('qbkNights')?.value) || 1,
@@ -292,50 +393,125 @@ class VacancesApp {
         priceMode: priceModeSel?.value || 'total',
         replaceSuggested: Boolean(document.getElementById('qbkReplace')?.checked),
         addressOrNote: noteInp?.value || '',
-        url: document.getElementById('qbkUrl')?.value || ''
-      });
-      if (added) {
+        url: document.getElementById('qbkUrl')?.value || '',
+        startTime: startTimeInp?.value || '',
+        endTime: endTimeInp?.value || '',
+        attachments: this.quickBookingAttachments || []
+      };
+
+      let saved = false;
+      const wasEdit = Boolean(this.editingQuickBookingId);
+      if (wasEdit) {
+        saved = store.updateCustomBooking(this.editingQuickBookingId, payload);
+      } else {
+        saved = Boolean(store.addCustomBooking(payload));
+      }
+
+      if (saved) {
+        this.editingQuickBookingId = null;
         this.modalController.closeModal('quickDayBookingModal');
         store.activeDayNumber = targetDay;
         this.renderCurrentResults();
         requestAnimationFrame(() => {
           highlightDayCard(this.els.daysTimeline, this.els.stepNavigatorBar, targetDay);
         });
-        this.modalController.showToast(`Ajouté sur le Jour ${targetDay} sans quitter votre itinéraire !`, 'success');
+        this.modalController.showToast(
+          wasEdit
+            ? `Modification enregistrée sur le Jour ${targetDay} !`
+            : `Ajouté sur le Jour ${targetDay} sans quitter votre itinéraire !`,
+          'success'
+        );
       }
     });
   }
 
-  openQuickDayBookingModal(dayNumber) {
+  openQuickDayBookingModal(dayNumber, editingBookingId = null) {
     const circuit = store.getSelectedCircuit();
     if (!circuit || !Array.isArray(circuit.days)) return;
+    const existing = editingBookingId
+      ? store.customBookings.find((b) => b.id === editingBookingId)
+      : null;
+    this.editingQuickBookingId = existing ? existing.id : null;
+    const resolvedDay = existing ? existing.dayNumber : (dayNumber || circuit.days[0]?.dayNumber || 1);
+
     const daySel = document.getElementById('qbkDay');
     if (daySel) {
       daySel.innerHTML = circuit.days
         .map((d) => `<option value="${d.dayNumber}">J${d.dayNumber} — ${d.locationName || d.title}</option>`)
         .join('');
-      daySel.value = String(dayNumber || circuit.days[0]?.dayNumber || 1);
+      daySel.value = String(resolvedDay);
     }
-    const dayObj = circuit.days.find((d) => d.dayNumber === Number(dayNumber));
+
+    const typeSel = document.getElementById('qbkType');
+    const nightsInp = document.getElementById('qbkNights');
+    const slotSel = document.getElementById('qbkSlot');
+    const atAccom = document.getElementById('qbkAtAccom');
+    const nameInp = document.getElementById('qbkName');
+    const priceInp = document.getElementById('qbkPrice');
+    const priceModeSel = document.getElementById('qbkPriceMode');
+    const noteInp = document.getElementById('qbkNote');
+    const urlInp = document.getElementById('qbkUrl');
+    const startTimeInp = document.getElementById('qbkStartTime');
+    const endTimeInp = document.getElementById('qbkEndTime');
+    const replaceChk = document.getElementById('qbkReplace');
+    const btnDelete = document.getElementById('btnQbkDelete');
+    const btnSubmit = document.getElementById('btnQbkSubmit');
+
+    if (existing) {
+      if (typeSel) typeSel.value = existing.type || 'accommodation';
+      if (atAccom) atAccom.checked = Boolean(existing.atAccommodation);
+      if (typeof this._syncQuickDayBookingFields === 'function') {
+        this._syncQuickDayBookingFields();
+      }
+      if (nightsInp) nightsInp.value = String(existing.nights || 1);
+      if (slotSel) slotSel.value = existing.mealSlot === 'lunch' ? 'lunch' : 'dinner';
+      if (nameInp) nameInp.value = existing.name || '';
+      if (priceInp) priceInp.value = existing.priceEur ? String(existing.priceEur) : '';
+      if (priceModeSel && existing.priceMode) priceModeSel.value = existing.priceMode;
+      if (noteInp) noteInp.value = existing.addressOrNote || '';
+      if (urlInp) urlInp.value = existing.url || '';
+      if (startTimeInp) startTimeInp.value = existing.startTime || '';
+      if (endTimeInp) endTimeInp.value = existing.endTime || '';
+      if (replaceChk) replaceChk.checked = Boolean(existing.replaceSuggested);
+      this.quickBookingAttachments = Array.isArray(existing.attachments) ? structuredClone(existing.attachments) : [];
+      if (btnDelete) btnDelete.hidden = false;
+      if (btnSubmit) btnSubmit.textContent = 'Enregistrer les modifications';
+    } else {
+      if (typeSel) typeSel.value = 'accommodation';
+      if (atAccom) atAccom.checked = false;
+      if (typeof this._syncQuickDayBookingFields === 'function') {
+        this._syncQuickDayBookingFields();
+      }
+      if (nightsInp) nightsInp.value = '1';
+      if (slotSel) slotSel.value = 'dinner';
+      ['qbkName', 'qbkPrice', 'qbkNote', 'qbkUrl', 'qbkStartTime', 'qbkEndTime'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      if (replaceChk) replaceChk.checked = true;
+      this.quickBookingAttachments = [];
+      if (btnDelete) btnDelete.hidden = true;
+      if (btnSubmit) btnSubmit.textContent = '+ Ajouter sur cette journée';
+    }
+
+    if (typeof this._renderQuickBookingAttachments === 'function') {
+      this._renderQuickBookingAttachments();
+    }
+
+    const dayObj = circuit.days.find((d) => d.dayNumber === Number(resolvedDay));
     const titleEl = document.getElementById('quickDayBookingTitle');
     if (titleEl) {
-      titleEl.textContent = dayObj
-        ? `➕ Ajouter sur le Jour ${dayObj.dayNumber} — ${dayObj.locationName || dayObj.title}`
-        : '➕ Ajouter sur cette journée';
+      if (existing) {
+        titleEl.textContent = `✏️ Modifier — ${existing.name}`;
+      } else {
+        titleEl.textContent = dayObj
+          ? `➕ Ajouter sur le Jour ${dayObj.dayNumber} — ${dayObj.locationName || dayObj.title}`
+          : '➕ Ajouter sur cette journée';
+      }
     }
-    ['qbkName', 'qbkPrice', 'qbkNote', 'qbkUrl'].forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) el.value = '';
-    });
-    const atAccom = document.getElementById('qbkAtAccom');
-    if (atAccom) atAccom.checked = false;
-    const replaceChk = document.getElementById('qbkReplace');
-    if (replaceChk) replaceChk.checked = true;
-    if (typeof this._syncQuickDayBookingFields === 'function') {
-      this._syncQuickDayBookingFields();
-    }
+
     this.modalController.openModal('quickDayBookingModal');
-    document.getElementById('qbkName')?.focus();
+    nameInp?.focus();
   }
 
   /**
@@ -370,8 +546,11 @@ class VacancesApp {
             fileDialogs: Boolean(msg.fileDialogs),
             htmlSave: Boolean(msg.htmlSave),
             binarySave: Boolean(msg.binarySave),
-            pdfExport: Boolean(msg.pdfExport)
+            pdfExport: Boolean(msg.pdfExport),
+            folderPicker: Boolean(msg.folderPicker),
+            manualPath: String(msg.manualPath || '')
           };
+          this.modalController.updateManualPathDisplay(this.hostCapabilities.manualPath);
           const resolvers = this.hostCapabilityResolvers.splice(0);
           resolvers.forEach((fn) => fn(this.hostCapabilities));
           return;
@@ -396,7 +575,9 @@ class VacancesApp {
             msg.type === 'save_html_file_result' ||
             msg.type === 'open_file_action_result' ||
             msg.type === 'save_binary_file_result' ||
-            msg.type === 'save_pdf_file_result') &&
+            msg.type === 'save_pdf_file_result' ||
+            msg.type === 'pick_folder_result' ||
+            msg.type === 'open_user_manual_result') &&
           msg.requestId
         ) {
           const pending = this.pendingHostFileRequests.get(msg.requestId);
@@ -477,7 +658,7 @@ class VacancesApp {
           type: 'save_trip_file',
           suggestedFileName,
           content,
-          lastDirectory: store.settings.lastSaveDirectory || ''
+          lastDirectory: store.getPreferredSaveDirectory()
         });
         if (res?.ok) {
           if (res.directory) {
@@ -589,7 +770,7 @@ class VacancesApp {
         type: 'save_html_file',
         suggestedFileName: fileName,
         content: payload.htmlStr,
-        lastDirectory: store.settings.lastSaveDirectory || '',
+        lastDirectory: store.getPreferredSaveDirectory(),
         autoSave: mode !== 'local',
         revealInExplorer: mode !== 'local',
         postActionUrl,
@@ -656,7 +837,7 @@ class VacancesApp {
         type: 'save_binary_file',
         suggestedFileName,
         base64Content: this.uint8ArrayToBase64(docxBytes),
-        lastDirectory: store.settings.lastSaveDirectory || '',
+        lastDirectory: store.getPreferredSaveDirectory(),
         filter: 'Document Microsoft Word (*.docx)|*.docx|Tous les fichiers (*.*)|*.*',
         defaultExt: 'docx',
         dialogTitle: 'Enregistrer le carnet de voyage Word — Cap & Escales'
@@ -694,7 +875,7 @@ class VacancesApp {
         const res = await this.requestHostFileAction({
           type: 'save_pdf_file',
           suggestedFileName,
-          lastDirectory: store.settings.lastSaveDirectory || '',
+          lastDirectory: store.getPreferredSaveDirectory(),
           dialogTitle: 'Enregistrer le carnet de voyage en PDF — Cap & Escales'
         });
         if (res?.canceled) {
@@ -755,7 +936,7 @@ class VacancesApp {
     if (caps.fileDialogs) {
       const res = await this.requestHostFileAction({
         type: 'load_trip_file',
-        lastDirectory: store.settings.lastSaveDirectory || ''
+        lastDirectory: store.getPreferredSaveDirectory()
       });
       if (res?.canceled) return;
       if (!res?.ok) {
@@ -849,18 +1030,75 @@ class VacancesApp {
   /**
    * Gère la modale À propos / Mentions légales (désactivée au démarrage, ouverte uniquement via l'en-tête).
    */
+  async pickFolderAsync(initialDirectory = '') {
+    const caps = await this.ensureHostCapabilities();
+    if (!caps?.folderPicker || !window.chrome?.webview?.postMessage) {
+      this.modalController.showToast('La sélection de dossier est disponible dans l\'application Windows Cap & Escales.', 'info');
+      return '';
+    }
+    const res = await this.requestHostFileAction({
+      type: 'pick_folder',
+      initialDirectory: initialDirectory || store.getPreferredSaveDirectory()
+    });
+    if (res?.ok && res.directory) {
+      return res.directory;
+    }
+    return '';
+  }
+
+  async openUserManualAsync(revealOnly = false) {
+    const caps = await this.ensureHostCapabilities();
+    if (!window.chrome?.webview?.postMessage) {
+      this.modalController.showToast('Le fichier Manuel_Utilisateur_Cap_et_Escales.docx est disponible à la racine du dossier de l\'application.', 'info');
+      return;
+    }
+    const res = await this.requestHostFileAction({
+      type: 'open_user_manual',
+      revealOnly: Boolean(revealOnly)
+    });
+    if (res?.ok) {
+      if (res.filePath) {
+        this.modalController.updateManualPathDisplay(res.filePath);
+      }
+      if (!revealOnly) {
+        this.modalController.showToast('Ouverture du manuel utilisateur (.docx)…', 'success');
+      }
+    } else if (res?.error) {
+      this.modalController.showToast(res.error, 'warning');
+    }
+  }
+
   initSplashScreen() {
     const splash = document.getElementById('splashScreen');
     const progressWrap = document.getElementById('splashProgressWrap');
     const btnDismiss = document.getElementById('btnDismissSplash');
     const btnPause = document.getElementById('btnSplashPause');
 
-    if (!splash) return;
+    const maybePromptFirstLaunchFolder = () => {
+      if (store.settings.firstLaunchFolderPrompted) return;
+      const modal = document.getElementById('firstLaunchFolderModal');
+      const pathInp = document.getElementById('firstLaunchFolderPath');
+      if (!modal) return;
+      if (pathInp) {
+        pathInp.value = store.settings.defaultBaseDirectory || '';
+      }
+      modal.hidden = false;
+    };
+
+    if (!splash) {
+      setTimeout(maybePromptFirstLaunchFolder, 250);
+      return;
+    }
+
+    if (splash.hidden) {
+      setTimeout(maybePromptFirstLaunchFolder, 350);
+    }
 
     const dismissSplash = () => {
       splash.classList.add('splash-hiding');
       setTimeout(() => {
         splash.hidden = true;
+        maybePromptFirstLaunchFolder();
       }, 250);
     };
 
@@ -907,6 +1145,43 @@ class VacancesApp {
 
     document.getElementById('btnOpenHelp').addEventListener('click', () => {
       this.modalController.openHelpModal('start');
+    });
+
+    document.getElementById('btnOpenUserManualDocx')?.addEventListener('click', () => {
+      this.openUserManualAsync(false);
+    });
+
+    document.getElementById('btnRevealUserManualDocx')?.addEventListener('click', () => {
+      this.openUserManualAsync(true);
+    });
+
+    document.getElementById('btnFirstLaunchPickFolder')?.addEventListener('click', async () => {
+      const pathInp = document.getElementById('firstLaunchFolderPath');
+      const picked = await this.pickFolderAsync(pathInp?.value || '');
+      if (picked && pathInp) {
+        pathInp.value = picked;
+      }
+    });
+
+    document.getElementById('btnFirstLaunchConfirm')?.addEventListener('click', () => {
+      const pathInp = document.getElementById('firstLaunchFolderPath');
+      const chosen = String(pathInp?.value || '').trim();
+      store.updateSettings({
+        defaultBaseDirectory: chosen,
+        firstLaunchFolderPrompted: true
+      });
+      this.modalController.closeModal('firstLaunchFolderModal');
+      this.modalController.showToast(
+        chosen
+          ? `Dossier par défaut défini : ${chosen}`
+          : 'Dossier Documents utilisé par défaut (modifiable dans Réglages).',
+        'success'
+      );
+    });
+
+    document.getElementById('btnFirstLaunchSkip')?.addEventListener('click', () => {
+      store.updateSettings({ firstLaunchFolderPrompted: true });
+      this.modalController.closeModal('firstLaunchFolderModal');
     });
 
     const btnHeaderPasteAiTrip = document.getElementById('btnHeaderPasteAiTrip');
@@ -1607,6 +1882,31 @@ class VacancesApp {
       },
       onOpenCustomBookingForDay: (dayNumber) => {
         this.openQuickDayBookingModal(dayNumber);
+      },
+      onEditCustomBooking: (bookingId) => {
+        const bk = store.customBookings.find((b) => b.id === bookingId);
+        this.openQuickDayBookingModal(bk?.dayNumber || store.activeDayNumber || 1, bookingId);
+      },
+      onDeleteCustomBooking: (bookingId) => {
+        const targetBk = store.customBookings.find((b) => b.id === bookingId);
+        const targetDay = targetBk?.dayNumber || store.activeDayNumber || 1;
+        const restoresSuggestions = targetBk && (targetBk.type === 'accommodation' || targetBk.type === 'restaurant');
+        if (store.removeCustomBooking(bookingId)) {
+          store.activeDayNumber = targetDay;
+          this.renderCurrentResults();
+          requestAnimationFrame(() => {
+            highlightDayCard(this.els.daysTimeline, this.els.stepNavigatorBar, targetDay);
+          });
+          this.modalController.showToast(
+            restoresSuggestions
+              ? `Supprimé du Jour ${targetDay} — suggestions d'origine rétablies !`
+              : `Ajout personnel supprimé du Jour ${targetDay}.`,
+            'info'
+          );
+        }
+      },
+      onPreviewAttachment: (att) => {
+        this.modalController.openImagePreviewModal(att);
       }
     });
 
@@ -1656,6 +1956,9 @@ class VacancesApp {
       onExportPdfFile: (payload) => this.exportPdfDirectToFileAsync(payload),
       onBookingsChanged: () => {
         this.renderCurrentResults();
+      },
+      onPreviewAttachment: (att) => {
+        this.modalController.openImagePreviewModal(att);
       },
       onAdaptTripWithBookings: () => {
         const listLines = (store.customBookings || []).map((bk) => {

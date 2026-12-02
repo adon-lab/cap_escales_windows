@@ -5,7 +5,7 @@
  *  - Checklist de préparation interactive (cochable + ajout personnalisé)
  */
 
-import { store, PERSONAL_NOTE_CATEGORIES, getPersonalNoteCategory } from '../state/store.js';
+import { store, PERSONAL_NOTE_CATEGORIES, getPersonalNoteCategory, formatBookingTimeLabel } from '../state/store.js';
 import {
   buildMobileRoadbookHtml,
   buildRoadbookFileName,
@@ -14,7 +14,36 @@ import {
   downloadWordFile,
   triggerPdfPrint
 } from '../services/exporter.js';
-import { escapeHtml, formatEur } from '../utils/formatters.js';
+import { compressImageFileToDataUrl, escapeHtml, formatEur } from '../utils/formatters.js';
+
+function renderSummaryBookingThumbs(attachments) {
+  const list = Array.isArray(attachments)
+    ? attachments.filter((a) => a && typeof a.dataUrl === 'string' && a.dataUrl.startsWith('data:image/'))
+    : [];
+  if (list.length === 0) return '';
+  return `
+    <div class="booking-thumbs-strip" style="margin-top:6px;">
+      ${list
+        .map((att) => {
+          const kindLabel = att.kind === 'plan' ? '🗺️ Plan' : '📷 Photo';
+          return `
+            <button
+              type="button"
+              class="booking-thumb-btn js-preview-attachment"
+              data-img-src="${escapeHtml(att.dataUrl)}"
+              data-img-name="${escapeHtml(att.name || kindLabel)}"
+              data-img-kind="${escapeHtml(att.kind || 'photo')}"
+              title="Agrandir : ${escapeHtml(att.name || kindLabel)}"
+            >
+              <img src="${escapeHtml(att.dataUrl)}" alt="${escapeHtml(att.name || kindLabel)}" />
+              <span>${kindLabel}</span>
+            </button>
+          `;
+        })
+        .join('')}
+    </div>
+  `;
+}
 
 export function renderSummaryTab(
   container,
@@ -29,6 +58,7 @@ export function renderSummaryTab(
     onExportPdfFile = null,
     onBookingsChanged = null,
     onAdaptTripWithBookings = null,
+    onPreviewAttachment = null,
     prefillBookingDay = null,
     editingBookingId = null,
     onToast,
@@ -431,6 +461,17 @@ export function renderSummaryTab(
                               </div>
                             </div>
 
+                            <div class="custom-booking-row custom-booking-row--meta js-edit-time-row" ${isAvoid ? 'hidden' : ''}>
+                              <div class="personal-note-field js-edit-start-time-wrap">
+                                <label class="personal-note-field-label js-edit-start-time-label">${bk.type === 'accommodation' ? 'Heure d\'arrivée (optionnel)' : 'Heure de début (optionnel)'}</label>
+                                <input type="time" class="js-edit-booking-start-time" value="${escapeHtml(bk.startTime || '')}" />
+                              </div>
+                              <div class="personal-note-field js-edit-end-time-wrap" ${bk.type === 'accommodation' ? 'hidden' : ''}>
+                                <label class="personal-note-field-label">Heure de fin (optionnel)</label>
+                                <input type="time" class="js-edit-booking-end-time" value="${escapeHtml(bk.endTime || '')}" />
+                              </div>
+                            </div>
+
                             <div class="custom-booking-row custom-booking-row--extra">
                               <div class="personal-note-field">
                                 <label class="personal-note-field-label">Adresse / note</label>
@@ -440,6 +481,21 @@ export function renderSummaryTab(
                                 <label class="personal-note-field-label">Lien web (optionnel)</label>
                                 <input type="url" class="js-edit-booking-url" value="${escapeHtml(bk.url || '')}" placeholder="https://..." />
                               </div>
+                            </div>
+
+                            <div class="booking-attach-composer">
+                              <div class="booking-attach-toolbar">
+                                <span class="personal-note-field-label" style="margin:0;">📷 Photos &amp; plans joints <small style="font-weight:500;color:var(--text-muted);">(max 4)</small></span>
+                                <div class="booking-attach-controls">
+                                  <select class="js-edit-attach-kind" aria-label="Type d'image">
+                                    <option value="photo">📷 Photo</option>
+                                    <option value="plan">🗺️ Plan / Carte</option>
+                                  </select>
+                                  <button type="button" class="btn btn-outline btn-xs js-edit-add-attach">+ Ajouter photo / plan</button>
+                                  <input type="file" class="js-edit-attach-input" accept="image/*" multiple hidden />
+                                </div>
+                              </div>
+                              <div class="booking-thumbs-strip js-edit-attach-list" ${(bk.attachments || []).length ? '' : 'hidden'}></div>
                             </div>
                           </div>
 
@@ -457,12 +513,14 @@ export function renderSummaryTab(
                       `;
                     }
 
+                    const timeLabel = formatBookingTimeLabel(bk);
                     return `
                       <article class="custom-booking-item" style="border-left-color:${typeMeta.color};">
                         <div class="custom-booking-top">
                           <div class="custom-booking-badges">
                             <span class="personal-note-cat-badge" style="--note-cat-color:${typeMeta.color};">${escapeHtml(typeMeta.label)}</span>
                             <span class="tag tag-ocean">${escapeHtml(daySpanLabel)}</span>
+                            ${timeLabel ? `<span class="time-pill">🕒 ${escapeHtml(timeLabel)}</span>` : ''}
                             ${bk.atAccommodation ? '<span class="tag tag-lagoon">🛏️ À l\'hébergement</span>' : ''}
                             ${!isAvoid ? `<span class="tag">${bk.replaceSuggested ? 'Remplace les suggestions' : '+ Ajout au budget'}</span>` : ''}
                           </div>
@@ -475,6 +533,7 @@ export function renderSummaryTab(
                           <div>
                             <strong>${escapeHtml(bk.name)}</strong>
                             ${bk.addressOrNote ? `<div class="field-meta">${escapeHtml(bk.addressOrNote)}</div>` : ''}
+                            ${renderSummaryBookingThumbs(bk.attachments)}
                           </div>
                           <div class="custom-booking-price-box">
                             <strong>${isAvoid ? 'À éviter' : (totalBkCost > 0 ? formatEur(totalBkCost) : (bk.atAccommodation ? 'Inclus' : formatEur(0)))}</strong>
@@ -550,6 +609,17 @@ export function renderSummaryTab(
               </div>
             </div>
 
+            <div class="custom-booking-row custom-booking-row--meta" id="wrapBookingTimeRow">
+              <div class="personal-note-field" id="wrapBookingStartTime">
+                <label for="inputBookingStartTime" id="labelBookingStartTime" class="personal-note-field-label">Heure de début (optionnel)</label>
+                <input type="time" id="inputBookingStartTime" />
+              </div>
+              <div class="personal-note-field" id="wrapBookingEndTime">
+                <label for="inputBookingEndTime" class="personal-note-field-label">Heure de fin (optionnel)</label>
+                <input type="time" id="inputBookingEndTime" />
+              </div>
+            </div>
+
             <div class="custom-booking-row custom-booking-row--extra">
               <div class="personal-note-field">
                 <label for="inputBookingNote" class="personal-note-field-label">Adresse, horaire ou note (optionnel)</label>
@@ -559,6 +629,21 @@ export function renderSummaryTab(
                 <label for="inputBookingUrl" class="personal-note-field-label">Lien web (optionnel)</label>
                 <input type="url" id="inputBookingUrl" placeholder="https://..." />
               </div>
+            </div>
+
+            <div class="booking-attach-composer" id="wrapBookingAttach">
+              <div class="booking-attach-toolbar">
+                <span class="personal-note-field-label" style="margin:0;">📷 Photos &amp; plans joints <small style="font-weight:500;color:var(--text-muted);">(optionnel, max 4 images)</small></span>
+                <div class="booking-attach-controls">
+                  <select id="selectBookingAttachKind" aria-label="Type d'image">
+                    <option value="photo">📷 Photo</option>
+                    <option value="plan">🗺️ Plan / Carte</option>
+                  </select>
+                  <button type="button" id="btnBookingAddAttach" class="btn btn-outline btn-xs">+ Ajouter photo / plan</button>
+                  <input type="file" id="inputBookingAttachFiles" accept="image/*" multiple hidden />
+                </div>
+              </div>
+              <div id="bookingAttachPreviewList" class="booking-thumbs-strip" hidden></div>
             </div>
           </div>
 
@@ -800,6 +885,68 @@ export function renderSummaryTab(
     const noteInp = addBookingForm.querySelector('#inputBookingNote');
     const urlWrap = addBookingForm.querySelector('#wrapBookingUrl');
     const replaceWrap = addBookingForm.querySelector('#wrapBookingReplace');
+    const timeRow = addBookingForm.querySelector('#wrapBookingTimeRow');
+    const startTimeLabel = addBookingForm.querySelector('#labelBookingStartTime');
+    const endTimeWrap = addBookingForm.querySelector('#wrapBookingEndTime');
+    const startTimeInp = addBookingForm.querySelector('#inputBookingStartTime');
+    const endTimeInp = addBookingForm.querySelector('#inputBookingEndTime');
+    const attachKindSel = addBookingForm.querySelector('#selectBookingAttachKind');
+    const btnAddAttach = addBookingForm.querySelector('#btnBookingAddAttach');
+    const attachInput = addBookingForm.querySelector('#inputBookingAttachFiles');
+    const attachPreviewList = addBookingForm.querySelector('#bookingAttachPreviewList');
+    let draftAttachments = [];
+
+    const renderDraftAttachments = () => {
+      if (!attachPreviewList) return;
+      attachPreviewList.hidden = draftAttachments.length === 0;
+      attachPreviewList.innerHTML = draftAttachments
+        .map(
+          (att, idx) => `
+          <div class="booking-attach-preview-item">
+            <img src="${escapeHtml(att.dataUrl)}" alt="${escapeHtml(att.name)}" />
+            <span>${att.kind === 'plan' ? '🗺️ Plan' : '📷 Photo'}</span>
+            <button type="button" class="booking-attach-remove js-remove-draft-attach" data-idx="${idx}" title="Retirer cette image" aria-label="Retirer">&times;</button>
+          </div>
+        `
+        )
+        .join('');
+      attachPreviewList.querySelectorAll('.js-remove-draft-attach').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const i = Number(btn.dataset.idx);
+          draftAttachments.splice(i, 1);
+          renderDraftAttachments();
+        });
+      });
+    };
+
+    btnAddAttach?.addEventListener('click', () => {
+      if (draftAttachments.length >= 4) {
+        onToast('Maximum 4 photos ou plans par ajout.', 'warning');
+        return;
+      }
+      attachInput?.click();
+    });
+
+    attachInput?.addEventListener('change', async () => {
+      const files = Array.from(attachInput.files || []);
+      const kind = attachKindSel?.value === 'plan' ? 'plan' : 'photo';
+      for (const f of files) {
+        if (draftAttachments.length >= 4) break;
+        try {
+          const dataUrl = await compressImageFileToDataUrl(f);
+          draftAttachments.push({
+            id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            name: f.name || 'Image',
+            kind,
+            dataUrl
+          });
+        } catch {
+          onToast(`Impossible d'importer ${f.name || 'ce fichier'}.`, 'warning');
+        }
+      }
+      attachInput.value = '';
+      renderDraftAttachments();
+    });
 
     const syncAtAccomFields = () => {
       const t = typeSel?.value || 'accommodation';
@@ -835,6 +982,16 @@ export function renderSummaryTab(
       if (priceModeWrap) priceModeWrap.hidden = isAvoid;
       if (urlWrap) urlWrap.hidden = isAvoid;
       if (replaceWrap) replaceWrap.hidden = isAvoid;
+      if (timeRow) timeRow.hidden = isAvoid;
+      if (endTimeWrap) endTimeWrap.hidden = t === 'accommodation' || isAvoid;
+      if (startTimeLabel) {
+        startTimeLabel.textContent = t === 'accommodation' ? 'Heure d\'arrivée (optionnel)' : 'Heure de début (optionnel)';
+      }
+      if (t === 'accommodation' && endTimeInp) endTimeInp.value = '';
+      if (isAvoid) {
+        if (startTimeInp) startTimeInp.value = '';
+        if (endTimeInp) endTimeInp.value = '';
+      }
       if (priceLabel) {
         priceLabel.textContent = t === 'accommodation' ? 'Prix (€)' : 'Budget optionnel (€)';
       }
@@ -863,7 +1020,10 @@ export function renderSummaryTab(
         priceMode: priceModeSel?.value || 'total',
         replaceSuggested: Boolean(addBookingForm.querySelector('#chkBookingReplace')?.checked),
         addressOrNote: addBookingForm.querySelector('#inputBookingNote')?.value || '',
-        url: addBookingForm.querySelector('#inputBookingUrl')?.value || ''
+        url: addBookingForm.querySelector('#inputBookingUrl')?.value || '',
+        startTime: startTimeInp?.value || '',
+        endTime: endTimeInp?.value || '',
+        attachments: draftAttachments
       });
       if (added) {
         if (typeof onBookingsChanged === 'function') {
@@ -893,13 +1053,32 @@ export function renderSummaryTab(
 
   container.querySelectorAll('.js-delete-booking').forEach((btn) => {
     btn.addEventListener('click', () => {
+      const targetBk = store.customBookings.find((b) => b.id === btn.dataset.bookingId);
+      const restoresSuggestions = targetBk && (targetBk.type === 'accommodation' || targetBk.type === 'restaurant');
       if (store.removeCustomBooking(btn.dataset.bookingId)) {
         if (typeof onBookingsChanged === 'function') {
           onBookingsChanged();
         } else {
           rerender();
         }
-        onToast('Ajout personnel retiré et budget recalculé.', 'info');
+        onToast(
+          restoresSuggestions
+            ? 'Ajout personnel retiré — suggestions d\'origine rétablies et budget recalculé.'
+            : 'Ajout personnel retiré et budget recalculé.',
+          'info'
+        );
+      }
+    });
+  });
+
+  container.querySelectorAll('.js-preview-attachment').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (typeof onPreviewAttachment === 'function') {
+        onPreviewAttachment({
+          src: btn.dataset.imgSrc,
+          name: btn.dataset.imgName,
+          kind: btn.dataset.imgKind
+        });
       }
     });
   });
@@ -914,6 +1093,69 @@ export function renderSummaryTab(
     const editNameInp = editBookingForm.querySelector('.js-edit-booking-name');
     const editPriceLbl = editBookingForm.querySelector('.js-edit-price-label');
     const editPriceModeSel = editBookingForm.querySelector('.js-edit-booking-price-mode');
+    const editTimeRow = editBookingForm.querySelector('.js-edit-time-row');
+    const editStartTimeLbl = editBookingForm.querySelector('.js-edit-start-time-label');
+    const editEndTimeWrap = editBookingForm.querySelector('.js-edit-end-time-wrap');
+    const editStartTimeInp = editBookingForm.querySelector('.js-edit-booking-start-time');
+    const editEndTimeInp = editBookingForm.querySelector('.js-edit-booking-end-time');
+    const editAttachKind = editBookingForm.querySelector('.js-edit-attach-kind');
+    const editAddAttachBtn = editBookingForm.querySelector('.js-edit-add-attach');
+    const editAttachInput = editBookingForm.querySelector('.js-edit-attach-input');
+    const editAttachList = editBookingForm.querySelector('.js-edit-attach-list');
+    const editingBkObj = store.customBookings.find((b) => b.id === editBookingForm.dataset.bookingId);
+    let editAttachments = Array.isArray(editingBkObj?.attachments) ? structuredClone(editingBkObj.attachments) : [];
+
+    const renderEditAttachments = () => {
+      if (!editAttachList) return;
+      editAttachList.hidden = editAttachments.length === 0;
+      editAttachList.innerHTML = editAttachments
+        .map(
+          (att, idx) => `
+          <div class="booking-attach-preview-item">
+            <img src="${escapeHtml(att.dataUrl)}" alt="${escapeHtml(att.name)}" />
+            <span>${att.kind === 'plan' ? '🗺️ Plan' : '📷 Photo'}</span>
+            <button type="button" class="booking-attach-remove js-remove-edit-attach" data-idx="${idx}" title="Retirer cette image" aria-label="Retirer">&times;</button>
+          </div>
+        `
+        )
+        .join('');
+      editAttachList.querySelectorAll('.js-remove-edit-attach').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          editAttachments.splice(Number(btn.dataset.idx), 1);
+          renderEditAttachments();
+        });
+      });
+    };
+    renderEditAttachments();
+
+    editAddAttachBtn?.addEventListener('click', () => {
+      if (editAttachments.length >= 4) {
+        onToast('Maximum 4 photos ou plans par ajout.', 'warning');
+        return;
+      }
+      editAttachInput?.click();
+    });
+
+    editAttachInput?.addEventListener('change', async () => {
+      const files = Array.from(editAttachInput.files || []);
+      const kind = editAttachKind?.value === 'plan' ? 'plan' : 'photo';
+      for (const f of files) {
+        if (editAttachments.length >= 4) break;
+        try {
+          const dataUrl = await compressImageFileToDataUrl(f);
+          editAttachments.push({
+            id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            name: f.name || 'Image',
+            kind,
+            dataUrl
+          });
+        } catch {
+          onToast(`Impossible d'importer ${f.name || 'ce fichier'}.`, 'warning');
+        }
+      }
+      editAttachInput.value = '';
+      renderEditAttachments();
+    });
 
     const syncEditAtAccom = () => {
       const t = editTypeSel?.value || 'accommodation';
@@ -929,6 +1171,16 @@ export function renderSummaryTab(
       if (t !== 'restaurant' && editAtAccomChk) editAtAccomChk.checked = false;
       if (editPriceLbl) editPriceLbl.textContent = t === 'accommodation' ? 'Prix (€)' : 'Budget optionnel (€)';
       const isAvoid = t === 'avoid';
+      if (editTimeRow) editTimeRow.hidden = isAvoid;
+      if (editEndTimeWrap) editEndTimeWrap.hidden = t === 'accommodation' || isAvoid;
+      if (editStartTimeLbl) {
+        editStartTimeLbl.textContent = t === 'accommodation' ? 'Heure d\'arrivée (optionnel)' : 'Heure de début (optionnel)';
+      }
+      if (t === 'accommodation' && editEndTimeInp) editEndTimeInp.value = '';
+      if (isAvoid) {
+        if (editStartTimeInp) editStartTimeInp.value = '';
+        if (editEndTimeInp) editEndTimeInp.value = '';
+      }
       const editPriceInp = editBookingForm.querySelector('.js-edit-booking-price');
       const editReplaceChk = editBookingForm.querySelector('.js-edit-booking-replace');
       if (editPriceInp?.parentElement) editPriceInp.parentElement.hidden = isAvoid;
@@ -957,7 +1209,10 @@ export function renderSummaryTab(
         priceMode: editPriceModeSel?.value || 'total',
         replaceSuggested: Boolean(editBookingForm.querySelector('.js-edit-booking-replace')?.checked),
         addressOrNote: editBookingForm.querySelector('.js-edit-booking-note')?.value || '',
-        url: editBookingForm.querySelector('.js-edit-booking-url')?.value || ''
+        url: editBookingForm.querySelector('.js-edit-booking-url')?.value || '',
+        startTime: editStartTimeInp?.value || '',
+        endTime: editEndTimeInp?.value || '',
+        attachments: editAttachments
       });
       if (ok) {
         if (typeof onBookingsChanged === 'function') {

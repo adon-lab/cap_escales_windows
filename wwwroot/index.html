@@ -47,7 +47,7 @@
           </svg>
         </div>
         <div class="splash-titles">
-          <span class="splash-version-pill">Version 2.1.0 • Application Bureau Windows</span>
+          <span class="splash-version-pill">Version 2.2.0 • Application Bureau Windows</span>
           <h1 id="splashTitle">Cap &amp; Escales</h1>
           <p class="splash-tagline">Assistant de planification de vacances, circuits IA &amp; recherche de transports</p>
           <p class="splash-author">Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés</p>
@@ -1408,6 +1408,27 @@
           </div>
         </fieldset>
 
+        <!-- 3. Dossier de base par défaut pour toutes les sauvegardes & exports -->
+        <fieldset class="settings-section">
+          <legend>3. Dossier de base des sauvegardes &amp; exports</legend>
+          <div class="field-group">
+            <label for="inputDefaultBaseDir" class="field-label">Dossier par défaut sur cet ordinateur</label>
+            <div class="folder-picker-row">
+              <input
+                type="text"
+                id="inputDefaultBaseDir"
+                readonly
+                placeholder="Dossier Documents / Téléchargements par défaut"
+              />
+              <button type="button" class="btn btn-secondary btn-sm" id="btnPickDefaultBaseDir">📂 Choisir…</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btnClearDefaultBaseDir">Réinitialiser</button>
+            </div>
+            <p class="field-meta">
+              Proposé automatiquement lors de chaque sauvegarde (<code>.capescales</code>), export Word (<code>.docx</code>), PDF ou Road Book Smartphone (<code>.html</code>).
+            </p>
+          </div>
+        </fieldset>
+
         <div class="modal-footer">
           <button type="button" id="btnClearApiKeys" class="btn btn-ghost btn-danger-text">Effacer la clé vols</button>
           <div class="modal-footer-right">
@@ -1740,6 +1761,17 @@
       </div>
 
       <div class="modal-body">
+        <div class="help-manual-banner">
+          <div class="help-manual-banner-info">
+            <strong>📘 Manuel utilisateur complet (.docx)</strong>
+            <small id="helpManualPathLabel">Généré automatiquement à côté du logiciel</small>
+          </div>
+          <div class="help-manual-banner-actions">
+            <button type="button" id="btnOpenUserManualDocx" class="btn btn-primary btn-sm">Ouvrir le manuel (.docx)</button>
+            <button type="button" id="btnRevealUserManualDocx" class="btn btn-outline btn-sm">📂 Ouvrir le dossier</button>
+          </div>
+        </div>
+
         <div class="help-tabs-bar" role="tablist" aria-label="Rubriques d'aide et informations">
           <button type="button" class="toggle-btn active" data-help-tab="start">1. Démarrer</button>
           <button type="button" class="toggle-btn" data-help-tab="tabs">2. Les 5 onglets</button>
@@ -1893,7 +1925,7 @@
         <!-- Rubrique 6 : Mentions légales -->
         <div class="help-tab-panel" data-help-panel="legal" hidden>
           <div class="help-callout-box">
-            <strong>Cap &amp; Escales — Version 2.1.0 • Application Bureau Windows</strong>
+            <strong>Cap &amp; Escales — Version 2.2.0 • Application Bureau Windows</strong>
             <p>Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés.</p>
           </div>
           <div class="help-guide-grid">
@@ -1953,7 +1985,7 @@
             <span class="roadbook-share-card-ico" aria-hidden="true">✉️</span>
             <span class="roadbook-share-card-body">
               <strong>Exporter vers Gmail (navigateur)</strong>
-              <small>Enregistre automatiquement le fichier dans vos Téléchargements (dossier ouvert sur le fichier) et ouvre Gmail dans votre navigateur avec un message prêt à envoyer.</small>
+              <small>Enregistre automatiquement le fichier dans votre dossier par défaut (ou Téléchargements), ouvre son dossier et lance Gmail dans votre navigateur.</small>
             </span>
           </button>
 
@@ -1961,7 +1993,7 @@
             <span class="roadbook-share-card-ico" aria-hidden="true">☁️</span>
             <span class="roadbook-share-card-body">
               <strong>Exporter vers Google Drive (version web)</strong>
-              <small>Enregistre automatiquement le fichier dans vos Téléchargements (dossier ouvert sur le fichier) et ouvre Google Drive dans votre navigateur — glissez simplement le fichier dedans.</small>
+              <small>Enregistre automatiquement le fichier dans votre dossier par défaut (ou Téléchargements), ouvre son dossier et lance Google Drive dans votre navigateur.</small>
             </span>
           </button>
         </div>
@@ -2048,6 +2080,17 @@
             </div>
           </div>
 
+          <div class="custom-booking-row custom-booking-row--meta" id="qbkTimeRow">
+            <div class="personal-note-field" id="qbkStartTimeWrap">
+              <label for="qbkStartTime" id="qbkStartTimeLabel" class="personal-note-field-label">Heure d'arrivée (optionnel)</label>
+              <input type="time" id="qbkStartTime" />
+            </div>
+            <div class="personal-note-field" id="qbkEndTimeWrap" hidden>
+              <label for="qbkEndTime" class="personal-note-field-label">Heure de fin (optionnel)</label>
+              <input type="time" id="qbkEndTime" />
+            </div>
+          </div>
+
           <div class="custom-booking-row custom-booking-row--extra">
             <div class="personal-note-field">
               <label for="qbkNote" class="personal-note-field-label">Adresse, horaire ou note (optionnel)</label>
@@ -2058,6 +2101,21 @@
               <input type="url" id="qbkUrl" placeholder="https://..." />
             </div>
           </div>
+
+          <div class="booking-attach-composer" id="qbkAttachWrap">
+            <div class="booking-attach-toolbar">
+              <span class="personal-note-field-label" style="margin:0;">📷 Photos &amp; plans joints <small style="font-weight:500;color:var(--text-muted);">(optionnel, max 4 images)</small></span>
+              <div class="booking-attach-controls">
+                <select id="qbkAttachKind" aria-label="Type d'image">
+                  <option value="photo">📷 Photo</option>
+                  <option value="plan">🗺️ Plan / Carte</option>
+                </select>
+                <button type="button" id="btnQbkAddAttach" class="btn btn-outline btn-xs">+ Ajouter photo / plan</button>
+                <input type="file" id="qbkAttachInput" accept="image/*" multiple hidden />
+              </div>
+            </div>
+            <div id="qbkAttachPreviewList" class="booking-thumbs-strip" hidden></div>
+          </div>
         </div>
 
         <label class="custom-booking-replace-check" id="qbkReplaceWrap">
@@ -2065,11 +2123,59 @@
           <span>Remplacer l'estimation prévue sur ce jour dans le budget (décochez pour l'ajouter en plus)</span>
         </label>
 
-        <div class="modal-footer" style="padding:0;border:none;">
-          <button type="button" class="btn btn-ghost" data-close-modal="quickDayBookingModal">Annuler</button>
-          <button type="submit" class="btn btn-primary">+ Ajouter sur cette journée</button>
+        <div class="modal-footer" style="padding:0;border:none;justify-content:space-between;">
+          <button type="button" id="btnQbkDelete" class="btn btn-ghost btn-danger-text" hidden>🗑️ Supprimer cet ajout</button>
+          <div class="modal-footer-right" style="margin-left:auto;">
+            <button type="button" class="btn btn-ghost" data-close-modal="quickDayBookingModal">Annuler</button>
+            <button type="submit" id="btnQbkSubmit" class="btn btn-primary">+ Ajouter sur cette journée</button>
+          </div>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Modale Visionneuse Photo / Plan -->
+  <div id="imagePreviewModal" class="modal-backdrop no-print" role="dialog" aria-modal="true" aria-labelledby="imagePreviewTitle" hidden>
+    <div class="modal-dialog modal-dialog--wide">
+      <div class="modal-header">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <span id="imagePreviewKindBadge" class="tag tag-ocean">📷 Photo</span>
+          <h2 id="imagePreviewTitle" style="margin:0;">Aperçu</h2>
+        </div>
+        <button type="button" class="icon-close" data-close-modal="imagePreviewModal" aria-label="Fermer">&times;</button>
+      </div>
+      <div class="modal-body image-preview-stage">
+        <img id="imagePreviewImg" src="" alt="Aperçu pièce jointe" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale Premier Lancement : Choix du dossier de base par défaut -->
+  <div id="firstLaunchFolderModal" class="modal-backdrop no-print" role="dialog" aria-modal="true" aria-labelledby="firstLaunchFolderTitle" hidden>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h2 id="firstLaunchFolderTitle">📁 Choisissez votre dossier par défaut</h2>
+          <p>Configuration rapide de votre espace de sauvegarde</p>
+        </div>
+        <button type="button" class="icon-close" data-close-modal="firstLaunchFolderModal" aria-label="Fermer">&times;</button>
+      </div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:14px;">
+        <p class="field-meta" style="margin:0;line-height:1.55;">
+          Choisissez le dossier dans lequel Cap &amp; Escales proposera par défaut d'enregistrer vos voyages (<code>.capescales</code>), vos Road Books Smartphone (<code>.html</code>), vos carnets Word et vos PDF.
+        </p>
+        <div class="folder-picker-row">
+          <input type="text" id="firstLaunchFolderPath" readonly placeholder="Dossier Documents par défaut" />
+          <button type="button" id="btnFirstLaunchPickFolder" class="btn btn-secondary btn-sm">📂 Parcourir…</button>
+        </div>
+        <p class="field-meta" style="margin:0;">
+          💡 Vous pourrez modifier ce dossier à tout moment depuis le bouton <strong>Réglages</strong>.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="btnFirstLaunchSkip" class="btn btn-ghost">Plus tard (Documents)</button>
+        <button type="button" id="btnFirstLaunchConfirm" class="btn btn-primary">Valider ce dossier</button>
+      </div>
     </div>
   </div>
 
