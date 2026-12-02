@@ -1,4 +1,4 @@
-# Cap & Escales — Assistant de Planification de Vacances & Transports (v1.27.0)
+# Cap & Escales — Assistant de Planification de Vacances & Transports (v2.0.0)
 
 Application Windows autonome (.NET 8 + WebView2) hébergeant une interface web zéro-build (HTML5 / CSS3 / ES6 Modules + Leaflet.js) pour concevoir vos voyages sur mesure avec l'assistant IA gratuit de votre choix, comparer les transports et exporter votre carnet complet vers Word, PDF ou smartphone.
 
@@ -18,7 +18,7 @@ Application Windows autonome (.NET 8 + WebView2) hébergeant une interface web z
   - **Notes personnelles en 8 catégories** & **Checklist interactive**.
   - **Sauvegarde & Chargement `.capescales`** (emplacement choisi sur PC + *Mes voyages* avec titre global) et alerte de sauvegarde à la fermeture.
   - **Road Book Smartphone (.html)** autonome : carte **Google Maps uniquement** avec bouton d'ouverture d'itinéraire dans l'application Google Maps smartphone, étapes, séjour, transports, **onglet dédié Notes personnelles** utilisable hors connexion sur téléphone, et partage **Enregistrer localement / E-mail (client mail ou Gmail web) / Google Drive**.
-  - **Exports Word (`.docx`)** (avec liens hypertextes cliquables) et **PDF A4** (1 ou 3 solutions).
+  - **Exports Word (`.docx`)** (avec liens hypertextes cliquables) et **PDF (`.pdf`) direct** (généré sans boîte d'impression, avec choix du dossier d'enregistrement et nommage automatique `Cap et Escales - ...`, pour 1 ou 3 solutions).
 
 ---
 

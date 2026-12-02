@@ -47,7 +47,7 @@
           </svg>
         </div>
         <div class="splash-titles">
-          <span class="splash-version-pill">Version 1.27.1 • Application Bureau Windows</span>
+          <span class="splash-version-pill">Version 2.0.0 • Application Bureau Windows</span>
           <h1 id="splashTitle">Cap &amp; Escales</h1>
           <p class="splash-tagline">Assistant de planification de vacances, circuits IA &amp; recherche de transports</p>
           <p class="splash-author">Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés</p>
@@ -117,25 +117,25 @@
 
       <div class="header-actions">
         <div class="theme-switcher" id="themeSwitcher" role="group" aria-label="Thème d'affichage">
-          <button type="button" class="theme-btn" data-theme-choice="light" title="Mode clair">Clair</button>
-          <button type="button" class="theme-btn active" data-theme-choice="system" title="Suivre le thème Windows">Système</button>
-          <button type="button" class="theme-btn" data-theme-choice="dark" title="Mode sombre">Sombre</button>
+          <button type="button" class="theme-btn" data-theme-choice="light" title="Mode clair">☀️ Clair</button>
+          <button type="button" class="theme-btn active" data-theme-choice="system" title="Suivre le thème Windows">Auto</button>
+          <button type="button" class="theme-btn" data-theme-choice="dark" title="Mode sombre">🌙 Sombre</button>
         </div>
 
-        <button type="button" id="btnModeBadge" class="mode-pill mode-pill--demo" title="Choisir entre les exemples gratuits ou votre assistant IA">
+        <button type="button" id="btnModeBadge" class="mode-pill mode-pill--demo" title="Choisir votre assistant IA habituel">
           <span class="mode-dot"></span>
           <span id="modeBadgeLabel">Exemples gratuits</span>
         </button>
 
-        <button type="button" id="btnHeaderPasteAiTrip" class="btn btn-header-paste-ai" title="Vous avez déjà la réponse de Gemini, ChatGPT ou Claude ? Cliquez ici pour la coller et afficher votre voyage">
+        <button type="button" id="btnHeaderPasteAiTrip" class="btn btn-header-paste-ai" title="Vous avez déjà la réponse de votre assistant IA ? Collez-la ici pour afficher votre voyage">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
             <rect x="8" y="2" width="8" height="4" rx="1" ry="1" />
           </svg>
-          <span>Coller un voyage IA</span>
+          <span>Coller une réponse IA</span>
         </button>
 
-        <button type="button" id="btnOpenHistory" class="btn btn-ghost" title="Retrouver vos recherches précédentes ou importer un voyage">
+        <button type="button" id="btnOpenHistory" class="btn btn-ghost" title="Retrouver vos recherches précédentes">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="12" cy="12" r="10" />
             <polyline points="12 6 12 12 16 14" />
@@ -144,14 +144,14 @@
           <span id="historyCountBadge" class="count-badge" hidden>0</span>
         </button>
 
-        <button type="button" id="btnLoadTripFile" class="btn btn-ghost" title="Charger un voyage sauvegardé depuis un fichier sur votre ordinateur">
+        <button type="button" id="btnLoadTripFile" class="btn btn-ghost" title="Ouvrir un voyage sauvegardé depuis votre ordinateur">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
           </svg>
-          <span>Charger un voyage</span>
+          <span>Ouvrir</span>
         </button>
 
-        <button type="button" id="btnSavedTrips" class="btn btn-ghost">
+        <button type="button" id="btnSavedTrips" class="btn btn-ghost" title="Voir vos voyages sauvegardés">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
           </svg>
@@ -159,21 +159,21 @@
           <span id="savedTripsCount" class="count-badge" hidden>0</span>
         </button>
 
-        <button type="button" id="btnOpenHelp" class="btn btn-ghost" title="Guide d'utilisation, mentions légales et historique complet des versions">
+        <button type="button" id="btnOpenHelp" class="btn btn-ghost" title="Guide d'utilisation, mentions légales et nouveautés">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="12" cy="12" r="10" />
             <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
             <line x1="12" y1="17" x2="12.01" y2="17" />
           </svg>
-          <span>Aide &amp; Infos</span>
+          <span>Aide</span>
         </button>
 
-        <button type="button" id="btnOpenSettings" class="btn btn-outline">
+        <button type="button" id="btnOpenSettings" class="btn btn-outline" title="Régler votre assistant IA et vos préférences">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="12" cy="12" r="3" />
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
           </svg>
-          <span>Réglages IA &amp; Vols</span>
+          <span>Réglages</span>
         </button>
       </div>
     </div>
@@ -186,7 +186,7 @@
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z" />
             </svg>
-            <span>1. Préparer &amp; Générer</span>
+            <span>1. Préparer</span>
           </button>
 
           <span class="nav-group-divider" aria-hidden="true"></span>
@@ -197,7 +197,7 @@
               <line x1="8" y1="2" x2="8" y2="18" />
               <line x1="16" y1="6" x2="16" y2="22" />
             </svg>
-            <span>2. Voyage &amp; Itinéraire</span>
+            <span>2. Itinéraire &amp; Carte</span>
           </button>
 
           <button type="button" class="tab-btn tab-btn--needs-trip" role="tab" aria-selected="false" data-tab="tours">
@@ -205,7 +205,7 @@
               <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
               <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
             </svg>
-            <span>3. Comparatifs</span>
+            <span>3. Voyagistes</span>
             <span id="toursTabCount" class="tab-count-pill" hidden>6</span>
           </button>
 
@@ -215,7 +215,7 @@
                 <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />
               </svg>
             </span>
-            <span id="tabTransportLabel">4. Transport &amp; Trajets</span>
+            <span id="tabTransportLabel">4. Transports</span>
           </button>
 
           <button type="button" class="tab-btn tab-btn--needs-trip" role="tab" aria-selected="false" data-tab="summary">
@@ -223,7 +223,7 @@
               <path d="M9 11l3 3L22 4" />
               <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
             </svg>
-            <span>5. Synthèse &amp; Export</span>
+            <span>5. Budget &amp; Exports</span>
           </button>
 
           <button type="button" id="btnAdjustTrip" class="btn btn-coral btn-sm tab-adjust-btn" hidden title="Changer les dates, la durée, les voyageurs ou adapter une étape sans tout recommencer">
@@ -255,18 +255,31 @@
       <!-- Bandeau Héro d'accueil -->
       <div class="card prepare-hero">
         <div class="prepare-hero-content">
-          <span class="prepare-hero-badge">Studio de préparation • Multi-IA gratuit &amp; comparateur</span>
-          <h2>Préparez votre prochain voyage étape par étape</h2>
+          <span class="prepare-hero-badge">Simple, gratuit &amp; 100 % sur votre ordinateur</span>
+          <h2>Préparez votre prochain voyage en toute simplicité</h2>
           <p>
-            Configurez votre projet en <strong>5 étapes claires</strong> pour obtenir <strong>3 circuits personnalisés</strong>
-            avec carte interactive, comparatif de voyagistes, vols / trajets et carnet Word / PDF.
+            Indiquez vos envies ci-dessous pour obtenir <strong>3 idées de circuits sur mesure</strong> avec carte interactive, hébergements, transports et carnet prêt à emporter (Word, PDF ou téléphone).
           </p>
+          <div class="prepare-hero-steps">
+            <div class="prepare-hero-step">
+              <span class="prepare-hero-step-num">1</span>
+              <span><strong>Décrivez votre voyage</strong> (destination, dates, budget)</span>
+            </div>
+            <div class="prepare-hero-step">
+              <span class="prepare-hero-step-num">2</span>
+              <span><strong>L'IA gratuite crée 3 circuits</strong> complets à comparer</span>
+            </div>
+            <div class="prepare-hero-step">
+              <span class="prepare-hero-step-num">3</span>
+              <span><strong>Exportez en Word, PDF</strong> ou sur votre smartphone</span>
+            </div>
+          </div>
         </div>
         <div class="prepare-hero-actions">
           <div class="prepare-hero-demos">
-            <span>Exemples rapides :</span>
-            <button type="button" id="btnQuickDemoIceland" class="hero-demo-chip">Islande (10j)</button>
-            <button type="button" id="btnQuickDemoCostaRica" class="hero-demo-chip">Costa Rica (12j)</button>
+            <span>Tester un exemple :</span>
+            <button type="button" id="btnQuickDemoIceland" class="hero-demo-chip">🇮🇸 Islande (10j)</button>
+            <button type="button" id="btnQuickDemoCostaRica" class="hero-demo-chip">🇨🇷 Costa Rica (12j)</button>
           </div>
         </div>
       </div>
@@ -1073,7 +1086,7 @@
         <div class="demo-cards-grid">
           <article class="demo-starter-card" data-demo-key="islande">
             <div class="demo-card-top">
-              <span class="tag tag-ocean">Mode Démo • Aller-Retour KEF</span>
+              <span class="tag tag-ocean">Exemple gratuit • Aller-Retour</span>
               <span class="demo-duration">10 jours</span>
             </div>
             <h3>Islande — Terre de Glace et de Feu</h3>
@@ -1085,11 +1098,11 @@
 
           <article class="demo-starter-card" data-demo-key="costa_rica">
             <div class="demo-card-top">
-              <span class="tag tag-coral">Mode Démo • Open-Jaw SJO → LIR</span>
+              <span class="tag tag-coral">Exemple gratuit • Arrivée &amp; retour 2 villes</span>
               <span class="demo-duration">12 jours</span>
             </div>
             <h3>Costa Rica — Volcans, Jungle &amp; Pacifique</h3>
-            <p>Tortuguero, Arenal, Monteverde et Guanacaste : optimise les vols multi-destinations sans retour inutile.</p>
+            <p>Tortuguero, Arenal, Monteverde et Guanacaste : évite un retour inutile à la ville d'arrivée.</p>
             <button type="button" class="btn btn-secondary btn-sm js-launch-demo" data-demo-key="costa_rica">
               Explorer l'exemple Costa Rica
             </button>
@@ -1121,7 +1134,7 @@
         <div class="demo-cards-grid">
           <article class="demo-starter-card" data-demo-key="islande">
             <div class="demo-card-top">
-              <span class="tag tag-ocean">Mode Démo • Aller-Retour KEF</span>
+              <span class="tag tag-ocean">Exemple gratuit • Aller-Retour</span>
               <span class="demo-duration">10 jours</span>
             </div>
             <h3>Islande — Terre de Glace et de Feu</h3>
@@ -1133,11 +1146,11 @@
 
           <article class="demo-starter-card" data-demo-key="costa_rica">
             <div class="demo-card-top">
-              <span class="tag tag-coral">Mode Démo • Open-Jaw SJO → LIR</span>
+              <span class="tag tag-coral">Exemple gratuit • Arrivée &amp; retour 2 villes</span>
               <span class="demo-duration">12 jours</span>
             </div>
             <h3>Costa Rica — Volcans, Jungle &amp; Pacifique</h3>
-            <p>Tortuguero, Arenal, Monteverde et Guanacaste : optimise les vols multi-destinations sans retour inutile.</p>
+            <p>Tortuguero, Arenal, Monteverde et Guanacaste : évite un retour inutile à la ville d'arrivée.</p>
             <button type="button" class="btn btn-secondary btn-sm js-launch-demo" data-demo-key="costa_rica">
               Explorer l'exemple Costa Rica
             </button>
@@ -1880,7 +1893,7 @@
         <!-- Rubrique 6 : Mentions légales -->
         <div class="help-tab-panel" data-help-panel="legal" hidden>
           <div class="help-callout-box">
-            <strong>Cap &amp; Escales — Version 1.27.1 • Application Bureau Windows</strong>
+            <strong>Cap &amp; Escales — Version 2.0.0 • Application Bureau Windows</strong>
             <p>Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés.</p>
           </div>
           <div class="help-guide-grid">

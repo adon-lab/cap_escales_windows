@@ -8,6 +8,9 @@
   --ocean-800: #064e70;
   --ocean-700: #0b6e99;
   --ocean-600: #1285b5;
+  --ocean-500: #1b96c8;
+  --ocean-400: #46b2de;
+  --ocean-200: #bde0f0;
   --ocean-100: #e5f3f9;
   --ocean-50: #f2f9fc;
 
@@ -47,10 +50,12 @@
   --font-body: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
 
   /* Rayons */
+  --radius-xs: 6px;
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 18px;
   --radius-pill: 999px;
+  --radius-full: 999px;
 
   /* Ombres */
   --shadow-xs: 0 1px 2px rgba(6, 40, 61, 0.05);
@@ -73,10 +78,13 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --ocean-900: #d9f0fa;
-  --ocean-800: #8ad3f2;
+  --ocean-900: #dff3fc;
+  --ocean-800: #90d7f5;
   --ocean-700: #2fa0cf;
   --ocean-600: #4ab4e0;
+  --ocean-500: #38a8da;
+  --ocean-400: #5bc0eb;
+  --ocean-200: #bfe6f7;
   --ocean-100: #153447;
   --ocean-50: #102634;
 
@@ -100,12 +108,12 @@
   --danger-600: #ff7a7a;
   --danger-100: #36191b;
 
-  --text-primary: #e8f1f6;
-  --text-secondary: #a8bcc9;
-  --text-muted: #7f96a6;
+  --text-primary: #eef5fa;
+  --text-secondary: #b6cad8;
+  --text-muted: #8fa6b7;
 
-  --border-subtle: #223442;
-  --border-strong: #324a5d;
+  --border-subtle: #243847;
+  --border-strong: #375368;
 
   --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28);
   --shadow-sm: 0 3px 10px rgba(0, 0, 0, 0.32);
@@ -200,6 +208,58 @@
 :root[data-theme="dark"] .toast--error { background: #9c2b2b; }
 :root[data-theme="dark"] .toast--warning { background: #9a6010; }
 
+:root[data-theme="dark"] .rating-pill,
+:root[data-theme="dark"] .review-rating-pill {
+  background: #423012;
+  color: #fcd38d;
+  border: 1px solid #6b4e1d;
+}
+
+:root[data-theme="dark"] .budget-total-box {
+  background: linear-gradient(135deg, #122a3a, #16222c);
+  border-color: #294c63;
+}
+
+:root[data-theme="dark"] .checklist-icon-btn--danger:hover {
+  background: #3d1d20;
+  border-color: #7c353a;
+  color: #ff9e9e;
+}
+
+:root[data-theme="dark"] .ai-disclaimer-banner,
+:root[data-theme="dark"] .prep-ready-note,
+:root[data-theme="dark"] .help-callout-box,
+:root[data-theme="dark"] .help-steps-card {
+  background: #152532;
+  border-color: #284256;
+  color: var(--text-primary);
+}
+
+:root[data-theme="dark"] .btn-secondary {
+  background: #1a3242;
+  color: #bfe6f7;
+  border-color: #2c5169;
+}
+
+:root[data-theme="dark"] .btn-secondary:hover:not(:disabled) {
+  background: #224156;
+  color: #ffffff;
+}
+
+:root[data-theme="dark"] .btn-outline {
+  color: #bfe6f7;
+  border-color: #37617d;
+}
+
+:root[data-theme="dark"] .btn-ghost {
+  color: #c5d7e5;
+}
+
+:root[data-theme="dark"] .btn-ghost:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
 *,
 *::before,
 *::after {
@@ -213,8 +273,8 @@ body {
   background-color: var(--trip-bg, var(--sand-100));
   color: var(--text-primary);
   font-family: var(--font-body);
-  font-size: 14.5px;
-  line-height: 1.55;
+  font-size: 15px;
+  line-height: 1.58;
   -webkit-font-smoothing: antialiased;
   transition: background-color 280ms ease;
 }

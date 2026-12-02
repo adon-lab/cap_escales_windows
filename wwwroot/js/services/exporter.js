@@ -948,8 +948,19 @@ ${hyperlinkRelsXml}
 /**
  * Déclenche le téléchargement local du carnet de voyage au format Microsoft Word (.docx).
  */
+export function buildWordFileName(destination, circuitTitle, allCount = 0) {
+  return `${buildExportBaseName(destination, circuitTitle, allCount)}.docx`;
+}
+
+export function buildPdfFileName(destination, circuitTitle, allCount = 0) {
+  return `${buildExportBaseName(destination, circuitTitle, allCount)}.pdf`;
+}
+
+/**
+ * Déclenche le téléchargement local du document Word (.docx).
+ */
 export function downloadWordFile(docxBytes, destination, circuitTitle, { allCount = 0 } = {}) {
-  const fileBase = buildExportBaseName(destination, circuitTitle, allCount);
+  const fileName = buildWordFileName(destination, circuitTitle, allCount);
 
   const blob = new Blob([docxBytes], {
     type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
@@ -957,7 +968,7 @@ export function downloadWordFile(docxBytes, destination, circuitTitle, { allCoun
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `${fileBase}.docx`;
+  link.download = fileName;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
@@ -965,11 +976,15 @@ export function downloadWordFile(docxBytes, destination, circuitTitle, { allCoun
 }
 
 /**
- * Déclenche la boîte de dialogue d'impression / Export PDF (1 solution ou les 3 solutions, avec liens cliquables et nom de fichier du voyage).
+ * Prépare le DOM d'impression / PDF (1 ou 3 solutions) et retourne { cleanup, suggestedFileName }.
  */
-export function triggerPdfPrint(options = null) {
+export function preparePdfPrintDom(options = null) {
   const prevTitle = document.title;
   const isAll = options?.exportScope === 'all' && Array.isArray(options?.circuits) && options.circuits.length > 1;
+  const suggestedFileName = options?.plan
+    ? buildPdfFileName(options.plan.destination, options.circuit?.title, isAll ? options.circuits.length : 0)
+    : 'Cap et Escales - Carnet de voyage.pdf';
+
   if (options?.plan) {
     document.title = buildExportBaseName(
       options.plan.destination,
@@ -1116,10 +1131,22 @@ export function triggerPdfPrint(options = null) {
     if (container && container.parentNode) {
       container.parentNode.removeChild(container);
     }
-    window.removeEventListener('afterprint', cleanup);
   };
-  window.addEventListener('afterprint', cleanup);
-  setTimeout(cleanup, 60000);
+
+  return { cleanup, suggestedFileName };
+}
+
+/**
+ * Repli navigateur : déclenche la boîte de dialogue d'impression / Export PDF.
+ */
+export function triggerPdfPrint(options = null) {
+  const { cleanup } = preparePdfPrintDom(options);
+  const onAfterPrint = () => {
+    window.removeEventListener('afterprint', onAfterPrint);
+    cleanup();
+  };
+  window.addEventListener('afterprint', onAfterPrint);
+  setTimeout(onAfterPrint, 60000);
   window.print();
 }
 

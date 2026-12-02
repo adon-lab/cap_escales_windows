@@ -20,7 +20,13 @@ import {
 } from './ui/circuitsView.js';
 import { renderFlightsTab } from './ui/flightsView.js';
 import { renderSummaryTab } from './ui/summaryView.js';
-import { buildGlobalTripSaveFileName } from './services/exporter.js';
+import {
+  buildGlobalTripSaveFileName,
+  buildWordFileName,
+  downloadWordFile,
+  preparePdfPrintDom,
+  triggerPdfPrint
+} from './services/exporter.js';
 
 class VacancesApp {
   constructor() {
@@ -153,7 +159,7 @@ class VacancesApp {
     this.pendingBookingDay = null;
     this.pendingRoadbookExport = null;
     this.pendingHostFileRequests = new Map();
-    this.hostCapabilities = { ready: false, fileDialogs: false, htmlSave: false };
+    this.hostCapabilities = { ready: false, fileDialogs: false, htmlSave: false, binarySave: false, pdfExport: false };
     this.hostCapabilityResolvers = [];
 
     this.initThemeManager();
@@ -195,7 +201,9 @@ class VacancesApp {
           this.hostCapabilities = {
             ready: true,
             fileDialogs: Boolean(msg.fileDialogs),
-            htmlSave: Boolean(msg.htmlSave)
+            htmlSave: Boolean(msg.htmlSave),
+            binarySave: Boolean(msg.binarySave),
+            pdfExport: Boolean(msg.pdfExport)
           };
           const resolvers = this.hostCapabilityResolvers.splice(0);
           resolvers.forEach((fn) => fn(this.hostCapabilities));
@@ -219,7 +227,9 @@ class VacancesApp {
           (msg.type === 'save_trip_file_result' ||
             msg.type === 'load_trip_file_result' ||
             msg.type === 'save_html_file_result' ||
-            msg.type === 'open_file_action_result') &&
+            msg.type === 'open_file_action_result' ||
+            msg.type === 'save_binary_file_result' ||
+            msg.type === 'save_pdf_file_result') &&
           msg.requestId
         ) {
           const pending = this.pendingHostFileRequests.get(msg.requestId);
@@ -460,6 +470,85 @@ class VacancesApp {
       window.open(postActionUrl, '_blank', 'noopener,noreferrer');
     }
     this.modalController.showToast(`Road Book « ${fileName} » téléchargé !`, 'success');
+  }
+
+  uint8ArrayToBase64(bytes) {
+    let binary = '';
+    const chunkSize = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+    }
+    return btoa(binary);
+  }
+
+  async saveWordDocxToFileAsync({ docxBytes, destination, circuitTitle, allCount = 0 }) {
+    const suggestedFileName = buildWordFileName(destination, circuitTitle, allCount);
+    const caps = await this.ensureHostCapabilities();
+    if (caps.binarySave) {
+      const res = await this.requestHostFileAction({
+        type: 'save_binary_file',
+        suggestedFileName,
+        base64Content: this.uint8ArrayToBase64(docxBytes),
+        lastDirectory: store.settings.lastSaveDirectory || '',
+        filter: 'Document Microsoft Word (*.docx)|*.docx|Tous les fichiers (*.*)|*.*',
+        defaultExt: 'docx',
+        dialogTitle: 'Enregistrer le carnet de voyage Word — Cap & Escales'
+      });
+      if (res?.canceled) {
+        this.modalController.showToast('Enregistrement du document Word annulé.', 'info');
+        return;
+      }
+      if (!res?.ok) {
+        this.modalController.showToast(`Impossible d'enregistrer le document Word : ${res?.error || 'erreur inconnue'}`, 'error');
+        return;
+      }
+      if (res.directory) {
+        store.updateSettings({ lastSaveDirectory: res.directory });
+      }
+      this.modalController.showToast(`Carnet Word enregistré : ${res.filePath}`, 'success');
+      return;
+    }
+
+    downloadWordFile(docxBytes, destination, circuitTitle, { allCount });
+    this.modalController.showToast(
+      allCount > 1
+        ? `Carnet de voyage Word (${allCount} solutions) téléchargé !`
+        : 'Carnet de voyage Word (.docx) téléchargé !',
+      'success'
+    );
+  }
+
+  async exportPdfDirectToFileAsync(pdfOptions) {
+    const caps = await this.ensureHostCapabilities();
+    if (caps.pdfExport) {
+      const { cleanup, suggestedFileName } = preparePdfPrintDom(pdfOptions);
+      try {
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const res = await this.requestHostFileAction({
+          type: 'save_pdf_file',
+          suggestedFileName,
+          lastDirectory: store.settings.lastSaveDirectory || '',
+          dialogTitle: 'Enregistrer le carnet de voyage en PDF — Cap & Escales'
+        });
+        if (res?.canceled) {
+          this.modalController.showToast('Export PDF annulé.', 'info');
+          return;
+        }
+        if (!res?.ok) {
+          this.modalController.showToast(`Impossible de générer le PDF : ${res?.error || 'erreur inconnue'}`, 'error');
+          return;
+        }
+        if (res.directory) {
+          store.updateSettings({ lastSaveDirectory: res.directory });
+        }
+        this.modalController.showToast(`Document PDF enregistré : ${res.filePath}`, 'success');
+      } finally {
+        cleanup();
+      }
+      return;
+    }
+
+    triggerPdfPrint(pdfOptions);
   }
 
   applyLoadedTripFileContent(rawContent, fileName = '', filePath = '', directory = '') {
@@ -1401,6 +1490,8 @@ class VacancesApp {
       },
       onSaveTripFile: () => this.saveCurrentTripToFileAsync(),
       onOpenRoadbookShare: (payload) => this.openRoadbookShareModal(payload),
+      onExportWordFile: (payload) => this.saveWordDocxToFileAsync(payload),
+      onExportPdfFile: (payload) => this.exportPdfDirectToFileAsync(payload),
       onBookingsChanged: () => {
         this.renderCurrentResults();
       },

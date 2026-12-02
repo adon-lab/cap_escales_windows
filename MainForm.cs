@@ -664,6 +664,169 @@ public sealed class MainForm : Form
                 return;
             }
 
+            if (msgType == "save_binary_file")
+            {
+                requestId = root.TryGetProperty("requestId", out var reqIdProp) ? (reqIdProp.GetString() ?? string.Empty) : string.Empty;
+                var suggestedName = SanitizeWindowsFileName(
+                    root.TryGetProperty("suggestedFileName", out var fnProp) ? fnProp.GetString() : null,
+                    "Cap et Escales - Carnet de voyage.docx"
+                );
+                var base64Content = root.TryGetProperty("base64Content", out var b64Prop) ? (b64Prop.GetString() ?? string.Empty) : string.Empty;
+                var lastDir = root.TryGetProperty("lastDirectory", out var dirProp) ? (dirProp.GetString() ?? string.Empty) : string.Empty;
+                var filter = root.TryGetProperty("filter", out var filterProp) && !string.IsNullOrWhiteSpace(filterProp.GetString())
+                    ? filterProp.GetString()!
+                    : "Document Microsoft Word (*.docx)|*.docx|Tous les fichiers (*.*)|*.*";
+                var defaultExt = root.TryGetProperty("defaultExt", out var extProp) && !string.IsNullOrWhiteSpace(extProp.GetString())
+                    ? extProp.GetString()!
+                    : "docx";
+                var dialogTitle = root.TryGetProperty("dialogTitle", out var titleProp) && !string.IsNullOrWhiteSpace(titleProp.GetString())
+                    ? titleProp.GetString()!
+                    : "Enregistrer le document Word — Cap & Escales";
+
+                if (IsDisposed || !IsHandleCreated) return;
+
+                BeginInvoke(new Action(() =>
+                {
+                    try
+                    {
+                        using var dialog = new SaveFileDialog
+                        {
+                            Title = dialogTitle,
+                            Filter = filter,
+                            DefaultExt = defaultExt,
+                            AddExtension = true,
+                            OverwritePrompt = true,
+                            FileName = suggestedName,
+                            InitialDirectory = (!string.IsNullOrWhiteSpace(lastDir) && Directory.Exists(lastDir))
+                                ? lastDir
+                                : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
+                        };
+
+                        if (dialog.ShowDialog(this) == DialogResult.OK)
+                        {
+                            var bytes = Convert.FromBase64String(base64Content);
+                            File.WriteAllBytes(dialog.FileName, bytes);
+                            core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                            {
+                                type = "save_binary_file_result",
+                                requestId,
+                                ok = true,
+                                canceled = false,
+                                filePath = dialog.FileName,
+                                fileName = Path.GetFileName(dialog.FileName),
+                                directory = Path.GetDirectoryName(dialog.FileName) ?? string.Empty
+                            }));
+                        }
+                        else
+                        {
+                            core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                            {
+                                type = "save_binary_file_result",
+                                requestId,
+                                ok = false,
+                                canceled = true
+                            }));
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                        {
+                            type = "save_binary_file_result",
+                            requestId,
+                            ok = false,
+                            canceled = false,
+                            error = ex.Message
+                        }));
+                    }
+                }));
+                return;
+            }
+
+            if (msgType == "save_pdf_file")
+            {
+                requestId = root.TryGetProperty("requestId", out var reqIdProp) ? (reqIdProp.GetString() ?? string.Empty) : string.Empty;
+                var suggestedName = SanitizeWindowsFileName(
+                    root.TryGetProperty("suggestedFileName", out var fnProp) ? fnProp.GetString() : null,
+                    "Cap et Escales - Carnet de voyage.pdf"
+                );
+                var lastDir = root.TryGetProperty("lastDirectory", out var dirProp) ? (dirProp.GetString() ?? string.Empty) : string.Empty;
+                var dialogTitle = root.TryGetProperty("dialogTitle", out var titleProp) && !string.IsNullOrWhiteSpace(titleProp.GetString())
+                    ? titleProp.GetString()!
+                    : "Enregistrer le carnet de voyage en PDF — Cap & Escales";
+
+                if (IsDisposed || !IsHandleCreated) return;
+
+                BeginInvoke(new Action(async () =>
+                {
+                    try
+                    {
+                        using var dialog = new SaveFileDialog
+                        {
+                            Title = dialogTitle,
+                            Filter = "Document PDF (*.pdf)|*.pdf|Tous les fichiers (*.*)|*.*",
+                            DefaultExt = "pdf",
+                            AddExtension = true,
+                            OverwritePrompt = true,
+                            FileName = suggestedName,
+                            InitialDirectory = (!string.IsNullOrWhiteSpace(lastDir) && Directory.Exists(lastDir))
+                                ? lastDir
+                                : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
+                        };
+
+                        if (dialog.ShowDialog(this) == DialogResult.OK)
+                        {
+                            var printSettings = core.Environment.CreatePrintSettings();
+                            printSettings.Orientation = CoreWebView2PrintOrientation.Portrait;
+                            printSettings.ShouldPrintBackgrounds = true;
+                            printSettings.ShouldPrintHeaderAndFooter = false;
+                            printSettings.ScaleFactor = 1.0;
+                            printSettings.PageWidth = 8.27;
+                            printSettings.PageHeight = 11.69;
+                            printSettings.MarginTop = 0.45;
+                            printSettings.MarginBottom = 0.45;
+                            printSettings.MarginLeft = 0.45;
+                            printSettings.MarginRight = 0.45;
+
+                            var pdfOk = await core.PrintToPdfAsync(dialog.FileName, printSettings);
+                            core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                            {
+                                type = "save_pdf_file_result",
+                                requestId,
+                                ok = pdfOk,
+                                canceled = false,
+                                filePath = dialog.FileName,
+                                fileName = Path.GetFileName(dialog.FileName),
+                                directory = Path.GetDirectoryName(dialog.FileName) ?? string.Empty,
+                                error = pdfOk ? null : "Échec de la génération du document PDF."
+                            }));
+                        }
+                        else
+                        {
+                            core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                            {
+                                type = "save_pdf_file_result",
+                                requestId,
+                                ok = false,
+                                canceled = true
+                            }));
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                        {
+                            type = "save_pdf_file_result",
+                            requestId,
+                            ok = false,
+                            canceled = false,
+                            error = ex.Message
+                        }));
+                    }
+                }));
+                return;
+            }
+
             if (msgType != "http_proxy")
             {
                 return;
@@ -735,7 +898,9 @@ public sealed class MainForm : Form
                 fileDialogs = true,
                 htmlSave = true,
                 openFileAction = true,
-                version = "1.27.1"
+                binarySave = true,
+                pdfExport = true,
+                version = "2.0.0"
             }));
         }
         catch

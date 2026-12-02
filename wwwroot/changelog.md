@@ -6,6 +6,19 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [2.0.0] — 2026-12-02
+### Évolution majeure (Refonte interface grand public & Mode Sombre + Export direct PDF & choix dossier Word/PDF)
+- **Refonte de l'interface globale pour les non-initiés & correction complète du Mode Sombre** (`tokens.css`, `layout.css`, `components.css`, `index.html`) :
+  - Correction de toutes les variables CSS manquantes (`--ocean-500`, `--ocean-400`, `--ocean-200`, `--radius-xs`, `--radius-full`) qui affectaient notamment le contraste des sélecteurs actifs en mode sombre (*Voyage sélectionné*, *OpenStreetMap / Google Maps*, toggles et boutons secondaires).
+  - En-tête allégé et plus lisible (*Ouvrir*, *Mes voyages*, *Historique*, *Coller une réponse IA*, *Aide*, *Réglages*), onglets simplifiés (`1. Préparer`, `2. Itinéraire & Carte`, `3. Voyagistes`, `4. Transports`, `5. Budget & Exports`), parcours visuel en 3 étapes simples sur l'accueil, et suppression du jargon technique (*Open-Jaw*, *Mode Démo*).
+  - Typographie agrandie (`15px`) et contrastes renforcés sur les cartes, badges d'avis, encarts et modales en modes Clair et Sombre.
+- **Export Word (`.docx`) avec choix du dossier d'enregistrement** (`MainForm.cs`, `app.js`, `summaryView.js`, `exporter.js`) :
+  - Ouvre la fenêtre Windows *Enregistrer sous* pré-remplie avec `Cap et Escales - <voyage>.docx` dans le dernier dossier utilisé.
+- **Génération directe du PDF (`.pdf`) sans boîte d'impression** (`MainForm.cs`, `app.js`, `summaryView.js`, `exporter.js`) :
+  - Le bouton **Exporter en PDF (.pdf)** génère directement le fichier `.pdf` A4 (avec liens cliquables et nom `Cap et Escales - <voyage>.pdf`, pour 1 ou 3 solutions) dans le dossier de votre choix via WebView2 `PrintToPdfAsync`.
+
+---
+
 ## [1.27.1] — 2026-12-02
 ### Correctif (Modale d'export Road Book Smartphone : Gmail web & Google Drive web)
 - **3 actions distinctes sans fenêtre « Enregistrer sous » inutile** (`MainForm.cs`, `app.js`, `index.html`) :

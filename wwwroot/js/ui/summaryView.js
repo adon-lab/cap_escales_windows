@@ -25,6 +25,8 @@ export function renderSummaryTab(
     onTripSaved,
     onSaveTripFile = null,
     onOpenRoadbookShare = null,
+    onExportWordFile = null,
+    onExportPdfFile = null,
     onBookingsChanged = null,
     onAdaptTripWithBookings = null,
     prefillBookingDay = null,
@@ -176,13 +178,14 @@ export function renderSummaryTab(
             <span>${isAllExport ? `Word ${allCircuits.length} solutions (.docx)` : 'Exporter en Word (.docx)'}</span>
           </button>
 
-          <button type="button" id="btnExportPdf" class="btn btn-primary">
+          <button type="button" id="btnExportPdf" class="btn btn-primary" title="Générer directement votre carnet de voyage au format PDF et choisir le dossier d'enregistrement">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polyline points="6 9 6 2 18 2 18 9" />
-              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
-              <rect x="6" y="14" width="12" height="8" />
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+              <path d="M9 15h6" />
+              <path d="M12 12v6" />
             </svg>
-            <span>${isAllExport ? `Imprimer / PDF (${allCircuits.length} solutions)` : 'Imprimer / Export PDF'}</span>
+            <span>${isAllExport ? `PDF ${allCircuits.length} solutions (.pdf)` : 'Exporter en PDF (.pdf)'}</span>
           </button>
         </div>
       </div>
@@ -1070,8 +1073,8 @@ export function renderSummaryTab(
     }
   });
 
-  // Export Microsoft Word (.docx)
-  container.querySelector('#btnExportWord').addEventListener('click', () => {
+  // Export Microsoft Word (.docx) avec choix du dossier d'enregistrement
+  container.querySelector('#btnExportWord').addEventListener('click', async () => {
     try {
       const docxBytes = buildTripDocxBytes({
         criteria,
@@ -1082,6 +1085,15 @@ export function renderSummaryTab(
         customChecklistItems: store.customChecklistItems,
         personalNotes: store.personalNotes
       });
+      if (typeof onExportWordFile === 'function') {
+        await onExportWordFile({
+          docxBytes,
+          destination: plan.destination,
+          circuitTitle: circuit.title,
+          allCount: isAllExport ? allCircuits.length : 0
+        });
+        return;
+      }
       downloadWordFile(docxBytes, plan.destination, circuit.title, {
         allCount: isAllExport ? allCircuits.length : 0
       });
@@ -1096,9 +1108,9 @@ export function renderSummaryTab(
     }
   });
 
-  // Impression / Export PDF
-  container.querySelector('#btnExportPdf').addEventListener('click', () => {
-    triggerPdfPrint({
+  // Génération directe du PDF (.pdf) avec choix du dossier d'enregistrement
+  container.querySelector('#btnExportPdf').addEventListener('click', async () => {
+    const pdfOptions = {
       criteria,
       plan,
       circuit,
@@ -1107,6 +1119,15 @@ export function renderSummaryTab(
       checklistState: store.checklistState,
       customChecklistItems: store.customChecklistItems,
       personalNotes: store.personalNotes
-    });
+    };
+    try {
+      if (typeof onExportPdfFile === 'function') {
+        await onExportPdfFile(pdfOptions);
+        return;
+      }
+      triggerPdfPrint(pdfOptions);
+    } catch (err) {
+      onToast(`Erreur lors de l'export PDF : ${err.message}`, 'error');
+    }
   });
 }

@@ -2663,13 +2663,23 @@ textarea.form-textarea:focus {
 }
 
 :root[data-theme="dark"] .export-scope-switch {
-  background: rgba(15, 29, 39, 0.85);
-  border-color: rgba(74, 180, 224, 0.25);
+  background: #10202b;
+  border-color: #2d4c63;
+}
+
+:root[data-theme="dark"] .export-scope-btn {
+  color: #c5d7e5;
+}
+
+:root[data-theme="dark"] .export-scope-btn:hover {
+  color: #ffffff;
 }
 
 :root[data-theme="dark"] .export-scope-btn.active {
   background: var(--ocean-500);
-  color: #0b161e;
+  color: #05131c;
+  font-weight: 800;
+  box-shadow: 0 2px 8px rgba(56, 168, 218, 0.38);
 }
 
 #printAllSolutionsContainer {
@@ -6029,13 +6039,23 @@ textarea.form-textarea:focus {
 }
 
 :root[data-theme="dark"] .map-provider-switch {
-  background: rgba(15, 29, 39, 0.85);
-  border-color: rgba(74, 180, 224, 0.25);
+  background: #10202b;
+  border-color: #2d4c63;
+}
+
+:root[data-theme="dark"] .map-switch-btn {
+  color: #c5d7e5;
+}
+
+:root[data-theme="dark"] .map-switch-btn:hover {
+  color: #ffffff;
 }
 
 :root[data-theme="dark"] .map-switch-btn.active {
   background: var(--ocean-500);
-  color: #0b161e;
+  color: #05131c;
+  font-weight: 800;
+  box-shadow: 0 2px 8px rgba(56, 168, 218, 0.38);
 }
 
 :root[data-theme="dark"] .map-day-legend-chip {
@@ -6398,6 +6418,72 @@ textarea.form-textarea:focus {
 
 :root[data-theme="dark"] .roadbook-share-card-body strong {
   color: var(--ocean-200);
+}
+
+:root[data-theme="dark"] .toggle-btn {
+  color: #c5d7e5;
+}
+
+:root[data-theme="dark"] .toggle-btn.active {
+  background: var(--ocean-500);
+  color: #05131c;
+  font-weight: 800;
+}
+
+:root[data-theme="dark"] .theme-btn {
+  color: #c5d7e5;
+}
+
+:root[data-theme="dark"] .theme-btn.active {
+  background: var(--ocean-500);
+  color: #05131c;
+  font-weight: 800;
+}
+
+/* Parcours visuel 3 étapes dans le bandeau d'accueil */
+.prepare-hero-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.prepare-hero-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(11, 110, 153, 0.16);
+  font-size: 0.82rem;
+  color: var(--text-primary);
+}
+
+.prepare-hero-step-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--ocean-700);
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 0.76rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+:root[data-theme="dark"] .prepare-hero-step {
+  background: rgba(16, 38, 52, 0.72);
+  border-color: rgba(91, 192, 235, 0.25);
+  color: var(--text-primary);
+}
+
+@media (max-width: 820px) {
+  .prepare-hero-steps {
+    grid-template-columns: 1fr;
+  }
 }
 
 .custom-booking-at-accom-row {
