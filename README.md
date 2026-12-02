@@ -1,4 +1,4 @@
-# Cap & Escales — Assistant de Planification de Vacances & Transports (v2.0.0)
+# Cap & Escales — Assistant de Planification de Vacances & Transports (v2.1.0)
 
 Application Windows autonome (.NET 8 + WebView2) hébergeant une interface web zéro-build (HTML5 / CSS3 / ES6 Modules + Leaflet.js) pour concevoir vos voyages sur mesure avec l'assistant IA gratuit de votre choix, comparer les transports et exporter votre carnet complet vers Word, PDF ou smartphone.
 

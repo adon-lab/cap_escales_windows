@@ -81,6 +81,7 @@ export class ModalController {
       btnImportGeminiWebJson: document.getElementById('btnImportGeminiWebJson'),
       adjustTripModal: document.getElementById('adjustTripModal'),
       roadbookShareModal: document.getElementById('roadbookShareModal'),
+      quickDayBookingModal: document.getElementById('quickDayBookingModal'),
       helpModal: document.getElementById('helpModal'),
       btnHelpOpenFlightSettings: document.getElementById('btnHelpOpenFlightSettings'),
       helpChangelogContent: document.getElementById('helpChangelogContent'),
@@ -128,7 +129,7 @@ export class ModalController {
       });
     });
 
-    [this.els.settingsModal, this.els.savedTripsModal, this.els.geminiWebModal, this.els.historyModal, this.els.adjustTripModal, this.els.roadbookShareModal, this.els.helpModal].forEach((backdrop) => {
+    [this.els.settingsModal, this.els.savedTripsModal, this.els.geminiWebModal, this.els.historyModal, this.els.adjustTripModal, this.els.roadbookShareModal, this.els.quickDayBookingModal, this.els.helpModal].forEach((backdrop) => {
       if (!backdrop) return;
       backdrop.addEventListener('click', (e) => {
         if (e.target === backdrop) {
@@ -145,6 +146,7 @@ export class ModalController {
         this.els.historyModal.hidden = true;
         this.els.adjustTripModal.hidden = true;
         if (this.els.roadbookShareModal) this.els.roadbookShareModal.hidden = true;
+        if (this.els.quickDayBookingModal) this.els.quickDayBookingModal.hidden = true;
         this.els.helpModal.hidden = true;
       }
     });

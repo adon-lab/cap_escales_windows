@@ -47,7 +47,7 @@
           </svg>
         </div>
         <div class="splash-titles">
-          <span class="splash-version-pill">Version 2.0.0 • Application Bureau Windows</span>
+          <span class="splash-version-pill">Version 2.1.0 • Application Bureau Windows</span>
           <h1 id="splashTitle">Cap &amp; Escales</h1>
           <p class="splash-tagline">Assistant de planification de vacances, circuits IA &amp; recherche de transports</p>
           <p class="splash-author">Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés</p>
@@ -1893,7 +1893,7 @@
         <!-- Rubrique 6 : Mentions légales -->
         <div class="help-tab-panel" data-help-panel="legal" hidden>
           <div class="help-callout-box">
-            <strong>Cap &amp; Escales — Version 2.0.0 • Application Bureau Windows</strong>
+            <strong>Cap &amp; Escales — Version 2.1.0 • Application Bureau Windows</strong>
             <p>Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés.</p>
           </div>
           <div class="help-guide-grid">
@@ -1980,6 +1980,96 @@
       <div class="modal-footer">
         <button type="button" class="btn btn-ghost" data-close-modal="roadbookShareModal">Fermer</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Modale d'ajout direct sur une journée (sans quitter l'onglet 2) -->
+  <div id="quickDayBookingModal" class="modal-backdrop no-print" role="dialog" aria-modal="true" aria-labelledby="quickDayBookingTitle" hidden>
+    <div class="modal-dialog modal-dialog--wide">
+      <div class="modal-header">
+        <div>
+          <h2 id="quickDayBookingTitle">➕ Ajouter sur cette journée</h2>
+          <p class="field-meta" style="margin-top:4px;">Ajout immédiat sur votre circuit et dans le budget, sans quitter la page de votre itinéraire.</p>
+        </div>
+        <button type="button" class="icon-close" data-close-modal="quickDayBookingModal" aria-label="Fermer">&times;</button>
+      </div>
+
+      <form id="quickDayBookingForm" class="modal-body" style="display:flex;flex-direction:column;gap:14px;">
+        <div class="custom-booking-rows">
+          <div class="custom-booking-row custom-booking-row--meta">
+            <div class="personal-note-field">
+              <label for="qbkType" class="personal-note-field-label">Type d'ajout</label>
+              <select id="qbkType">
+                <option value="accommodation">🛏️ Hébergement</option>
+                <option value="restaurant">🍽️ Restaurant</option>
+                <option value="visit_idea">💡 Idée de visite</option>
+                <option value="activity">🎟️ Sortie / Billet</option>
+                <option value="avoid">⚠️ À éviter</option>
+              </select>
+            </div>
+            <div class="personal-note-field">
+              <label for="qbkDay" class="personal-note-field-label">Jour du circuit</label>
+              <select id="qbkDay"></select>
+            </div>
+            <div class="personal-note-field" id="qbkNightsWrap">
+              <label for="qbkNights" class="personal-note-field-label">Nombre de nuits</label>
+              <input type="number" id="qbkNights" min="1" max="30" value="1" />
+            </div>
+            <div class="personal-note-field" id="qbkSlotWrap" hidden>
+              <label for="qbkSlot" class="personal-note-field-label">Repas</label>
+              <select id="qbkSlot">
+                <option value="lunch">☀️ Midi</option>
+                <option value="dinner" selected>🌙 Soir</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="custom-booking-at-accom-row" id="qbkAtAccomWrap" hidden>
+            <label class="custom-booking-replace-check">
+              <input type="checkbox" id="qbkAtAccom" />
+              <span>🛏️ Repas pris avec l'hébergement (demi-pension, dîner sur place, cuisine du gîte…)</span>
+            </label>
+          </div>
+
+          <div class="custom-booking-row custom-booking-row--main">
+            <div class="personal-note-field">
+              <label for="qbkName" class="personal-note-field-label">Nom</label>
+              <input type="text" id="qbkName" placeholder="Ex : Hôtel des Fjords, Point de vue, Resto…" required />
+            </div>
+            <div class="personal-note-field" id="qbkPriceWrap">
+              <label for="qbkPrice" id="qbkPriceLabel" class="personal-note-field-label">Prix (€)</label>
+              <input type="number" id="qbkPrice" min="0" step="1" placeholder="Ex : 145" />
+            </div>
+            <div class="personal-note-field" id="qbkPriceModeWrap">
+              <label for="qbkPriceMode" class="personal-note-field-label">Base du tarif</label>
+              <select id="qbkPriceMode">
+                <option value="per_night">Par nuit (€)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="custom-booking-row custom-booking-row--extra">
+            <div class="personal-note-field">
+              <label for="qbkNote" class="personal-note-field-label">Adresse, horaire ou note (optionnel)</label>
+              <input type="text" id="qbkNote" placeholder="Ex : Quartier, horaire, pourquoi éviter…" />
+            </div>
+            <div class="personal-note-field" id="qbkUrlWrap">
+              <label for="qbkUrl" class="personal-note-field-label">Lien web (optionnel)</label>
+              <input type="url" id="qbkUrl" placeholder="https://..." />
+            </div>
+          </div>
+        </div>
+
+        <label class="custom-booking-replace-check" id="qbkReplaceWrap">
+          <input type="checkbox" id="qbkReplace" checked />
+          <span>Remplacer l'estimation prévue sur ce jour dans le budget (décochez pour l'ajouter en plus)</span>
+        </label>
+
+        <div class="modal-footer" style="padding:0;border:none;">
+          <button type="button" class="btn btn-ghost" data-close-modal="quickDayBookingModal">Annuler</button>
+          <button type="submit" class="btn btn-primary">+ Ajouter sur cette journée</button>
+        </div>
+      </form>
     </div>
   </div>
 

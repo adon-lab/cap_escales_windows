@@ -6,6 +6,18 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [2.1.0] — 2026-12-02
+### Ajouts & Ergonomie (Sous-onglets Transport collants, Grande carte, Ajouts « À éviter » & « Idée de visite », Clic droit Google)
+- **Sous-onglets Transport toujours visibles** (`components.css`, `app.js`) : la barre de choix du mode de transport dans l'onglet 4 reste désormais fixée sous l'en-tête lors du défilement.
+- **Carte interactive agrandie en hauteur** (`layout.css`) : la carte de l'onglet 2 passe à `clamp(560px, 68vh, 760px)` pour une bien meilleure lisibilité.
+- **Ajout direct sur une journée sans quitter l'onglet 2** (`index.html`, `modalController.js`, `app.js`) : le bouton `+ Ajouter sur ce jour` ouvre désormais une fenêtre directe sur l'onglet 2 sans basculer vers l'onglet 5.
+- **Nouveaux ajouts personnels : « 💡 Idée de visite » & « ⚠️ À éviter » + jusqu'à 4 suggestions IA à éviter** (`store.js`, `circuitsView.js`, `summaryView.js`, `exporter.js`, `geminiApi.js`) :
+  - Ajoutez vos idées de visite personnelles et vos propres points à éviter (sans supprimer les suggestions existantes).
+  - Les demandes IA demandent désormais jusqu'à 4 choses à éviter par journée (au lieu de 2–3).
+- **Menu contextuel clic droit « 🔍 Rechercher avec Google »** (`MainForm.cs`, `app.js`) : au clic droit sur une sélection, un lien ou le titre d'une visite/lieu, propose directement *Rechercher avec Google* et *Voir sur Google Maps*.
+
+---
+
 ## [2.0.0] — 2026-12-02
 ### Évolution majeure (Refonte interface grand public & Mode Sombre + Export direct PDF & choix dossier Word/PDF)
 - **Refonte de l'interface globale pour les non-initiés & correction complète du Mode Sombre** (`tokens.css`, `layout.css`, `components.css`, `index.html`) :

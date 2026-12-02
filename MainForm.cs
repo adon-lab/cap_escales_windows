@@ -33,6 +33,8 @@ public sealed class MainForm : Form
     private string _activeTripLabel = string.Empty;
     private bool _allowCloseWithoutPrompt;
     private bool _closingAfterSave;
+    private string _lastRightClickText = string.Empty;
+    private DateTime _lastRightClickUtc = DateTime.MinValue;
 
     public MainForm(SplashForm? splash = null)
     {
@@ -222,6 +224,65 @@ public sealed class MainForm : Form
                 await RevealMainWindowAndCloseSplashAsync();
             };
 
+            core.ContextMenuRequested += (_, args) =>
+            {
+                try
+                {
+                    var target = args.ContextMenuTarget;
+                    var rawQuery = target.HasSelection && !string.IsNullOrWhiteSpace(target.SelectionText)
+                        ? target.SelectionText
+                        : (!string.IsNullOrWhiteSpace(target.LinkText)
+                            ? target.LinkText
+                            : ((DateTime.UtcNow - _lastRightClickUtc).TotalSeconds <= 2.5 ? _lastRightClickText : string.Empty));
+
+                    var cleanQuery = string.Join(" ", (rawQuery ?? string.Empty).Split(new[] { '\r', '\n', '\t' }, StringSplitOptions.RemoveEmptyEntries)).Trim();
+                    if (string.IsNullOrWhiteSpace(cleanQuery))
+                    {
+                        return;
+                    }
+                    if (cleanQuery.Length > 140)
+                    {
+                        cleanQuery = cleanQuery[..140].Trim();
+                    }
+                    var preview = cleanQuery.Length > 38 ? cleanQuery[..37].TrimEnd() + "…" : cleanQuery;
+
+                    var googleSearchItem = core.Environment.CreateContextMenuItem(
+                        $"🔍 Rechercher « {preview} » avec Google",
+                        null,
+                        CoreWebView2ContextMenuItemKind.Command
+                    );
+                    var querySnapshot = cleanQuery;
+                    googleSearchItem.CustomItemSelected += (_, _) =>
+                    {
+                        OpenInSystemBrowser($"https://www.google.com/search?q={Uri.EscapeDataString(querySnapshot)}");
+                    };
+
+                    var googleMapsItem = core.Environment.CreateContextMenuItem(
+                        $"📍 Voir « {preview} » sur Google Maps",
+                        null,
+                        CoreWebView2ContextMenuItemKind.Command
+                    );
+                    googleMapsItem.CustomItemSelected += (_, _) =>
+                    {
+                        OpenInSystemBrowser($"https://www.google.com/maps/search/?api=1&query={Uri.EscapeDataString(querySnapshot)}");
+                    };
+
+                    var separatorItem = core.Environment.CreateContextMenuItem(
+                        string.Empty,
+                        null,
+                        CoreWebView2ContextMenuItemKind.Separator
+                    );
+
+                    args.MenuItems.Insert(0, googleSearchItem);
+                    args.MenuItems.Insert(1, googleMapsItem);
+                    args.MenuItems.Insert(2, separatorItem);
+                }
+                catch
+                {
+                    // Ignore si le menu contextuel ne peut pas être enrichi
+                }
+            };
+
             core.Navigate($"https://{VirtualHostName}/index.html");
         }
         catch (WebView2RuntimeNotFoundException)
@@ -311,6 +372,14 @@ public sealed class MainForm : Form
             }
 
             var msgType = typeProp.GetString();
+            if (msgType == "context_hint")
+            {
+                var hintText = root.TryGetProperty("text", out var hintProp) ? (hintProp.GetString() ?? string.Empty) : string.Empty;
+                _lastRightClickText = hintText.Trim();
+                _lastRightClickUtc = DateTime.UtcNow;
+                return;
+            }
+
             if (msgType == "host_ping")
             {
                 PostHostCapabilities(core);
@@ -900,7 +969,7 @@ public sealed class MainForm : Form
                 openFileAction = true,
                 binarySave = true,
                 pdfExport = true,
-                version = "2.0.0"
+                version = "2.1.0"
             }));
         }
         catch

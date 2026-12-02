@@ -340,17 +340,24 @@ export function renderSummaryTab(
                         ? { label: '🛏️ Hébergement', color: '#1f8a70' }
                         : bk.type === 'restaurant'
                           ? { label: `🍽️ Restaurant (${bk.mealSlot === 'lunch' ? 'Midi' : 'Soir'})`, color: '#d97706' }
-                          : { label: '🎟️ Sortie / Visite', color: '#0b6e99' };
+                          : bk.type === 'visit_idea'
+                            ? { label: '💡 Idée de visite', color: '#0284c7' }
+                            : bk.type === 'avoid'
+                              ? { label: '⚠️ À éviter', color: '#c93b3b' }
+                              : { label: '🎟️ Sortie / Billet', color: '#0b6e99' };
+                    const isAvoid = bk.type === 'avoid';
                     const daySpanLabel =
                       bk.type === 'accommodation' && bk.nights > 1
                         ? `J${bk.dayNumber} → J${bk.dayNumber + bk.nights - 1} (${bk.nights} nuits)`
                         : `Jour ${bk.dayNumber}`;
-                    const totalBkCost =
-                      bk.type === 'accommodation'
+                    const totalBkCost = isAvoid
+                      ? 0
+                      : bk.type === 'accommodation'
                         ? Math.round((Number(bk.priceEur) || 0) * Math.max(1, Number(bk.nights) || 1))
                         : Math.round((Number(bk.priceEur) || 0) * (bk.priceMode === 'per_person' ? totalTravelers : 1));
-                    const costDetail =
-                      bk.type === 'accommodation'
+                    const costDetail = isAvoid
+                      ? 'Signalé dans les points à éviter'
+                      : bk.type === 'accommodation'
                         ? `${formatEur(bk.priceEur || 0)}/nuit × ${bk.nights || 1}`
                         : bk.priceMode === 'per_person'
                           ? `${formatEur(bk.priceEur || 0)}/pers. × ${totalTravelers}`
@@ -366,7 +373,9 @@ export function renderSummaryTab(
                                 <select class="js-edit-booking-type">
                                   <option value="accommodation" ${bk.type === 'accommodation' ? 'selected' : ''}>🛏️ Hébergement</option>
                                   <option value="restaurant" ${bk.type === 'restaurant' ? 'selected' : ''}>🍽️ Restaurant</option>
-                                  <option value="activity" ${bk.type === 'activity' ? 'selected' : ''}>🎟️ Sortie / Visite</option>
+                                  <option value="visit_idea" ${bk.type === 'visit_idea' ? 'selected' : ''}>💡 Idée de visite</option>
+                                  <option value="activity" ${bk.type === 'activity' ? 'selected' : ''}>🎟️ Sortie / Billet</option>
+                                  <option value="avoid" ${bk.type === 'avoid' ? 'selected' : ''}>⚠️ À éviter</option>
                                 </select>
                               </div>
                               <div class="personal-note-field">
@@ -455,7 +464,7 @@ export function renderSummaryTab(
                             <span class="personal-note-cat-badge" style="--note-cat-color:${typeMeta.color};">${escapeHtml(typeMeta.label)}</span>
                             <span class="tag tag-ocean">${escapeHtml(daySpanLabel)}</span>
                             ${bk.atAccommodation ? '<span class="tag tag-lagoon">🛏️ À l\'hébergement</span>' : ''}
-                            <span class="tag">${bk.replaceSuggested ? 'Remplace les suggestions' : '+ Ajout au budget'}</span>
+                            ${!isAvoid ? `<span class="tag">${bk.replaceSuggested ? 'Remplace les suggestions' : '+ Ajout au budget'}</span>` : ''}
                           </div>
                           <div class="personal-note-actions no-print">
                             <button type="button" class="checklist-icon-btn js-edit-booking" data-booking-id="${escapeHtml(bk.id)}" title="Modifier">✏️ Modifier</button>
@@ -468,7 +477,7 @@ export function renderSummaryTab(
                             ${bk.addressOrNote ? `<div class="field-meta">${escapeHtml(bk.addressOrNote)}</div>` : ''}
                           </div>
                           <div class="custom-booking-price-box">
-                            <strong>${totalBkCost > 0 ? formatEur(totalBkCost) : (bk.atAccommodation ? 'Inclus' : formatEur(0))}</strong>
+                            <strong>${isAvoid ? 'À éviter' : (totalBkCost > 0 ? formatEur(totalBkCost) : (bk.atAccommodation ? 'Inclus' : formatEur(0)))}</strong>
                             <small>${escapeHtml(costDetail)}</small>
                           </div>
                         </div>
@@ -480,7 +489,7 @@ export function renderSummaryTab(
         </div>
 
         <form id="addCustomBookingForm" class="personal-note-composer no-print">
-          <div class="personal-note-composer-title">Ajouter un hébergement, restaurant ou sortie</div>
+          <div class="personal-note-composer-title">Ajouter un hébergement, restaurant, idée de visite, sortie ou point à éviter</div>
           <div class="custom-booking-rows">
             <div class="custom-booking-row custom-booking-row--meta">
               <div class="personal-note-field">
@@ -488,7 +497,9 @@ export function renderSummaryTab(
                 <select id="selectBookingType">
                   <option value="accommodation">🛏️ Hébergement</option>
                   <option value="restaurant">🍽️ Restaurant</option>
-                  <option value="activity">🎟️ Sortie / Visite</option>
+                  <option value="visit_idea">💡 Idée de visite</option>
+                  <option value="activity">🎟️ Sortie / Billet</option>
+                  <option value="avoid">⚠️ À éviter</option>
                 </select>
               </div>
               <div class="personal-note-field">
@@ -527,11 +538,11 @@ export function renderSummaryTab(
                 <label for="inputBookingName" class="personal-note-field-label">Nom de l'établissement ou de la sortie</label>
                 <input type="text" id="inputBookingName" placeholder="Ex : Hôtel des Fjords, Bistro du Port, Croisière baleines…" required />
               </div>
-              <div class="personal-note-field">
+              <div class="personal-note-field" id="wrapBookingPrice">
                 <label for="inputBookingPrice" id="labelBookingPrice" class="personal-note-field-label">Prix (€)</label>
                 <input type="number" id="inputBookingPrice" min="0" step="1" placeholder="Ex : 145" />
               </div>
-              <div class="personal-note-field">
+              <div class="personal-note-field" id="wrapBookingPriceMode">
                 <label for="selectBookingPriceMode" class="personal-note-field-label">Base du tarif</label>
                 <select id="selectBookingPriceMode">
                   <option value="per_night">Par nuit (€)</option>
@@ -544,7 +555,7 @@ export function renderSummaryTab(
                 <label for="inputBookingNote" class="personal-note-field-label">Adresse, horaire ou note (optionnel)</label>
                 <input type="text" id="inputBookingNote" placeholder="Ex : Centre-ville, 19h30, N° dossier…" />
               </div>
-              <div class="personal-note-field">
+              <div class="personal-note-field" id="wrapBookingUrl">
                 <label for="inputBookingUrl" class="personal-note-field-label">Lien web (optionnel)</label>
                 <input type="url" id="inputBookingUrl" placeholder="https://..." />
               </div>
@@ -552,7 +563,7 @@ export function renderSummaryTab(
           </div>
 
           <div class="custom-booking-footer">
-            <label class="custom-booking-replace-check">
+            <label class="custom-booking-replace-check" id="wrapBookingReplace">
               <input type="checkbox" id="chkBookingReplace" checked />
               <span>Remplacer l'estimation prévue sur ce jour dans le budget (décochez pour l'ajouter en plus)</span>
             </label>
@@ -781,9 +792,14 @@ export function renderSummaryTab(
     const atAccomWrap = addBookingForm.querySelector('#wrapBookingAtAccommodation');
     const atAccomChk = addBookingForm.querySelector('#chkBookingAtAccommodation');
     const nameInp = addBookingForm.querySelector('#inputBookingName');
+    const priceWrap = addBookingForm.querySelector('#wrapBookingPrice');
     const priceLabel = addBookingForm.querySelector('#labelBookingPrice');
     const priceInp = addBookingForm.querySelector('#inputBookingPrice');
+    const priceModeWrap = addBookingForm.querySelector('#wrapBookingPriceMode');
     const priceModeSel = addBookingForm.querySelector('#selectBookingPriceMode');
+    const noteInp = addBookingForm.querySelector('#inputBookingNote');
+    const urlWrap = addBookingForm.querySelector('#wrapBookingUrl');
+    const replaceWrap = addBookingForm.querySelector('#wrapBookingReplace');
 
     const syncAtAccomFields = () => {
       const t = typeSel?.value || 'accommodation';
@@ -792,19 +808,33 @@ export function renderSummaryTab(
         nameInp.required = !isAtAccom;
         nameInp.placeholder = isAtAccom
           ? 'Optionnel — ex : Demi-pension, Cuisine du gîte… (par défaut : Repas à l\'hébergement)'
-          : 'Ex : Hôtel des Fjords, Bistro du Port, Croisière baleines…';
+          : t === 'avoid'
+            ? 'Ex : Attrape-touristes, Quartier bruyant, Prestataire mal noté…'
+            : t === 'visit_idea'
+              ? 'Ex : Point de vue secret, Musée local, Cascade hors sentiers…'
+              : 'Ex : Hôtel des Fjords, Bistro du Port, Croisière baleines…';
       }
       if (priceInp) {
         priceInp.placeholder = isAtAccom ? 'Optionnel (0 € si inclus)' : t === 'accommodation' ? 'Ex : 145' : 'Optionnel (ex : 60)';
+      }
+      if (noteInp) {
+        noteInp.placeholder = t === 'avoid'
+          ? 'Pourquoi éviter ? (ex : trop cher, bondé, mauvaise expérience…)'
+          : 'Ex : Centre-ville, 19h30, N° dossier…';
       }
     };
 
     const syncBookingTypeFields = () => {
       const t = typeSel?.value || 'accommodation';
+      const isAvoid = t === 'avoid';
       if (nightsWrap) nightsWrap.hidden = t !== 'accommodation';
       if (slotWrap) slotWrap.hidden = t !== 'restaurant';
       if (atAccomWrap) atAccomWrap.hidden = t !== 'restaurant';
       if (t !== 'restaurant' && atAccomChk) atAccomChk.checked = false;
+      if (priceWrap) priceWrap.hidden = isAvoid;
+      if (priceModeWrap) priceModeWrap.hidden = isAvoid;
+      if (urlWrap) urlWrap.hidden = isAvoid;
+      if (replaceWrap) replaceWrap.hidden = isAvoid;
       if (priceLabel) {
         priceLabel.textContent = t === 'accommodation' ? 'Prix (€)' : 'Budget optionnel (€)';
       }
@@ -898,6 +928,12 @@ export function renderSummaryTab(
       if (editAtAccomWrap) editAtAccomWrap.hidden = t !== 'restaurant';
       if (t !== 'restaurant' && editAtAccomChk) editAtAccomChk.checked = false;
       if (editPriceLbl) editPriceLbl.textContent = t === 'accommodation' ? 'Prix (€)' : 'Budget optionnel (€)';
+      const isAvoid = t === 'avoid';
+      const editPriceInp = editBookingForm.querySelector('.js-edit-booking-price');
+      const editReplaceChk = editBookingForm.querySelector('.js-edit-booking-replace');
+      if (editPriceInp?.parentElement) editPriceInp.parentElement.hidden = isAvoid;
+      if (editPriceModeSel?.parentElement) editPriceModeSel.parentElement.hidden = isAvoid;
+      if (editReplaceChk?.parentElement) editReplaceChk.parentElement.hidden = isAvoid;
       if (editPriceModeSel) {
         editPriceModeSel.innerHTML =
           t === 'accommodation'

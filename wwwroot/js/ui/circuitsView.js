@@ -462,14 +462,23 @@ function renderVerifiedReviewBlock(item, placeName, locationName, destination, c
 }
 
 function renderActivityRow(act, destination, totalTravelers, locationName = '') {
+  const customTagHtml = act.isVisitIdea
+    ? '<span class="tag tag-ocean" style="margin-right:6px;">💡 Votre idée de visite</span>'
+    : act.isUserCustom
+      ? '<span class="tag tag-lagoon" style="margin-right:6px;">✓ Votre choix</span>'
+      : '';
+
   if (!act.isPaid) {
     const showRev = Boolean(act.rating || act.reviewSnippet || act.photoQuery);
+    const freeUrl = sanitizeExternalUrl(act.providerUrl);
     return `
       <li class="activity-row">
         <div class="activity-main">
-          <span>${escapeHtml(act.title)}</span>
-          <span class="price-pill price-pill--free">Accès libre</span>
+          <span>${customTagHtml}${escapeHtml(act.title)}</span>
+          <span class="price-pill price-pill--free">${act.isVisitIdea ? 'Idée perso' : 'Accès libre'}</span>
         </div>
+        ${act.isUserCustom && act.note ? `<small style="display:block;color:var(--text-secondary);margin-top:4px;">${escapeHtml(act.note)}</small>` : ''}
+        ${freeUrl ? `<div class="verified-reviews-links no-print" style="margin-top:4px;"><a href="${escapeHtml(freeUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link">Voir le lien ${EXTERNAL_LINK_SVG}</a></div>` : ''}
         ${showRev ? renderVerifiedReviewBlock(act, act.photoQuery || act.title, locationName, destination, 'activity') : ''}
       </li>
     `;
@@ -532,7 +541,7 @@ function renderActivityRow(act, destination, totalTravelers, locationName = '') 
   return `
     <li class="activity-row ${act.isMajorExpense ? 'activity-row--major' : 'activity-row--paid'}">
       <div class="activity-main">
-        <span>${act.isUserCustom ? '<span class="tag tag-lagoon" style="margin-right:6px;">✓ Votre choix</span>' : ''}${escapeHtml(act.title)}</span>
+        <span>${customTagHtml}${escapeHtml(act.title)}</span>
         <span class="price-pill ${act.isMajorExpense ? 'price-pill--major' : 'price-pill--paid'}">
           ${act.isMajorExpense ? 'Frais important • ' : ''}${escapeHtml(priceLabel)}
         </span>
@@ -575,6 +584,7 @@ function renderToAvoidBlock(toAvoid, locationName, destination) {
               <li class="day-avoid-item">
                 <div class="day-avoid-top">
                   <span class="avoid-cat-pill">${escapeHtml(catLabel)}</span>
+                  ${item.isUserCustom ? '<span class="tag tag-lagoon">✓ Ajouté par vous</span>' : ''}
                   <strong>${escapeHtml(item.name)}</strong>
                   ${item.rating ? `<span class="avoid-rating-pill" title="Avis voyageurs validés (> 50 avis)">★ ${escapeHtml(item.rating)}</span>` : ''}
                 </div>
@@ -1000,7 +1010,8 @@ export function renderCircuitsTab({
         const mealsCount = lunchCount + dinnerCount;
         const mealsHtml = renderMealsBlock(day.meals, day.locationName, plan.destination);
 
-        const validAccoms = (day.accommodationOptions || []).filter((a) => a && a.estimatedNightEur > 0);
+        const validAccoms = (day.accommodationOptions || []).filter((a) => a && (a.isUserCustom || a.estimatedNightEur > 0));
+        const allAccomsCustom = validAccoms.length > 0 && validAccoms.every((a) => a.isUserCustom);
         const minNight = validAccoms.length > 0 ? Math.min(...validAccoms.map((a) => Number(a.estimatedNightEur) || 0)) : 0;
         const accomHtml = renderAccommodationsBlock(day, criteria, plan.destination);
 
@@ -1032,8 +1043,8 @@ export function renderCircuitsTab({
           ? `
             <details class="day-detail-drawer day-detail-drawer--accom">
               <summary>
-                <span>🛏️ Hébergements suggérés</span>
-                <span class="drawer-meta-pill">${validAccoms.length} option${validAccoms.length > 1 ? 's' : ''} • dès ~${formatEur(minNight)}/nuit</span>
+                <span>🛏️ ${allAccomsCustom ? 'Votre hébergement choisi' : 'Hébergements suggérés'}</span>
+                <span class="drawer-meta-pill">${allAccomsCustom ? (minNight > 0 ? `~${formatEur(minNight)}/nuit` : 'Inclus / déjà réglé') : `${validAccoms.length} option${validAccoms.length > 1 ? 's' : ''} • dès ~${formatEur(minNight)}/nuit`}</span>
               </summary>
               <div class="day-detail-drawer-body">${accomHtml}</div>
             </details>
@@ -1080,8 +1091,8 @@ export function renderCircuitsTab({
                 <button type="button" class="btn btn-secondary btn-xs js-patch-specific-day" data-day-number="${day.dayNumber}" data-day-location="${escapeHtml(day.locationName)}" title="Demander à l'assistant d'adapter cette journée uniquement">
                   Adapter cette journée…
                 </button>
-                <button type="button" class="btn btn-outline btn-xs js-add-custom-booking-day" data-day-number="${day.dayNumber}" title="Ajouter votre propre hébergement, restaurant ou sortie sur cette journée">
-                  + Mon hôtel / resto / sortie
+                <button type="button" class="btn btn-outline btn-xs js-add-custom-booking-day" data-day-number="${day.dayNumber}" title="Ajouter directement sur cette journée : hébergement, restaurant, idée de visite, sortie ou chose à éviter">
+                  + Ajouter sur ce jour (Hôtel, Resto, Visite, À éviter)
                 </button>
               </div>
             </div>

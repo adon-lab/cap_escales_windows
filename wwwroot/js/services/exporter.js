@@ -1326,7 +1326,11 @@ export function buildMobileRoadbookHtml({
             if (typeof act === 'string') {
               return `<li class="act-item act-free"><div class="act-top"><span>${escapeHtml(act)}</span><span class="badge badge-green">Libre</span></div></li>`;
             }
-            const customBadge = act.isUserCustom ? '<span class="badge badge-green" style="margin-right:5px;">✓ Votre choix</span>' : '';
+            const customBadge = act.isVisitIdea
+              ? '<span class="badge badge-ocean" style="margin-right:5px;">💡 Votre idée</span>'
+              : act.isUserCustom
+                ? '<span class="badge badge-green" style="margin-right:5px;">✓ Votre choix</span>'
+                : '';
             if (!act.isPaid) {
               return `<li class="act-item act-free"><div class="act-top"><span>${customBadge}${escapeHtml(act.title)}</span><span class="badge badge-green">Accès libre</span></div></li>`;
             }
@@ -1354,7 +1358,7 @@ export function buildMobileRoadbookHtml({
                 .filter((it) => it && it.name)
                 .map(
                   (it) =>
-                    `<div class="sub-card"><strong>${escapeHtml(it.name)}</strong>${it.rating ? ` <span class="badge badge-amber">★ ${escapeHtml(it.rating)}</span>` : ''}${it.reason ? `<div class="muted">${escapeHtml(it.reason)}</div>` : ''}${it.betterAlternative ? `<div class="muted" style="color:var(--green);">✅ Mieux vaut : ${escapeHtml(it.betterAlternative)}</div>` : ''}</div>`
+                    `<div class="sub-card">${it.isUserCustom ? '<span class="badge badge-green" style="margin-right:4px;">✓ Ajouté par vous</span>' : ''}<strong>${escapeHtml(it.name)}</strong>${it.rating ? ` <span class="badge badge-amber">★ ${escapeHtml(it.rating)}</span>` : ''}${it.reason ? `<div class="muted">${escapeHtml(it.reason)}</div>` : ''}${it.betterAlternative ? `<div class="muted" style="color:var(--green);">✅ Mieux vaut : ${escapeHtml(it.betterAlternative)}</div>` : ''}</div>`
                 )
                 .join('')}</div></details>`
             : '';

@@ -260,7 +260,8 @@ html {
 
 .leaflet-map-container {
   width: 100%;
-  height: 460px;
+  height: clamp(560px, 68vh, 760px);
+  min-height: 520px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-subtle);
   background: var(--ocean-50);
@@ -399,9 +400,12 @@ body.map-fullscreen-open {
   .map-card {
     position: static;
   }
+}
 
+@media (max-width: 768px) {
   .leaflet-map-container {
-    height: 360px;
+    height: 440px;
+    min-height: 380px;
   }
 }
 

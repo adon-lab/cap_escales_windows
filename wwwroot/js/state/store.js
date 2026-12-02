@@ -376,8 +376,10 @@ class AppStore {
     addressOrNote = '',
     url = ''
   }) {
-    const validType = ['accommodation', 'restaurant', 'activity'].includes(type) ? type : 'accommodation';
+    const validTypes = ['accommodation', 'restaurant', 'visit_idea', 'activity', 'avoid'];
+    const validType = validTypes.includes(type) ? type : 'accommodation';
     const isAtAccom = validType === 'restaurant' && Boolean(atAccommodation);
+    const isAvoid = validType === 'avoid';
     const parsedDay = Math.max(1, Number(dayNumber) || 1);
     let cleanName = String(name || '').trim();
     if (!cleanName && isAtAccom) {
@@ -398,9 +400,9 @@ class AppStore {
       mealSlot: validType === 'restaurant' ? (mealSlot === 'lunch' ? 'lunch' : 'dinner') : '',
       atAccommodation: isAtAccom,
       name: cleanName,
-      priceEur: Math.max(0, Number(priceEur) || 0),
+      priceEur: isAvoid ? 0 : Math.max(0, Number(priceEur) || 0),
       priceMode: validType === 'accommodation' ? 'per_night' : (priceMode === 'per_person' ? 'per_person' : 'total'),
-      replaceSuggested: Boolean(replaceSuggested),
+      replaceSuggested: isAvoid ? false : Boolean(replaceSuggested),
       addressOrNote: String(addressOrNote || '').trim(),
       url: String(url || '').trim(),
       updatedAt: new Date().toISOString()
@@ -415,7 +417,9 @@ class AppStore {
     const idx = this.customBookings.findIndex((b) => b.id === bookingId);
     if (idx < 0) return false;
     const prev = this.customBookings[idx];
-    const nextType = ['accommodation', 'restaurant', 'activity'].includes(patch?.type) ? patch.type : prev.type;
+    const validTypes = ['accommodation', 'restaurant', 'visit_idea', 'activity', 'avoid'];
+    const nextType = validTypes.includes(patch?.type) ? patch.type : prev.type;
+    const isAvoid = nextType === 'avoid';
     const isAtAccom =
       nextType === 'restaurant'
         ? (patch?.atAccommodation !== undefined ? Boolean(patch.atAccommodation) : Boolean(prev.atAccommodation))
@@ -440,9 +444,9 @@ class AppStore {
       mealSlot: nextType === 'restaurant' ? ((patch?.mealSlot ?? prev.mealSlot) === 'lunch' ? 'lunch' : 'dinner') : '',
       atAccommodation: isAtAccom,
       name: cleanName,
-      priceEur: Math.max(0, Number(patch?.priceEur ?? prev.priceEur) || 0),
+      priceEur: isAvoid ? 0 : Math.max(0, Number(patch?.priceEur ?? prev.priceEur) || 0),
       priceMode: nextType === 'accommodation' ? 'per_night' : ((patch?.priceMode ?? prev.priceMode) === 'per_person' ? 'per_person' : 'total'),
-      replaceSuggested: patch?.replaceSuggested !== undefined ? Boolean(patch.replaceSuggested) : prev.replaceSuggested,
+      replaceSuggested: isAvoid ? false : (patch?.replaceSuggested !== undefined ? Boolean(patch.replaceSuggested) : prev.replaceSuggested),
       addressOrNote: String(patch?.addressOrNote !== undefined ? patch.addressOrNote : prev.addressOrNote).trim(),
       url: String(patch?.url !== undefined ? patch.url : prev.url).trim(),
       updatedAt: new Date().toISOString()
@@ -467,6 +471,7 @@ class AppStore {
     let restaurantTotal = 0;
     let activityTotal = 0;
     this.customBookings.forEach((bk) => {
+      if (bk.type === 'avoid') return;
       if (bk.type === 'accommodation') {
         accommodationTotal += Math.max(0, Number(bk.priceEur) || 0) * Math.max(1, Number(bk.nights) || 1);
       } else {
@@ -514,6 +519,11 @@ class AppStore {
           (day.activities || []).filter((a) => !(a && typeof a === 'object' && a.isUserCustom))
         );
       }
+      if (!Array.isArray(day._baseToAvoid)) {
+        day._baseToAvoid = structuredClone(
+          (day.toAvoid || []).filter((x) => !(x && x.isUserCustom))
+        );
+      }
 
       day.accommodationOptions = structuredClone(day._baseAccommodationOptions);
       day.meals = {
@@ -521,6 +531,7 @@ class AppStore {
         dinner: structuredClone(day._baseMeals.dinner || [])
       };
       day.activities = structuredClone(day._baseActivities);
+      day.toAvoid = structuredClone(day._baseToAvoid);
     });
 
     const base = circuit._baseBudgetEstimateEur || circuit.budgetEstimateEur;
@@ -587,10 +598,11 @@ class AppStore {
         }
         const estAiMeal = avgAiDayActFood * 0.32;
         actFoodDelta += bk.replaceSuggested ? (totalBk - estAiMeal) : totalBk;
-      } else if (bk.type === 'activity') {
+      } else if (bk.type === 'activity' || bk.type === 'visit_idea') {
         const targetDay = circuit.days.find((d) => d.dayNumber === bk.dayNumber);
         const totalBk = bk.priceMode === 'per_person' ? (Number(bk.priceEur) || 0) * totalTravelers : (Number(bk.priceEur) || 0);
         const perPers = totalTravelers > 0 ? Math.round(totalBk / totalTravelers) : Math.round(totalBk);
+        const isIdea = bk.type === 'visit_idea';
         if (targetDay) {
           if (!Array.isArray(targetDay.activities)) targetDay.activities = [];
           targetDay.activities.unshift({
@@ -598,15 +610,32 @@ class AppStore {
             isPaid: totalBk > 0,
             isMajorExpense: totalBk >= 150,
             estimatedPricePerPersonEur: perPers,
-            providerName: 'Votre sortie / réservation',
+            providerName: isIdea ? (bk.url ? 'Lien personnel' : 'Votre idée de visite') : 'Votre sortie / réservation',
             providerUrl: bk.url || '',
-            note: bk.addressOrNote || 'Ajouté par vous',
+            note: bk.addressOrNote || (isIdea ? 'Idée de visite ajoutée par vous' : 'Ajouté par vous'),
             isUserCustom: true,
+            isVisitIdea: isIdea,
             customBookingId: bk.id
           });
         }
         const estAiAct = avgAiDayActFood * 0.35;
-        actFoodDelta += bk.replaceSuggested ? (totalBk - estAiAct) : totalBk;
+        if (totalBk > 0) {
+          actFoodDelta += bk.replaceSuggested ? (totalBk - estAiAct) : totalBk;
+        }
+      } else if (bk.type === 'avoid') {
+        const targetDay = circuit.days.find((d) => d.dayNumber === bk.dayNumber);
+        if (targetDay) {
+          if (!Array.isArray(targetDay.toAvoid)) targetDay.toAvoid = [];
+          targetDay.toAvoid.unshift({
+            name: bk.name,
+            category: 'visite',
+            rating: '',
+            reason: bk.addressOrNote || 'Signalé par vous',
+            betterAlternative: '',
+            isUserCustom: true,
+            customBookingId: bk.id
+          });
+        }
       }
     });
 

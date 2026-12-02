@@ -166,9 +166,176 @@ class VacancesApp {
     this.initSplashScreen();
     this.bindGlobalEvents();
     this.bindHostLifecycleBridge();
+    this.bindStickyHeaderHeightObserver();
+    this.bindRightClickContextHint();
+    this.bindQuickDayBookingModal();
     this.syncTripTabsAvailability();
     this.switchTab('prepare', { scrollTop: false });
     this.notifyHostTripState();
+  }
+
+  bindStickyHeaderHeightObserver() {
+    const header = document.querySelector('header.app-header');
+    if (!header) return;
+    const syncHeight = () => {
+      const h = Math.ceil(header.getBoundingClientRect().height);
+      if (h > 0) {
+        document.documentElement.style.setProperty('--sticky-header-height', `${h + 6}px`);
+      }
+    };
+    syncHeight();
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(() => syncHeight());
+      ro.observe(header);
+    }
+    window.addEventListener('resize', syncHeight);
+  }
+
+  bindRightClickContextHint() {
+    document.addEventListener('contextmenu', (e) => {
+      if (!window.chrome?.webview?.postMessage) return;
+      const sel = window.getSelection?.()?.toString()?.trim();
+      if (sel) return;
+      const target = e.target?.closest?.(
+        '.activity-main, .meal-link, .accom-option-info strong, .day-avoid-item strong, .day-title-wrap h4, .day-location, .tour-compare-card h4, h3, h4, strong, a'
+      );
+      const rawText = target ? target.textContent : '';
+      const clean = String(rawText || '')
+        .replace(/✓\s*Votre choix/gi, '')
+        .replace(/💡\s*Votre idée de visite/gi, '')
+        .replace(/✓\s*Ajouté par vous/gi, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 140);
+      if (!clean) return;
+      try {
+        window.chrome.webview.postMessage({ type: 'context_hint', text: clean });
+      } catch {
+        // ignore
+      }
+    });
+  }
+
+  bindQuickDayBookingModal() {
+    const form = document.getElementById('quickDayBookingForm');
+    if (!form) return;
+    const typeSel = document.getElementById('qbkType');
+    const nightsWrap = document.getElementById('qbkNightsWrap');
+    const slotWrap = document.getElementById('qbkSlotWrap');
+    const atAccomWrap = document.getElementById('qbkAtAccomWrap');
+    const atAccomChk = document.getElementById('qbkAtAccom');
+    const nameInp = document.getElementById('qbkName');
+    const priceWrap = document.getElementById('qbkPriceWrap');
+    const priceLabel = document.getElementById('qbkPriceLabel');
+    const priceInp = document.getElementById('qbkPrice');
+    const priceModeWrap = document.getElementById('qbkPriceModeWrap');
+    const priceModeSel = document.getElementById('qbkPriceMode');
+    const noteInp = document.getElementById('qbkNote');
+    const urlWrap = document.getElementById('qbkUrlWrap');
+    const replaceWrap = document.getElementById('qbkReplaceWrap');
+
+    const syncQuickFields = () => {
+      const t = typeSel?.value || 'accommodation';
+      const isAvoid = t === 'avoid';
+      const isAtAccom = t === 'restaurant' && Boolean(atAccomChk?.checked);
+      if (nightsWrap) nightsWrap.hidden = t !== 'accommodation';
+      if (slotWrap) slotWrap.hidden = t !== 'restaurant';
+      if (atAccomWrap) atAccomWrap.hidden = t !== 'restaurant';
+      if (t !== 'restaurant' && atAccomChk) atAccomChk.checked = false;
+      if (priceWrap) priceWrap.hidden = isAvoid;
+      if (priceModeWrap) priceModeWrap.hidden = isAvoid;
+      if (urlWrap) urlWrap.hidden = isAvoid;
+      if (replaceWrap) replaceWrap.hidden = isAvoid;
+      if (priceLabel) priceLabel.textContent = t === 'accommodation' ? 'Prix (€)' : 'Budget optionnel (€)';
+      if (priceModeSel) {
+        priceModeSel.innerHTML =
+          t === 'accommodation'
+            ? '<option value="per_night">Par nuit (€)</option>'
+            : '<option value="total">Total groupe (€)</option><option value="per_person">Par personne (€)</option>';
+      }
+      if (nameInp) {
+        nameInp.required = !isAtAccom;
+        nameInp.placeholder = isAtAccom
+          ? 'Optionnel — ex : Demi-pension, Cuisine du gîte…'
+          : t === 'avoid'
+            ? 'Ex : Attrape-touristes, Quartier bruyant, Prestataire…'
+            : t === 'visit_idea'
+              ? 'Ex : Point de vue secret, Musée local, Cascade…'
+              : 'Ex : Hôtel des Fjords, Bistro du Port, Croisière…';
+      }
+      if (priceInp) {
+        priceInp.placeholder = isAtAccom ? 'Optionnel (0 € si inclus)' : t === 'accommodation' ? 'Ex : 145' : 'Optionnel (ex : 60)';
+      }
+      if (noteInp) {
+        noteInp.placeholder = isAvoid
+          ? 'Pourquoi éviter ? (ex : trop cher, bondé…)'
+          : 'Ex : Centre-ville, 19h30, N° dossier…';
+      }
+    };
+
+    typeSel?.addEventListener('change', syncQuickFields);
+    atAccomChk?.addEventListener('change', syncQuickFields);
+    this._syncQuickDayBookingFields = syncQuickFields;
+    syncQuickFields();
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const targetDay = Number(document.getElementById('qbkDay')?.value) || 1;
+      const added = store.addCustomBooking({
+        type: typeSel?.value,
+        dayNumber: targetDay,
+        nights: Number(document.getElementById('qbkNights')?.value) || 1,
+        mealSlot: document.getElementById('qbkSlot')?.value || 'dinner',
+        atAccommodation: Boolean(atAccomChk?.checked),
+        name: nameInp?.value || '',
+        priceEur: Number(priceInp?.value) || 0,
+        priceMode: priceModeSel?.value || 'total',
+        replaceSuggested: Boolean(document.getElementById('qbkReplace')?.checked),
+        addressOrNote: noteInp?.value || '',
+        url: document.getElementById('qbkUrl')?.value || ''
+      });
+      if (added) {
+        this.modalController.closeModal('quickDayBookingModal');
+        store.activeDayNumber = targetDay;
+        this.renderCurrentResults();
+        requestAnimationFrame(() => {
+          highlightDayCard(this.els.daysTimeline, this.els.stepNavigatorBar, targetDay);
+        });
+        this.modalController.showToast(`Ajouté sur le Jour ${targetDay} sans quitter votre itinéraire !`, 'success');
+      }
+    });
+  }
+
+  openQuickDayBookingModal(dayNumber) {
+    const circuit = store.getSelectedCircuit();
+    if (!circuit || !Array.isArray(circuit.days)) return;
+    const daySel = document.getElementById('qbkDay');
+    if (daySel) {
+      daySel.innerHTML = circuit.days
+        .map((d) => `<option value="${d.dayNumber}">J${d.dayNumber} — ${d.locationName || d.title}</option>`)
+        .join('');
+      daySel.value = String(dayNumber || circuit.days[0]?.dayNumber || 1);
+    }
+    const dayObj = circuit.days.find((d) => d.dayNumber === Number(dayNumber));
+    const titleEl = document.getElementById('quickDayBookingTitle');
+    if (titleEl) {
+      titleEl.textContent = dayObj
+        ? `➕ Ajouter sur le Jour ${dayObj.dayNumber} — ${dayObj.locationName || dayObj.title}`
+        : '➕ Ajouter sur cette journée';
+    }
+    ['qbkName', 'qbkPrice', 'qbkNote', 'qbkUrl'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.value = '';
+    });
+    const atAccom = document.getElementById('qbkAtAccom');
+    if (atAccom) atAccom.checked = false;
+    const replaceChk = document.getElementById('qbkReplace');
+    if (replaceChk) replaceChk.checked = true;
+    if (typeof this._syncQuickDayBookingFields === 'function') {
+      this._syncQuickDayBookingFields();
+    }
+    this.modalController.openModal('quickDayBookingModal');
+    document.getElementById('qbkName')?.focus();
   }
 
   /**
@@ -1439,12 +1606,7 @@ class VacancesApp {
         );
       },
       onOpenCustomBookingForDay: (dayNumber) => {
-        this.pendingBookingDay = dayNumber;
-        this.switchTab('summary');
-        this.renderCurrentResults();
-        requestAnimationFrame(() => {
-          document.getElementById('customBookingsSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        });
+        this.openQuickDayBookingModal(dayNumber);
       }
     });
 

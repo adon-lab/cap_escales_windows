@@ -69,6 +69,7 @@
 
   --header-bg: rgba(255, 255, 255, 0.92);
   --sticky-bar-bg: rgba(255, 255, 255, 0.96);
+  --sticky-header-height: 140px;
   --surface-overlay: rgba(255, 255, 255, 0.85);
 }
 
