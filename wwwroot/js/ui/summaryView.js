@@ -364,72 +364,83 @@ export function renderSummaryTab(
                     if (editingBookingId === bk.id) {
                       return `
                         <form class="custom-booking-item custom-booking-edit-form no-print" data-booking-id="${escapeHtml(bk.id)}" style="border-left-color:${typeMeta.color};">
-                          <div class="custom-booking-form-grid">
-                            <div class="personal-note-field">
-                              <label class="personal-note-field-label">Type</label>
-                              <select class="js-edit-booking-type">
-                                <option value="accommodation" ${bk.type === 'accommodation' ? 'selected' : ''}>🛏️ Hébergement</option>
-                                <option value="restaurant" ${bk.type === 'restaurant' ? 'selected' : ''}>🍽️ Restaurant</option>
-                                <option value="activity" ${bk.type === 'activity' ? 'selected' : ''}>🎟️ Sortie / Visite</option>
-                              </select>
+                          <div class="custom-booking-rows">
+                            <div class="custom-booking-row custom-booking-row--meta">
+                              <div class="personal-note-field">
+                                <label class="personal-note-field-label">Type</label>
+                                <select class="js-edit-booking-type">
+                                  <option value="accommodation" ${bk.type === 'accommodation' ? 'selected' : ''}>🛏️ Hébergement</option>
+                                  <option value="restaurant" ${bk.type === 'restaurant' ? 'selected' : ''}>🍽️ Restaurant</option>
+                                  <option value="activity" ${bk.type === 'activity' ? 'selected' : ''}>🎟️ Sortie / Visite</option>
+                                </select>
+                              </div>
+                              <div class="personal-note-field">
+                                <label class="personal-note-field-label">Jour du circuit</label>
+                                <select class="js-edit-booking-day">
+                                  ${circuitDays
+                                    .map(
+                                      (d) =>
+                                        `<option value="${d.dayNumber}" ${d.dayNumber === bk.dayNumber ? 'selected' : ''}>J${d.dayNumber} — ${escapeHtml(d.locationName)}</option>`
+                                    )
+                                    .join('')}
+                                </select>
+                              </div>
+                              <div class="personal-note-field js-edit-nights-wrap" ${bk.type === 'accommodation' ? '' : 'hidden'}>
+                                <label class="personal-note-field-label">Nombre de nuits</label>
+                                <input type="number" min="1" max="30" class="js-edit-booking-nights" value="${bk.nights || 1}" />
+                              </div>
+                              <div class="personal-note-field js-edit-slot-wrap" ${bk.type === 'restaurant' ? '' : 'hidden'}>
+                                <label class="personal-note-field-label">Repas</label>
+                                <select class="js-edit-booking-slot">
+                                  <option value="lunch" ${bk.mealSlot === 'lunch' ? 'selected' : ''}>☀️ Midi</option>
+                                  <option value="dinner" ${bk.mealSlot !== 'lunch' ? 'selected' : ''}>🌙 Soir</option>
+                                </select>
+                              </div>
                             </div>
-                            <div class="personal-note-field">
-                              <label class="personal-note-field-label">Jour du circuit</label>
-                              <select class="js-edit-booking-day">
-                                ${circuitDays
-                                  .map(
-                                    (d) =>
-                                      `<option value="${d.dayNumber}" ${d.dayNumber === bk.dayNumber ? 'selected' : ''}>J${d.dayNumber} — ${escapeHtml(d.locationName)}</option>`
-                                  )
-                                  .join('')}
-                              </select>
+
+                            <div class="custom-booking-row custom-booking-row--main">
+                              <div class="personal-note-field">
+                                <label class="personal-note-field-label">Nom</label>
+                                <input type="text" class="js-edit-booking-name" value="${escapeHtml(bk.name)}" required />
+                              </div>
+                              <div class="personal-note-field">
+                                <label class="personal-note-field-label">Prix (€)</label>
+                                <input type="number" min="0" step="1" class="js-edit-booking-price" value="${bk.priceEur || 0}" />
+                              </div>
+                              <div class="personal-note-field">
+                                <label class="personal-note-field-label">Base du tarif</label>
+                                <select class="js-edit-booking-price-mode">
+                                  ${
+                                    bk.type === 'accommodation'
+                                      ? `<option value="per_night" selected>Par nuit (€)</option>`
+                                      : `<option value="total" ${bk.priceMode !== 'per_person' ? 'selected' : ''}>Total groupe (€)</option>
+                                         <option value="per_person" ${bk.priceMode === 'per_person' ? 'selected' : ''}>Par personne (€)</option>`
+                                  }
+                                </select>
+                              </div>
                             </div>
-                            <div class="personal-note-field js-edit-nights-wrap" ${bk.type === 'accommodation' ? '' : 'hidden'}>
-                              <label class="personal-note-field-label">Nombre de nuits</label>
-                              <input type="number" min="1" max="30" class="js-edit-booking-nights" value="${bk.nights || 1}" />
-                            </div>
-                            <div class="personal-note-field js-edit-slot-wrap" ${bk.type === 'restaurant' ? '' : 'hidden'}>
-                              <label class="personal-note-field-label">Repas</label>
-                              <select class="js-edit-booking-slot">
-                                <option value="lunch" ${bk.mealSlot === 'lunch' ? 'selected' : ''}>☀️ Midi</option>
-                                <option value="dinner" ${bk.mealSlot !== 'lunch' ? 'selected' : ''}>🌙 Soir</option>
-                              </select>
-                            </div>
-                            <div class="personal-note-field" style="grid-column:span 2;">
-                              <label class="personal-note-field-label">Nom</label>
-                              <input type="text" class="js-edit-booking-name" value="${escapeHtml(bk.name)}" required />
-                            </div>
-                            <div class="personal-note-field">
-                              <label class="personal-note-field-label">Prix (€)</label>
-                              <input type="number" min="0" step="1" class="js-edit-booking-price" value="${bk.priceEur || 0}" />
-                            </div>
-                            <div class="personal-note-field">
-                              <label class="personal-note-field-label">Base du tarif</label>
-                              <select class="js-edit-booking-price-mode">
-                                ${
-                                  bk.type === 'accommodation'
-                                    ? `<option value="per_night" selected>Par nuit (€)</option>`
-                                    : `<option value="total" ${bk.priceMode !== 'per_person' ? 'selected' : ''}>Total groupe (€)</option>
-                                       <option value="per_person" ${bk.priceMode === 'per_person' ? 'selected' : ''}>Par personne (€)</option>`
-                                }
-                              </select>
-                            </div>
-                            <div class="personal-note-field">
-                              <label class="personal-note-field-label">Adresse / note</label>
-                              <input type="text" class="js-edit-booking-note" value="${escapeHtml(bk.addressOrNote || '')}" placeholder="Quartier, heure, référence…" />
-                            </div>
-                            <div class="personal-note-field">
-                              <label class="personal-note-field-label">Lien web (optionnel)</label>
-                              <input type="url" class="js-edit-booking-url" value="${escapeHtml(bk.url || '')}" placeholder="https://..." />
+
+                            <div class="custom-booking-row custom-booking-row--extra">
+                              <div class="personal-note-field">
+                                <label class="personal-note-field-label">Adresse / note</label>
+                                <input type="text" class="js-edit-booking-note" value="${escapeHtml(bk.addressOrNote || '')}" placeholder="Quartier, heure, référence…" />
+                              </div>
+                              <div class="personal-note-field">
+                                <label class="personal-note-field-label">Lien web (optionnel)</label>
+                                <input type="url" class="js-edit-booking-url" value="${escapeHtml(bk.url || '')}" placeholder="https://..." />
+                              </div>
                             </div>
                           </div>
-                          <label class="checkbox-row" style="margin:4px 0 0;">
-                            <input type="checkbox" class="js-edit-booking-replace" ${bk.replaceSuggested ? 'checked' : ''} />
-                            <span>Remplacer l'estimation prévue sur ce jour dans le budget</span>
-                          </label>
-                          <div class="personal-note-edit-actions">
-                            <button type="button" class="btn btn-ghost btn-xs js-cancel-booking-edit">Annuler</button>
-                            <button type="submit" class="btn btn-primary btn-xs">Enregistrer</button>
+
+                          <div class="custom-booking-footer">
+                            <label class="custom-booking-replace-check">
+                              <input type="checkbox" class="js-edit-booking-replace" ${bk.replaceSuggested ? 'checked' : ''} />
+                              <span>Remplacer l'estimation prévue sur ce jour dans le budget</span>
+                            </label>
+                            <div class="personal-note-edit-actions">
+                              <button type="button" class="btn btn-ghost btn-xs js-cancel-booking-edit">Annuler</button>
+                              <button type="submit" class="btn btn-primary btn-xs">Enregistrer</button>
+                            </div>
                           </div>
                         </form>
                       `;
@@ -467,65 +478,74 @@ export function renderSummaryTab(
 
         <form id="addCustomBookingForm" class="personal-note-composer no-print">
           <div class="personal-note-composer-title">Ajouter un hébergement, restaurant ou sortie</div>
-          <div class="custom-booking-form-grid">
-            <div class="personal-note-field">
-              <label for="selectBookingType" class="personal-note-field-label">Type</label>
-              <select id="selectBookingType">
-                <option value="accommodation">🛏️ Hébergement</option>
-                <option value="restaurant">🍽️ Restaurant</option>
-                <option value="activity">🎟️ Sortie / Visite</option>
-              </select>
+          <div class="custom-booking-rows">
+            <div class="custom-booking-row custom-booking-row--meta">
+              <div class="personal-note-field">
+                <label for="selectBookingType" class="personal-note-field-label">Type</label>
+                <select id="selectBookingType">
+                  <option value="accommodation">🛏️ Hébergement</option>
+                  <option value="restaurant">🍽️ Restaurant</option>
+                  <option value="activity">🎟️ Sortie / Visite</option>
+                </select>
+              </div>
+              <div class="personal-note-field">
+                <label for="selectBookingDay" class="personal-note-field-label">Jour du circuit</label>
+                <select id="selectBookingDay">
+                  ${circuitDays
+                    .map(
+                      (d) =>
+                        `<option value="${d.dayNumber}" ${d.dayNumber === defaultBookingDay ? 'selected' : ''}>J${d.dayNumber} — ${escapeHtml(d.locationName)}</option>`
+                    )
+                    .join('')}
+                </select>
+              </div>
+              <div class="personal-note-field" id="wrapBookingNights">
+                <label for="inputBookingNights" class="personal-note-field-label">Nombre de nuits</label>
+                <input type="number" id="inputBookingNights" min="1" max="30" value="1" />
+              </div>
+              <div class="personal-note-field" id="wrapBookingMealSlot" hidden>
+                <label for="selectBookingMealSlot" class="personal-note-field-label">Repas</label>
+                <select id="selectBookingMealSlot">
+                  <option value="lunch">☀️ Midi</option>
+                  <option value="dinner" selected>🌙 Soir</option>
+                </select>
+              </div>
             </div>
-            <div class="personal-note-field">
-              <label for="selectBookingDay" class="personal-note-field-label">Jour du circuit</label>
-              <select id="selectBookingDay">
-                ${circuitDays
-                  .map(
-                    (d) =>
-                      `<option value="${d.dayNumber}" ${d.dayNumber === defaultBookingDay ? 'selected' : ''}>J${d.dayNumber} — ${escapeHtml(d.locationName)}</option>`
-                  )
-                  .join('')}
-              </select>
+
+            <div class="custom-booking-row custom-booking-row--main">
+              <div class="personal-note-field">
+                <label for="inputBookingName" class="personal-note-field-label">Nom de l'établissement ou de la sortie</label>
+                <input type="text" id="inputBookingName" placeholder="Ex : Hôtel des Fjords, Bistro du Port, Croisière baleines…" required />
+              </div>
+              <div class="personal-note-field">
+                <label for="inputBookingPrice" class="personal-note-field-label">Prix (€)</label>
+                <input type="number" id="inputBookingPrice" min="0" step="1" placeholder="Ex : 145" />
+              </div>
+              <div class="personal-note-field">
+                <label for="selectBookingPriceMode" class="personal-note-field-label">Base du tarif</label>
+                <select id="selectBookingPriceMode">
+                  <option value="per_night">Par nuit (€)</option>
+                </select>
+              </div>
             </div>
-            <div class="personal-note-field" id="wrapBookingNights">
-              <label for="inputBookingNights" class="personal-note-field-label">Nombre de nuits</label>
-              <input type="number" id="inputBookingNights" min="1" max="30" value="1" />
-            </div>
-            <div class="personal-note-field" id="wrapBookingMealSlot" hidden>
-              <label for="selectBookingMealSlot" class="personal-note-field-label">Repas</label>
-              <select id="selectBookingMealSlot">
-                <option value="lunch">☀️ Midi</option>
-                <option value="dinner" selected>🌙 Soir</option>
-              </select>
-            </div>
-            <div class="personal-note-field" style="grid-column:span 2;">
-              <label for="inputBookingName" class="personal-note-field-label">Nom de l'établissement ou de la sortie</label>
-              <input type="text" id="inputBookingName" placeholder="Ex : Hôtel des Fjords, Bistro du Port, Croisière baleines…" required />
-            </div>
-            <div class="personal-note-field">
-              <label for="inputBookingPrice" class="personal-note-field-label">Prix (€)</label>
-              <input type="number" id="inputBookingPrice" min="0" step="1" placeholder="Ex : 145" />
-            </div>
-            <div class="personal-note-field">
-              <label for="selectBookingPriceMode" class="personal-note-field-label">Base du tarif</label>
-              <select id="selectBookingPriceMode">
-                <option value="per_night">Par nuit (€)</option>
-              </select>
-            </div>
-            <div class="personal-note-field">
-              <label for="inputBookingNote" class="personal-note-field-label">Adresse, horaire ou note (optionnel)</label>
-              <input type="text" id="inputBookingNote" placeholder="Ex : Centre-ville, 19h30, N° dossier…" />
-            </div>
-            <div class="personal-note-field">
-              <label for="inputBookingUrl" class="personal-note-field-label">Lien web (optionnel)</label>
-              <input type="url" id="inputBookingUrl" placeholder="https://..." />
+
+            <div class="custom-booking-row custom-booking-row--extra">
+              <div class="personal-note-field">
+                <label for="inputBookingNote" class="personal-note-field-label">Adresse, horaire ou note (optionnel)</label>
+                <input type="text" id="inputBookingNote" placeholder="Ex : Centre-ville, 19h30, N° dossier…" />
+              </div>
+              <div class="personal-note-field">
+                <label for="inputBookingUrl" class="personal-note-field-label">Lien web (optionnel)</label>
+                <input type="url" id="inputBookingUrl" placeholder="https://..." />
+              </div>
             </div>
           </div>
-          <label class="checkbox-row">
-            <input type="checkbox" id="chkBookingReplace" checked />
-            <span>Remplacer l'estimation prévue sur ce jour dans le budget (décochez pour l'ajouter en plus)</span>
-          </label>
-          <div class="personal-note-composer-footer">
+
+          <div class="custom-booking-footer">
+            <label class="custom-booking-replace-check">
+              <input type="checkbox" id="chkBookingReplace" checked />
+              <span>Remplacer l'estimation prévue sur ce jour dans le budget (décochez pour l'ajouter en plus)</span>
+            </label>
             <button type="submit" class="btn btn-primary btn-sm">+ Ajouter et recalculer le voyage</button>
           </div>
         </form>

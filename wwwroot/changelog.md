@@ -6,6 +6,14 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [1.25.1] — 2026-12-02
+### Correctif visuel (Formulaire d'ajout d'hébergement, restaurant ou sortie)
+- **Mise en page équilibrée & case à cocher corrigée** (`summaryView.js`, `components.css`) :
+  - Réorganisation des champs en 3 lignes proportionnées occupant toute la largeur (sans zones vides).
+  - Correction de la case à cocher *Remplacer l'estimation prévue* qui s'étirait sur toute la largeur à cause du style générique `input`, et alignement avec le bouton d'ajout dans un pied de formulaire propre.
+
+---
+
 ## [1.25.0] — 2026-12-02
 ### Ajouts (Export complet interactif pour téléphone avec carte & Titre générique dans « Mes voyages »)
 - **Export complet interactif pour téléphone (Carte + Tout)** (`exporter.js`, `summaryView.js`) :
