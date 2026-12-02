@@ -6,6 +6,19 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [1.17.0] — 2026-12-02
+### Améliorations (Aération globale, Affichage Simplifié/Détaillé escamotable & 2 sous-onglets Transport)
+- **Interface globalement plus aérée et lisible** (`layout.css`, `components.css`) :
+  - Espacements élargis entre les sections (`24px`), cartes de circuits et fiches journées plus respirantes (`padding` et `gap` renforcés).
+- **Deux affichages pour les trajets (Onglet 2)** (`store.js`, `circuitsView.js`, `components.css`, `print.css`) :
+  - **Affichage simplifié (par défaut)** : affiche uniquement les étapes et visites du jour (titre, accès libre / tarif indicatif, photos) pour une lecture rapide et épurée.
+  - **Affichage détaillé** : affiche les prestataires et avis complets ainsi que **3 tiroirs escamotables** séparés par journée (**Points à éviter & pièges**, **Restauration Midi & Soir** et **Hébergements suggérés**).
+- **Séparation des résultats par type de transport en 2 sous-onglets (Onglet 4)** (`store.js`, `flightsView.js`, `components.css`, `print.css`) :
+  - **Sous-onglet 1** : trajet principal (**Vols & Aéroports** ou **Trajet principal** selon le mode choisi).
+  - **Sous-onglet 2** : déplacements sur place, parkings aéroport, location de voiture, itinéraire routier détaillé et transports combinés.
+
+---
+
 ## [1.16.2] — 2026-12-01
 ### Améliorations (Voyagistes diversifiés & Avis Google Recherche pour restos/visites)
 - **Plusieurs organismes de voyages différents** (`demoData.js`, `geminiApi.js`) :

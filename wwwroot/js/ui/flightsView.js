@@ -265,11 +265,30 @@ export function renderFlightsTab(container, { criteria, circuit, onOpenSettings,
     : null;
   const carComboHtml = carComboPlan ? renderDetailedCarItinerarySection(carComboPlan) : '';
 
+  const activeSubTab = store.activeTransportSubTab === 'secondary' ? 'secondary' : 'primary';
+  const extraModesCount = selectedComboModes.filter((m) => m !== 'flight').length;
+  const secondaryTitle =
+    extraModesCount > 0 || hasCarCombo
+      ? '🚗 Voiture, Parkings & Autres transports'
+      : '🚗 Voiture sur place & Parkings aéroport';
+  const secondarySubtitle = `Parkings ${activeOriginIata} • Location ${fp.arrivalAirport.iata}${hasCarCombo ? ' • Itinéraire routier' : ''}`;
+  const primarySubtitle = `${linksBundle.routeLabel}${(fp.domesticFlights || []).length > 0 ? ` + ${fp.domesticFlights.length} vol(s) intérieur(s)` : ''}`;
+
   container.innerHTML = `
     <div class="flights-layout">
-      ${combinedTransportHtml}
+      <div class="transport-subtabs-bar no-print" role="tablist" aria-label="Sous-onglets Transport">
+        <button type="button" class="transport-subtab-btn ${activeSubTab === 'primary' ? 'active' : ''}" data-transport-subtab="primary" role="tab" aria-selected="${activeSubTab === 'primary'}">
+          <strong>✈️ Vols &amp; Aéroports</strong>
+          <small>${escapeHtml(primarySubtitle)}</small>
+        </button>
+        <button type="button" class="transport-subtab-btn ${activeSubTab === 'secondary' ? 'active' : ''}" data-transport-subtab="secondary" role="tab" aria-selected="${activeSubTab === 'secondary'}">
+          <strong>${escapeHtml(secondaryTitle)}</strong>
+          <small>${escapeHtml(secondarySubtitle)}</small>
+        </button>
+      </div>
 
-      <!-- 1. Synthèse de la liaison aérienne internationale -->
+      <div class="transport-subtab-panel" data-transport-panel="primary" ${activeSubTab !== 'primary' ? 'hidden' : ''}>
+        <!-- 1. Synthèse de la liaison aérienne internationale -->
       <section class="card flight-route-card">
         <div class="route-header">
           <div>
@@ -523,19 +542,27 @@ export function renderFlightsTab(container, { criteria, circuit, onOpenSettings,
 
       <!-- 4. Comparaison multi-aéroports dans le rayon autour de la ville de résidence -->
       ${multiAirportHtml}
+      </div>
 
-      <!-- 5. Parkings aéroport officiels & parkings proches notés > 4,5/5 -->
-      ${parkingHtml}
+      <div class="transport-subtab-panel" data-transport-panel="secondary" ${activeSubTab !== 'secondary' ? 'hidden' : ''}>
+        <!-- Détail par moyen de transport cumulé -->
+        ${combinedTransportHtml}
 
-      <!-- 6. Location de voiture à l'aéroport d'arrivée (comparateurs + loueurs locaux & internationaux) -->
-      ${arrivalCarRentalHtml}
+        <!-- 5. Parkings aéroport officiels & parkings proches notés > 4,5/5 -->
+        ${parkingHtml}
 
-      <!-- 7. Itinéraire routier détaillé & liaisons complémentaires (si transport combiné) -->
-      ${carComboHtml}
+        <!-- 6. Location de voiture à l'aéroport d'arrivée (comparateurs + loueurs locaux & internationaux) -->
+        ${arrivalCarRentalHtml}
 
-      ${mixedExtrasHtml}
+        <!-- 7. Itinéraire routier détaillé & liaisons complémentaires (si transport combiné) -->
+        ${carComboHtml}
+
+        ${mixedExtrasHtml}
+      </div>
     </div>
   `;
+
+  bindTransportSubTabs(container);
 
   // Bascule Open-Jaw / Aller-Retour simple
   container.querySelectorAll('[data-flight-mode]').forEach((btn) => {
@@ -1299,12 +1326,39 @@ function renderNonFlightTransport(container, { criteria, circuit, mode, modeMeta
   const domesticFlightsHtml = renderDomesticFlightsSection(fp.domesticFlights, criteria, totalTravelers);
   const detailedCarPlanHtml = carPlan ? renderDetailedCarItinerarySection(carPlan) : '';
   const combinedTransportHtml = renderCombinedTransportDetailsSection({ criteria, circuit, fp });
+  const activeSubTab = store.activeTransportSubTab === 'secondary' ? 'secondary' : 'primary';
+
+  const secondaryBodyHtml =
+    combinedTransportHtml || detailedCarPlanHtml || domesticFlightsHtml
+      ? `${combinedTransportHtml}${detailedCarPlanHtml}${domesticFlightsHtml}`
+      : `
+        <section class="card flight-route-card">
+          <h3>🧭 Déplacements sur place &amp; transports complémentaires</h3>
+          <p class="field-meta" style="margin-top:6px;">
+            Votre trajet principal est configuré en <strong>${escapeHtml(modeMeta.label)}</strong>. Retrouvez ci-dessous les liens directs pour planifier vos déplacements locaux sur place.
+          </p>
+          <div class="airlines-links-grid" style="margin-top:12px;">
+            <a href="https://www.rome2rio.com/fr/" target="_blank" rel="noopener noreferrer" class="airline-link-pill">Rome2Rio (Trains, Bus, Ferries) ${EXT_ICON}</a>
+            <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(criteria.destination || '')}" target="_blank" rel="noopener noreferrer" class="airline-link-pill">Google Maps (${escapeHtml(criteria.destination || 'Destination')}) ${EXT_ICON}</a>
+          </div>
+        </section>
+      `;
 
   container.innerHTML = `
     <div class="flights-layout">
-      ${combinedTransportHtml}
+      <div class="transport-subtabs-bar no-print" role="tablist" aria-label="Sous-onglets Transport">
+        <button type="button" class="transport-subtab-btn ${activeSubTab === 'primary' ? 'active' : ''}" data-transport-subtab="primary" role="tab" aria-selected="${activeSubTab === 'primary'}">
+          <strong>${modeMeta.icon} Trajet principal (${escapeHtml(modeMeta.label)})</strong>
+          <small>${escapeHtml(originName)} ⇄ ${escapeHtml(arrivalCity)}</small>
+        </button>
+        <button type="button" class="transport-subtab-btn ${activeSubTab === 'secondary' ? 'active' : ''}" data-transport-subtab="secondary" role="tab" aria-selected="${activeSubTab === 'secondary'}">
+          <strong>🧭 Sur place &amp; Transports combinés</strong>
+          <small>${carPlan ? 'Itinéraire routier détaillé &amp; étapes' : 'Détails par mode &amp; liaisons locales'}</small>
+        </button>
+      </div>
 
-      <section class="card flight-route-card">
+      <div class="transport-subtab-panel" data-transport-panel="primary" ${activeSubTab !== 'primary' ? 'hidden' : ''}>
+        <section class="card flight-route-card">
         <div class="route-header">
           <div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
@@ -1416,13 +1470,39 @@ function renderNonFlightTransport(container, { criteria, circuit, mode, modeMeta
             .join('')}
         </div>
       </section>
+      </div>
+
+      <div class="transport-subtab-panel" data-transport-panel="secondary" ${activeSubTab !== 'secondary' ? 'hidden' : ''}>
+        ${secondaryBodyHtml}
+      </div>
     </div>
   `;
+
+  bindTransportSubTabs(container);
 
   // Boutons de copie des étapes routières pour ViaMichelin
   if (carPlan) {
     bindCarCopyButtons(container, carPlan, onToast);
   }
+}
+
+function bindTransportSubTabs(container) {
+  const btns = container.querySelectorAll('[data-transport-subtab]');
+  const panels = container.querySelectorAll('[data-transport-panel]');
+  btns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.transportSubtab === 'secondary' ? 'secondary' : 'primary';
+      store.activeTransportSubTab = target;
+      btns.forEach((b) => {
+        const isActive = b.dataset.transportSubtab === target;
+        b.classList.toggle('active', isActive);
+        b.setAttribute('aria-selected', String(isActive));
+      });
+      panels.forEach((p) => {
+        p.hidden = p.dataset.transportPanel !== target;
+      });
+    });
+  });
 }
 
 function bindCarCopyButtons(container, carPlan, onToast) {

@@ -116,6 +116,8 @@ class AppStore {
     this.activeDayNumber = 1;
     this.expandedDays = new Set([1]);
     this.expandAllDays = false;
+    this.itineraryViewMode = 'simple'; // 'simple' | 'detailed'
+    this.activeTransportSubTab = 'primary'; // 'primary' | 'secondary'
     this.checklistState = {};
     this.customChecklistItems = [];
     this.personalNotes = [];
@@ -159,6 +161,7 @@ class AppStore {
     this.activeDayNumber = 1;
     this.expandedDays = new Set([1]);
     this.expandAllDays = false;
+    this.activeTransportSubTab = 'primary';
     this.checklistState = { ...checklistState };
     this.customChecklistItems = [...customChecklistItems];
     this.personalNotes = Array.isArray(personalNotes) ? structuredClone(personalNotes) : [];

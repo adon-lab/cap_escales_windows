@@ -104,8 +104,19 @@
   }
 
   .step-nav-bar,
+  .itinerary-view-bar,
+  .day-simple-more-row,
+  .transport-subtabs-bar,
   .day-chevron {
     display: none !important;
+  }
+
+  .transport-subtab-panel {
+    display: block !important;
+  }
+
+  .day-detail-drawer > .day-detail-drawer-body {
+    display: block !important;
   }
 
   /* Bandeau d'en-tête voyage */

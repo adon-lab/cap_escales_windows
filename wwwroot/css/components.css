@@ -1339,10 +1339,10 @@ textarea.form-textarea:focus {
   background: var(--white);
   border: 2px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  padding: 18px;
+  padding: 20px 22px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
   cursor: pointer;
   transition: all var(--ease-fast);
   position: relative;
@@ -1695,9 +1695,12 @@ textarea.form-textarea:focus {
 }
 
 .day-card-body {
-  margin-top: 12px;
-  padding-top: 12px;
+  margin-top: 14px;
+  padding-top: 16px;
   border-top: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
 .day-card:not(.is-expanded) .day-card-body {
@@ -1760,14 +1763,14 @@ textarea.form-textarea:focus {
 .days-timeline {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
 }
 
 .day-card {
   background: var(--white);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  padding: 16px 18px;
+  padding: 18px 22px;
   transition: border-color var(--ease-fast), box-shadow var(--ease-fast);
   cursor: pointer;
 }
@@ -1910,19 +1913,20 @@ textarea.form-textarea:focus {
 
 .activity-list {
   list-style: none;
-  margin: 0 0 12px;
+  margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 10px;
 }
 
 .activity-row {
-  padding: 8px 11px;
+  padding: 12px 14px;
   border-radius: var(--radius-sm);
   background: var(--sand-50);
   border: 1px solid var(--border-subtle);
-  font-size: 0.85rem;
+  font-size: 0.87rem;
+  line-height: 1.45;
 }
 
 .activity-row--paid {
@@ -2192,7 +2196,7 @@ textarea.form-textarea:focus {
 .flights-layout {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 24px;
 }
 
 .flight-route-card {
@@ -5487,4 +5491,210 @@ textarea.form-textarea:focus {
 :root[data-theme="dark"] .personal-note-composer,
 :root[data-theme="dark"] .other-transport-box {
   background: rgba(255, 255, 255, 0.03);
+}
+
+/* ==========================================================================
+   v1.17.0 : Modes Simplifié / Détaillé escamotables & Sous-onglets Transport
+   ========================================================================== */
+.itinerary-view-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--sand-50);
+  border: 1px solid var(--border-subtle);
+}
+
+.itinerary-view-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.itinerary-view-toggle {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.itinerary-view-btn {
+  border: 1px solid var(--border-strong);
+  background: var(--white);
+  color: var(--text-secondary);
+  border-radius: var(--radius-pill);
+  padding: 6px 13px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all var(--ease-fast);
+}
+
+.itinerary-view-btn:hover {
+  border-color: var(--ocean-600);
+  color: var(--ocean-900);
+}
+
+.itinerary-view-btn.active {
+  background: var(--ocean-700);
+  border-color: var(--ocean-700);
+  color: #ffffff;
+  box-shadow: var(--shadow-xs);
+}
+
+.activity-row--simple {
+  padding: 10px 14px;
+}
+
+.day-simple-more-row {
+  display: flex;
+  justify-content: flex-start;
+  padding-top: 2px;
+}
+
+.day-drawers-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.day-detail-drawer {
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--sand-50);
+  overflow: hidden;
+}
+
+.day-detail-drawer--avoid {
+  border-left: 4px solid #c93b3b;
+}
+
+.day-detail-drawer--meals {
+  border-left: 4px solid var(--amber-600);
+}
+
+.day-detail-drawer--accom {
+  border-left: 4px solid var(--lagoon-600);
+}
+
+.day-detail-drawer summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 11px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--ocean-900);
+  user-select: none;
+  transition: background-color var(--ease-fast);
+}
+
+.day-detail-drawer summary::-webkit-details-marker {
+  display: none;
+}
+
+.day-detail-drawer summary:hover {
+  background: rgba(11, 110, 153, 0.05);
+}
+
+.drawer-meta-pill {
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--white);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.day-detail-drawer-body {
+  padding: 12px 14px 14px;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--white);
+}
+
+.day-detail-drawer-body .day-avoid-block,
+.day-detail-drawer-body .meals-block,
+.day-detail-drawer-body .accom-block {
+  margin: 0;
+  border: none;
+  padding: 0;
+  background: transparent;
+}
+
+.transport-subtabs-bar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.transport-subtab-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 13px 18px;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--border-subtle);
+  background: var(--white);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: all var(--ease-fast);
+}
+
+.transport-subtab-btn:hover {
+  border-color: var(--ocean-600);
+  transform: translateY(-1px);
+}
+
+.transport-subtab-btn.active {
+  border-color: var(--ocean-700);
+  background: linear-gradient(135deg, var(--ocean-50) 0%, var(--white) 100%);
+  box-shadow: var(--shadow-sm);
+}
+
+.transport-subtab-btn strong {
+  font-size: 0.94rem;
+  color: var(--ocean-900);
+}
+
+.transport-subtab-btn small {
+  font-size: 0.77rem;
+  color: var(--text-secondary);
+}
+
+.transport-subtab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.transport-subtab-panel[hidden] {
+  display: none !important;
+}
+
+@media (max-width: 720px) {
+  .transport-subtabs-bar {
+    grid-template-columns: 1fr;
+  }
+}
+
+:root[data-theme="dark"] .itinerary-view-bar,
+:root[data-theme="dark"] .day-detail-drawer {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+:root[data-theme="dark"] .day-detail-drawer-body,
+:root[data-theme="dark"] .transport-subtab-btn {
+  background: var(--white);
+}
+
+:root[data-theme="dark"] .transport-subtab-btn.active {
+  background: linear-gradient(135deg, var(--ocean-100) 0%, var(--white) 100%);
 }

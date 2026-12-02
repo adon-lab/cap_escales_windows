@@ -445,8 +445,18 @@ function renderVerifiedReviewBlock(item, placeName, locationName, destination, c
   `;
 }
 
-function renderActivityRow(act, destination, totalTravelers, locationName = '') {
+function renderActivityRow(act, destination, totalTravelers, locationName = '', simplified = false) {
   if (!act.isPaid) {
+    if (simplified) {
+      return `
+        <li class="activity-row activity-row--simple">
+          <div class="activity-main">
+            <span>${escapeHtml(act.title)}</span>
+            <span class="price-pill price-pill--free">Accès libre</span>
+          </div>
+        </li>
+      `;
+    }
     const showRev = Boolean(act.rating || act.reviewSnippet || act.photoQuery);
     return `
       <li class="activity-row">
@@ -463,6 +473,20 @@ function renderActivityRow(act, destination, totalTravelers, locationName = '') 
   const pricePerPers = act.estimatedPricePerPersonEur;
   const groupEstimate = pricePerPers > 0 && totalTravelers > 1 ? ` (~${formatEur(pricePerPers * totalTravelers)} groupe)` : '';
   const priceLabel = pricePerPers > 0 ? `~${formatEur(pricePerPers)} / pers${groupEstimate}` : 'Payant';
+
+  if (simplified) {
+    return `
+      <li class="activity-row activity-row--simple ${act.isMajorExpense ? 'activity-row--major' : 'activity-row--paid'}">
+        <div class="activity-main">
+          <span>${escapeHtml(act.title)}</span>
+          <span class="price-pill ${act.isMajorExpense ? 'price-pill--major' : 'price-pill--paid'}">
+            ${act.isMajorExpense ? 'Frais important • ' : ''}${escapeHtml(priceLabel)}
+          </span>
+        </div>
+      </li>
+    `;
+  }
+
   const providersList = Array.isArray(act.providers) ? act.providers : [];
 
   const providersHtml =
@@ -822,12 +846,18 @@ export function renderCircuitsTab({
     const activeDayNum = store.activeDayNumber;
     const activeIdx = Math.max(0, days.findIndex((d) => d.dayNumber === activeDayNum));
     const currentDay = days[activeIdx] || days[0];
+    const viewMode = store.itineraryViewMode === 'detailed' ? 'detailed' : 'simple';
+    const isSimpleView = viewMode === 'simple';
 
-    // 3a. Barre de navigation rapide J1..Jn + Précédent / Suivant + Tout déplier
+    if (daysCountLabel) {
+      daysCountLabel.textContent = `${selectedCircuit.days.length} étapes • ${isSimpleView ? 'Affichage simplifié (visites)' : 'Affichage détaillé (tiroirs)'}`;
+    }
+
+    // 3a. Barre de navigation rapide J1..Jn + Précédent / Suivant + Tout déplier + Mode Simplifié / Détaillé
     if (stepNavContainer && currentDay) {
       stepNavContainer.innerHTML = `
         <div class="step-nav-top">
-          <div style="font-size:0.86rem;">
+          <div style="font-size:0.88rem;">
             <span class="tag tag-ocean" style="margin-right:6px;">Jour ${currentDay.dayNumber} / ${days.length}</span>
             <strong>${escapeHtml(currentDay.title)}</strong>
             <span style="color:var(--text-muted);"> — ${escapeHtml(currentDay.locationName)}</span>
@@ -837,6 +867,17 @@ export function renderCircuitsTab({
             <button type="button" class="btn btn-outline btn-xs js-step-next" ${activeIdx >= days.length - 1 ? 'disabled' : ''}>Suivant ▶</button>
             <button type="button" class="btn btn-secondary btn-xs js-step-toggle-all">
               ${store.expandAllDays ? 'Tout replier' : 'Tout déplier'}
+            </button>
+          </div>
+        </div>
+        <div class="itinerary-view-bar no-print">
+          <span class="itinerary-view-label">Affichage des étapes :</span>
+          <div class="itinerary-view-toggle" role="group" aria-label="Mode d'affichage des étapes">
+            <button type="button" class="itinerary-view-btn ${isSimpleView ? 'active' : ''}" data-itinerary-view="simple">
+              🗺️ Simplifié (visites uniquement)
+            </button>
+            <button type="button" class="itinerary-view-btn ${!isSimpleView ? 'active' : ''}" data-itinerary-view="detailed">
+              📋 Détaillé (à éviter, restos &amp; hébergements)
             </button>
           </div>
         </div>
@@ -906,9 +947,19 @@ export function renderCircuitsTab({
           onFocusDay(targetDay);
         });
       });
+
+      stepNavContainer.querySelectorAll('[data-itinerary-view]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const nextMode = btn.dataset.itineraryView === 'detailed' ? 'detailed' : 'simple';
+          if (store.itineraryViewMode !== nextMode) {
+            store.itineraryViewMode = nextMode;
+            renderStepsAndNavigator(false);
+          }
+        });
+      });
     }
 
-    // 3b. Liste d'étapes en accordéon libre (flèche droite pour réduire ou agrandir chaque journée)
+    // 3b. Liste d'étapes en accordéon libre (Simplifié : visites uniquement | Détaillé : tiroirs escamotables)
     timelineContainer.innerHTML = days
       .map((day) => {
         const isActive = day.dayNumber === activeDayNum;
@@ -921,14 +972,81 @@ export function renderCircuitsTab({
         if (firstAccom) quickBits.push(`~${formatEur(firstAccom.estimatedNightEur)}/nuit`);
 
         const activitiesHtml = (day.activities || [])
-          .map((act) => renderActivityRow(act, plan.destination, totalTravelers, day.locationName))
+          .map((act) => renderActivityRow(act, plan.destination, totalTravelers, day.locationName, isSimpleView))
           .join('');
-        const avoidHtml = renderToAvoidBlock(day.toAvoid, day.locationName, plan.destination);
-        const tipHtml = day.logisticsTip
-          ? `<div class="day-tip"><strong>Conseil logistique :</strong> ${escapeHtml(day.logisticsTip)}</div>`
-          : '';
-        const mealsHtml = renderMealsBlock(day.meals, day.locationName, plan.destination);
-        const accomHtml = renderAccommodationsBlock(day, criteria, plan.destination);
+
+        let detailedDrawersHtml = '';
+        if (!isSimpleView) {
+          const avoidList = Array.isArray(day.toAvoid) ? day.toAvoid.filter((x) => x && x.name) : [];
+          const avoidHtml = renderToAvoidBlock(avoidList, day.locationName, plan.destination);
+          const tipHtml = day.logisticsTip
+            ? `<div class="day-tip"><strong>Conseil logistique :</strong> ${escapeHtml(day.logisticsTip)}</div>`
+            : '';
+
+          const lunchCount = day.meals?.lunch?.length || 0;
+          const dinnerCount = day.meals?.dinner?.length || 0;
+          const mealsCount = lunchCount + dinnerCount;
+          const mealsHtml = renderMealsBlock(day.meals, day.locationName, plan.destination);
+
+          const validAccoms = (day.accommodationOptions || []).filter((a) => a && a.estimatedNightEur > 0);
+          const minNight = validAccoms.length > 0 ? Math.min(...validAccoms.map((a) => Number(a.estimatedNightEur) || 0)) : 0;
+          const accomHtml = renderAccommodationsBlock(day, criteria, plan.destination);
+
+          const avoidDrawer = avoidHtml
+            ? `
+              <details class="day-detail-drawer day-detail-drawer--avoid">
+                <summary>
+                  <span>⚠️ Points à éviter &amp; pièges</span>
+                  <span class="drawer-meta-pill">${avoidList.length} signalement${avoidList.length > 1 ? 's' : ''}</span>
+                </summary>
+                <div class="day-detail-drawer-body">${avoidHtml}</div>
+              </details>
+            `
+            : '';
+
+          const mealsDrawer = mealsHtml
+            ? `
+              <details class="day-detail-drawer day-detail-drawer--meals">
+                <summary>
+                  <span>🍽️ Restauration — Midi &amp; Soir</span>
+                  <span class="drawer-meta-pill">${mealsCount} adresse${mealsCount > 1 ? 's' : ''}</span>
+                </summary>
+                <div class="day-detail-drawer-body">${mealsHtml}</div>
+              </details>
+            `
+            : '';
+
+          const accomDrawer = accomHtml
+            ? `
+              <details class="day-detail-drawer day-detail-drawer--accom">
+                <summary>
+                  <span>🛏️ Hébergements suggérés</span>
+                  <span class="drawer-meta-pill">${validAccoms.length} option${validAccoms.length > 1 ? 's' : ''} • dès ~${formatEur(minNight)}/nuit</span>
+                </summary>
+                <div class="day-detail-drawer-body">${accomHtml}</div>
+              </details>
+            `
+            : '';
+
+          detailedDrawersHtml = `
+            ${tipHtml}
+            ${(avoidDrawer || mealsDrawer || accomDrawer) ? `<div class="day-drawers-stack">${avoidDrawer}${mealsDrawer}${accomDrawer}</div>` : ''}
+          `;
+        } else {
+          const hasExtraDetails =
+            (day.toAvoid || []).length > 0 ||
+            (day.meals?.lunch?.length || 0) + (day.meals?.dinner?.length || 0) > 0 ||
+            (day.accommodationOptions || []).some((a) => a && a.estimatedNightEur > 0);
+          if (hasExtraDetails) {
+            detailedDrawersHtml = `
+              <div class="day-simple-more-row no-print">
+                <button type="button" class="btn btn-ghost btn-xs js-switch-to-detailed-day" data-day-number="${day.dayNumber}">
+                  📋 Afficher restos, hébergements &amp; points à éviter →
+                </button>
+              </div>
+            `;
+          }
+        }
 
         return `
           <article class="day-card ${isActive ? 'active-day' : ''} ${isExpanded ? 'is-expanded' : ''}" data-day-number="${day.dayNumber}">
@@ -952,10 +1070,7 @@ export function renderCircuitsTab({
               <ul class="activity-list">
                 ${activitiesHtml}
               </ul>
-              ${avoidHtml}
-              ${tipHtml}
-              ${mealsHtml}
-              ${accomHtml}
+              ${detailedDrawersHtml}
               <div class="day-quick-edit-bar no-print">
                 <button type="button" class="btn btn-outline btn-xs js-duplicate-day" data-day-number="${day.dayNumber}" title="Ajoute une journée supplémentaire sur cette même étape sans regénérer">
                   + 1 nuit ici
@@ -1026,6 +1141,16 @@ export function renderCircuitsTab({
           renderStepsAndNavigator(false);
           onFocusDay(clickedDay);
         }
+      });
+    });
+
+    timelineContainer.querySelectorAll('.js-switch-to-detailed-day').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const targetDay = Number(btn.dataset.dayNumber);
+        store.itineraryViewMode = 'detailed';
+        store.activeDayNumber = targetDay;
+        store.expandedDays.add(targetDay);
+        renderStepsAndNavigator(false);
       });
     });
 
