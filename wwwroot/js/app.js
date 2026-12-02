@@ -78,6 +78,9 @@ class VacancesApp {
     this.formController = new FormController((criteria) => this.handleGenerate(criteria));
     this.modalController = new ModalController({
       onSettingsSaved: () => {
+        if (typeof this._syncHeaderVisibilityFromSettings === 'function') {
+          this._syncHeaderVisibilityFromSettings();
+        }
         if (store.plan) {
           this.renderCurrentResults();
         }
@@ -170,6 +173,7 @@ class VacancesApp {
     this.bindGlobalEvents();
     this.bindHostLifecycleBridge();
     this.bindStickyHeaderHeightObserver();
+    this.initHeaderVisibilityManager();
     this.bindRightClickContextHint();
     this.bindQuickDayBookingModal();
     this.syncTripTabsAvailability();
@@ -181,17 +185,120 @@ class VacancesApp {
     const header = document.querySelector('header.app-header');
     if (!header) return;
     const syncHeight = () => {
-      const h = Math.ceil(header.getBoundingClientRect().height);
+      const h = Math.floor(header.getBoundingClientRect().height);
       if (h > 0) {
-        document.documentElement.style.setProperty('--sticky-header-height', `${h + 6}px`);
+        document.documentElement.style.setProperty('--sticky-header-height', `${h}px`);
       }
     };
+    this._syncStickyHeaderHeight = syncHeight;
     syncHeight();
     if (typeof ResizeObserver !== 'undefined') {
       const ro = new ResizeObserver(() => syncHeight());
       ro.observe(header);
     }
+    header.addEventListener('transitionend', syncHeight);
     window.addEventListener('resize', syncHeight);
+  }
+
+  initHeaderVisibilityManager() {
+    const header = document.querySelector('header.app-header');
+    const btnAuto = document.getElementById('btnHeaderAutoHide');
+    const btnHide = document.getElementById('btnHeaderCollapseManual');
+    const btnRestore = document.getElementById('btnHeaderRestoreTop');
+    if (!header) return;
+
+    let autoCollapsed = false;
+    let lastScrollY = window.scrollY || 0;
+    let lockUntil = 0;
+
+    const applyHeaderCollapseState = (collapsed) => {
+      header.classList.toggle('is-top-collapsed', Boolean(collapsed));
+      if (btnRestore) btnRestore.hidden = !collapsed;
+      if (btnAuto) {
+        const autoOn = Boolean(store.settings.headerTopAutoHide);
+        btnAuto.classList.toggle('active', autoOn);
+        btnAuto.setAttribute('aria-pressed', autoOn ? 'true' : 'false');
+      }
+      if (typeof this._syncStickyHeaderHeight === 'function') {
+        requestAnimationFrame(() => this._syncStickyHeaderHeight());
+      }
+    };
+
+    const syncFromSettings = () => {
+      if (store.settings.headerTopHidden) {
+        applyHeaderCollapseState(true);
+      } else {
+        autoCollapsed = false;
+        applyHeaderCollapseState(false);
+      }
+    };
+    this._syncHeaderVisibilityFromSettings = syncFromSettings;
+    syncFromSettings();
+
+    btnHide?.addEventListener('click', () => {
+      store.updateSettings({ headerTopHidden: true });
+      syncFromSettings();
+    });
+
+    btnRestore?.addEventListener('click', () => {
+      autoCollapsed = false;
+      lockUntil = Date.now() + 400;
+      store.updateSettings({ headerTopHidden: false });
+      syncFromSettings();
+    });
+
+    btnAuto?.addEventListener('click', () => {
+      const next = !store.settings.headerTopAutoHide;
+      store.updateSettings({ headerTopAutoHide: next });
+      if (!next && !store.settings.headerTopHidden) {
+        autoCollapsed = false;
+      }
+      applyHeaderCollapseState(Boolean(store.settings.headerTopHidden || (next && autoCollapsed)));
+      this.modalController.showToast(
+        next
+          ? 'Masquage automatique de la barre supérieure activé au défilement.'
+          : 'Masquage automatique de la barre supérieure désactivé.',
+        'info'
+      );
+    });
+
+    window.addEventListener(
+      'scroll',
+      () => {
+        if (!store.settings.headerTopAutoHide || store.settings.headerTopHidden) return;
+        const now = Date.now();
+        if (now < lockUntil) {
+          lastScrollY = window.scrollY || 0;
+          return;
+        }
+        const y = window.scrollY || 0;
+        const delta = y - lastScrollY;
+        if (!autoCollapsed && y > 120 && delta > 8) {
+          autoCollapsed = true;
+          lockUntil = now + 320;
+          applyHeaderCollapseState(true);
+        } else if (autoCollapsed && (y < 40 || delta < -70)) {
+          autoCollapsed = false;
+          lockUntil = now + 320;
+          applyHeaderCollapseState(false);
+        }
+        lastScrollY = y;
+      },
+      { passive: true }
+    );
+
+    document.addEventListener(
+      'mousemove',
+      (e) => {
+        if (!store.settings.headerTopAutoHide || store.settings.headerTopHidden || !autoCollapsed) return;
+        if (e.clientY <= 10) {
+          autoCollapsed = false;
+          lockUntil = Date.now() + 350;
+          applyHeaderCollapseState(false);
+        }
+      },
+      { passive: true }
+    );
   }
 
   bindRightClickContextHint() {
@@ -602,7 +709,7 @@ class VacancesApp {
     }
   }
 
-  ensureHostCapabilities(timeoutMs = 500) {
+  ensureHostCapabilities(timeoutMs = 1500) {
     if (!window.chrome?.webview?.postMessage) {
       return Promise.resolve({ ready: true, fileDialogs: false, htmlSave: false });
     }
@@ -653,7 +760,7 @@ class VacancesApp {
       const suggestedFileName = buildGlobalTripSaveFileName(store.plan, store.criteria);
       const caps = await this.ensureHostCapabilities();
 
-      if (caps.fileDialogs) {
+      if (caps.fileDialogs || window.chrome?.webview?.postMessage) {
         const res = await this.requestHostFileAction({
           type: 'save_trip_file',
           suggestedFileName,
@@ -750,7 +857,7 @@ class VacancesApp {
     };
 
     const caps = await this.ensureHostCapabilities();
-    if (caps.htmlSave) {
+    if (caps.htmlSave || window.chrome?.webview?.postMessage) {
       if (mode !== 'local' && payload.savedFilePath) {
         await this.requestHostFileAction({
           type: 'open_file_action',
@@ -832,7 +939,7 @@ class VacancesApp {
   async saveWordDocxToFileAsync({ docxBytes, destination, circuitTitle, allCount = 0 }) {
     const suggestedFileName = buildWordFileName(destination, circuitTitle, allCount);
     const caps = await this.ensureHostCapabilities();
-    if (caps.binarySave) {
+    if (caps.binarySave || window.chrome?.webview?.postMessage) {
       const res = await this.requestHostFileAction({
         type: 'save_binary_file',
         suggestedFileName,
@@ -868,7 +975,7 @@ class VacancesApp {
 
   async exportPdfDirectToFileAsync(pdfOptions) {
     const caps = await this.ensureHostCapabilities();
-    if (caps.pdfExport) {
+    if (caps.pdfExport || window.chrome?.webview?.postMessage) {
       const { cleanup, suggestedFileName } = preparePdfPrintDom(pdfOptions);
       try {
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));

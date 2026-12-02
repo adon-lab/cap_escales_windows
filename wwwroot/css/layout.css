@@ -16,6 +16,49 @@ html {
   border-bottom: 1px solid var(--border-subtle);
 }
 
+.header-top-collapsible {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 220ms ease, opacity 180ms ease;
+  opacity: 1;
+}
+
+.header-top-collapsible-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.app-header.is-top-collapsed .header-top-collapsible {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.header-auto-hide-btn.active {
+  background: var(--ocean-100);
+  color: var(--ocean-800);
+  border-color: var(--ocean-200);
+  font-weight: 700;
+}
+
+:root[data-theme="dark"] .header-auto-hide-btn.active {
+  background: rgba(56, 189, 248, 0.2);
+  color: #bae6fd;
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+.tab-btn--restore-header {
+  flex: 0 0 auto;
+  padding: 7px 11px;
+  font-size: 0.78rem;
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.tab-btn--restore-header[hidden] {
+  display: none !important;
+}
+
 .header-inner {
   max-width: 1560px;
   margin: 0 auto;
@@ -228,7 +271,12 @@ html {
   display: flex;
   flex-direction: column;
   gap: 24px;
-  animation: fadeInUp 220ms ease;
+  animation: fadeInPanel 180ms ease;
+}
+
+@keyframes fadeInPanel {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .overview-banner[hidden],
@@ -242,6 +290,7 @@ html {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 20px;
+  align-items: stretch;
 }
 
 .detail-split {

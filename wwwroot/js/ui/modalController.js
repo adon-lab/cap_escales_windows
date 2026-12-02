@@ -54,6 +54,8 @@ export class ModalController {
       inputDefaultBaseDir: document.getElementById('inputDefaultBaseDir'),
       btnPickDefaultBaseDir: document.getElementById('btnPickDefaultBaseDir'),
       btnClearDefaultBaseDir: document.getElementById('btnClearDefaultBaseDir'),
+      chkSettingHeaderAutoHide: document.getElementById('chkSettingHeaderAutoHide'),
+      chkSettingHeaderHidden: document.getElementById('chkSettingHeaderHidden'),
       btnClearApiKeys: document.getElementById('btnClearApiKeys'),
       savedTripsModal: document.getElementById('savedTripsModal'),
       savedTripsList: document.getElementById('savedTripsList'),
@@ -579,7 +581,9 @@ export class ModalController {
         flightApiProvider: this.els.selectFlightApiProvider.value,
         serpApiKey: this.els.inputSerpApiKey.value.trim(),
         duffelToken: this.els.inputDuffelToken.value.trim(),
-        defaultBaseDirectory: this.els.inputDefaultBaseDir?.value.trim() || ''
+        defaultBaseDirectory: this.els.inputDefaultBaseDir?.value.trim() || '',
+        headerTopAutoHide: Boolean(this.els.chkSettingHeaderAutoHide?.checked),
+        headerTopHidden: Boolean(this.els.chkSettingHeaderHidden?.checked)
       });
 
       this.renderWebAiPickers();
@@ -627,6 +631,12 @@ export class ModalController {
     if (this.els.btnToggleDuffelToken) this.els.btnToggleDuffelToken.textContent = 'Afficher';
     if (this.els.inputDefaultBaseDir) {
       this.els.inputDefaultBaseDir.value = s.defaultBaseDirectory || '';
+    }
+    if (this.els.chkSettingHeaderAutoHide) {
+      this.els.chkSettingHeaderAutoHide.checked = Boolean(s.headerTopAutoHide);
+    }
+    if (this.els.chkSettingHeaderHidden) {
+      this.els.chkSettingHeaderHidden.checked = Boolean(s.headerTopHidden);
     }
   }
 

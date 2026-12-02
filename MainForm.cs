@@ -480,9 +480,10 @@ public sealed class MainForm : Form
                 {
                     try
                     {
-                        if (string.IsNullOrWhiteSpace(_userManualPath) || !File.Exists(_userManualPath))
+                        var refreshedPath = EnsureUserManualDocxNextToExecutable();
+                        if (!string.IsNullOrWhiteSpace(refreshedPath))
                         {
-                            _userManualPath = EnsureUserManualDocxNextToExecutable();
+                            _userManualPath = refreshedPath;
                         }
 
                         if (string.IsNullOrWhiteSpace(_userManualPath) || !File.Exists(_userManualPath))
@@ -1100,7 +1101,7 @@ public sealed class MainForm : Form
                 pdfExport = true,
                 folderPicker = true,
                 manualPath = _userManualPath,
-                version = "2.2.0"
+                version = "2.3.0"
             }));
         }
         catch
@@ -1114,22 +1115,48 @@ public sealed class MainForm : Form
         const string resourceName = "Manuel_Utilisateur_Cap_et_Escales.docx";
         var asm = Assembly.GetExecutingAssembly();
 
+        byte[]? embeddedBytes = null;
+        try
+        {
+            using var stream = asm.GetManifestResourceStream(resourceName);
+            if (stream is not null)
+            {
+                using var ms = new MemoryStream();
+                stream.CopyTo(ms);
+                embeddedBytes = ms.ToArray();
+            }
+        }
+        catch
+        {
+            embeddedBytes = null;
+        }
+
         string TryWriteManual(string targetPath)
         {
-            var needsWrite = !File.Exists(targetPath);
-            if (!needsWrite && !string.IsNullOrWhiteSpace(Environment.ProcessPath) && File.Exists(Environment.ProcessPath))
+            if (embeddedBytes is null || embeddedBytes.Length == 0)
             {
-                needsWrite = File.GetLastWriteTimeUtc(Environment.ProcessPath) > File.GetLastWriteTimeUtc(targetPath);
+                return File.Exists(targetPath) ? targetPath : string.Empty;
+            }
+
+            var needsWrite = !File.Exists(targetPath);
+            if (!needsWrite)
+            {
+                try
+                {
+                    var diskBytes = File.ReadAllBytes(targetPath);
+                    needsWrite = !diskBytes.AsSpan().SequenceEqual(embeddedBytes);
+                }
+                catch
+                {
+                    needsWrite = true;
+                }
             }
 
             if (needsWrite)
             {
-                using var stream = asm.GetManifestResourceStream(resourceName);
-                if (stream is null) return File.Exists(targetPath) ? targetPath : string.Empty;
                 var dir = Path.GetDirectoryName(targetPath);
                 if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-                using var fs = File.Create(targetPath);
-                stream.CopyTo(fs);
+                File.WriteAllBytes(targetPath, embeddedBytes);
             }
             return targetPath;
         }

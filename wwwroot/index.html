@@ -47,7 +47,7 @@
           </svg>
         </div>
         <div class="splash-titles">
-          <span class="splash-version-pill">Version 2.2.0 • Application Bureau Windows</span>
+          <span class="splash-version-pill">Version 2.3.0 • Application Bureau Windows</span>
           <h1 id="splashTitle">Cap &amp; Escales</h1>
           <p class="splash-tagline">Assistant de planification de vacances, circuits IA &amp; recherche de transports</p>
           <p class="splash-author">Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés</p>
@@ -93,7 +93,9 @@
 
   <!-- En-tête applicatif -->
   <header class="app-header no-print">
-    <div class="header-inner">
+    <div class="header-top-collapsible" id="headerTopCollapsible">
+      <div class="header-top-collapsible-inner">
+        <div class="header-inner">
       <div class="brand">
         <div class="brand-logo" aria-hidden="true">
           <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -175,6 +177,16 @@
           </svg>
           <span>Réglages</span>
         </button>
+
+        <button type="button" id="btnHeaderAutoHide" class="btn btn-ghost btn-sm header-auto-hide-btn" title="Masquer automatiquement la barre supérieure lors du défilement" aria-pressed="false">
+          <span>⇅ Auto</span>
+        </button>
+
+        <button type="button" id="btnHeaderCollapseManual" class="btn btn-ghost btn-sm" title="Masquer la barre supérieure pour agrandir l'espace d'affichage">
+          <span>▲ Masquer</span>
+        </button>
+      </div>
+    </div>
       </div>
     </div>
 
@@ -232,6 +244,10 @@
               <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
             </svg>
             <span>Modifier ce voyage</span>
+          </button>
+
+          <button type="button" id="btnHeaderRestoreTop" class="tab-btn tab-btn--restore-header" hidden title="Réafficher la barre supérieure Cap & Escales">
+            <span>▼ En-tête</span>
           </button>
         </nav>
       </div>
@@ -1429,6 +1445,21 @@
           </div>
         </fieldset>
 
+        <!-- 4. Affichage de l'en-tête supérieur -->
+        <fieldset class="settings-section">
+          <legend>4. Affichage de l'en-tête supérieur</legend>
+          <div class="field-group" style="display:flex;flex-direction:column;gap:8px;">
+            <label class="checkbox-row">
+              <input type="checkbox" id="chkSettingHeaderAutoHide" />
+              <span>Masquer automatiquement la barre supérieure lors du défilement vers le bas</span>
+            </label>
+            <label class="checkbox-row">
+              <input type="checkbox" id="chkSettingHeaderHidden" />
+              <span>Garder la barre supérieure masquée par défaut (bouton <strong>« ▼ En-tête »</strong> toujours disponible)</span>
+            </label>
+          </div>
+        </fieldset>
+
         <div class="modal-footer">
           <button type="button" id="btnClearApiKeys" class="btn btn-ghost btn-danger-text">Effacer la clé vols</button>
           <div class="modal-footer-right">
@@ -1925,7 +1956,7 @@
         <!-- Rubrique 6 : Mentions légales -->
         <div class="help-tab-panel" data-help-panel="legal" hidden>
           <div class="help-callout-box">
-            <strong>Cap &amp; Escales — Version 2.2.0 • Application Bureau Windows</strong>
+            <strong>Cap &amp; Escales — Version 2.3.0 • Application Bureau Windows</strong>
             <p>Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés.</p>
           </div>
           <div class="help-guide-grid">

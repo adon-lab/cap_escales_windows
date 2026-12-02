@@ -6,6 +6,24 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [2.3.0] — 2026-12-02
+### Correctifs & Ergonomie (Manuel .docx réparé, Exports Word/PDF directs fiables, En-tête masquable, Transports stables & Onglet Export équilibré)
+- **Réparation OpenXML du Manuel Utilisateur `.docx` + auto-réparation au lancement** (`generate_manual_docx.ps1`, `MainForm.cs`) :
+  - Correction des types MIME/relations OpenXML (`openxmlformats-package.*` + grille de tableau stricte) afin que Microsoft Word ouvre `Manuel_Utilisateur_Cap_et_Escales.docx` sans aucun avertissement de contenu illisible.
+  - `EnsureUserManualDocxNextToExecutable()` vérifie désormais le contenu exact du manuel à côté de l'exécutable et remplace automatiquement toute ancienne copie endommagée au démarrage.
+- **Exports Word (`.docx`) et PDF (`.pdf`) directs fiabilisés** (`summaryView.js`, `app.js`) :
+  - Correction d'un oubli dans `rerender()` de l'onglet 5 qui faisait retomber les exports Word/PDF sur le mode navigateur après une modification de checklist/note/ajout personnel.
+  - Dans l'application Windows, Word et PDF ouvrent systématiquement la boîte de dialogue Windows *Enregistrer sous* et génèrent directement le fichier sans ouvrir l'assistant d'impression.
+- **Masquage manuel & automatique de la barre supérieure** (`index.html`, `store.js`, `app.js`, `modalController.js`, `layout.css`) :
+  - Boutons **▲ Masquer** (avec ré-affichage par **▼ En-tête**) et **⇅ Auto** (masquage automatique au défilement vers le bas et réapparition en remontant ou en haut d'écran), également réglables dans *Réglages*.
+- **Onglets Transports stables et opaques + harmonisation des boîtes de dialogues** (`layout.css`, `components.css`, `app.js`, `circuitsView.js`) :
+  - Suppression de l'espace et du tremblement lors du scroll sur `.transport-subtabs-bar` (hauteur exacte de `--sticky-header-height`, fond 100 % opaque, zéro passage du contenu en dessous).
+  - Hauteur harmonisée pour `#selectedCircuitHeader`, les cartes de circuits, la barre d'export et les modales afin d'éviter tout mouvement d'interface entre les solutions.
+- **Refonte équilibrée de l'onglet 5 (Budget & Exports)** (`summaryView.js`, `components.css`) :
+  - Les **Notes personnelles** s'affichent désormais directement sous le **Budget global** (colonne gauche) face à la **Checklist** (colonne droite), supprimant le vide déséquilibré, tandis que les **Ajouts personnels** occupent la pleine largeur dessous.
+
+---
+
 ## [2.2.0] — 2026-12-02
 ### Évolution majeure (Édition/Suppression directe, Photos & Plans, Horaires intercalés, Dossier par défaut & Manuel auto)
 - **Édition & suppression directe sur tous les ajouts personnels + rétablissement des suggestions** (`circuitsView.js`, `summaryView.js`, `app.js`, `store.js`) :

@@ -917,36 +917,62 @@ export function renderCircuitsTab({
     });
   });
 
-  // 2. En-tête du circuit sélectionné
-  const fp = selectedCircuit.flightPlan;
-  const routeBadge = fp.isOpenJaw
-    ? `<span class="tag tag-coral">Multi-destinations : ${escapeHtml(fp.arrivalAirport.iata)} → ${escapeHtml(fp.departureAirport.iata)}</span>`
-    : `<span class="tag tag-ocean">Aller-Retour : ${escapeHtml(fp.arrivalAirport.iata)}</span>`;
+  // 2. En-tête du circuit sélectionné (hauteur harmonisée entre les solutions)
+  const buildCircuitHeaderHtml = (targetCircuit) => {
+    const cFp = targetCircuit.flightPlan;
+    const cRouteBadge = cFp.isOpenJaw
+      ? `<span class="tag tag-coral">Multi-destinations : ${escapeHtml(cFp.arrivalAirport.iata)} → ${escapeHtml(cFp.departureAirport.iata)}</span>`
+      : `<span class="tag tag-ocean">Aller-Retour : ${escapeHtml(cFp.arrivalAirport.iata)}</span>`;
 
-  headerContainer.innerHTML = `
-    <div>
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-        <span class="tag tag-lagoon">${escapeHtml(selectedCircuit.style)}</span>
-        ${routeBadge}
+    return `
+      <div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="tag tag-lagoon">${escapeHtml(targetCircuit.style)}</span>
+          ${cRouteBadge}
+        </div>
+        <h3>${escapeHtml(targetCircuit.title)}</h3>
+        <p>${escapeHtml(targetCircuit.tagline)}</p>
       </div>
-      <h3>${escapeHtml(selectedCircuit.title)}</h3>
-      <p>${escapeHtml(selectedCircuit.tagline)}</p>
-    </div>
-    <div class="detail-header-stats">
-      <div class="stat-pill">
-        <small>Distance totale</small>
-        <strong>${selectedCircuit.totalDistanceKm} km</strong>
+      <div class="detail-header-stats">
+        <div class="stat-pill">
+          <small>Distance totale</small>
+          <strong>${targetCircuit.totalDistanceKm} km</strong>
+        </div>
+        <div class="stat-pill">
+          <small>Durée</small>
+          <strong>${targetCircuit.days.length} jours</strong>
+        </div>
+        <div class="stat-pill">
+          <small>Budget global estimé</small>
+          <strong>${formatEur(targetCircuit.budgetEstimateEur.grandTotal)}</strong>
+        </div>
       </div>
-      <div class="stat-pill">
-        <small>Durée</small>
-        <strong>${selectedCircuit.days.length} jours</strong>
-      </div>
-      <div class="stat-pill">
-        <small>Budget global estimé</small>
-        <strong>${formatEur(selectedCircuit.budgetEstimateEur.grandTotal)}</strong>
-      </div>
-    </div>
-  `;
+    `;
+  };
+
+  headerContainer.innerHTML = buildCircuitHeaderHtml(selectedCircuit);
+  if ((plan.circuits || []).length > 1) {
+    const measuredW =
+      headerContainer.getBoundingClientRect().width ||
+      headerContainer.parentElement?.getBoundingClientRect().width ||
+      Math.min(window.innerWidth - 56, 1404);
+    const probe = document.createElement('div');
+    probe.className = headerContainer.className;
+    probe.style.cssText = `position:fixed;left:-99999px;top:0;visibility:hidden;pointer-events:none;width:${measuredW}px;min-height:0;box-sizing:border-box;`;
+    document.body.appendChild(probe);
+    let maxH = 0;
+    plan.circuits.forEach((c) => {
+      probe.innerHTML = buildCircuitHeaderHtml(c);
+      const h = probe.getBoundingClientRect().height;
+      if (h > maxH) maxH = h;
+    });
+    document.body.removeChild(probe);
+    if (maxH > 0) {
+      headerContainer.style.minHeight = `${Math.ceil(maxH)}px`;
+    }
+  } else {
+    headerContainer.style.minHeight = '';
+  }
 
   daysCountLabel.textContent = `${selectedCircuit.days.length} étapes • cliquez sur un jour pour déplier`;
   mapSubtitle.textContent = `${selectedCircuit.title} — synchronisée avec l'étape sélectionnée`;

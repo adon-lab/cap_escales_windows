@@ -112,7 +112,9 @@ const DEFAULT_SETTINGS = {
   duffelToken: '',
   lastSaveDirectory: '',
   defaultBaseDirectory: '',
-  firstLaunchFolderPrompted: false
+  firstLaunchFolderPrompted: false,
+  headerTopHidden: false,
+  headerTopAutoHide: false
 };
 
 export function normalizeTimeInput(val) {
