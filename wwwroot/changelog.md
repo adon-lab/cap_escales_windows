@@ -6,6 +6,20 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [1.27.0] — 2026-12-02
+### Correctifs & Nouvelles fonctionnalités (Road Book Smartphone, Choix personnels Hébergements/Repas & Manuel Utilisateur complet)
+- **Correctif critique du Road Book Smartphone (`.html`)** (`exporter.js`) :
+  - Correction d'une erreur de syntaxe JavaScript dans le script embarqué (retours à la ligne non échappés lors de la copie des notes) qui empêchait la carte Google Maps de s'afficher et figeait les onglets.
+  - Ajout d'un repli CDN automatique pour Leaflet, rafraîchissement différé `invalidateSize()`, et protection indépendante des écouteurs de navigation et des notes.
+- **Remplacement ciblé des suggestions & option « Repas pris avec l'hébergement »** (`store.js`, `summaryView.js`, `circuitsView.js`, `exporter.js`, `components.css`) :
+  - Lorsqu'un hébergement personnel est ajouté sur une ou plusieurs nuits, les suggestions automatiques sont entièrement remplacées par votre propre hébergement sur ces nuits (et restaurées automatiquement si vous le supprimez).
+  - Lorsqu'un restaurant personnel est ajouté sur un créneau (**Midi** ou **Soir**), seul ce créneau est remplacé, sans modifier l'autre repas de la journée.
+  - Ajout de la case à cocher **« 🛏️ Repas pris avec l'hébergement »** (demi-pension, dîner sur place, cuisine du gîte…) avec nom et budget optionnels (`0 €` si inclus).
+- **Manuel utilisateur complet** (`Manuel_Utilisateur_Cap_et_Escales.docx`, `index.html`, `README.md`) :
+  - Création du manuel utilisateur complet au format Word (`Manuel_Utilisateur_Cap_et_Escales.docx`), refonte de la fenêtre d'aide intégrée et mise à jour du `README.md`.
+
+---
+
 ## [1.26.1] — 2026-12-02
 ### Correctif (Boutons « Sauvegarder un voyage » et « Charger un voyage »)
 - **Correction des boîtes de dialogue natives Windows WebView2** (`MainForm.cs`) :

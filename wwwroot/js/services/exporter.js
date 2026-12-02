@@ -762,7 +762,7 @@ export function buildTripDocxBytes({ criteria, plan, circuit, circuits = null, c
         });
       }
 
-      const accoms = (day.accommodationOptions || []).filter((a) => a && a.estimatedNightEur > 0);
+      const accoms = (day.accommodationOptions || []).filter((a) => a && (a.isUserCustom || a.estimatedNightEur > 0));
       if (accoms.length > 0) {
         const { checkIn, checkOut } = getStepStayDates(criteria.startDate, day.dayNumber);
         accoms.forEach((opt) => {
@@ -1021,7 +1021,7 @@ export function triggerPdfPrint(options = null) {
               })
               .join('');
             const accoms = (day.accommodationOptions || [])
-              .filter((a) => a && a.estimatedNightEur > 0)
+              .filter((a) => a && (a.isUserCustom || a.estimatedNightEur > 0))
               .map((opt) => {
                 const site = sanitizeExternalUrl(opt.websiteUrl);
                 const label = site ? `<a href="${escapeHtml(site)}">${escapeHtml(opt.name)}</a>` : `<strong>${escapeHtml(opt.name)}</strong>`;
@@ -1339,6 +1339,10 @@ export function buildMobileRoadbookHtml({
             ? ''
             : `<div class="meal-kicker" style="margin-top:6px;">${label}</div>${list
                 .map((m) => {
+                  if (m.atAccommodation) {
+                    const customSite = sanitizeExternalUrl(m.url);
+                    return `<div class="sub-card"><div class="sub-card-top"><strong><span class="badge badge-green" style="margin-right:4px;">✓ Votre choix</span><span class="badge badge-ocean" style="margin-right:4px;">🛏️ À l'hébergement</span>${escapeHtml(m.name)}</strong><span class="badge badge-amber">${escapeHtml(m.priceRangeEur || 'Inclus')}</span></div>${m.cuisine ? `<div class="muted">${escapeHtml(m.cuisine)}</div>` : ''}${customSite ? `<div class="btn-row"><a href="${escapeHtml(customSite)}" target="_blank" rel="noopener" class="mini-btn">Lien ↗</a></div>` : ''}</div>`;
+                  }
                   const l = resolveRestaurantUrl(m.name, day.locationName, plan.destination, m.url);
                   const rev = buildVerifiedReviewsLinks(m.name, day.locationName, plan.destination, 'restaurant');
                   return `<div class="sub-card"><div class="sub-card-top"><strong>${m.isUserCustom ? '<span class="badge badge-green" style="margin-right:4px;">✓ Votre choix</span>' : ''}${escapeHtml(m.name)}</strong><span class="badge badge-amber">${escapeHtml(m.priceRangeEur || '')}</span></div><div class="muted">${escapeHtml(m.cuisine || '')}</div><div class="btn-row"><a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" class="mini-btn">Voir le resto ↗</a><a href="${escapeHtml(rev.primaryUrl)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(rev.primaryLabel)} ↗</a></div></div>`;
@@ -1350,13 +1354,21 @@ export function buildMobileRoadbookHtml({
             ? `<details class="drawer"><summary>🍽️ Restaurants (${lunch.length + dinner.length})</summary><div class="drawer-body">${renderMealSlot('☀️ Midi', lunch)}${renderMealSlot('🌙 Soir', dinner)}</div></details>`
             : '';
 
-        const accoms = (day.accommodationOptions || []).filter((a) => a && a.estimatedNightEur > 0);
+        const accoms = (day.accommodationOptions || []).filter((a) => a && (a.isUserCustom || a.estimatedNightEur > 0));
+        const allAccomsCustom = accoms.length > 0 && accoms.every((a) => a.isUserCustom);
         const { checkIn, checkOut } = getStepStayDates(criteria.startDate, day.dayNumber);
         const accomsDrawerHtml =
           accoms.length > 0
-            ? `<details class="drawer"><summary>🛏️ Hébergements (${accoms.length})</summary><div class="drawer-body">${accoms
+            ? `<details class="drawer"><summary>🛏️ ${allAccomsCustom ? 'Votre hébergement choisi' : `Hébergements (${accoms.length})`}</summary><div class="drawer-body">${accoms
                 .map((opt) => {
                   const site = sanitizeExternalUrl(opt.websiteUrl);
+                  const priceBadge =
+                    opt.isUserCustom && !(opt.estimatedNightEur > 0)
+                      ? 'Inclus / déjà réglé'
+                      : `~${formatEur(opt.estimatedNightEur)}/nuit`;
+                  if (opt.isUserCustom) {
+                    return `<div class="sub-card"><div class="sub-card-top"><strong><span class="badge badge-green" style="margin-right:4px;">✓ Votre choix</span>${escapeHtml(opt.name)}</strong><span class="badge badge-green">${escapeHtml(priceBadge)}</span></div><div class="muted">${escapeHtml(opt.type || '')} • ${escapeHtml(opt.roomConfig || '')}</div>${site ? `<div class="btn-row"><a href="${escapeHtml(site)}" target="_blank" rel="noopener" class="mini-btn">Site officiel ↗</a></div>` : ''}</div>`;
+                  }
                   const rev = buildVerifiedReviewsLinks(opt.name, day.locationName, plan.destination, 'hotel');
                   const hSearch = buildAccommodationSearchLinks({
                     queryName: `${opt.name} ${day.locationName}`,
@@ -1367,7 +1379,7 @@ export function buildMobileRoadbookHtml({
                     adults: criteria.adults,
                     childrenAges: criteria.childrenAges
                   });
-                  return `<div class="sub-card"><div class="sub-card-top"><strong>${opt.isUserCustom ? '<span class="badge badge-green" style="margin-right:4px;">✓ Votre choix</span>' : ''}${escapeHtml(opt.name)}</strong><span class="badge badge-green">~${formatEur(opt.estimatedNightEur)}/nuit</span></div><div class="muted">${escapeHtml(opt.type || '')} • ${escapeHtml(opt.roomConfig || '')}</div><div class="btn-row"><a href="${escapeHtml(hSearch.bookingUrl)}" target="_blank" rel="noopener" class="mini-btn mini-btn--dark">Booking ↗</a><a href="${escapeHtml(hSearch.googleHotelsUrl)}" target="_blank" rel="noopener" class="mini-btn">Google Hotels ↗</a><a href="${escapeHtml(rev.primaryUrl)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(rev.primaryLabel)} ↗</a>${site ? `<a href="${escapeHtml(site)}" target="_blank" rel="noopener" class="mini-btn">Site ↗</a>` : ''}</div></div>`;
+                  return `<div class="sub-card"><div class="sub-card-top"><strong>${escapeHtml(opt.name)}</strong><span class="badge badge-green">${escapeHtml(priceBadge)}</span></div><div class="muted">${escapeHtml(opt.type || '')} • ${escapeHtml(opt.roomConfig || '')}</div><div class="btn-row"><a href="${escapeHtml(hSearch.bookingUrl)}" target="_blank" rel="noopener" class="mini-btn mini-btn--dark">Booking ↗</a><a href="${escapeHtml(hSearch.googleHotelsUrl)}" target="_blank" rel="noopener" class="mini-btn">Google Hotels ↗</a><a href="${escapeHtml(rev.primaryUrl)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(rev.primaryLabel)} ↗</a>${site ? `<a href="${escapeHtml(site)}" target="_blank" rel="noopener" class="mini-btn">Site ↗</a>` : ''}</div></div>`;
                 })
                 .join('')}</div></details>`
             : '';
@@ -1413,7 +1425,8 @@ export function buildMobileRoadbookHtml({
     const stayHtml =
       days
         .map((day) => {
-          const accoms = (day.accommodationOptions || []).filter((a) => a && a.estimatedNightEur > 0);
+          const accoms = (day.accommodationOptions || []).filter((a) => a && (a.isUserCustom || a.estimatedNightEur > 0));
+          const allAccomsCustom = accoms.length > 0 && accoms.every((a) => a.isUserCustom);
           const lunch = day.meals?.lunch || [];
           const dinner = day.meals?.dinner || [];
           if (accoms.length === 0 && lunch.length === 0 && dinner.length === 0) return '';
@@ -1429,11 +1442,22 @@ export function buildMobileRoadbookHtml({
           });
           const accomPart =
             accoms.length > 0
-              ? `<div class="stay-group" data-stay-kind="accom"><div class="meal-kicker">🛏️ Hébergements (${escapeHtml(checkIn)} → ${escapeHtml(checkOut)})</div><div class="btn-row"><a href="${escapeHtml(stageSearch.bookingUrl)}" target="_blank" rel="noopener" class="mini-btn mini-btn--dark">Booking ↗</a><a href="${escapeHtml(stageSearch.googleHotelsUrl)}" target="_blank" rel="noopener" class="mini-btn">Google Hotels ↗</a><a href="${escapeHtml(stageSearch.airbnbUrl)}" target="_blank" rel="noopener" class="mini-btn mini-btn--coral">Airbnb ↗</a></div>${accoms
+              ? `<div class="stay-group" data-stay-kind="accom"><div class="meal-kicker">🛏️ ${allAccomsCustom ? 'Votre hébergement choisi' : 'Hébergements'} (${escapeHtml(checkIn)} → ${escapeHtml(checkOut)})</div>${
+                  allAccomsCustom
+                    ? ''
+                    : `<div class="btn-row"><a href="${escapeHtml(stageSearch.bookingUrl)}" target="_blank" rel="noopener" class="mini-btn mini-btn--dark">Booking ↗</a><a href="${escapeHtml(stageSearch.googleHotelsUrl)}" target="_blank" rel="noopener" class="mini-btn">Google Hotels ↗</a><a href="${escapeHtml(stageSearch.airbnbUrl)}" target="_blank" rel="noopener" class="mini-btn mini-btn--coral">Airbnb ↗</a></div>`
+                }${accoms
                   .map((opt) => {
                     const site = sanitizeExternalUrl(opt.websiteUrl);
+                    const priceBadge =
+                      opt.isUserCustom && !(opt.estimatedNightEur > 0)
+                        ? 'Inclus / déjà réglé'
+                        : `~${formatEur(opt.estimatedNightEur)}/nuit`;
+                    if (opt.isUserCustom) {
+                      return `<div class="sub-card"><div class="sub-card-top"><strong><span class="badge badge-green">✓ Votre choix</span> ${escapeHtml(opt.name)}</strong><span class="badge badge-green">${escapeHtml(priceBadge)}</span></div><div class="muted">${escapeHtml(opt.type || '')}${opt.roomConfig ? ` • ${escapeHtml(opt.roomConfig)}` : ''}</div>${site ? `<div class="btn-row"><a href="${escapeHtml(site)}" target="_blank" rel="noopener" class="mini-btn">Site officiel ↗</a></div>` : ''}</div>`;
+                    }
                     const rev = buildVerifiedReviewsLinks(opt.name, day.locationName, plan.destination, 'hotel');
-                    return `<div class="sub-card"><div class="sub-card-top"><strong>${opt.isUserCustom ? '<span class="badge badge-green">✓ Votre choix</span> ' : ''}${escapeHtml(opt.name)}</strong><span class="badge badge-green">~${formatEur(opt.estimatedNightEur)}/nuit</span></div><div class="muted">${escapeHtml(opt.type || '')}</div><div class="btn-row"><a href="${escapeHtml(rev.primaryUrl)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(rev.primaryLabel)} ↗</a>${site ? `<a href="${escapeHtml(site)}" target="_blank" rel="noopener" class="mini-btn">Site ↗</a>` : ''}</div></div>`;
+                    return `<div class="sub-card"><div class="sub-card-top"><strong>${escapeHtml(opt.name)}</strong><span class="badge badge-green">${escapeHtml(priceBadge)}</span></div><div class="muted">${escapeHtml(opt.type || '')}</div><div class="btn-row"><a href="${escapeHtml(rev.primaryUrl)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(rev.primaryLabel)} ↗</a>${site ? `<a href="${escapeHtml(site)}" target="_blank" rel="noopener" class="mini-btn">Site ↗</a>` : ''}</div></div>`;
                   })
                   .join('')}</div>`
               : '';
@@ -1441,6 +1465,10 @@ export function buildMobileRoadbookHtml({
             lunch.length + dinner.length > 0
               ? `<div class="stay-group" data-stay-kind="resto" style="margin-top:8px;"><div class="meal-kicker">🍽️ Restaurants</div>${[...lunch.map((m) => ({ ...m, slot: 'Midi' })), ...dinner.map((m) => ({ ...m, slot: 'Soir' }))]
                   .map((m) => {
+                    if (m.atAccommodation) {
+                      const customSite = sanitizeExternalUrl(m.url);
+                      return `<div class="sub-card"><div class="sub-card-top"><strong><span class="badge badge-green">✓ Votre choix</span> <span class="badge badge-ocean">🛏️ À l'hébergement</span> ${m.slot} — ${escapeHtml(m.name)}</strong><span class="badge badge-amber">${escapeHtml(m.priceRangeEur || 'Inclus')}</span></div>${m.cuisine ? `<div class="muted">${escapeHtml(m.cuisine)}</div>` : ''}${customSite ? `<div class="btn-row"><a href="${escapeHtml(customSite)}" target="_blank" rel="noopener" class="mini-btn">Lien ↗</a></div>` : ''}</div>`;
+                    }
                     const l = resolveRestaurantUrl(m.name, day.locationName, plan.destination, m.url);
                     const rev = buildVerifiedReviewsLinks(m.name, day.locationName, plan.destination, 'restaurant');
                     return `<div class="sub-card"><div class="sub-card-top"><strong>${m.isUserCustom ? '<span class="badge badge-green">✓ Votre choix</span> ' : ''}${m.slot} — ${escapeHtml(m.name)}</strong><span class="badge badge-amber">${escapeHtml(m.priceRangeEur || '')}</span></div><div class="muted">${escapeHtml(m.cuisine || '')}</div><div class="btn-row"><a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" class="mini-btn">Voir le resto ↗</a><a href="${escapeHtml(rev.primaryUrl)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(rev.primaryLabel)} ↗</a></div></div>`;
@@ -1908,17 +1936,25 @@ export function buildMobileRoadbookHtml({
       function initMap() {
         var canvas = document.querySelector('#rbMapCanvas');
         if (!canvas || typeof window.L === 'undefined') {
-          if (canvas) canvas.innerHTML = '<div style="display:grid;place-items:center;height:100%;padding:20px;text-align:center;color:#566a78;">Carte hors connexion — utilisez le bouton « Ouvrir dans l\\'appli Google Maps » ci-dessus ou consultez vos étapes, hébergements, transports et notes 100 % hors ligne.</div>';
-          return;
+          if (canvas) canvas.innerHTML = '<div style="display:grid;place-items:center;height:100%;padding:20px;text-align:center;color:#566a78;">Carte hors connexion — utilisez le bouton « Ouvrir dans l&#39;appli Google Maps » ci-dessus ou consultez vos étapes, hébergements, transports et notes 100 % hors ligne.</div>';
+          return false;
         }
         var L = window.L;
+        canvas.innerHTML = '';
         map = L.map(canvas, { zoomControl: true }).setView([46.5, 2.5], 4);
         googlePlanLayer = L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&hl=fr&x={x}&y={y}&z={z}', { subdomains: ['0','1','2','3'], attribution: '&copy; Google Maps', maxZoom: 20 });
         googleSatLayer = L.tileLayer('https://mt{s}.google.com/vt/lyrs=y&hl=fr&x={x}&y={y}&z={z}', { subdomains: ['0','1','2','3'], attribution: '&copy; Google Maps', maxZoom: 20 });
         googlePlanLayer.addTo(map);
         routeGroup = L.layerGroup().addTo(map);
         markerGroup = L.layerGroup().addTo(map);
-        renderMapSolution(0);
+        renderMapSolution(activeSolIdx);
+        setTimeout(function(){
+          if (map) {
+            map.invalidateSize();
+            if (currentBounds) map.fitBounds(currentBounds, { padding: [28, 28], maxZoom: 11 });
+          }
+        }, 250);
+        return true;
       }
 
       function renderMapSolution(solIdx) {
@@ -2181,8 +2217,8 @@ export function buildMobileRoadbookHtml({
           var all = getAllVisibleNotes();
           var txt = all.map(function(n){
             var c = getCatMeta(n.category);
-            return '[' + c.label + '] ' + n.title + (n.detail ? '\n' + n.detail : '');
-          }).join('\n\n');
+            return '[' + c.label + '] ' + n.title + (n.detail ? '\\n' + n.detail : '');
+          }).join('\\n\\n');
           if (navigator.clipboard && txt) {
             navigator.clipboard.writeText(txt).then(function(){
               copyNotesBtn.textContent = '✓ Copié !';
@@ -2192,8 +2228,16 @@ export function buildMobileRoadbookHtml({
         });
       }
 
-      renderNotes();
-      initMap();
+      try { renderNotes(); } catch(e) {}
+      try {
+        var mapReady = initMap();
+        if (!mapReady && typeof window.L === 'undefined') {
+          var fallbackScript = document.createElement('script');
+          fallbackScript.src = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';
+          fallbackScript.onload = function(){ try { initMap(); } catch(err){} };
+          document.head.appendChild(fallbackScript);
+        }
+      } catch(e) {}
     })();
   <\/script>
 </body>

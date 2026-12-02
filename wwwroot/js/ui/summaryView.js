@@ -390,13 +390,20 @@ export function renderSummaryTab(
                               </div>
                             </div>
 
+                            <div class="custom-booking-at-accom-row js-edit-at-accom-wrap" ${bk.type === 'restaurant' ? '' : 'hidden'}>
+                              <label class="custom-booking-replace-check">
+                                <input type="checkbox" class="js-edit-booking-at-accom" ${bk.atAccommodation ? 'checked' : ''} />
+                                <span>🛏️ Repas pris avec l'hébergement (demi-pension, dîner sur place, cuisine du gîte…)</span>
+                              </label>
+                            </div>
+
                             <div class="custom-booking-row custom-booking-row--main">
                               <div class="personal-note-field">
                                 <label class="personal-note-field-label">Nom</label>
-                                <input type="text" class="js-edit-booking-name" value="${escapeHtml(bk.name)}" required />
+                                <input type="text" class="js-edit-booking-name" value="${escapeHtml(bk.name)}" ${bk.atAccommodation ? '' : 'required'} />
                               </div>
                               <div class="personal-note-field">
-                                <label class="personal-note-field-label">Prix (€)</label>
+                                <label class="personal-note-field-label js-edit-price-label">${bk.type === 'accommodation' ? 'Prix (€)' : 'Budget optionnel (€)'}</label>
                                 <input type="number" min="0" step="1" class="js-edit-booking-price" value="${bk.priceEur || 0}" />
                               </div>
                               <div class="personal-note-field">
@@ -444,7 +451,8 @@ export function renderSummaryTab(
                           <div class="custom-booking-badges">
                             <span class="personal-note-cat-badge" style="--note-cat-color:${typeMeta.color};">${escapeHtml(typeMeta.label)}</span>
                             <span class="tag tag-ocean">${escapeHtml(daySpanLabel)}</span>
-                            <span class="tag">${bk.replaceSuggested ? 'Remplace l\'estimation' : '+ Ajout au budget'}</span>
+                            ${bk.atAccommodation ? '<span class="tag tag-lagoon">🛏️ À l\'hébergement</span>' : ''}
+                            <span class="tag">${bk.replaceSuggested ? 'Remplace les suggestions' : '+ Ajout au budget'}</span>
                           </div>
                           <div class="personal-note-actions no-print">
                             <button type="button" class="checklist-icon-btn js-edit-booking" data-booking-id="${escapeHtml(bk.id)}" title="Modifier">✏️ Modifier</button>
@@ -457,7 +465,7 @@ export function renderSummaryTab(
                             ${bk.addressOrNote ? `<div class="field-meta">${escapeHtml(bk.addressOrNote)}</div>` : ''}
                           </div>
                           <div class="custom-booking-price-box">
-                            <strong>${formatEur(totalBkCost)}</strong>
+                            <strong>${totalBkCost > 0 ? formatEur(totalBkCost) : (bk.atAccommodation ? 'Inclus' : formatEur(0))}</strong>
                             <small>${escapeHtml(costDetail)}</small>
                           </div>
                         </div>
@@ -504,13 +512,20 @@ export function renderSummaryTab(
               </div>
             </div>
 
+            <div class="custom-booking-at-accom-row" id="wrapBookingAtAccommodation" hidden>
+              <label class="custom-booking-replace-check">
+                <input type="checkbox" id="chkBookingAtAccommodation" />
+                <span>🛏️ Repas pris avec l'hébergement (demi-pension, dîner sur place, cuisine du gîte…)</span>
+              </label>
+            </div>
+
             <div class="custom-booking-row custom-booking-row--main">
               <div class="personal-note-field">
                 <label for="inputBookingName" class="personal-note-field-label">Nom de l'établissement ou de la sortie</label>
                 <input type="text" id="inputBookingName" placeholder="Ex : Hôtel des Fjords, Bistro du Port, Croisière baleines…" required />
               </div>
               <div class="personal-note-field">
-                <label for="inputBookingPrice" class="personal-note-field-label">Prix (€)</label>
+                <label for="inputBookingPrice" id="labelBookingPrice" class="personal-note-field-label">Prix (€)</label>
                 <input type="number" id="inputBookingPrice" min="0" step="1" placeholder="Ex : 145" />
               </div>
               <div class="personal-note-field">
@@ -760,19 +775,46 @@ export function renderSummaryTab(
     const typeSel = addBookingForm.querySelector('#selectBookingType');
     const nightsWrap = addBookingForm.querySelector('#wrapBookingNights');
     const slotWrap = addBookingForm.querySelector('#wrapBookingMealSlot');
+    const atAccomWrap = addBookingForm.querySelector('#wrapBookingAtAccommodation');
+    const atAccomChk = addBookingForm.querySelector('#chkBookingAtAccommodation');
+    const nameInp = addBookingForm.querySelector('#inputBookingName');
+    const priceLabel = addBookingForm.querySelector('#labelBookingPrice');
+    const priceInp = addBookingForm.querySelector('#inputBookingPrice');
     const priceModeSel = addBookingForm.querySelector('#selectBookingPriceMode');
+
+    const syncAtAccomFields = () => {
+      const t = typeSel?.value || 'accommodation';
+      const isAtAccom = t === 'restaurant' && Boolean(atAccomChk?.checked);
+      if (nameInp) {
+        nameInp.required = !isAtAccom;
+        nameInp.placeholder = isAtAccom
+          ? 'Optionnel — ex : Demi-pension, Cuisine du gîte… (par défaut : Repas à l\'hébergement)'
+          : 'Ex : Hôtel des Fjords, Bistro du Port, Croisière baleines…';
+      }
+      if (priceInp) {
+        priceInp.placeholder = isAtAccom ? 'Optionnel (0 € si inclus)' : t === 'accommodation' ? 'Ex : 145' : 'Optionnel (ex : 60)';
+      }
+    };
+
     const syncBookingTypeFields = () => {
       const t = typeSel?.value || 'accommodation';
       if (nightsWrap) nightsWrap.hidden = t !== 'accommodation';
       if (slotWrap) slotWrap.hidden = t !== 'restaurant';
+      if (atAccomWrap) atAccomWrap.hidden = t !== 'restaurant';
+      if (t !== 'restaurant' && atAccomChk) atAccomChk.checked = false;
+      if (priceLabel) {
+        priceLabel.textContent = t === 'accommodation' ? 'Prix (€)' : 'Budget optionnel (€)';
+      }
       if (priceModeSel) {
         priceModeSel.innerHTML =
           t === 'accommodation'
             ? '<option value="per_night">Par nuit (€)</option>'
             : '<option value="total">Total groupe (€)</option><option value="per_person">Par personne (€)</option>';
       }
+      syncAtAccomFields();
     };
     typeSel?.addEventListener('change', syncBookingTypeFields);
+    atAccomChk?.addEventListener('change', syncAtAccomFields);
     syncBookingTypeFields();
 
     addBookingForm.addEventListener('submit', (e) => {
@@ -782,8 +824,9 @@ export function renderSummaryTab(
         dayNumber: Number(addBookingForm.querySelector('#selectBookingDay')?.value) || 1,
         nights: Number(addBookingForm.querySelector('#inputBookingNights')?.value) || 1,
         mealSlot: addBookingForm.querySelector('#selectBookingMealSlot')?.value || 'dinner',
-        name: addBookingForm.querySelector('#inputBookingName')?.value,
-        priceEur: Number(addBookingForm.querySelector('#inputBookingPrice')?.value) || 0,
+        atAccommodation: Boolean(atAccomChk?.checked),
+        name: nameInp?.value || '',
+        priceEur: Number(priceInp?.value) || 0,
         priceMode: priceModeSel?.value || 'total',
         replaceSuggested: Boolean(addBookingForm.querySelector('#chkBookingReplace')?.checked),
         addressOrNote: addBookingForm.querySelector('#inputBookingNote')?.value || '',
@@ -833,18 +876,34 @@ export function renderSummaryTab(
     const editTypeSel = editBookingForm.querySelector('.js-edit-booking-type');
     const editNightsWrap = editBookingForm.querySelector('.js-edit-nights-wrap');
     const editSlotWrap = editBookingForm.querySelector('.js-edit-slot-wrap');
+    const editAtAccomWrap = editBookingForm.querySelector('.js-edit-at-accom-wrap');
+    const editAtAccomChk = editBookingForm.querySelector('.js-edit-booking-at-accom');
+    const editNameInp = editBookingForm.querySelector('.js-edit-booking-name');
+    const editPriceLbl = editBookingForm.querySelector('.js-edit-price-label');
     const editPriceModeSel = editBookingForm.querySelector('.js-edit-booking-price-mode');
+
+    const syncEditAtAccom = () => {
+      const t = editTypeSel?.value || 'accommodation';
+      const isAtAccom = t === 'restaurant' && Boolean(editAtAccomChk?.checked);
+      if (editNameInp) editNameInp.required = !isAtAccom;
+    };
+
     editTypeSel?.addEventListener('change', () => {
       const t = editTypeSel.value;
       if (editNightsWrap) editNightsWrap.hidden = t !== 'accommodation';
       if (editSlotWrap) editSlotWrap.hidden = t !== 'restaurant';
+      if (editAtAccomWrap) editAtAccomWrap.hidden = t !== 'restaurant';
+      if (t !== 'restaurant' && editAtAccomChk) editAtAccomChk.checked = false;
+      if (editPriceLbl) editPriceLbl.textContent = t === 'accommodation' ? 'Prix (€)' : 'Budget optionnel (€)';
       if (editPriceModeSel) {
         editPriceModeSel.innerHTML =
           t === 'accommodation'
             ? '<option value="per_night">Par nuit (€)</option>'
             : '<option value="total">Total groupe (€)</option><option value="per_person">Par personne (€)</option>';
       }
+      syncEditAtAccom();
     });
+    editAtAccomChk?.addEventListener('change', syncEditAtAccom);
 
     editBookingForm.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -853,7 +912,8 @@ export function renderSummaryTab(
         dayNumber: Number(editBookingForm.querySelector('.js-edit-booking-day')?.value) || 1,
         nights: Number(editBookingForm.querySelector('.js-edit-booking-nights')?.value) || 1,
         mealSlot: editBookingForm.querySelector('.js-edit-booking-slot')?.value || 'dinner',
-        name: editBookingForm.querySelector('.js-edit-booking-name')?.value,
+        atAccommodation: Boolean(editAtAccomChk?.checked),
+        name: editNameInp?.value || '',
         priceEur: Number(editBookingForm.querySelector('.js-edit-booking-price')?.value) || 0,
         priceMode: editPriceModeSel?.value || 'total',
         replaceSuggested: Boolean(editBookingForm.querySelector('.js-edit-booking-replace')?.checked),

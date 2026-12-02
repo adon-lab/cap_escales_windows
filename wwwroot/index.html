@@ -47,7 +47,7 @@
           </svg>
         </div>
         <div class="splash-titles">
-          <span class="splash-version-pill">Version 1.26.1 • Application Bureau Windows</span>
+          <span class="splash-version-pill">Version 1.27.0 • Application Bureau Windows</span>
           <h1 id="splashTitle">Cap &amp; Escales</h1>
           <p class="splash-tagline">Assistant de planification de vacances, circuits IA &amp; recherche de transports</p>
           <p class="splash-author">Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés</p>
@@ -1767,8 +1767,12 @@
               <p>Cliquez sur <em>Exemple Islande</em> ou <em>Exemple Costa Rica</em> pour explorer immédiatement toutes les fonctionnalités hors-ligne.</p>
             </div>
             <div class="help-guide-card">
-              <strong>Imposer des étapes précises</strong>
-              <p>Dans la carte <em>01 Destination, étapes &amp; dates</em>, ajoutez autant de villes que voulu avec le nombre de jours sur place souhaité.</p>
+              <strong>Imposer des étapes ou modifier un critère</strong>
+              <p>Dans l'onglet 1, ajoutez des étapes imposées ou utilisez le bouton <strong>« Modifier le voyage »</strong> à côté de <em>Créer mon voyage</em> pour ajuster vos critères sans repartir de zéro.</p>
+            </div>
+            <div class="help-guide-card">
+              <strong>Manuel Utilisateur complet (.docx)</strong>
+              <p>Retrouvez le guide illustré et détaillé de toutes les fonctions dans le fichier <code>Manuel_Utilisateur_Cap_et_Escales.docx</code> à la racine du dossier de l'application.</p>
             </div>
           </div>
         </div>
@@ -1777,24 +1781,24 @@
         <div class="help-tab-panel" data-help-panel="tabs" hidden>
           <div class="help-guide-grid">
             <div class="help-guide-card">
-              <strong>1. Préparer &amp; Générer</strong>
-              <p>Studio pleine largeur organisé en 5 étapes logiques : <strong>Destination &amp; Dates</strong>, <strong>Trajet &amp; Étapes</strong>, <strong>Hébergement &amp; gammes d'hôtels</strong>, <strong>Visites, planning &amp; « Laisse la magie opérer »</strong>, et <strong>Budget &amp; Voyage éco-responsable</strong>.</p>
+              <strong>1. Préparer mon voyage</strong>
+              <p>Studio pleine largeur en 5 étapes : <strong>Destination &amp; Dates</strong>, <strong>Trajet &amp; Transports cumulables</strong>, <strong>Hébergement &amp; gammes</strong>, <strong>Visites, rythme &amp; « Laisse la magie opérer »</strong>, et <strong>Budget &amp; Voyage éco-responsable</strong>.</p>
             </div>
             <div class="help-guide-card">
               <strong>2. Voyage &amp; Itinéraire</strong>
-              <p>Comparez les <strong>3 propositions de circuits</strong>, vérifiez l'<strong>alerte météo de saison</strong>, les <strong>risques pays</strong> (lien France Diplomatie), la <strong>carte OpenStreetMap</strong> interactive et le programme jour par jour (activités, restaurants, hôtels &amp; liens directs).</p>
+              <p>Comparez les <strong>3 propositions de circuits</strong>, vérifiez l'<strong>alerte météo</strong> et les <strong>risques pays</strong> (lien France Diplomatie), basculez la carte entre <strong>OpenStreetMap ↔ Google Maps</strong> (couleurs par jour, plein écran, onglet séparé) et explorez chaque journée.</p>
             </div>
             <div class="help-guide-card">
               <strong>3. Comparatifs Voyagistes</strong>
-              <p>Compare votre voyage sur mesure avec <strong>6+ circuits organisés existants</strong> (Evaneos, TUI, Nomade Aventure, Terres d'Aventure, Kuoni, Voyageurs du Monde…), filtrables par <strong>tranches de budget</strong> avec liens directs vers chaque circuit.</p>
+              <p>Compare votre voyage sur mesure avec des <strong>circuits organisés vérifiés</strong> (Evaneos, TUI, Nomade Aventure, Terres d'Aventure, Kuoni, Voyageurs du Monde…), filtrables par tranches de budget.</p>
             </div>
             <div class="help-guide-card">
-              <strong>4. Transport &amp; Logistique</strong>
-              <p>Liaisons aériennes (aller-retour ou multi-destinations), <strong>vols intérieurs</strong>, <strong>tarifs temps réel</strong>, <strong>multi-aéroports</strong>, <strong>parkings notés &gt; 4,5/5</strong>, <strong>loueurs voiture</strong>, ou <strong>plan routier Google Maps &amp; ViaMichelin</strong>. Si vous avez <strong>cumulé plusieurs moyens de transport</strong> (ex : avion + voiture + train + bus), une fiche détaillée par moyen de transport est affichée en haut de l'onglet.</p>
+              <strong>4. Transports &amp; Logistique</strong>
+              <p>Liaisons aériennes (aller-retour ou multi-destinations), vols intérieurs, tarifs temps réel (SerpApi / Duffel), multi-aéroports, parkings notés &gt; 4,5/5, loueurs, road-trips Google Maps / ViaMichelin et fiches par transport cumulé.</p>
             </div>
             <div class="help-guide-card">
-              <strong>5. Synthèse &amp; Export</strong>
-              <p>Ventilation complète du budget (groupe et par voyageur), <strong>checklist interactive</strong> personnalisable, <strong>sauvegarde locale</strong> dans <em>Mes voyages</em>, export <strong>Microsoft Word (.docx)</strong> et <strong>impression / export PDF A4</strong> propre.</p>
+              <strong>5. Synthèse, Choix personnels, Notes &amp; Exports</strong>
+              <p>Budget détaillé, ajout de <strong>vos propres hébergements, restaurants (Midi/Soir ou pris à l'hébergement) et sorties</strong>, <strong>notes personnelles en 8 catégories</strong>, checklist, sauvegarde/chargement <code>.capescales</code>, export <strong>Word (.docx)</strong>, <strong>PDF A4</strong> et <strong>Road Book Smartphone (.html)</strong> (carte Google Maps + appli Maps + Notes autonomes, enregistrement local, e-mail ou Google Drive).</p>
             </div>
           </div>
         </div>
@@ -1803,25 +1807,25 @@
         <div class="help-tab-panel" data-help-panel="modify" hidden>
           <div class="help-callout-box">
             <strong>Pas besoin de tout regénérer pour ajuster un voyage !</strong>
-            <p>Cliquez à tout moment sur le bouton corail <strong>« Modifier ce voyage »</strong> dans la barre d'onglets, ou utilisez les boutons rapides en bas de chaque journée.</p>
+            <p>Utilisez <strong>« Modifier le voyage »</strong> (onglet 1), le bouton corail <strong>« Modifier ce voyage »</strong> (barre d'onglets), ou les ajouts personnels dans l'onglet 5.</p>
           </div>
 
           <div class="help-guide-grid">
             <div class="help-guide-card">
-              <strong>Changer les dates, la durée ou une étape</strong>
-              <p>Ouvrez <em>Modifier ce voyage → Onglet 1</em>. Comme de nouvelles dates changent la <strong>météo</strong>, les <strong>visites de saison</strong> et les <strong>tarifs d'hôtels</strong>, l'application génère une demande ciblée <strong>uniquement sur le circuit affiché</strong> (beaucoup plus rapide) et fusionne automatiquement les modifications tout en gardant vos 2 autres circuits et votre checklist intacts.</p>
+              <strong>Vos hébergements, restaurants &amp; sorties choisis</strong>
+              <p>Dans l'onglet 5 (ou via <em>+ Ajouter mon hébergement / resto</em> sur un jour), saisissez vos propres réservations : votre hébergement <strong>remplace les suggestions automatiques</strong> sur les nuits concernées, le choix d'un restaurant Midi ou Soir ne modifie que ce créneau, et l'option <strong>« Repas pris avec l'hébergement »</strong> permet d'indiquer une demi-pension ou cuisine sur place avec budget optionnel.</p>
             </div>
             <div class="help-guide-card">
-              <strong>Changer les voyageurs ou le départ (instantané)</strong>
-              <p>Dans <em>Modifier ce voyage → Onglet 2</em>, modifiez le nombre d'adultes, les âges des enfants ou la ville de départ : tous les liens (vols, hôtels, parkings, voitures) et les budgets sont recalculés immédiatement sans appel IA.</p>
+              <strong>Changer les dates, la durée ou les voyageurs</strong>
+              <p><em>Modifier ce voyage → Onglet 1</em> adapte uniquement le circuit affiché via votre IA ; <em>Onglet 2</em> recalcule immédiatement voyageurs, ville de départ, liens et budgets sans appel IA.</p>
             </div>
             <div class="help-guide-card">
               <strong>Ajuster un jour en 1 clic</strong>
-              <p>Dépliez n'importe quelle journée dans l'onglet 1 : cliquez sur <strong>« + 1 nuit ici »</strong> pour prolonger sur place, <strong>« Retirer ce jour »</strong> pour raccourcir, ou <strong>« Adapter cette journée… »</strong> pour demander à votre IA de modifier uniquement cette étape.</p>
+              <p>Sur chaque journée de l'onglet 2 : <strong>« + 1 nuit ici »</strong>, <strong>« Retirer ce jour »</strong> ou <strong>« Adapter cette journée… »</strong>.</p>
             </div>
             <div class="help-guide-card">
-              <strong>Relancer une ancienne recherche</strong>
-              <p>Dans <strong>Historique</strong> (en haut), retrouvez vos 30 dernières recherches avec leur demande et leur résultat complet, pour les rouvrir ou les recopier en 1 clic.</p>
+              <strong>Effacer ou relancer une recherche</strong>
+              <p>Le bouton <strong>Effacer la recherche</strong> du bandeau permanent remet l'espace à zéro ; le bouton <strong>Historique</strong> conserve vos 30 dernières recherches.</p>
             </div>
           </div>
         </div>
@@ -1876,7 +1880,7 @@
         <!-- Rubrique 6 : Mentions légales -->
         <div class="help-tab-panel" data-help-panel="legal" hidden>
           <div class="help-callout-box">
-            <strong>Cap &amp; Escales — Version 1.26.1 • Application Bureau Windows</strong>
+            <strong>Cap &amp; Escales — Version 1.27.0 • Application Bureau Windows</strong>
             <p>Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés.</p>
           </div>
           <div class="help-guide-grid">

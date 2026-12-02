@@ -368,6 +368,7 @@ class AppStore {
     dayNumber = 1,
     nights = 1,
     mealSlot = 'dinner',
+    atAccommodation = false,
     name = '',
     priceEur = 0,
     priceMode = 'total',
@@ -375,15 +376,27 @@ class AppStore {
     addressOrNote = '',
     url = ''
   }) {
-    const cleanName = String(name || '').trim();
-    if (!cleanName) return null;
     const validType = ['accommodation', 'restaurant', 'activity'].includes(type) ? type : 'accommodation';
+    const isAtAccom = validType === 'restaurant' && Boolean(atAccommodation);
+    const parsedDay = Math.max(1, Number(dayNumber) || 1);
+    let cleanName = String(name || '').trim();
+    if (!cleanName && isAtAccom) {
+      const matchingAccom = this.customBookings.find(
+        (b) =>
+          b.type === 'accommodation' &&
+          parsedDay >= b.dayNumber &&
+          parsedDay < b.dayNumber + Math.max(1, Number(b.nights) || 1)
+      );
+      cleanName = matchingAccom ? `Repas à l'hébergement (${matchingAccom.name})` : 'Repas pris à l\'hébergement';
+    }
+    if (!cleanName) return null;
     const booking = {
       id: `bk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       type: validType,
-      dayNumber: Math.max(1, Number(dayNumber) || 1),
+      dayNumber: parsedDay,
       nights: validType === 'accommodation' ? Math.max(1, Math.min(30, Number(nights) || 1)) : 1,
       mealSlot: validType === 'restaurant' ? (mealSlot === 'lunch' ? 'lunch' : 'dinner') : '',
+      atAccommodation: isAtAccom,
       name: cleanName,
       priceEur: Math.max(0, Number(priceEur) || 0),
       priceMode: validType === 'accommodation' ? 'per_night' : (priceMode === 'per_person' ? 'per_person' : 'total'),
@@ -403,14 +416,29 @@ class AppStore {
     if (idx < 0) return false;
     const prev = this.customBookings[idx];
     const nextType = ['accommodation', 'restaurant', 'activity'].includes(patch?.type) ? patch.type : prev.type;
-    const cleanName = String(patch?.name !== undefined ? patch.name : prev.name).trim();
+    const isAtAccom =
+      nextType === 'restaurant'
+        ? (patch?.atAccommodation !== undefined ? Boolean(patch.atAccommodation) : Boolean(prev.atAccommodation))
+        : false;
+    const parsedDay = Math.max(1, Number(patch?.dayNumber ?? prev.dayNumber) || 1);
+    let cleanName = String(patch?.name !== undefined ? patch.name : prev.name).trim();
+    if (!cleanName && isAtAccom) {
+      const matchingAccom = this.customBookings.find(
+        (b) =>
+          b.type === 'accommodation' &&
+          parsedDay >= b.dayNumber &&
+          parsedDay < b.dayNumber + Math.max(1, Number(b.nights) || 1)
+      );
+      cleanName = matchingAccom ? `Repas à l'hébergement (${matchingAccom.name})` : 'Repas pris à l\'hébergement';
+    }
     if (!cleanName) return false;
     this.customBookings[idx] = {
       ...prev,
       type: nextType,
-      dayNumber: Math.max(1, Number(patch?.dayNumber ?? prev.dayNumber) || 1),
+      dayNumber: parsedDay,
       nights: nextType === 'accommodation' ? Math.max(1, Math.min(30, Number(patch?.nights ?? prev.nights) || 1)) : 1,
       mealSlot: nextType === 'restaurant' ? ((patch?.mealSlot ?? prev.mealSlot) === 'lunch' ? 'lunch' : 'dinner') : '',
+      atAccommodation: isAtAccom,
       name: cleanName,
       priceEur: Math.max(0, Number(patch?.priceEur ?? prev.priceEur) || 0),
       priceMode: nextType === 'accommodation' ? 'per_night' : ((patch?.priceMode ?? prev.priceMode) === 'per_person' ? 'per_person' : 'total'),
@@ -468,22 +496,31 @@ class AppStore {
       circuit._baseBudgetEstimateEur = structuredClone(circuit.budgetEstimateEur);
     }
 
-    // Retire les précédents ajouts personnels injectés pour reconstruire proprement
+    // Sauvegarde réversible des suggestions d'origine et restauration propre avant ré-application
     circuit.days.forEach((day) => {
-      if (Array.isArray(day.activities)) {
-        day.activities = day.activities.filter((a) => !(a && typeof a === 'object' && a.isUserCustom));
+      if (!Array.isArray(day._baseAccommodationOptions)) {
+        day._baseAccommodationOptions = structuredClone(
+          (day.accommodationOptions || []).filter((o) => !(o && o.isUserCustom))
+        );
       }
-      if (day.meals) {
-        if (Array.isArray(day.meals.lunch)) {
-          day.meals.lunch = day.meals.lunch.filter((m) => !(m && m.isUserCustom));
-        }
-        if (Array.isArray(day.meals.dinner)) {
-          day.meals.dinner = day.meals.dinner.filter((m) => !(m && m.isUserCustom));
-        }
+      if (!day._baseMeals) {
+        day._baseMeals = {
+          lunch: structuredClone((day.meals?.lunch || []).filter((m) => !(m && m.isUserCustom))),
+          dinner: structuredClone((day.meals?.dinner || []).filter((m) => !(m && m.isUserCustom)))
+        };
       }
-      if (Array.isArray(day.accommodationOptions)) {
-        day.accommodationOptions = day.accommodationOptions.filter((o) => !(o && o.isUserCustom));
+      if (!Array.isArray(day._baseActivities)) {
+        day._baseActivities = structuredClone(
+          (day.activities || []).filter((a) => !(a && typeof a === 'object' && a.isUserCustom))
+        );
       }
+
+      day.accommodationOptions = structuredClone(day._baseAccommodationOptions);
+      day.meals = {
+        lunch: structuredClone(day._baseMeals.lunch || []),
+        dinner: structuredClone(day._baseMeals.dinner || [])
+      };
+      day.activities = structuredClone(day._baseActivities);
     });
 
     const base = circuit._baseBudgetEstimateEur || circuit.budgetEstimateEur;
@@ -496,6 +533,8 @@ class AppStore {
 
     let accomDelta = 0;
     let actFoodDelta = 0;
+    const replacedAccomDays = new Set();
+    const replacedMealSlots = new Set();
 
     this.customBookings.forEach((bk) => {
       if (bk.type === 'accommodation') {
@@ -504,8 +543,11 @@ class AppStore {
         for (let offset = 0; offset < nights; offset += 1) {
           const targetDay = circuit.days.find((d) => d.dayNumber === bk.dayNumber + offset);
           if (targetDay) {
-            if (!Array.isArray(targetDay.accommodationOptions)) targetDay.accommodationOptions = [];
-            targetDay.accommodationOptions.unshift({
+            if (!replacedAccomDays.has(targetDay.dayNumber)) {
+              targetDay.accommodationOptions = [];
+              replacedAccomDays.add(targetDay.dayNumber);
+            }
+            targetDay.accommodationOptions.push({
               name: bk.name,
               type: 'Votre hébergement',
               roomConfig: bk.addressOrNote || 'Choix personnel',
@@ -525,12 +567,20 @@ class AppStore {
         if (targetDay) {
           if (!targetDay.meals) targetDay.meals = { lunch: [], dinner: [] };
           const slot = bk.mealSlot === 'lunch' ? 'lunch' : 'dinner';
-          if (!Array.isArray(targetDay.meals[slot])) targetDay.meals[slot] = [];
-          targetDay.meals[slot].unshift({
+          const slotKey = `${targetDay.dayNumber}:${slot}`;
+          if (!replacedMealSlots.has(slotKey)) {
+            targetDay.meals[slot] = [];
+            replacedMealSlots.add(slotKey);
+          }
+          const isAtAccom = Boolean(bk.atAccommodation);
+          targetDay.meals[slot].push({
             name: bk.name,
-            cuisine: bk.addressOrNote || 'Votre restaurant choisi',
-            priceRangeEur: totalBk > 0 ? `${Math.round(totalBk)} € (groupe)` : 'Choix personnel',
+            cuisine: isAtAccom
+              ? (bk.addressOrNote ? `Repas pris à l'hébergement — ${bk.addressOrNote}` : 'Repas pris à l\'hébergement')
+              : (bk.addressOrNote || 'Votre restaurant choisi'),
+            priceRangeEur: totalBk > 0 ? `${Math.round(totalBk)} € (groupe)` : (isAtAccom ? 'Inclus / à l\'hébergement' : 'Choix personnel'),
             url: bk.url || '',
+            atAccommodation: isAtAccom,
             isUserCustom: true,
             customBookingId: bk.id
           });

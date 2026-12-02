@@ -6426,3 +6426,11 @@ textarea.form-textarea:focus {
 :root[data-theme="dark"] .roadbook-share-card-body strong {
   color: var(--ocean-200);
 }
+
+.custom-booking-at-accom-row {
+  padding: 2px 0;
+}
+
+.custom-booking-at-accom-row[hidden] {
+  display: none;
+}

@@ -607,6 +607,23 @@ function renderMealsBlock(meals, locationName, destination) {
         <div class="meal-slot-title">${icon} ${title}</div>
         ${items
           .map((r) => {
+            if (r.atAccommodation) {
+              const customUrl = sanitizeExternalUrl(r.url);
+              return `
+                <div class="meal-item">
+                  <div style="min-width:0;flex:1;">
+                    <div class="meal-link" style="cursor:default;">
+                      <span class="tag tag-lagoon" style="margin-right:5px;">✓ Votre choix</span>
+                      <span class="tag tag-ocean" style="margin-right:5px;">🛏️ À l'hébergement</span>
+                      <strong>${escapeHtml(r.name)}</strong>
+                    </div>
+                    <small>${escapeHtml(r.cuisine || 'Repas pris à l\'hébergement')}</small>
+                    ${customUrl ? `<div class="verified-reviews-links no-print" style="margin-top:2px;"><a href="${escapeHtml(customUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link" style="font-size:0.72rem;">Lien ${EXTERNAL_LINK_SVG}</a></div>` : ''}
+                  </div>
+                  <span class="meal-price">${escapeHtml(r.priceRangeEur || 'Inclus')}</span>
+                </div>
+              `;
+            }
             const link = resolveRestaurantUrl(r.name, locationName, destination, r.url);
             const rev = buildVerifiedReviewsLinks(r.name, locationName, destination, 'restaurant');
             return `
@@ -643,9 +660,10 @@ function renderMealsBlock(meals, locationName, destination) {
 }
 
 function renderAccommodationsBlock(day, criteria, destination) {
-  const options = (day.accommodationOptions || []).filter((a) => a && a.estimatedNightEur > 0);
+  const options = (day.accommodationOptions || []).filter((a) => a && (a.isUserCustom || a.estimatedNightEur > 0));
   if (options.length === 0) return '';
 
+  const allCustom = options.every((a) => a.isUserCustom);
   const { checkIn, checkOut } = getStepStayDates(criteria.startDate, day.dayNumber);
   const stageSearch = buildAccommodationSearchLinks({
     queryName: day.locationName,
@@ -663,26 +681,52 @@ function renderAccommodationsBlock(day, criteria, destination) {
     <div class="accom-block">
       <div class="accom-block-header">
         <div>
-          <span class="subblock-heading" style="color:var(--lagoon-700);">Hébergements réels suggérés (Hôtels / Gîtes)</span>
+          <span class="subblock-heading" style="color:var(--lagoon-700);">${allCustom ? '✓ Votre hébergement choisi' : 'Hébergements réels suggérés (Hôtels / Gîtes)'}</span>
           <small style="display:block;color:var(--text-secondary);font-size:0.75rem;">${escapeHtml(dateLabel)}</small>
         </div>
-        <div class="accom-search-pills">
-          <a href="${escapeHtml(stageSearch.bookingUrl)}" target="_blank" rel="noopener noreferrer" class="search-pill search-pill--booking">
-            Booking.com ${EXTERNAL_LINK_SVG}
-          </a>
-          <a href="${escapeHtml(stageSearch.googleHotelsUrl)}" target="_blank" rel="noopener noreferrer" class="search-pill search-pill--google">
-            Google Hotels ${EXTERNAL_LINK_SVG}
-          </a>
-          <a href="${escapeHtml(stageSearch.airbnbUrl)}" target="_blank" rel="noopener noreferrer" class="search-pill search-pill--airbnb">
-            Airbnb / Gîtes ${EXTERNAL_LINK_SVG}
-          </a>
-        </div>
+        ${
+          allCustom
+            ? ''
+            : `<div class="accom-search-pills">
+                <a href="${escapeHtml(stageSearch.bookingUrl)}" target="_blank" rel="noopener noreferrer" class="search-pill search-pill--booking">
+                  Booking.com ${EXTERNAL_LINK_SVG}
+                </a>
+                <a href="${escapeHtml(stageSearch.googleHotelsUrl)}" target="_blank" rel="noopener noreferrer" class="search-pill search-pill--google">
+                  Google Hotels ${EXTERNAL_LINK_SVG}
+                </a>
+                <a href="${escapeHtml(stageSearch.airbnbUrl)}" target="_blank" rel="noopener noreferrer" class="search-pill search-pill--airbnb">
+                  Airbnb / Gîtes ${EXTERNAL_LINK_SVG}
+                </a>
+              </div>`
+        }
       </div>
 
       <div class="accom-options-list">
         ${options
           .map((opt) => {
             const officialUrl = sanitizeExternalUrl(opt.websiteUrl);
+            const priceLabel =
+              opt.isUserCustom && !(opt.estimatedNightEur > 0)
+                ? 'Inclus / déjà réglé'
+                : `~${formatEur(opt.estimatedNightEur)} / nuit`;
+
+            if (opt.isUserCustom) {
+              return `
+                <div class="accom-option-row">
+                  <div class="accom-option-info">
+                    <strong><span class="tag tag-lagoon" style="margin-right:6px;">✓ Votre choix</span>${escapeHtml(opt.name)}</strong>
+                    <small>${escapeHtml(opt.type)} • ${escapeHtml(opt.roomConfig)}${opt.note ? ` — ${escapeHtml(opt.note)}` : ''}</small>
+                    ${
+                      officialUrl
+                        ? `<div class="accom-option-links"><a href="${escapeHtml(officialUrl)}" target="_blank" rel="noopener noreferrer" class="inline-ext-link">Site officiel ${EXTERNAL_LINK_SVG}</a></div>`
+                        : ''
+                    }
+                  </div>
+                  <span class="accom-price">${escapeHtml(priceLabel)}</span>
+                </div>
+              `;
+            }
+
             const rev = buildVerifiedReviewsLinks(opt.name, day.locationName, destination, 'hotel');
             const hotelSearch = buildAccommodationSearchLinks({
               queryName: `${opt.name} ${day.locationName}`,
@@ -696,7 +740,7 @@ function renderAccommodationsBlock(day, criteria, destination) {
             return `
               <div class="accom-option-row">
                 <div class="accom-option-info">
-                  <strong>${opt.isUserCustom ? '<span class="tag tag-lagoon" style="margin-right:6px;">✓ Votre choix</span>' : ''}${escapeHtml(opt.name)}${opt.rating ? ` <span class="review-rating-pill" title="Avis voyageurs validés (> 50 avis)">★ ${escapeHtml(opt.rating)}</span>` : ''}</strong>
+                  <strong>${escapeHtml(opt.name)}${opt.rating ? ` <span class="review-rating-pill" title="Avis voyageurs validés (> 50 avis)">★ ${escapeHtml(opt.rating)}</span>` : ''}</strong>
                   <small>${escapeHtml(opt.type)} • ${escapeHtml(opt.roomConfig)}${opt.note ? ` — ${escapeHtml(opt.note)}` : ''}</small>
                   ${opt.reviewSnippet ? `<small class="review-snippet-text" style="display:block;margin-top:3px;">« ${escapeHtml(opt.reviewSnippet)} »</small>` : ''}
                   <div class="accom-option-links">
@@ -711,7 +755,7 @@ function renderAccommodationsBlock(day, criteria, destination) {
                     }
                   </div>
                 </div>
-                <span class="accom-price">~${formatEur(opt.estimatedNightEur)} / nuit</span>
+                <span class="accom-price">${escapeHtml(priceLabel)}</span>
               </div>
             `;
           })

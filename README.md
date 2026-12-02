@@ -1,31 +1,42 @@
-# Cap & Escales — Assistant de Planification de Vacances & Recherche de Vols
+# Cap & Escales — Assistant de Planification de Vacances & Transports (v1.27.0)
 
-Application Windows autonome (.NET 8 + WebView2) hébergeant une interface web modulaire (HTML5 / CSS3 / ES6 Modules + Leaflet.js) pour planifier des circuits sur mesure et comparer les vols.
+Application Windows autonome (.NET 8 + WebView2) hébergeant une interface web zéro-build (HTML5 / CSS3 / ES6 Modules + Leaflet.js) pour concevoir vos voyages sur mesure avec l'assistant IA gratuit de votre choix, comparer les transports et exporter votre carnet complet vers Word, PDF ou smartphone.
+
+> 📘 **Manuel utilisateur complet** : ouvrez [Manuel_Utilisateur_Cap_et_Escales.docx](Manuel_Utilisateur_Cap_et_Escales.docx) pour le guide détaillé de toutes les fonctionnalités.
+
+---
 
 ## Fonctionnalités principales
 
-- **Critères de voyage complets** : destination avec autocomplétion, aéroport de départ (défaut `LYS`, raccourcis `CDG`, `ORY`, `MRS`, `NCE`, `GVA`), dates synchronisées (départ + durée ou plage exacte), voyageurs adultes + âges individuels des enfants, types d'hébergement multi-sélection, rythme et niveau de budget.
-- **3 propositions de circuits distincts** : *Classique / Incontournable*, *Nature & Hors des sentiers battus*, *Détente & Culture*, tenant compte de la saisonnalité, de la météo et du profil du groupe.
-- **Itinéraire jour par jour & Carte interactive Leaflet** : étapes numérotées, tracé d'itinéraire OpenStreetMap / CartoDB, popups synchronisés au clic sur un jour, conseils logistiques et suggestions d'hébergements chiffrées.
-- **Recherche de vols intelligente** : gestion Aller-Retour et **Multi-destinations (Open-Jaw)**, génération automatique de liens directs pré-remplis vers **Google Flights**, **Skyscanner** et **Kayak** + connecteur temps réel optionnel **SerpApi (Google Flights)** et **Duffel API v2** (en remplacement d'Amadeus Self-Service, fermé en juillet 2026).
-- **Récapitulatif, Sauvegarde & Exports** : ventilation budgétaire visuelle, checklist de préparation interactive persistée en `localStorage`, export **Markdown (`.md`)** et **PDF imprimable** (`@media print`).
-- **Mode Démonstration immédiat** : 2 jeux de données complets pré-chargés (**Islande** Aller-Retour `KEF` et **Costa Rica** Open-Jaw `SJO → LIR`) utilisables sans clé API.
+- **Préparation guidée en 5 étapes (Onglet 1)** : destination & étapes imposées, dates synchronisées, ville/commune de départ (toutes les communes de France reconnues), rayon d'aéroports, Aller-Retour ou Multi-destinations (Open-Jaw), modes de transport cumulables (Avion, Train, Voiture, Bus, Ferry, Van, Transferts, Vélo), hébergements, budget et bouton **Modifier le voyage**.
+- **Multi-IA web gratuit (sans clé IA obligatoire)** : compatibilité directe avec **ChatGPT, Google Gemini, Claude, Le Chat Mistral, Perplexity et Microsoft Copilot**, mémorisation de l'IA par défaut, et **Historique** des 30 dernières recherches.
+- **Mode Démonstration hors-ligne** : **Islande** (boucle Aller-Retour) et **Costa Rica** (Open-Jaw) utilisables immédiatement sans compte IA.
+- **Voyage & Carte interactive (Onglet 2)** : 3 propositions de circuits, alertes météo & risques pays (lien France Diplomatie), bascule **OpenStreetMap ↔ Google Maps**, tracé coloré par jour, plein écran, onglet séparé, fiches jour par jour avec avis vérifiés et ajustements en 1 clic.
+- **Comparatifs Voyagistes (Onglet 3)** & **Transports / Logistique (Onglet 4)** : offres de voyagistes vérifiés, comparateurs de vols, tarifs temps réel optionnels (**SerpApi** / **Duffel API v2** via bridge HTTP .NET restreint), parkings notés > 4,5/5, loueurs et itinéraires routiers Google Maps / ViaMichelin.
+- **Synthèse, Choix personnels, Notes, Sauvegarde & Exports (Onglet 5)** :
+  - **Hébergements, restaurants & sorties personnels** : remplace automatiquement les suggestions sur les nuits ou créneaux repas (Midi / Soir) choisis, avec option **Repas pris avec l'hébergement** (budget optionnel) et recalcul budgétaire immédiat.
+  - **Notes personnelles en 8 catégories** & **Checklist interactive**.
+  - **Sauvegarde & Chargement `.capescales`** (emplacement choisi sur PC + *Mes voyages* avec titre global) et alerte de sauvegarde à la fermeture.
+  - **Road Book Smartphone (.html)** autonome : carte **Google Maps uniquement** avec bouton d'ouverture d'itinéraire dans l'application Google Maps smartphone, étapes, séjour, transports, **onglet dédié Notes personnelles** utilisable hors connexion sur téléphone, et partage **Enregistrer localement / E-mail (client mail ou Gmail web) / Google Drive**.
+  - **Exports Word (`.docx`)** (avec liens hypertextes cliquables) et **PDF A4** (1 ou 3 solutions).
+
+---
 
 ## Lancement de l'application
 
-Double-cliquez sur l'exécutable compilé :
-- `App\CapEtEscales.exe` (ou le raccourci `Cap & Escales.lnk` à la racine du dossier).
+- **Raccourci / Version installée** : double-cliquez sur `Cap & Escales.lnk` (ou `App\CapEtEscales.exe`).
+- **Version portable autonome (fichier unique)** : lancez `Portable\CapEtEscales.exe` depuis n'importe quel PC Windows 10/11 ou clé USB (données enregistrées dans `CapEtEscales_Data` à côté de l'exécutable).
 
-## Configuration des clés API (facultative)
-
-Cliquez sur **Paramètres API** en haut à droite de l'application :
-- **Google Gemini** (`gemini-3.8-flash` par défaut, avec bouton **Détecter les modèles** pour lister automatiquement les modèles actifs sur votre compte) : saisissez votre clé Google AI Studio pour générer dynamiquement n'importe quelle destination au monde en JSON structuré.
-- **Vols temps réel (optionnel)** : choisissez **SerpApi** (tarifs Google Flights en direct, plan gratuit disponible) ou **Duffel API v2** (mode Test/Live gratuit) — les requêtes passent par le bridge HTTP natif `.NET` sans blocage CORS.
-
-Toutes les clés et voyages sauvegardés restent stockés **uniquement localement** sur votre machine (`localStorage`).
+---
 
 ## Compilation depuis les sources
 
 ```powershell
-dotnet publish CapEtEscales.csproj -c Release -o App
+# Version dossier App\
+dotnet build CapEtEscales.csproj -c Release --no-restore -o App
+
+# Version portable autonome fichier unique (win-x64)
+dotnet publish CapEtEscales.csproj -c Release -r win-x64 --self-contained true --no-restore -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:DebugSymbols=false -p:CopyWwwrootToOutput=false -o Portable
 ```
+
+© 2026 Arnaud Donne — Tous droits réservés.

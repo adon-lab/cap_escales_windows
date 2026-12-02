@@ -705,7 +705,7 @@ public sealed class MainForm : Form
                 fileDialogs = true,
                 htmlSave = true,
                 openFileAction = true,
-                version = "1.26.1"
+                version = "1.27.0"
             }));
         }
         catch
