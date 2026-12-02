@@ -151,6 +151,7 @@ class VacancesApp {
     this.loadingTimer = null;
     this.splashInterval = null;
     this.pendingBookingDay = null;
+    this.pendingRoadbookExport = null;
     this.pendingHostFileRequests = new Map();
 
     this.initThemeManager();
@@ -202,7 +203,13 @@ class VacancesApp {
           return;
         }
 
-        if ((msg.type === 'save_trip_file_result' || msg.type === 'load_trip_file_result') && msg.requestId) {
+        if (
+          (msg.type === 'save_trip_file_result' ||
+            msg.type === 'load_trip_file_result' ||
+            msg.type === 'save_html_file_result' ||
+            msg.type === 'open_file_action_result') &&
+          msg.requestId
+        ) {
           const pending = this.pendingHostFileRequests.get(msg.requestId);
           if (pending) {
             this.pendingHostFileRequests.delete(msg.requestId);
@@ -279,6 +286,150 @@ class VacancesApp {
     this.notifyHostTripState();
     this.modalController.showToast(`Fichier « ${suggestedFileName} » téléchargé et sauvegardé.`, 'success');
     return true;
+  }
+
+  openRoadbookShareModal(payload) {
+    if (!payload) return;
+    this.pendingRoadbookExport = {
+      ...payload,
+      savedFilePath: ''
+    };
+    const subEl = document.getElementById('roadbookShareSubtitle');
+    if (subEl) {
+      subEl.textContent = `${payload.tripTitle || payload.destination || 'Votre voyage'} • ${payload.suggestedFileName}`;
+    }
+    const savedBox = document.getElementById('roadbookShareSavedBox');
+    const savedPathEl = document.getElementById('roadbookShareSavedPath');
+    if (savedBox) savedBox.hidden = true;
+    if (savedPathEl) savedPathEl.textContent = '';
+    this.modalController.openModal('roadbookShareModal');
+  }
+
+  buildRoadbookMailtoUrl(payload, fileName) {
+    const tripName = payload.tripTitle || payload.destination || 'Mon voyage';
+    const subject = `Road Book Smartphone — ${tripName}`;
+    const bodyLines = [
+      `Bonjour,`,
+      ``,
+      `Voici le Road Book Smartphone autonome pour le voyage : ${tripName}.`,
+      `Fichier à joindre à cet e-mail : ${fileName}`,
+      ``,
+      `Comment l'utiliser sur votre téléphone :`,
+      `1. Téléchargez la pièce jointe (${fileName}) sur votre smartphone.`,
+      `2. Ouvrez le fichier dans votre navigateur (Chrome / Safari) : il fonctionne même hors connexion pour vos étapes, hébergements, transports et notes personnelles, et lance vos itinéraires directement dans l'application Google Maps.`,
+      ``,
+      `Bon voyage avec Cap & Escales !`
+    ];
+    return `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyLines.join('\n'))}`;
+  }
+
+  buildRoadbookGmailUrl(payload, fileName) {
+    const tripName = payload.tripTitle || payload.destination || 'Mon voyage';
+    const subject = `Road Book Smartphone — ${tripName}`;
+    const bodyLines = [
+      `Bonjour,`,
+      ``,
+      `Voici le Road Book Smartphone autonome pour le voyage : ${tripName}.`,
+      `Glissez-déposez le fichier « ${fileName} » dans ce message pour l'envoyer vers votre téléphone.`,
+      ``,
+      `Bon voyage avec Cap & Escales !`
+    ];
+    return `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyLines.join('\n'))}`;
+  }
+
+  async executeRoadbookShareAction(mode) {
+    const payload = this.pendingRoadbookExport;
+    if (!payload) return;
+
+    const fileName = payload.suggestedFileName || 'Cap et Escales - Road Book.html';
+    let postActionUrl = '';
+    if (mode === 'email') postActionUrl = this.buildRoadbookMailtoUrl(payload, fileName);
+    else if (mode === 'gmail') postActionUrl = this.buildRoadbookGmailUrl(payload, fileName);
+    else if (mode === 'drive') postActionUrl = 'https://drive.google.com/drive/my-drive';
+
+    const showSavedBox = (filePath) => {
+      const savedBox = document.getElementById('roadbookShareSavedBox');
+      const savedPathEl = document.getElementById('roadbookShareSavedPath');
+      if (savedBox && savedPathEl && filePath) {
+        savedPathEl.textContent = filePath;
+        savedBox.hidden = false;
+      }
+    };
+
+    if (window.chrome?.webview?.postMessage) {
+      if (mode !== 'local' && payload.savedFilePath) {
+        await this.requestHostFileAction({
+          type: 'open_file_action',
+          filePath: payload.savedFilePath,
+          revealInExplorer: true,
+          openUrl: postActionUrl
+        });
+        if (mode === 'drive') {
+          this.modalController.showToast('Dossier ouvert sur votre fichier et Google Drive lancé — glissez le fichier dans Drive !', 'success');
+        } else {
+          this.modalController.showToast('Dossier ouvert sur votre fichier et messagerie lancée — joignez le fichier .html !', 'success');
+        }
+        return;
+      }
+
+      const dialogTitles = {
+        local: 'Enregistrer le Road Book Smartphone — Cap & Escales',
+        email: 'Enregistrer le Road Book avant envoi par e-mail — Cap & Escales',
+        gmail: 'Enregistrer le Road Book avant envoi via Gmail — Cap & Escales',
+        drive: 'Enregistrer le Road Book avant envoi vers Google Drive — Cap & Escales'
+      };
+
+      const res = await this.requestHostFileAction({
+        type: 'save_html_file',
+        suggestedFileName: fileName,
+        content: payload.htmlStr,
+        lastDirectory: store.settings.lastSaveDirectory || '',
+        revealInExplorer: mode !== 'local',
+        postActionUrl,
+        dialogTitle: dialogTitles[mode] || dialogTitles.local
+      });
+
+      if (res?.canceled) {
+        this.modalController.showToast('Enregistrement annulé.', 'info');
+        return;
+      }
+      if (!res?.ok) {
+        this.modalController.showToast(`Impossible d'enregistrer le Road Book : ${res?.error || 'erreur inconnue'}`, 'error');
+        return;
+      }
+
+      if (res.directory) {
+        store.updateSettings({ lastSaveDirectory: res.directory });
+      }
+      payload.savedFilePath = res.filePath || '';
+      showSavedBox(payload.savedFilePath);
+
+      if (mode === 'local') {
+        this.modalController.showToast(`Road Book enregistré : ${res.filePath}`, 'success');
+      } else if (mode === 'drive') {
+        this.modalController.showToast('Road Book enregistré ! Glissez-le depuis le dossier ouvert vers votre Google Drive.', 'success');
+      } else {
+        this.modalController.showToast('Road Book enregistré ! Joignez le fichier sélectionné à votre e-mail.', 'success');
+      }
+      return;
+    }
+
+    // Repli hors WebView2 (navigateur web standard)
+    const blob = new Blob([payload.htmlStr], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    showSavedBox(fileName);
+
+    if (postActionUrl) {
+      window.open(postActionUrl, '_blank', 'noopener,noreferrer');
+    }
+    this.modalController.showToast(`Road Book « ${fileName} » téléchargé !`, 'success');
   }
 
   applyLoadedTripFileContent(rawContent, fileName = '', filePath = '', directory = '') {
@@ -603,6 +754,30 @@ class VacancesApp {
     document.getElementById('btnErrorRetry').addEventListener('click', () => {
       if (this.lastAttemptedCriteria) {
         this.handleGenerate(this.lastAttemptedCriteria);
+      }
+    });
+
+    // Actions de la modale Export & Partage du Road Book Smartphone
+    document.getElementById('btnRoadbookSaveLocal')?.addEventListener('click', () => {
+      this.executeRoadbookShareAction('local');
+    });
+    document.getElementById('btnRoadbookSendMail')?.addEventListener('click', () => {
+      this.executeRoadbookShareAction('email');
+    });
+    document.getElementById('btnRoadbookSendGmail')?.addEventListener('click', () => {
+      this.executeRoadbookShareAction('gmail');
+    });
+    document.getElementById('btnRoadbookSaveDrive')?.addEventListener('click', () => {
+      this.executeRoadbookShareAction('drive');
+    });
+    document.getElementById('btnRoadbookRevealFile')?.addEventListener('click', () => {
+      const fp = this.pendingRoadbookExport?.savedFilePath;
+      if (fp && window.chrome?.webview?.postMessage) {
+        this.requestHostFileAction({
+          type: 'open_file_action',
+          filePath: fp,
+          revealInExplorer: true
+        });
       }
     });
 
@@ -1194,6 +1369,7 @@ class VacancesApp {
         this.notifyHostTripState();
       },
       onSaveTripFile: () => this.saveCurrentTripToFileAsync(),
+      onOpenRoadbookShare: (payload) => this.openRoadbookShareModal(payload),
       onBookingsChanged: () => {
         this.renderCurrentResults();
       },

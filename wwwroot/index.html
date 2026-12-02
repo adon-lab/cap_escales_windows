@@ -47,7 +47,7 @@
           </svg>
         </div>
         <div class="splash-titles">
-          <span class="splash-version-pill">Version 1.25.1 • Application Bureau Windows</span>
+          <span class="splash-version-pill">Version 1.26.0 • Application Bureau Windows</span>
           <h1 id="splashTitle">Cap &amp; Escales</h1>
           <p class="splash-tagline">Assistant de planification de vacances, circuits IA &amp; recherche de transports</p>
           <p class="splash-author">Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés</p>
@@ -1876,7 +1876,7 @@
         <!-- Rubrique 6 : Mentions légales -->
         <div class="help-tab-panel" data-help-panel="legal" hidden>
           <div class="help-callout-box">
-            <strong>Cap &amp; Escales — Version 1.25.1 • Application Bureau Windows</strong>
+            <strong>Cap &amp; Escales — Version 1.26.0 • Application Bureau Windows</strong>
             <p>Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés.</p>
           </div>
           <div class="help-guide-grid">
@@ -1903,6 +1903,72 @@
         <div class="help-tab-panel" data-help-panel="changelog" hidden>
           <div id="helpChangelogContent" class="help-changelog-list">Chargement de l'historique des versions…</div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale Export & Partage du Road Book Smartphone -->
+  <div id="roadbookShareModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="roadbookShareTitle" hidden>
+    <div class="modal-card modal-card--wide">
+      <div class="modal-header">
+        <div>
+          <h2 id="roadbookShareTitle">📱 Exporter le Road Book Smartphone</h2>
+          <p id="roadbookShareSubtitle" class="field-meta" style="margin-top:4px;"></p>
+        </div>
+        <button type="button" class="btn-icon-close" data-close-modal="roadbookShareModal" aria-label="Fermer">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <p class="field-meta" style="margin-bottom:14px;">
+          Fichier autonome à ouvrir sur votre téléphone (carte Google Maps avec itinéraires dans l'appli, étapes jour par jour, hébergements, transports et vos notes personnelles). Choisissez comment l'enregistrer ou l'envoyer :
+        </p>
+
+        <div class="roadbook-share-grid">
+          <button type="button" id="btnRoadbookSaveLocal" class="roadbook-share-card">
+            <span class="roadbook-share-card-ico" aria-hidden="true">💾</span>
+            <span class="roadbook-share-card-body">
+              <strong>Enregistrer sur cet ordinateur</strong>
+              <small>Choisissez le dossier de destination et enregistrez le fichier <code>.html</code> sur votre PC ou une clé USB.</small>
+            </span>
+          </button>
+
+          <div class="roadbook-share-card roadbook-share-card--group">
+            <button type="button" id="btnRoadbookSendMail" class="roadbook-share-card-main">
+              <span class="roadbook-share-card-ico" aria-hidden="true">✉️</span>
+              <span class="roadbook-share-card-body">
+                <strong>Envoyer par e-mail</strong>
+                <small>Enregistre le fichier, ouvre son dossier pour le joindre en 1 clic et prépare un e-mail prêt à envoyer vers votre téléphone.</small>
+              </span>
+            </button>
+            <div class="roadbook-share-card-sub">
+              <button type="button" id="btnRoadbookSendGmail" class="btn btn-outline btn-xs">
+                Ouvrir plutôt Gmail (web) ↗
+              </button>
+            </div>
+          </div>
+
+          <button type="button" id="btnRoadbookSaveDrive" class="roadbook-share-card">
+            <span class="roadbook-share-card-ico" aria-hidden="true">☁️</span>
+            <span class="roadbook-share-card-body">
+              <strong>Enregistrer dans Google Drive</strong>
+              <small>Enregistre le fichier localement, ouvre son dossier sur le fichier prêt à glisser-déposer et ouvre votre Google Drive.</small>
+            </span>
+          </button>
+        </div>
+
+        <div id="roadbookShareSavedBox" class="roadbook-share-saved-box" hidden>
+          <div>
+            <strong>✅ Fichier prêt :</strong>
+            <span id="roadbookShareSavedPath"></span>
+          </div>
+          <button type="button" id="btnRoadbookRevealFile" class="btn btn-secondary btn-xs">
+            📂 Ouvrir le dossier du fichier
+          </button>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-close-modal="roadbookShareModal">Fermer</button>
       </div>
     </div>
   </div>

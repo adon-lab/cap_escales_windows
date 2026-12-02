@@ -6315,3 +6315,114 @@ textarea.form-textarea:focus {
 :root[data-theme="dark"] .budget-custom-banner {
   background: rgba(255, 255, 255, 0.03);
 }
+
+/* Modale Export & Partage Road Book Smartphone */
+.roadbook-share-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.roadbook-share-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  width: 100%;
+  text-align: left;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--sand-50);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.12s ease;
+}
+
+.roadbook-share-card:hover {
+  border-color: var(--ocean-600);
+  box-shadow: 0 4px 14px rgba(11, 110, 153, 0.12);
+  transform: translateY(-1px);
+}
+
+.roadbook-share-card--group {
+  flex-direction: column;
+  gap: 10px;
+  cursor: default;
+}
+
+.roadbook-share-card--group:hover {
+  transform: none;
+}
+
+.roadbook-share-card-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  padding: 0;
+  color: inherit;
+  cursor: pointer;
+}
+
+.roadbook-share-card-sub {
+  padding-left: 46px;
+}
+
+.roadbook-share-card-ico {
+  font-size: 1.65rem;
+  line-height: 1;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.roadbook-share-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.roadbook-share-card-body strong {
+  font-size: 0.96rem;
+  color: var(--ocean-900);
+}
+
+.roadbook-share-card-body small {
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.roadbook-share-saved-box {
+  margin-top: 14px;
+  padding: 11px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(31, 138, 112, 0.35);
+  background: rgba(31, 138, 112, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 0.82rem;
+}
+
+.roadbook-share-saved-box span {
+  word-break: break-all;
+  color: var(--text-secondary);
+}
+
+:root[data-theme="dark"] .roadbook-share-card {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(74, 180, 224, 0.22);
+}
+
+:root[data-theme="dark"] .roadbook-share-card:hover {
+  border-color: var(--ocean-400);
+}
+
+:root[data-theme="dark"] .roadbook-share-card-body strong {
+  color: var(--ocean-200);
+}

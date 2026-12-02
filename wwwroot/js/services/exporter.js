@@ -7,7 +7,7 @@
 
 import { addDaysToIso, escapeHtml, formatDateFr, formatEur, formatTravelersSummary } from '../utils/formatters.js';
 import { getAirportParkingInfo } from '../data/airports.js';
-import { getPersonalNoteCategory } from '../state/store.js';
+import { getPersonalNoteCategory, PERSONAL_NOTE_CATEGORIES } from '../state/store.js';
 import { generateAllFlightLinks, generateOneWayFlightLinks } from './flightLinks.js';
 import {
   COMBINABLE_TRANSPORT_META,
@@ -1123,675 +1123,65 @@ export function triggerPdfPrint(options = null) {
   window.print();
 }
 
+
 /* ==========================================================================
-   Export Road Book Smartphone HTML autonome (5 onglets tactiles séparés)
+   Road Book Smartphone (.html autonome : Carte Google Maps + 6 onglets)
    ========================================================================== */
-export function buildMobileRoadbookHtml({ criteria, plan, circuit, circuits = null, checklistState = {}, customChecklistItems = [], personalNotes = [] }) {
-  const targetCircuits = Array.isArray(circuits) && circuits.length > 0 ? circuits : [circuit];
-  const isMulti = targetCircuits.length > 1;
-  const primaryCircuit = targetCircuits[0] || circuit;
 
-  const travelers = formatTravelersSummary(criteria.adults, criteria.childrenAges);
-  const totalTravelers = Math.max(1, (criteria.adults || 2) + (criteria.childrenAges?.length || 0));
-  const modeMeta = getTransportModeMeta(criteria.transportMode || 'flight');
-  const isFlightMode = (criteria.transportMode || 'flight') === 'flight' || (criteria.transportMode !== 'other' && /^[A-Z]{3}$/.test(criteria.originIata || ''));
-
-  const profileStr = PROFILE_LABELS[criteria.travelerProfile || ''] || 'Voyageurs';
-  const adventureStr = ADVENTURE_LABELS[criteria.adventureProfile || 'balanced'] || 'Équilibré';
-  const selectedComboModes = Array.isArray(criteria.transportModes) && criteria.transportModes.length > 0
-    ? criteria.transportModes
-    : [criteria.transportMode === 'cruise' ? 'ferry' : (criteria.transportMode || 'flight')];
-  const comboSummary = selectedComboModes.map((m) => COMBINABLE_TRANSPORT_META[m]?.label || m).join(' + ');
-
-  const buildSolutionView = (curCircuit, solIdx) => {
-    const fp = curCircuit.flightPlan || {};
-    const circuitDays = Array.isArray(curCircuit.days) ? curCircuit.days : [];
-    const dayQuickChips = circuitDays
-      .map((d) => `<a href="#rb-sol${solIdx}-day-${d.dayNumber}" class="day-chip">J${d.dayNumber}</a>`)
-      .join('');
-
-  const visitsHtml = circuitDays
-    .map((day) => {
-      const dayDate = criteria.startDate
-        ? formatDateFr(addDaysToIso(criteria.startDate, Math.max(0, day.dayNumber - 1)), true)
-        : '';
-      const hasCoords = Number.isFinite(day.coordinates?.lat) && Number.isFinite(day.coordinates?.lng) && (day.coordinates.lat !== 0 || day.coordinates.lng !== 0);
-      const gpsUrl = hasCoords
-        ? `https://www.google.com/maps/search/?api=1&query=${day.coordinates.lat},${day.coordinates.lng}`
-        : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${day.locationName}, ${plan.destination}`)}`;
-
-      const actsHtml = (day.activities || [])
-        .map((act) => {
-          if (typeof act === 'string') {
-            return `<li class="act-item act-free"><div class="act-top"><span>${escapeHtml(act)}</span><span class="badge badge-green">Libre</span></div></li>`;
-          }
-          if (!act.isPaid) {
-            return `<li class="act-item act-free"><div class="act-top"><span>${escapeHtml(act.title)}</span><span class="badge badge-green">Accès libre</span></div></li>`;
-          }
-          const prov = resolveProviderUrl(act.providerName, act.title, plan.destination, act.providerUrl);
-          const rev = buildVerifiedReviewsLinks(act.title, day.locationName, plan.destination, 'activity');
-          const pPers = act.estimatedPricePerPersonEur > 0 ? `~${formatEur(act.estimatedPricePerPersonEur)}/pers` : 'Payant';
-          const pGrp = act.estimatedPricePerPersonEur > 0 && totalTravelers > 1 ? ` (~${formatEur(act.estimatedPricePerPersonEur * totalTravelers)} groupe)` : '';
-          const multiProvHtml =
-            Array.isArray(act.providers) && act.providers.length >= 2
-              ? act.providers
-                  .map((p, pIdx) => {
-                    const pLink = resolveProviderUrl(p.name, act.title, plan.destination, p.url);
-                    const pRev = buildVerifiedReviewsLinks(p.name, day.locationName, plan.destination, 'provider');
-                    return `
-                      <div class="act-sub" style="margin-top:6px;padding-top:6px;border-top:1px dashed #d7e2ea;">
-                        <span><strong>#${pIdx + 1} ${escapeHtml(p.name)}</strong>${p.rating ? ` • ★ ${escapeHtml(p.rating)}` : ''}${p.highlight ? ` — ${escapeHtml(p.highlight)}` : ''}</span>
-                        <div class="btn-row" style="margin-top:0;">
-                          <a href="${escapeHtml(pLink.url)}" target="_blank" rel="noopener" class="mini-btn">Réserver ↗</a>
-                          <a href="${escapeHtml(pRev.primaryUrl)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(pRev.primaryLabel)} ↗</a>
-                          <a href="${escapeHtml(pRev.secondaryUrl)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(pRev.secondaryLabel)} ↗</a>
-                        </div>
-                      </div>
-                    `;
-                  })
-                  .join('')
-              : `
-                <div class="act-sub">
-                  <span>Prestataire : ${escapeHtml(act.providerName || 'Site officiel')}</span>
-                  <div class="btn-row" style="margin-top:0;">
-                    <a href="${escapeHtml(prov.url)}" target="_blank" rel="noopener" class="mini-btn">Réserver ↗</a>
-                    <a href="${escapeHtml(rev.primaryUrl)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(rev.primaryLabel)} ↗</a>
-                    <a href="${escapeHtml(rev.secondaryUrl)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(rev.secondaryLabel)} ↗</a>
-                  </div>
-                </div>
-              `;
-          return `
-            <li class="act-item ${act.isMajorExpense ? 'act-major' : 'act-paid'}">
-              <div class="act-top">
-                <strong>${act.isMajorExpense ? '⚠️ ' : ''}${escapeHtml(act.title)}</strong>
-                <span class="badge ${act.isMajorExpense ? 'badge-coral' : 'badge-ocean'}">${escapeHtml(pPers + pGrp)}</span>
-              </div>
-              ${act.rating || act.reviewSnippet ? `<div class="muted" style="margin-top:4px;">${act.rating ? `<span class="badge badge-amber">★ ${escapeHtml(act.rating)}</span> ` : ''}${escapeHtml(act.reviewSnippet || '')}</div>` : ''}
-              ${multiProvHtml}
-            </li>
-          `;
-        })
-        .join('');
-
-      const avoidHtml =
-        Array.isArray(day.toAvoid) && day.toAvoid.length > 0
-          ? `<div class="tip-box" style="border-color:#e86a50;background:rgba(232,106,80,0.08);">
-              <strong>⚠️ À éviter sur cette étape :</strong>
-              <ul style="margin:6px 0 0;padding-left:16px;">
-                ${day.toAvoid
-                  .map(
-                    (it) =>
-                      `<li style="margin-bottom:4px;"><strong>${escapeHtml(it.name)}</strong>${it.rating ? ` (★ ${escapeHtml(it.rating)})` : ''}${it.reason ? ` — ${escapeHtml(it.reason)}` : ''}${it.betterAlternative ? ` <br><span style="color:#166c57;">✅ Mieux vaut : ${escapeHtml(it.betterAlternative)}</span>` : ''}</li>`
-                  )
-                  .join('')}
-              </ul>
-            </div>`
-          : '';
-
-      return `
-        <article id="rb-sol${solIdx}-day-${day.dayNumber}" class="card day-card">
-          <div class="day-head">
-            <span class="day-badge">J${day.dayNumber}</span>
-            <div class="day-head-text">
-              <div class="day-meta">${escapeHtml(dayDate ? `${dayDate} • ` : '')}${escapeHtml(day.locationName)} • ⏱️ ${escapeHtml(day.travelTime || 'Sur place')}</div>
-              <h3>${escapeHtml(day.title)}</h3>
-            </div>
-          </div>
-          <ul class="act-list">${actsHtml || '<li class="act-item act-free">Journée libre sur place</li>'}</ul>
-          ${avoidHtml}
-          ${day.logisticsTip ? `<div class="tip-box"><strong>💡 Logistique :</strong> ${escapeHtml(day.logisticsTip)}</div>` : ''}
-          <a href="${escapeHtml(gpsUrl)}" target="_blank" rel="noopener" class="tap-btn tap-btn--outline">📍 Ouvrir l'étape dans Google Maps ↗</a>
-        </article>
-      `;
-    })
-    .join('');
-
-  // 2. Onglet LOGEMENTS séparé
-  const staysHtml = circuitDays
-    .map((day) => {
-      const accoms = (day.accommodationOptions || []).filter((a) => a && a.estimatedNightEur > 0);
-      if (accoms.length === 0) return '';
-      const { checkIn, checkOut } = getStepStayDates(criteria.startDate, day.dayNumber);
-      const searchLinks = buildAccommodationSearchLinks({
-        queryName: day.locationName,
-        locationName: day.locationName,
-        destination: plan.destination,
-        checkIn,
-        checkOut,
-        adults: criteria.adults,
-        childrenAges: criteria.childrenAges
-      });
-
-      const optsHtml = accoms
-        .map((opt) => {
-          const site = sanitizeExternalUrl(opt.websiteUrl);
-          const rev = buildVerifiedReviewsLinks(opt.name, day.locationName, plan.destination, 'hotel');
-          const itemLinks = buildAccommodationSearchLinks({
-            queryName: opt.name,
-            locationName: day.locationName,
-            destination: plan.destination,
-            checkIn,
-            checkOut,
-            adults: criteria.adults,
-            childrenAges: criteria.childrenAges
-          });
-          return `
-            <div class="sub-card">
-              <div class="sub-card-top">
-                <strong>${escapeHtml(opt.name)}</strong>
-                <span class="badge badge-green">~${formatEur(opt.estimatedNightEur)}/nuit</span>
-              </div>
-              <div class="muted">${escapeHtml(opt.type)} • ${escapeHtml(opt.roomConfig)}${opt.rating ? ` • ★ ${escapeHtml(opt.rating)}` : ''}</div>
-              ${opt.reviewSnippet ? `<div class="muted" style="margin-top:3px;font-style:italic;">« ${escapeHtml(opt.reviewSnippet)} »</div>` : ''}
-              ${opt.note ? `<div class="muted" style="margin-top:3px;">${escapeHtml(opt.note)}</div>` : ''}
-              <div class="btn-row">
-                ${site ? `<a href="${escapeHtml(site)}" target="_blank" rel="noopener" class="mini-btn">Site officiel ↗</a>` : ''}
-                <a href="${escapeHtml(itemLinks.bookingUrl)}" target="_blank" rel="noopener" class="mini-btn">Booking ↗</a>
-                <a href="${escapeHtml(rev.primaryUrl)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(rev.primaryLabel)} ↗</a>
-                <a href="${escapeHtml(rev.secondaryUrl)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(rev.secondaryLabel)} ↗</a>
-              </div>
-            </div>
-          `;
-        })
-        .join('');
-
-      return `
-        <article class="card">
-          <div class="stay-head">
-            <div>
-              <span class="badge badge-ocean">Nuit J${day.dayNumber}</span>
-              <h3 style="margin-top:4px;">${escapeHtml(day.locationName)}</h3>
-              <div class="muted">${escapeHtml(checkIn)} → ${escapeHtml(checkOut)}</div>
-            </div>
-          </div>
-          ${optsHtml}
-          <div class="btn-row" style="margin-top:10px;">
-            <a href="${escapeHtml(searchLinks.bookingUrl)}" target="_blank" rel="noopener" class="mini-btn mini-btn--dark">Booking.com ↗</a>
-            <a href="${escapeHtml(searchLinks.googleHotelsUrl)}" target="_blank" rel="noopener" class="mini-btn">Google Hotels ↗</a>
-            <a href="${escapeHtml(searchLinks.airbnbUrl)}" target="_blank" rel="noopener" class="mini-btn mini-btn--coral">Airbnb ↗</a>
-          </div>
-        </article>
-      `;
-    })
-    .filter(Boolean)
-    .join('') || '<div class="card">Aucun hébergement renseigné.</div>';
-
-  // 3. Onglet RESTAURANTS séparé (Midi & Soir)
-  const mealsHtml = circuitDays
-    .map((day) => {
-      const lunch = day.meals?.lunch || [];
-      const dinner = day.meals?.dinner || [];
-      if (lunch.length === 0 && dinner.length === 0) return '';
-      const renderSlot = (slotTitle, items) =>
-        items.length === 0
-          ? ''
-          : `<div class="meal-group"><div class="meal-kicker">${slotTitle}</div>${items
-              .map((m) => {
-                const rLink = resolveRestaurantUrl(m.name, day.locationName, plan.destination, m.url);
-                const rev = buildVerifiedReviewsLinks(m.name, day.locationName, plan.destination, 'restaurant');
-                return `
-                  <div class="sub-card">
-                    <div class="sub-card-top">
-                      <strong>${escapeHtml(m.name)}</strong>
-                      <span class="badge badge-amber">${escapeHtml(m.priceRangeEur || '—')}${m.rating ? ` • ★ ${escapeHtml(m.rating)}` : ''}</span>
-                    </div>
-                    <div class="muted">${escapeHtml(m.cuisine || '')}</div>
-                    ${m.reviewSnippet ? `<div class="muted" style="margin-top:3px;font-style:italic;">« ${escapeHtml(m.reviewSnippet)} »</div>` : ''}
-                    <div class="btn-row">
-                      <a href="${escapeHtml(rLink.url)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(rLink.label)} ↗</a>
-                      <a href="${escapeHtml(rev.primaryUrl)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(rev.primaryLabel)} ↗</a>
-                      <a href="${escapeHtml(rev.secondaryUrl)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(rev.secondaryLabel)} ↗</a>
-                    </div>
-                  </div>
-                `;
-              })
-              .join('')}</div>`;
-
-      return `
-        <article class="card">
-          <h3>J${day.dayNumber} — ${escapeHtml(day.locationName)}</h3>
-          ${renderSlot('☀️ Déjeuner (Midi)', lunch)}
-          ${renderSlot('🌙 Dîner (Soir)', dinner)}
-        </article>
-      `;
-    })
-    .filter(Boolean)
-    .join('') || '<div class="card">Aucune adresse de restaurant renseignée.</div>';
-
-  // 4. Onglet TRANSPORTS séparé
-  const breakdownKeys = [...selectedComboModes];
-  (fp.transportBreakdown || []).forEach((b) => {
-    if (b.mode && !breakdownKeys.includes(b.mode)) breakdownKeys.push(b.mode);
-  });
-
-  const breakdownHtml = breakdownKeys
-    .map((modeKey) => {
-      const meta = COMBINABLE_TRANSPORT_META[modeKey] || { label: modeKey, badge: 'Transport', icon: '🚦' };
-      const aiEntry = (fp.transportBreakdown || []).find((b) => b.mode === modeKey) || null;
-      const localInfo = buildLinksForTransportMode(modeKey, {
-        origin: criteria.originLabel || criteria.originIata,
-        destination: criteria.destination,
-        arrivalCity: criteria.arrivalCity || '',
-        startDate: criteria.startDate || '',
-        endDate: criteria.endDate || '',
-        majorStops: criteria.majorStops || [],
-        days: circuit.days || [],
-        firstStopName: circuit.days?.[0]?.locationName || criteria.destination
-      });
-      const opLinks = (aiEntry?.operators || [])
-        .map((op) => ({ name: op.name, url: resolveAirlineUrl(op.name, op.url).url }))
-        .concat(localInfo.links)
-        .filter((item, idx, arr) => item.name && arr.findIndex((x) => x.name.toLowerCase() === item.name.toLowerCase()) === idx)
-        .slice(0, 4);
-
-      return `
-        <div class="sub-card">
-          <div class="sub-card-top">
-            <strong>${meta.icon} ${escapeHtml(aiEntry?.label || meta.label)}</strong>
-            ${aiEntry?.estimatedBudgetEur > 0 ? `<span class="badge badge-green">~${formatEur(aiEntry.estimatedBudgetEur)}</span>` : `<span class="badge badge-ocean">${escapeHtml(meta.badge)}</span>`}
-          </div>
-          <div class="muted">${escapeHtml(aiEntry?.role || localInfo.defaultRole)}</div>
-          ${(aiEntry?.routes || []).length > 0 ? `<ul class="act-list" style="margin-top:6px;">${aiEntry.routes.map((r) => `<li class="act-item act-free">${escapeHtml(r)}</li>`).join('')}</ul>` : ''}
-          ${(aiEntry?.tips || localInfo.defaultTip) ? `<div class="tip-box" style="margin-top:6px;">💡 ${escapeHtml(aiEntry?.tips || localInfo.defaultTip)}</div>` : ''}
-          <div class="btn-row">${opLinks.map((l) => `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(l.name)} ↗</a>`).join('')}</div>
-        </div>
-      `;
-    })
-    .join('');
-
-  let flightDetailsHtml = '';
-  if (isFlightMode && criteria.originIata && fp.arrivalAirport?.iata) {
-    const fLinks = generateAllFlightLinks({
-      originIata: criteria.originIata,
-      arrivalIata: fp.arrivalAirport.iata,
-      departureIata: fp.departureAirport?.iata || fp.arrivalAirport.iata,
-      startDate: criteria.startDate,
-      endDate: criteria.endDate,
-      adults: criteria.adults,
-      childrenAges: criteria.childrenAges
-    });
-    const pk = getAirportParkingInfo(criteria.originIata, criteria.durationDays, criteria.startDate, criteria.endDate);
-    const carInfo = buildArrivalCarRentalInfo({
-      arrivalIata: fp.arrivalAirport.iata,
-      arrivalCity: fp.arrivalAirport.city,
-      departureIata: fp.departureAirport?.iata || fp.arrivalAirport.iata,
-      departureCity: fp.departureAirport?.city || fp.arrivalAirport.city,
-      destination: plan.destination,
-      startDate: criteria.startDate,
-      endDate: criteria.endDate,
-      adults: criteria.adults,
-      childrenCount: criteria.childrenAges?.length || 0
-    });
-
-    flightDetailsHtml = `
-      <article class="card">
-        <h3>✈️ Liaison aérienne principale</h3>
-        <p class="muted"><strong>${escapeHtml(fLinks.routeLabel)}</strong> • ${escapeHtml(fp.avgFlightDuration || '')} • ${escapeHtml(fp.typicalStops || '')}</p>
-        ${fp.bookingTip ? `<div class="tip-box">${escapeHtml(fp.bookingTip)}</div>` : ''}
-        <div class="btn-row">${(fLinks.providers || []).map((p) => `<a href="${escapeHtml(p.url)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(p.name)} ↗</a>`).join('')}</div>
-      </article>
-      ${
-        (fp.domesticFlights || []).length > 0
-          ? `<article class="card"><h3>🛫 Vols intérieurs (${fp.domesticFlights.length})</h3>${fp.domesticFlights
-              .map((df) => {
-                const lDate = criteria.startDate ? addDaysToIso(criteria.startDate, Math.max(0, df.dayNumber - 1)) : '';
-                const owLinks = df.fromIata && df.toIata
-                  ? generateOneWayFlightLinks({ fromIata: df.fromIata, toIata: df.toIata, date: lDate, adults: criteria.adults, childrenAges: criteria.childrenAges })
-                  : null;
-                return `<div class="sub-card"><strong>J${df.dayNumber} : ${escapeHtml(df.fromCity)} (${escapeHtml(df.fromIata)}) → ${escapeHtml(df.toCity)} (${escapeHtml(df.toIata)})</strong><div class="muted">${escapeHtml(df.airlineName)} • ${escapeHtml(df.duration)} • ~${formatEur(df.estimatedPricePerPersonEur)}/pers</div>${owLinks ? `<div class="btn-row"><a href="${escapeHtml(owLinks.googleFlights)}" target="_blank" rel="noopener" class="mini-btn">Google Flights ↗</a><a href="${escapeHtml(owLinks.skyscanner)}" target="_blank" rel="noopener" class="mini-btn">Skyscanner ↗</a><a href="${escapeHtml(owLinks.kayak)}" target="_blank" rel="noopener" class="mini-btn">Kayak ↗</a></div>` : ''}</div>`;
-              })
-              .join('')}</article>`
-          : ''
-      }
-      <article class="card">
-        <h3>🅿️ Parkings à ${escapeHtml(pk.airportName)} &amp; 🚗 Voiture sur place</h3>
-        <div class="muted"><strong>Catégorie voiture conseillée :</strong> ${escapeHtml(carInfo.recommendedCategory)}</div>
-        <div class="btn-row" style="margin-top:8px;">
-          ${(pk.official || []).slice(0, 1).map((p) => `<a href="${escapeHtml(p.url)}" target="_blank" rel="noopener" class="mini-btn">Parking officiel (~${formatEur(p.estimatedTotalEur)}) ↗</a>`).join('')}
-          ${(carInfo.localRentals || []).slice(0, 2).map((l) => `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(l.name)} ↗</a>`).join('')}
-        </div>
-      </article>
-    `;
-  }
-
-  let carRoadbookHtml = '';
-  if (criteria.transportMode === 'car' || selectedComboModes.includes('car') || selectedComboModes.includes('van')) {
-    const carPlan = buildDetailedCarItinerary({
-      origin: criteria.originLabel || criteria.originIata,
-      destination: criteria.destination,
-      arrivalCity: criteria.arrivalCity || '',
-      majorStops: criteria.majorStops || [],
-      days: circuitDays,
-      startDate: criteria.startDate || '',
-      firstStopName: circuitDays[0]?.locationName || criteria.destination
-    });
-    if (Array.isArray(carPlan?.stages) && carPlan.stages.length >= 2) {
-      const chunksHtml = (carPlan.googleMapsChunks || [])
-        .map((c) => `<a href="${escapeHtml(c.url)}" target="_blank" rel="noopener" class="mini-btn mini-btn--dark">Partie ${c.part} (${escapeHtml(c.dayRange)}) ↗</a>`)
-        .join('');
-      const legsHtml = (carPlan.legs || [])
-        .map((leg) => `<div class="sub-card"><div class="sub-card-top"><strong>${escapeHtml(leg.from.label)} → ${escapeHtml(leg.to.label)}</strong><a href="${escapeHtml(leg.googleMapsUrl)}" target="_blank" rel="noopener" class="mini-btn">Maps ↗</a></div>${leg.to.travelTime ? `<div class="muted">${escapeHtml(leg.to.travelTime)}</div>` : ''}</div>`)
-        .join('');
-
-      carRoadbookHtml = `
-        <article class="card">
-          <h3>🗺️ Itinéraire routier complet (${carPlan.stages.length} étapes)</h3>
-          <div class="btn-row">
-            <a href="${escapeHtml(carPlan.fullGoogleMapsUrl)}" target="_blank" rel="noopener" class="mini-btn mini-btn--dark">Google Maps — Itinéraire complet ↗</a>
-            ${chunksHtml}
-            <a href="https://www.viamichelin.fr/" target="_blank" rel="noopener" class="mini-btn">ViaMichelin ↗</a>
-          </div>
-          ${legsHtml}
-        </article>
-      `;
-    }
-  }
-
-    return {
-      dayQuickChips,
-      visitsHtml,
-      staysHtml,
-      mealsHtml,
-      breakdownHtml,
-      flightDetailsHtml,
-      carRoadbookHtml,
-      circuit: curCircuit
-    };
-  };
-
-  const solutionViews = targetCircuits.map((c, idx) => buildSolutionView(c, idx));
-
-  // 5. Onglet INFOS (Météo, Risques, Budget, Checklist interactive smartphone)
-  const s = plan.seasonSummary || {};
-  const r = plan.countryRisks || {};
-  const b = primaryCircuit.budgetEstimateEur || {};
-  const hikingLabelStr = HIKING_LABELS[criteria.hikingLevel || 'moderate'] || HIKING_LABELS.moderate;
-  const allCats = [...(plan.checklist || [])];
-  if (customChecklistItems.length > 0) allCats.push({ category: 'Ajouts personnels', items: customChecklistItems });
-
-  const checklistHtml = allCats
-    .map(
-      (cat, cIdx) => `
-      <div class="chk-cat">
-        <h4>${escapeHtml(cat?.category || 'Préparation')}</h4>
-        ${(cat?.items || [])
-          .map((item, iIdx) => {
-            const key = `${cIdx}:${iIdx}:${item}`;
-            const checked = Boolean(checklistState[key]);
-            return `<label class="chk-row"><input type="checkbox" data-chk-key="${escapeHtml(key)}" ${checked ? 'checked' : ''} /><span>${escapeHtml(item)}</span></label>`;
-          })
-          .join('')}
-      </div>
-    `
-    )
-    .join('');
-
-  const storageKey = `capEscalesRoadbook_${(plan.destination + '_' + circuit.title).replace(/[^a-zA-Z0-9]/g, '').slice(0, 32)}`;
-
-  return `<!DOCTYPE html>
-<html lang="fr">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Road Book — ${escapeHtml(plan.destination)} (${escapeHtml(isMulti ? `${targetCircuits.length} solutions` : primaryCircuit.title)})</title>
-  <style>
-    :root { --bg:#f4f7f9; --card:#ffffff; --text:#152530; --muted:#566a78; --border:#dce5ec; --ocean:#0b6e99; --ocean-dark:#064e70; --coral:#e86a50; --green:#1f8a70; --amber:#b8700a; }
-    [data-theme="dark"] { --bg:#0d1821; --card:#142431; --text:#ecf3f8; --muted:#9fb4c3; --border:#243a4c; --ocean:#38a5d6; --ocean-dark:#76c8ec; }
-    * { box-sizing:border-box; }
-    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); padding-bottom:84px; -webkit-text-size-adjust:100%; }
-    .top-bar { position:sticky; top:0; z-index:20; background:linear-gradient(135deg,#04364d,#0b6e99); color:#fff; padding:12px 16px; display:flex; align-items:center; justify-content:space-between; gap:10px; box-shadow:0 2px 10px rgba(0,0,0,0.14); }
-    .top-bar h1 { margin:0; font-size:1.02rem; line-height:1.2; }
-    .top-bar small { display:block; opacity:0.86; font-size:0.74rem; margin-top:2px; }
-    .theme-toggle { background:rgba(255,255,255,0.18); border:1px solid rgba(255,255,255,0.3); color:#fff; border-radius:999px; padding:6px 10px; font-size:0.78rem; font-weight:600; cursor:pointer; }
-    .wrap { max-width:720px; margin:0 auto; padding:12px; display:flex; flex-direction:column; gap:12px; }
-    .tab-pane { display:none; flex-direction:column; gap:12px; }
-    .tab-pane.active { display:flex; }
-    .day-strip { display:flex; gap:6px; overflow-x:auto; padding:4px 2px 6px; scrollbar-width:none; }
-    .day-chip { flex:0 0 auto; padding:6px 12px; border-radius:999px; background:var(--card); border:1px solid var(--border); color:var(--ocean-dark); text-decoration:none; font-weight:700; font-size:0.8rem; }
-    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:14px; box-shadow:0 1px 4px rgba(0,0,0,0.04); }
-    .card h3 { margin:0 0 6px; font-size:1rem; color:var(--ocean-dark); }
-    .day-head { display:flex; gap:10px; align-items:flex-start; margin-bottom:10px; }
-    .day-badge { min-width:34px; height:34px; border-radius:10px; background:var(--ocean); color:#fff; font-weight:800; font-size:0.85rem; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
-    .day-meta { font-size:0.74rem; color:var(--muted); font-weight:600; margin-bottom:2px; }
-    .act-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; }
-    .act-item { padding:10px; border-radius:10px; border:1px solid var(--border); font-size:0.86rem; line-height:1.4; }
-    .act-paid { border-left:4px solid var(--ocean); }
-    .act-major { border-left:4px solid var(--coral); }
-    .act-free { border-left:4px solid var(--green); }
-    .act-top { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
-    .act-sub { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:6px; padding-top:6px; border-top:1px dashed var(--border); font-size:0.78rem; color:var(--muted); }
-    .badge { padding:2px 8px; border-radius:999px; font-size:0.71rem; font-weight:700; white-space:nowrap; }
-    .badge-ocean { background:rgba(11,110,153,0.14); color:var(--ocean-dark); }
-    .badge-coral { background:rgba(232,106,80,0.18); color:#c2442a; }
-    .badge-green { background:rgba(31,138,112,0.16); color:var(--green); }
-    .badge-amber { background:rgba(184,112,10,0.16); color:var(--amber); }
-    .tip-box { margin-top:10px; padding:9px 11px; border-radius:9px; background:rgba(11,110,153,0.08); font-size:0.8rem; line-height:1.45; }
-    .tap-btn { display:block; text-align:center; margin-top:10px; padding:10px 12px; border-radius:10px; font-weight:700; font-size:0.83rem; text-decoration:none; }
-    .tap-btn--outline { border:1px solid var(--ocean); color:var(--ocean-dark); }
-    .sub-card { padding:10px 12px; border-radius:10px; border:1px solid var(--border); margin-top:8px; }
-    .sub-card-top { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
-    .muted { font-size:0.8rem; color:var(--muted); line-height:1.4; }
-    .btn-row { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
-    .mini-btn { display:inline-flex; align-items:center; padding:6px 10px; border-radius:999px; background:rgba(11,110,153,0.1); color:var(--ocean-dark); text-decoration:none; font-size:0.76rem; font-weight:700; }
-    .mini-btn--dark { background:#003580; color:#fff; }
-    .mini-btn--coral { background:#e8565d; color:#fff; }
-    .meal-group { margin-top:10px; }
-    .meal-kicker { font-size:0.78rem; font-weight:800; color:var(--amber); text-transform:uppercase; letter-spacing:0.03em; }
-    .chk-cat h4 { margin:10px 0 6px; font-size:0.86rem; color:var(--ocean-dark); }
-    .chk-row { display:flex; align-items:center; gap:9px; padding:7px 4px; border-bottom:1px solid var(--border); font-size:0.85rem; cursor:pointer; }
-    .chk-row input { width:18px; height:18px; accent-color:var(--green); flex-shrink:0; }
-    .chk-row input:checked + span { text-decoration:line-through; opacity:0.65; }
-    .bottom-nav { position:fixed; bottom:0; left:0; right:0; z-index:30; background:var(--card); border-top:1px solid var(--border); display:grid; grid-template-columns:repeat(5,1fr); padding:4px 4px calc(4px + env(safe-area-inset-bottom)); box-shadow:0 -2px 12px rgba(0,0,0,0.08); }
-    .nav-btn { border:none; background:none; color:var(--muted); padding:6px 2px; display:flex; flex-direction:column; align-items:center; gap:2px; font-size:0.69rem; font-weight:700; cursor:pointer; border-radius:8px; }
-    .nav-btn.active { color:var(--ocean); background:rgba(11,110,153,0.1); }
-    .nav-ico { font-size:1.15rem; line-height:1; }
-    .sol-switcher { display:flex; gap:6px; overflow-x:auto; padding:8px 12px; background:var(--card); border-bottom:1px solid var(--border); }
-    .sol-btn { flex:0 0 auto; border:1px solid var(--border); background:var(--bg); color:var(--text); border-radius:999px; padding:6px 12px; font-size:0.78rem; font-weight:700; cursor:pointer; }
-    .sol-btn.active { background:var(--ocean); border-color:var(--ocean); color:#fff; }
-    .sol-pane[hidden] { display:none !important; }
-  </style>
-</head>
-<body>
-  <header class="top-bar">
-    <div>
-      <h1>${escapeHtml(plan.destination)} — ${escapeHtml(isMulti ? `${targetCircuits.length} solutions` : primaryCircuit.title)}</h1>
-      <small>${escapeHtml(formatDateFr(criteria.startDate, true))} → ${escapeHtml(formatDateFr(criteria.endDate, true))} (${criteria.durationDays} j) • ${escapeHtml(profileStr)}</small>
-    </div>
-    <button type="button" class="theme-toggle" id="rbThemeBtn">☀️ / 🌙</button>
-  </header>
-  ${
-    isMulti
-      ? `<div class="sol-switcher" role="tablist" aria-label="Choisir la solution">${solutionViews
-          .map(
-            (sv, idx) =>
-              `<button type="button" class="sol-btn ${idx === 0 ? 'active' : ''}" data-sol-btn="${idx}">Option ${idx + 1} • ${escapeHtml(sv.circuit.style || `Circuit ${idx + 1}`)}</button>`
-          )
-          .join('')}</div>`
-      : ''
-  }
-
-  <main class="wrap">
-    <!-- 1. VISITES PURES -->
-    <section id="pane-visites" class="tab-pane active">
-      ${solutionViews
-        .map(
-          (sv, idx) =>
-            `<div class="sol-pane" data-sol-idx="${idx}" ${idx === 0 ? '' : 'hidden'}><div class="day-strip">${sv.dayQuickChips}</div>${sv.visitsHtml}</div>`
-        )
-        .join('')}
-    </section>
-
-    <!-- 2. LOGEMENTS -->
-    <section id="pane-logements" class="tab-pane">
-      ${solutionViews
-        .map(
-          (sv, idx) =>
-            `<div class="sol-pane" data-sol-idx="${idx}" ${idx === 0 ? '' : 'hidden'}>${sv.staysHtml}</div>`
-        )
-        .join('')}
-    </section>
-
-    <!-- 3. RESTAURANTS -->
-    <section id="pane-restos" class="tab-pane">
-      ${solutionViews
-        .map(
-          (sv, idx) =>
-            `<div class="sol-pane" data-sol-idx="${idx}" ${idx === 0 ? '' : 'hidden'}>${sv.mealsHtml}</div>`
-        )
-        .join('')}
-    </section>
-
-    <!-- 4. TRANSPORTS -->
-    <section id="pane-transports" class="tab-pane">
-      <article class="card">
-        <h3>🚦 Moyens de transport du voyage</h3>
-        <div class="muted">${escapeHtml(comboSummary)} • Départ : ${escapeHtml(criteria.originLabel || criteria.originIata || '—')}</div>
-      </article>
-      ${solutionViews
-        .map(
-          (sv, idx) =>
-            `<div class="sol-pane" data-sol-idx="${idx}" ${idx === 0 ? '' : 'hidden'}>${sv.breakdownHtml ? `<article class="card"><h3>Détail par transport choisi</h3>${sv.breakdownHtml}</article>` : ''}${sv.flightDetailsHtml}${sv.carRoadbookHtml}</div>`
-        )
-        .join('')}
-    </section>
-
-    <!-- 5. INFOS, MÉTÉO, BUDGET & CHECKLIST -->
-    <section id="pane-infos" class="tab-pane">
-      <article class="card">
-        <h3>👤 Profil &amp; Budget</h3>
-        <div class="muted"><strong>Voyageurs :</strong> ${escapeHtml(travelers)} (${escapeHtml(profileStr)})</div>
-        <div class="muted"><strong>Tempérament :</strong> ${escapeHtml(adventureStr)} • Rythme ${escapeHtml(primaryCircuit.pace)} • Randonnées : ${escapeHtml(hikingLabelStr)}</div>
-        ${Array.isArray(criteria.diningStyles) && criteria.diningStyles.length > 0 ? `<div class="muted"><strong>Restauration :</strong> ${escapeHtml(criteria.diningStyles.join(', '))}</div>` : ''}
-        ${
-          isMulti
-            ? solutionViews
-                .map(
-                  (sv, idx) =>
-                    `<div class="muted" style="margin-top:4px;"><strong>Option ${idx + 1} (${escapeHtml(sv.circuit.style || '')}) :</strong> ${formatEur(sv.circuit.budgetEstimateEur?.grandTotal || 0)} (~${formatEur((sv.circuit.budgetEstimateEur?.grandTotal || 0) / totalTravelers)}/pers.)</div>`
-                )
-                .join('')
-            : `<div class="muted" style="margin-top:6px;"><strong>Total estimé groupe :</strong> ${formatEur(b.grandTotal || 0)} (~${formatEur((b.grandTotal || 0) / totalTravelers)}/pers.)</div>`
-        }
-      </article>
-
-      <article class="card">
-        <h3>☀️ Météo &amp; Risques pays</h3>
-        <div class="muted"><strong>${escapeHtml(s.weatherAlertTitle || s.periodLabel || '')}</strong> (${escapeHtml(s.avgTempC || '—')})</div>
-        <p class="muted">${escapeHtml(s.weatherAlertDetail || s.weatherSummary || '')}</p>
-        <p class="muted"><strong>Sécurité :</strong> ${escapeHtml(r.summary || '')}</p>
-        <a href="${escapeHtml(buildFranceDiplomatieUrl(plan.destination, r.officialAdvisoryUrl))}" target="_blank" rel="noopener" class="mini-btn">France Diplomatie ↗</a>
-      </article>
-
-      <article class="card" style="border-left:4px solid #c47d17;">
-        <h3>ℹ️ Avertissement — Contenus générés par IA</h3>
-        <p class="muted">Les résultats proposés générés par IA sont fournis <strong>sans garantie</strong> et peuvent contenir des <strong>erreurs ou anomalies</strong>. Ils ne doivent être considérés que comme une <strong>aide à la préparation</strong> : vérifiez toujours les tarifs, horaires et conditions auprès des prestataires officiels.</p>
-      </article>
-
-      <article class="card">
-        <h3>✅ Checklist interactive</h3>
-        ${checklistHtml}
-      </article>
-
-      ${
-        Array.isArray(personalNotes) && personalNotes.length > 0
-          ? `<article class="card">
-              <h3>📝 Mes notes personnelles</h3>
-              ${personalNotes
-                .map((n) => {
-                  const cat = getPersonalNoteCategory(n.category);
-                  return `<div class="sub-card" style="border-left:4px solid ${cat.color};padding-left:10px;"><div style="font-size:0.75rem;font-weight:700;color:${cat.color};margin-bottom:2px;">${cat.icon} ${escapeHtml(cat.label)}</div><strong>${escapeHtml(n.title || 'Note')}</strong>${n.detail ? `<div class="muted" style="margin-top:4px;white-space:pre-wrap;">${escapeHtml(n.detail)}</div>` : ''}</div>`;
-                })
-                .join('')}
-            </article>`
-          : ''
-      }
-
-      <div class="muted" style="text-align:center;padding:8px 0 4px;">Cap &amp; Escales — © 2026 Arnaud Donne</div>
-    </section>
-  </main>
-
-  <nav class="bottom-nav" role="tablist" aria-label="Sections du Road Book">
-    <button type="button" class="nav-btn active" data-pane="pane-visites"><span class="nav-ico">🗺️</span><span>Visites</span></button>
-    <button type="button" class="nav-btn" data-pane="pane-logements"><span class="nav-ico">🛏️</span><span>Logements</span></button>
-    <button type="button" class="nav-btn" data-pane="pane-restos"><span class="nav-ico">🍽️</span><span>Restos</span></button>
-    <button type="button" class="nav-btn" data-pane="pane-transports"><span class="nav-ico">✈️</span><span>Transports</span></button>
-    <button type="button" class="nav-btn" data-pane="pane-infos"><span class="nav-ico">📋</span><span>Infos</span></button>
-  </nav>
-
-  <script>
-    (function(){
-      var btns = document.querySelectorAll('.nav-btn');
-      var panes = document.querySelectorAll('.tab-pane');
-      btns.forEach(function(b){
-        b.addEventListener('click', function(){
-          var target = b.getAttribute('data-pane');
-          btns.forEach(function(x){ x.classList.toggle('active', x === b); });
-          panes.forEach(function(p){ p.classList.toggle('active', p.id === target); });
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        });
-      });
-      var solBtns = document.querySelectorAll('.sol-btn');
-      var solPanes = document.querySelectorAll('.sol-pane');
-      solBtns.forEach(function(sb){
-        sb.addEventListener('click', function(){
-          var idx = sb.getAttribute('data-sol-btn');
-          solBtns.forEach(function(x){ x.classList.toggle('active', x === sb); });
-          solPanes.forEach(function(sp){ sp.hidden = sp.getAttribute('data-sol-idx') !== idx; });
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        });
-      });
-      var themeBtn = document.getElementById('rbThemeBtn');
-      if (themeBtn) {
-        themeBtn.addEventListener('click', function(){
-          var cur = document.documentElement.getAttribute('data-theme');
-          document.documentElement.setAttribute('data-theme', cur === 'dark' ? 'light' : 'dark');
-        });
-      }
-      var storeKey = ${JSON.stringify(storageKey)};
-      try {
-        var saved = JSON.parse(localStorage.getItem(storeKey) || '{}');
-        document.querySelectorAll('[data-chk-key]').forEach(function(box){
-          var k = box.getAttribute('data-chk-key');
-          if (Object.prototype.hasOwnProperty.call(saved, k)) box.checked = !!saved[k];
-          box.addEventListener('change', function(){
-            saved[k] = box.checked;
-            try { localStorage.setItem(storeKey, JSON.stringify(saved)); } catch(e){}
-          });
-        });
-      } catch(e){}
-    })();
-  <\/script>
-</body>
-</html>`;
+/**
+ * Construit le nom de fichier standardisé pour le Road Book Smartphone.
+ */
+export function buildRoadbookFileName(destination, circuitTitle, allCount = 0) {
+  const fileBase = buildExportBaseName(destination, circuitTitle, allCount);
+  return `${fileBase} - Road Book.html`;
 }
 
 /**
- * Déclenche le téléchargement local du Road Book Smartphone (.html).
+ * Construit une URL universelle Google Maps ouvrant l'application native smartphone
+ * avec l'itinéraire complet (départ, étapes intermédiaires, arrivée).
  */
-export function downloadMobileRoadbookHtml(htmlString, destination, circuitTitle, { allCount = 0 } = {}) {
-  const fileBase = buildExportBaseName(destination, circuitTitle, allCount);
-
-  const blob = new Blob([htmlString], { type: 'text/html;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `${fileBase} - Road Book.html`;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
+function buildGoogleMapsAppRouteUrl(validDays = [], fallbackDestination = '') {
+  if (!Array.isArray(validDays) || validDays.length === 0) {
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fallbackDestination || 'Voyage')}`;
+  }
+  if (validDays.length === 1) {
+    const d = validDays[0];
+    return `https://www.google.com/maps/search/?api=1&query=${d.lat},${d.lng}`;
+  }
+  const origin = `${validDays[0].lat},${validDays[0].lng}`;
+  const destination = `${validDays[validDays.length - 1].lat},${validDays[validDays.length - 1].lng}`;
+  const middle = validDays.slice(1, -1);
+  let sampled = middle;
+  if (middle.length > 8) {
+    sampled = [];
+    for (let i = 0; i < 8; i += 1) {
+      const idx = Math.round((i * (middle.length - 1)) / 7);
+      const item = middle[idx];
+      if (item && !sampled.includes(item)) sampled.push(item);
+    }
+  }
+  const waypoints = sampled.map((d) => `${d.lat},${d.lng}`).join('|');
+  const params = new URLSearchParams({
+    api: '1',
+    origin,
+    destination,
+    travelmode: 'driving'
+  });
+  if (waypoints) params.set('waypoints', waypoints);
+  return `https://www.google.com/maps/dir/?${params.toString()}`;
 }
 
-/* ==========================================================================
-   Export Complet Téléphone (.html autonome : Carte interactive + 6 onglets)
-   ========================================================================== */
-export function buildCompleteMobileAppHtml({
+/**
+ * Génère le fichier HTML autonome complet pour smartphone :
+ *  - Carte interactive Google Maps uniquement (Plan + Satellite) avec lancement d'itinéraire dans l'appli Google Maps
+ *  - Étapes jour par jour, Hébergements & Restaurants, Transports, Notes personnelles autonomes, Budget & Infos
+ *  - Sans comparatif voyagistes ni checklist
+ */
+export function buildMobileRoadbookHtml({
   criteria,
   plan,
   circuit,
   circuits = null,
-  checklistState = {},
-  customChecklistItems = [],
   personalNotes = [],
   customBookings = []
 }) {
@@ -1801,7 +1191,6 @@ export function buildCompleteMobileAppHtml({
 
   const travelers = formatTravelersSummary(criteria.adults, criteria.childrenAges);
   const totalTravelers = Math.max(1, (criteria.adults || 2) + (criteria.childrenAges?.length || 0));
-  const modeMeta = getTransportModeMeta(criteria.transportMode || 'flight');
   const isFlightMode =
     (criteria.transportMode || 'flight') === 'flight' ||
     (criteria.transportMode !== 'other' && /^[A-Z]{3}$/.test(criteria.originIata || ''));
@@ -1832,7 +1221,6 @@ export function buildCompleteMobileAppHtml({
   const solutionsData = targetCircuits.map((curCircuit, solIdx) => {
     const fp = curCircuit.flightPlan || {};
     const days = Array.isArray(curCircuit.days) ? curCircuit.days : [];
-    const gmapsFullUrl = buildCircuitGoogleMapsUrl(curCircuit, plan.destination);
 
     const mapDays = days
       .map((d, dIdx) => {
@@ -1855,6 +1243,22 @@ export function buildCompleteMobileAppHtml({
       })
       .filter(Boolean);
 
+    mapDays.forEach((md, idx) => {
+      if (idx > 0) {
+        const prev = mapDays[idx - 1];
+        md.legRouteUrl = `https://www.google.com/maps/dir/?api=1&origin=${prev.lat},${prev.lng}&destination=${md.lat},${md.lng}&travelmode=driving`;
+        md.prevDayNumber = prev.dayNumber;
+      } else {
+        md.legRouteUrl = '';
+        md.prevDayNumber = null;
+      }
+    });
+
+    const gmapsFullUrl =
+      mapDays.length >= 2
+        ? buildGoogleMapsAppRouteUrl(mapDays, plan.destination)
+        : buildCircuitGoogleMapsUrl(curCircuit, plan.destination);
+
     const dayJumpChips = days
       .map(
         (d, dIdx) =>
@@ -1872,9 +1276,23 @@ export function buildCompleteMobileAppHtml({
           Number.isFinite(day.coordinates?.lat) &&
           Number.isFinite(day.coordinates?.lng) &&
           (day.coordinates.lat !== 0 || day.coordinates.lng !== 0);
+        const prevDay = dIdx > 0 ? days[dIdx - 1] : null;
+        const prevHasCoords =
+          prevDay &&
+          Number.isFinite(prevDay.coordinates?.lat) &&
+          Number.isFinite(prevDay.coordinates?.lng) &&
+          (prevDay.coordinates.lat !== 0 || prevDay.coordinates.lng !== 0);
+
         const gpsUrl = hasCoords
           ? `https://www.google.com/maps/search/?api=1&query=${day.coordinates.lat},${day.coordinates.lng}`
           : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${day.locationName}, ${plan.destination}`)}`;
+
+        const legDirectionsUrl =
+          hasCoords && prevHasCoords
+            ? `https://www.google.com/maps/dir/?api=1&origin=${prevDay.coordinates.lat},${prevDay.coordinates.lng}&destination=${day.coordinates.lat},${day.coordinates.lng}&travelmode=driving`
+            : prevDay && day.locationName && prevDay.locationName
+              ? `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(`${prevDay.locationName}, ${plan.destination}`)}&destination=${encodeURIComponent(`${day.locationName}, ${plan.destination}`)}&travelmode=driving`
+              : '';
 
         const actsHtml = (day.activities || [])
           .map((act) => {
@@ -1965,9 +1383,13 @@ export function buildCompleteMobileAppHtml({
           .join(' ')
           .toLowerCase();
 
+        const mapButtonsHtml = legDirectionsUrl
+          ? `<div class="day-map-actions"><a href="${escapeHtml(legDirectionsUrl)}" target="_blank" rel="noopener" class="tap-btn tap-btn--gmaps">🧭 Itinéraire J${prevDay.dayNumber} → J${day.dayNumber} (Appli Google Maps) ↗</a><a href="${escapeHtml(gpsUrl)}" target="_blank" rel="noopener" class="tap-btn tap-btn--outline">📍 Lieu ↗</a></div>`
+          : `<a href="${escapeHtml(gpsUrl)}" target="_blank" rel="noopener" class="tap-btn tap-btn--gmaps">📍 Ouvrir J${day.dayNumber} dans Google Maps ↗</a>`;
+
         return `
-          <details class="card cm-day-card js-cm-day" data-day="${day.dayNumber}" data-search="${escapeHtml(searchText)}" ${dIdx === 0 ? 'open' : ''}>
-            <summary class="cm-day-summary">
+          <details class="card rb-day-card js-rb-day" data-day="${day.dayNumber}" data-search="${escapeHtml(searchText)}" ${dIdx === 0 ? 'open' : ''}>
+            <summary class="rb-day-summary">
               <div class="day-head" style="margin:0;">
                 <span class="day-badge" style="background:${dayColor};">J${day.dayNumber}</span>
                 <div>
@@ -1977,56 +1399,57 @@ export function buildCompleteMobileAppHtml({
               </div>
               <span class="chev">▾</span>
             </summary>
-            <div class="cm-day-body">
+            <div class="rb-day-body">
               <ul class="act-list">${actsHtml}</ul>
               ${day.logisticsTip ? `<div class="tip-box"><strong>💡 Logistique :</strong> ${escapeHtml(day.logisticsTip)}</div>` : ''}
               ${avoidHtml}${mealsDrawerHtml}${accomsDrawerHtml}
-              <a href="${escapeHtml(gpsUrl)}" target="_blank" rel="noopener" class="tap-btn tap-btn--outline">📍 Ouvrir l'étape sur Google Maps ↗</a>
+              ${mapButtonsHtml}
             </div>
           </details>
         `;
       })
       .join('');
 
-    const stayHtml = days
-      .map((day) => {
-        const accoms = (day.accommodationOptions || []).filter((a) => a && a.estimatedNightEur > 0);
-        const lunch = day.meals?.lunch || [];
-        const dinner = day.meals?.dinner || [];
-        if (accoms.length === 0 && lunch.length === 0 && dinner.length === 0) return '';
-        const { checkIn, checkOut } = getStepStayDates(criteria.startDate, day.dayNumber);
-        const stageSearch = buildAccommodationSearchLinks({
-          queryName: day.locationName,
-          locationName: day.locationName,
-          destination: plan.destination,
-          checkIn,
-          checkOut,
-          adults: criteria.adults,
-          childrenAges: criteria.childrenAges
-        });
-        const accomPart =
-          accoms.length > 0
-            ? `<div class="stay-group" data-stay-kind="accom"><div class="meal-kicker">🛏️ Hébergements (${escapeHtml(checkIn)} → ${escapeHtml(checkOut)})</div><div class="btn-row"><a href="${escapeHtml(stageSearch.bookingUrl)}" target="_blank" rel="noopener" class="mini-btn mini-btn--dark">Booking ↗</a><a href="${escapeHtml(stageSearch.googleHotelsUrl)}" target="_blank" rel="noopener" class="mini-btn">Google Hotels ↗</a><a href="${escapeHtml(stageSearch.airbnbUrl)}" target="_blank" rel="noopener" class="mini-btn mini-btn--coral">Airbnb ↗</a></div>${accoms
-                .map((opt) => {
-                  const site = sanitizeExternalUrl(opt.websiteUrl);
-                  const rev = buildVerifiedReviewsLinks(opt.name, day.locationName, plan.destination, 'hotel');
-                  return `<div class="sub-card"><div class="sub-card-top"><strong>${opt.isUserCustom ? '<span class="badge badge-green">✓ Votre choix</span> ' : ''}${escapeHtml(opt.name)}</strong><span class="badge badge-green">~${formatEur(opt.estimatedNightEur)}/nuit</span></div><div class="muted">${escapeHtml(opt.type || '')}</div><div class="btn-row"><a href="${escapeHtml(rev.primaryUrl)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(rev.primaryLabel)} ↗</a>${site ? `<a href="${escapeHtml(site)}" target="_blank" rel="noopener" class="mini-btn">Site ↗</a>` : ''}</div></div>`;
-                })
-                .join('')}</div>`
-            : '';
-        const mealPart =
-          lunch.length + dinner.length > 0
-            ? `<div class="stay-group" data-stay-kind="resto" style="margin-top:8px;"><div class="meal-kicker">🍽️ Restaurants</div>${[...lunch.map((m) => ({ ...m, slot: 'Midi' })), ...dinner.map((m) => ({ ...m, slot: 'Soir' }))]
-                .map((m) => {
-                  const l = resolveRestaurantUrl(m.name, day.locationName, plan.destination, m.url);
-                  const rev = buildVerifiedReviewsLinks(m.name, day.locationName, plan.destination, 'restaurant');
-                  return `<div class="sub-card"><div class="sub-card-top"><strong>${m.isUserCustom ? '<span class="badge badge-green">✓ Votre choix</span> ' : ''}${m.slot} — ${escapeHtml(m.name)}</strong><span class="badge badge-amber">${escapeHtml(m.priceRangeEur || '')}</span></div><div class="muted">${escapeHtml(m.cuisine || '')}</div><div class="btn-row"><a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" class="mini-btn">Voir le resto ↗</a><a href="${escapeHtml(rev.primaryUrl)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(rev.primaryLabel)} ↗</a></div></div>`;
-                })
-                .join('')}</div>`
-            : '';
-        return `<article class="card"><h3>Jour ${day.dayNumber} — ${escapeHtml(day.locationName)}</h3>${accomPart}${mealPart}</article>`;
-      })
-      .join('');
+    const stayHtml =
+      days
+        .map((day) => {
+          const accoms = (day.accommodationOptions || []).filter((a) => a && a.estimatedNightEur > 0);
+          const lunch = day.meals?.lunch || [];
+          const dinner = day.meals?.dinner || [];
+          if (accoms.length === 0 && lunch.length === 0 && dinner.length === 0) return '';
+          const { checkIn, checkOut } = getStepStayDates(criteria.startDate, day.dayNumber);
+          const stageSearch = buildAccommodationSearchLinks({
+            queryName: day.locationName,
+            locationName: day.locationName,
+            destination: plan.destination,
+            checkIn,
+            checkOut,
+            adults: criteria.adults,
+            childrenAges: criteria.childrenAges
+          });
+          const accomPart =
+            accoms.length > 0
+              ? `<div class="stay-group" data-stay-kind="accom"><div class="meal-kicker">🛏️ Hébergements (${escapeHtml(checkIn)} → ${escapeHtml(checkOut)})</div><div class="btn-row"><a href="${escapeHtml(stageSearch.bookingUrl)}" target="_blank" rel="noopener" class="mini-btn mini-btn--dark">Booking ↗</a><a href="${escapeHtml(stageSearch.googleHotelsUrl)}" target="_blank" rel="noopener" class="mini-btn">Google Hotels ↗</a><a href="${escapeHtml(stageSearch.airbnbUrl)}" target="_blank" rel="noopener" class="mini-btn mini-btn--coral">Airbnb ↗</a></div>${accoms
+                  .map((opt) => {
+                    const site = sanitizeExternalUrl(opt.websiteUrl);
+                    const rev = buildVerifiedReviewsLinks(opt.name, day.locationName, plan.destination, 'hotel');
+                    return `<div class="sub-card"><div class="sub-card-top"><strong>${opt.isUserCustom ? '<span class="badge badge-green">✓ Votre choix</span> ' : ''}${escapeHtml(opt.name)}</strong><span class="badge badge-green">~${formatEur(opt.estimatedNightEur)}/nuit</span></div><div class="muted">${escapeHtml(opt.type || '')}</div><div class="btn-row"><a href="${escapeHtml(rev.primaryUrl)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(rev.primaryLabel)} ↗</a>${site ? `<a href="${escapeHtml(site)}" target="_blank" rel="noopener" class="mini-btn">Site ↗</a>` : ''}</div></div>`;
+                  })
+                  .join('')}</div>`
+              : '';
+          const mealPart =
+            lunch.length + dinner.length > 0
+              ? `<div class="stay-group" data-stay-kind="resto" style="margin-top:8px;"><div class="meal-kicker">🍽️ Restaurants</div>${[...lunch.map((m) => ({ ...m, slot: 'Midi' })), ...dinner.map((m) => ({ ...m, slot: 'Soir' }))]
+                  .map((m) => {
+                    const l = resolveRestaurantUrl(m.name, day.locationName, plan.destination, m.url);
+                    const rev = buildVerifiedReviewsLinks(m.name, day.locationName, plan.destination, 'restaurant');
+                    return `<div class="sub-card"><div class="sub-card-top"><strong>${m.isUserCustom ? '<span class="badge badge-green">✓ Votre choix</span> ' : ''}${m.slot} — ${escapeHtml(m.name)}</strong><span class="badge badge-amber">${escapeHtml(m.priceRangeEur || '')}</span></div><div class="muted">${escapeHtml(m.cuisine || '')}</div><div class="btn-row"><a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" class="mini-btn">Voir le resto ↗</a><a href="${escapeHtml(rev.primaryUrl)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(rev.primaryLabel)} ↗</a></div></div>`;
+                  })
+                  .join('')}</div>`
+              : '';
+          return `<article class="card"><h3>Jour ${day.dayNumber} — ${escapeHtml(day.locationName)}</h3>${accomPart}${mealPart}</article>`;
+        })
+        .join('') || '<article class="card"><p class="muted">Aucun hébergement ni restaurant renseigné.</p></article>';
 
     const breakdownHtml = (fp.transportBreakdown || [])
       .map(
@@ -2151,54 +1574,26 @@ export function buildCompleteMobileAppHtml({
     };
   });
 
-  const verifiedTours = filterVerifiedOrganizedTours(plan.organizedToursComparison || [], plan.destination);
-  const toursHtml =
-    verifiedTours.length > 0
-      ? verifiedTours
-          .map((t) => {
-            const l = resolveTourOperatorUrl(t.operatorName, t.tourTitle, plan.destination, t.url);
-            return `<article class="card"><div class="sub-card-top"><strong>${escapeHtml(t.operatorName)}</strong><span class="badge badge-ocean">${t.durationDays} j • ${formatEur(t.estimatedPricePerPersonEur)}/pers.</span></div><div style="font-weight:700;margin:4px 0;">${escapeHtml(t.tourTitle)}</div><div class="muted">${escapeHtml(t.includes || '')}</div><div class="btn-row"><a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" class="mini-btn">Voir l'offre chez ${escapeHtml(t.operatorName)} ↗</a></div></article>`;
-          })
-          .join('')
-      : '<article class="card"><p class="muted">Aucun circuit organisé comparatif disponible pour ce voyage.</p></article>';
-
   const s = plan.seasonSummary || {};
   const r = plan.countryRisks || {};
-  const allCats = [...(plan.checklist || [])];
-  if (customChecklistItems.length > 0) allCats.push({ category: 'Ajouts personnels', items: customChecklistItems });
-  const checklistHtml = allCats
-    .map(
-      (cat, cIdx) => `<div class="chk-cat"><h4>${escapeHtml(cat?.category || 'Préparation')}</h4>${(cat?.items || [])
-        .map((item, iIdx) => {
-          const key = `${cIdx}:${iIdx}:${item}`;
-          const checked = Boolean(checklistState[key]);
-          return `<label class="chk-row"><input type="checkbox" data-chk-key="${escapeHtml(key)}" ${checked ? 'checked' : ''} /><span>${escapeHtml(item)}</span></label>`;
-        })
-        .join('')}</div>`
-    )
-    .join('');
 
-  const notesArr = Array.isArray(personalNotes) ? personalNotes : [];
-  const usedNoteCats = [];
-  notesArr.forEach((n) => {
-    const c = getPersonalNoteCategory(n.category);
-    if (!usedNoteCats.some((x) => x.id === c.id)) usedNoteCats.push(c);
+  const initialNotes = (Array.isArray(personalNotes) ? personalNotes : []).map((n, idx) => {
+    const cat = getPersonalNoteCategory(n.category);
+    return {
+      id: n.id || `pc_${idx}`,
+      title: n.title || 'Note',
+      detail: n.detail || '',
+      category: cat.id,
+      source: 'pc'
+    };
   });
-  const notesFilterHtml =
-    usedNoteCats.length > 1
-      ? `<div class="day-strip" style="margin-bottom:6px;"><button type="button" class="day-chip active js-cm-note-filter" data-note-cat="all">Toutes (${notesArr.length})</button>${usedNoteCats
-          .map((c) => `<button type="button" class="day-chip js-cm-note-filter" data-note-cat="${escapeHtml(c.id)}">${c.icon} ${escapeHtml(c.label)}</button>`)
-          .join('')}</div>`
-      : '';
-  const notesHtml =
-    notesArr.length > 0
-      ? `<article class="card"><h3>📝 Mes notes personnelles</h3>${notesFilterHtml}${notesArr
-          .map((n) => {
-            const cat = getPersonalNoteCategory(n.category);
-            return `<div class="sub-card js-cm-note-item" data-note-cat="${escapeHtml(cat.id)}" style="border-left:4px solid ${cat.color};"><div style="font-size:0.74rem;font-weight:700;color:${cat.color};">${cat.icon} ${escapeHtml(cat.label)}</div><strong>${escapeHtml(n.title || 'Note')}</strong>${n.detail ? `<div class="muted" style="white-space:pre-wrap;margin-top:3px;">${escapeHtml(n.detail)}</div>` : ''}</div>`;
-          })
-          .join('')}</article>`
-      : '';
+
+  const noteCategoriesList = PERSONAL_NOTE_CATEGORIES.map((c) => ({
+    id: c.id,
+    label: c.label,
+    icon: c.icon,
+    color: c.color
+  }));
 
   const bookingsArr = Array.isArray(customBookings) ? customBookings : [];
   const customBookingsHtml =
@@ -2211,10 +1606,15 @@ export function buildCompleteMobileAppHtml({
           .join('')}</article>`
       : '';
 
-  const storageKey = `cap_escales_cm_chk_${(plan.destination || 'voyage').toLowerCase().replace(/[^a-z0-9]/g, '')}_${(primaryCircuit.id || 'c1').replace(/[^a-z0-9]/g, '')}`;
+  const tripSlug = `${(plan.destination || 'voyage').toLowerCase().replace(/[^a-z0-9]/g, '')}_${(primaryCircuit.id || 'c1').replace(/[^a-z0-9]/g, '')}`;
+  const notesStorageKey = `cap_escales_rb_notes_${tripSlug}`;
+  const themeStorageKey = `cap_escales_rb_theme_${tripSlug}`;
+
   const mapDataJson = JSON.stringify(
     solutionsData.map((sd) => ({ days: sd.mapDays, gmapsFullUrl: sd.gmapsFullUrl }))
   ).replace(/</g, '\\u003c');
+  const notesDataJson = JSON.stringify(initialNotes).replace(/</g, '\\u003c');
+  const noteCatsJson = JSON.stringify(noteCategoriesList).replace(/</g, '\\u003c');
 
   return `<!DOCTYPE html>
 <html lang="fr">
@@ -2241,21 +1641,22 @@ export function buildCompleteMobileAppHtml({
     .sol-pane[hidden] { display:none !important; }
     .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:13px; box-shadow:0 1px 4px rgba(0,0,0,0.04); }
     .card h3 { margin:0 0 6px; font-size:0.98rem; color:var(--ocean-dark); }
+    .gmaps-hero-btn { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; padding:11px 14px; border-radius:12px; background:linear-gradient(135deg,#1a73e8,#0b57d0); color:#fff; font-weight:800; font-size:0.88rem; text-decoration:none; box-shadow:0 3px 10px rgba(26,115,232,0.28); margin-bottom:10px; text-align:center; }
     .map-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; }
     .provider-switch { display:inline-flex; padding:3px; border-radius:999px; background:var(--bg); border:1px solid var(--border); gap:2px; }
     .provider-btn { border:none; background:none; color:var(--muted); font-size:0.75rem; font-weight:700; padding:5px 10px; border-radius:999px; cursor:pointer; }
     .provider-btn.active { background:var(--ocean); color:#fff; }
-    #cmMapCanvas { width:100%; height:56vh; min-height:330px; max-height:540px; border-radius:12px; border:1px solid var(--border); z-index:1; }
+    #rbMapCanvas { width:100%; height:52vh; min-height:310px; max-height:520px; border-radius:12px; border:1px solid var(--border); z-index:1; }
     .day-strip { display:flex; gap:6px; overflow-x:auto; padding:4px 2px; scrollbar-width:none; }
     .day-chip { flex:0 0 auto; padding:6px 11px; border-radius:999px; background:var(--card); border:1px solid var(--border); color:var(--ocean-dark); font-weight:700; font-size:0.78rem; cursor:pointer; }
     .day-chip.active { background:var(--ocean); color:#fff; border-color:var(--ocean); }
-    .search-box { width:100%; padding:9px 12px; border-radius:10px; border:1px solid var(--border); background:var(--card); color:var(--text); font-size:0.86rem; }
-    .cm-day-card { padding:0; overflow:hidden; }
-    .cm-day-summary { list-style:none; cursor:pointer; padding:12px 14px; display:flex; align-items:center; justify-content:space-between; gap:10px; }
-    .cm-day-summary::-webkit-details-marker { display:none; }
-    .cm-day-card[open] .chev { transform:rotate(180deg); }
+    .search-box, .note-input, .note-select, .note-textarea { width:100%; padding:9px 12px; border-radius:10px; border:1px solid var(--border); background:var(--card); color:var(--text); font-size:0.86rem; font-family:inherit; }
+    .rb-day-card { padding:0; overflow:hidden; }
+    .rb-day-summary { list-style:none; cursor:pointer; padding:12px 14px; display:flex; align-items:center; justify-content:space-between; gap:10px; }
+    .rb-day-summary::-webkit-details-marker { display:none; }
+    .rb-day-card[open] .chev { transform:rotate(180deg); }
     .chev { font-size:0.85rem; color:var(--muted); transition:transform 0.16s ease; }
-    .cm-day-body { padding:0 14px 14px; border-top:1px solid var(--border); padding-top:10px; }
+    .rb-day-body { padding:10px 14px 14px; border-top:1px solid var(--border); }
     .day-head { display:flex; gap:10px; align-items:center; }
     .day-badge { min-width:34px; height:34px; border-radius:10px; color:#fff; font-weight:800; font-size:0.84rem; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
     .day-meta { font-size:0.73rem; color:var(--muted); font-weight:600; margin-bottom:2px; }
@@ -2276,7 +1677,11 @@ export function buildCompleteMobileAppHtml({
     .badge-green { background:rgba(31,138,112,0.16); color:var(--green); }
     .badge-amber { background:rgba(184,112,10,0.16); color:var(--amber); }
     .tip-box { margin-top:8px; padding:9px 11px; border-radius:9px; background:rgba(11,110,153,0.08); font-size:0.79rem; line-height:1.45; }
+    .day-map-actions { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+    .day-map-actions .tap-btn--gmaps { flex:1 1 200px; margin-top:0; }
+    .day-map-actions .tap-btn--outline { flex:0 0 auto; margin-top:0; padding:9px 14px; }
     .tap-btn { display:block; text-align:center; margin-top:10px; padding:9px 12px; border-radius:10px; font-weight:700; font-size:0.82rem; text-decoration:none; }
+    .tap-btn--gmaps { background:#1a73e8; color:#fff; border:1px solid #1a73e8; }
     .tap-btn--outline { border:1px solid var(--ocean); color:var(--ocean-dark); }
     .sub-card { padding:9px 11px; border-radius:10px; border:1px solid var(--border); margin-top:6px; background:var(--card); }
     .sub-card-top { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
@@ -2285,17 +1690,18 @@ export function buildCompleteMobileAppHtml({
     .mini-btn { display:inline-flex; align-items:center; padding:5px 10px; border-radius:999px; background:rgba(11,110,153,0.1); color:var(--ocean-dark); text-decoration:none; font-size:0.75rem; font-weight:700; border:none; cursor:pointer; }
     .mini-btn--dark { background:#003580; color:#fff; }
     .mini-btn--coral { background:#e8565d; color:#fff; }
+    .mini-btn--primary { background:var(--ocean); color:#fff; padding:8px 14px; font-size:0.8rem; }
+    .mini-btn--danger { background:rgba(220,38,38,0.12); color:#c0392b; }
     .meal-kicker { font-size:0.76rem; font-weight:800; color:var(--amber); text-transform:uppercase; }
     .budget-hero { display:flex; flex-direction:column; gap:2px; padding:10px 12px; border-radius:10px; background:rgba(11,110,153,0.08); }
     .budget-hero strong { font-size:1.35rem; color:var(--ocean-dark); }
     .budget-hero span { font-size:0.78rem; color:var(--muted); }
     .bar-track { height:7px; border-radius:999px; background:var(--border); overflow:hidden; margin-top:4px; }
     .bar-fill { height:100%; border-radius:999px; }
-    .chk-cat h4 { margin:10px 0 6px; font-size:0.85rem; color:var(--ocean-dark); }
-    .chk-row { display:flex; align-items:center; gap:9px; padding:7px 4px; border-bottom:1px solid var(--border); font-size:0.84rem; cursor:pointer; }
-    .chk-row input { width:18px; height:18px; accent-color:var(--green); flex-shrink:0; }
-    .chk-row input:checked + span { text-decoration:line-through; opacity:0.65; }
-    .cm-pin { width:26px; height:26px; border-radius:50%; color:#fff; border:2px solid #fff; box-shadow:0 2px 6px rgba(0,0,0,0.3); display:flex; align-items:center; justify-content:center; font-weight:800; font-size:11px; }
+    .rb-pin { width:26px; height:26px; border-radius:50%; color:#fff; border:2px solid #fff; box-shadow:0 2px 6px rgba(0,0,0,0.3); display:flex; align-items:center; justify-content:center; font-weight:800; font-size:11px; }
+    .note-form-grid { display:flex; flex-direction:column; gap:8px; margin-top:8px; }
+    .note-card-head { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
+    .note-empty { text-align:center; padding:18px 10px; color:var(--muted); font-size:0.84rem; }
     .bottom-nav { position:fixed; bottom:0; left:0; right:0; z-index:40; background:var(--card); border-top:1px solid var(--border); display:grid; grid-template-columns:repeat(6,1fr); padding:4px 2px calc(4px + env(safe-area-inset-bottom)); box-shadow:0 -2px 12px rgba(0,0,0,0.08); }
     .nav-btn { border:none; background:none; color:var(--muted); padding:6px 2px; display:flex; flex-direction:column; align-items:center; gap:2px; font-size:0.65rem; font-weight:700; cursor:pointer; border-radius:8px; }
     .nav-btn.active { color:var(--ocean); background:rgba(11,110,153,0.1); }
@@ -2308,7 +1714,7 @@ export function buildCompleteMobileAppHtml({
       <h1>${escapeHtml(plan.destination)} — ${escapeHtml(isMulti ? `${targetCircuits.length} solutions` : primaryCircuit.title)}</h1>
       <small>${escapeHtml(formatDateFr(criteria.startDate, true))} → ${escapeHtml(formatDateFr(criteria.endDate, true))} (${criteria.durationDays} j) • ${escapeHtml(travelers)} • ${escapeHtml(profileStr)}</small>
     </div>
-    <button type="button" class="theme-toggle" id="cmThemeBtn">☀️ / 🌙</button>
+    <button type="button" class="theme-toggle" id="rbThemeBtn">☀️ / 🌙</button>
   </header>
 
   ${
@@ -2323,21 +1729,21 @@ export function buildCompleteMobileAppHtml({
   }
 
   <main class="wrap">
-    <!-- 1. CARTE INTERACTIVE -->
-    <section id="cm-pane-map" class="tab-pane active">
+    <!-- 1. CARTE GOOGLE MAPS + LANCEMENT APPLI SMARTPHONE -->
+    <section id="rb-pane-map" class="tab-pane active">
       <article class="card">
+        <a id="rbBtnGmapsFull" href="${escapeHtml(solutionsData[0]?.gmapsFullUrl || 'https://www.google.com/maps')}" target="_blank" rel="noopener" class="gmaps-hero-btn">
+          <span>📍 Ouvrir l'itinéraire dans l'appli Google Maps ↗</span>
+        </a>
         <div class="map-toolbar">
-          <div class="provider-switch" role="group" aria-label="Fond de carte">
-            <button type="button" class="provider-btn active" data-cm-provider="osm">🗺️ OpenStreetMap</button>
-            <button type="button" class="provider-btn" data-cm-provider="google">📍 Google Maps</button>
+          <div class="provider-switch" role="group" aria-label="Vue Google Maps">
+            <button type="button" class="provider-btn active" data-rb-gmap-layer="m">🗺️ Google Plan</button>
+            <button type="button" class="provider-btn" data-rb-gmap-layer="y">🛰️ Satellite</button>
           </div>
-          <div class="btn-row" style="margin:0;">
-            <button type="button" id="cmBtnRecenter" class="mini-btn">Recentrer</button>
-            <a id="cmBtnGmapsFull" href="${escapeHtml(solutionsData[0]?.gmapsFullUrl || 'https://www.google.com/maps')}" target="_blank" rel="noopener" class="mini-btn mini-btn--dark">📍 Google Maps ↗</a>
-          </div>
+          <button type="button" id="rbBtnRecenter" class="mini-btn">Recentrer la carte</button>
         </div>
-        <div id="cmMapCanvas" aria-label="Carte interactive du circuit"></div>
-        <div id="cmMapChips" style="margin-top:8px;">
+        <div id="rbMapCanvas" aria-label="Carte Google Maps du circuit"></div>
+        <div id="rbMapChips" style="margin-top:8px;">
           ${solutionsData
             .map(
               (sd, idx) =>
@@ -2349,10 +1755,10 @@ export function buildCompleteMobileAppHtml({
     </section>
 
     <!-- 2. ÉTAPES JOUR PAR JOUR -->
-    <section id="cm-pane-steps" class="tab-pane">
+    <section id="rb-pane-steps" class="tab-pane">
       <div style="display:flex;gap:8px;align-items:center;">
-        <input type="search" id="cmStepSearch" class="search-box" placeholder="Filtrer une étape, visite, restaurant ou hôtel…" />
-        <button type="button" id="cmBtnToggleAll" class="mini-btn" style="white-space:nowrap;padding:9px 11px;">Tout déplier</button>
+        <input type="search" id="rbStepSearch" class="search-box" placeholder="Filtrer une étape, visite, restaurant ou hôtel…" />
+        <button type="button" id="rbBtnToggleAll" class="mini-btn" style="white-space:nowrap;padding:9px 11px;">Tout déplier</button>
       </div>
       ${solutionsData
         .map(
@@ -2363,11 +1769,11 @@ export function buildCompleteMobileAppHtml({
     </section>
 
     <!-- 3. HÉBERGEMENTS & RESTAURANTS -->
-    <section id="cm-pane-stay" class="tab-pane">
+    <section id="rb-pane-stay" class="tab-pane">
       <div class="day-strip">
-        <button type="button" class="day-chip active js-cm-stay-filter" data-stay-filter="all">Tous</button>
-        <button type="button" class="day-chip js-cm-stay-filter" data-stay-filter="accom">🛏️ Hébergements</button>
-        <button type="button" class="day-chip js-cm-stay-filter" data-stay-filter="resto">🍽️ Restaurants</button>
+        <button type="button" class="day-chip active js-rb-stay-filter" data-stay-filter="all">Tous</button>
+        <button type="button" class="day-chip js-rb-stay-filter" data-stay-filter="accom">🛏️ Hébergements</button>
+        <button type="button" class="day-chip js-rb-stay-filter" data-stay-filter="resto">🍽️ Restaurants</button>
       </div>
       ${solutionsData
         .map(
@@ -2378,7 +1784,7 @@ export function buildCompleteMobileAppHtml({
     </section>
 
     <!-- 4. TRANSPORTS -->
-    <section id="cm-pane-transport" class="tab-pane">
+    <section id="rb-pane-transport" class="tab-pane">
       <article class="card">
         <h3>🚦 Transports choisis</h3>
         <div class="muted">${escapeHtml(comboSummary)} • Départ : ${escapeHtml(criteria.originLabel || criteria.originIata || '—')}</div>
@@ -2391,13 +1797,35 @@ export function buildCompleteMobileAppHtml({
         .join('')}
     </section>
 
-    <!-- 5. COMPARATIFS VOYAGISTES -->
-    <section id="cm-pane-tours" class="tab-pane">
-      ${toursHtml}
+    <!-- 5. NOTES PERSONNELLES AUTONOMES -->
+    <section id="rb-pane-notes" class="tab-pane">
+      <article class="card">
+        <div class="sub-card-top" style="align-items:center;">
+          <h3>📝 Mes notes personnelles</h3>
+          <button type="button" id="rbBtnCopyNotes" class="mini-btn">📋 Copier tout</button>
+        </div>
+        <p class="muted" style="margin:2px 0 8px;">Toutes vos notes exportées + vos ajouts enregistrés directement sur ce téléphone (hors connexion).</p>
+        <div id="rbNotesFilterBar" class="day-strip" style="margin-bottom:8px;"></div>
+        <div id="rbNotesList"></div>
+      </article>
+
+      <article class="card">
+        <h3>➕ Ajouter une note sur le téléphone</h3>
+        <form id="rbAddNoteForm" class="note-form-grid">
+          <input type="text" id="rbNewNoteTitle" class="note-input" placeholder="Titre (ex : Code boîte à clés, Parking, Contact guide…)" required />
+          <select id="rbNewNoteCategory" class="note-select">
+            ${PERSONAL_NOTE_CATEGORIES.map((c) => `<option value="${escapeHtml(c.id)}">${c.icon} ${escapeHtml(c.label)}</option>`).join('')}
+          </select>
+          <textarea id="rbNewNoteDetail" class="note-textarea" rows="3" placeholder="Détail, numéro de réservation, adresse, rappel…"></textarea>
+          <div style="display:flex;justify-content:flex-end;">
+            <button type="submit" class="mini-btn mini-btn--primary">Enregistrer la note</button>
+          </div>
+        </form>
+      </article>
     </section>
 
-    <!-- 6. SYNTHÈSE, BUDGET, CHECKLIST & NOTES -->
-    <section id="cm-pane-summary" class="tab-pane">
+    <!-- 6. INFOS, BUDGET & SÉCURITÉ (sans checklist ni voyagistes) -->
+    <section id="rb-pane-infos" class="tab-pane">
       ${solutionsData
         .map(
           (sd, idx) =>
@@ -2412,37 +1840,45 @@ export function buildCompleteMobileAppHtml({
         <p class="muted"><strong>Sécurité :</strong> ${escapeHtml(r.summary || '')}</p>
         <a href="${escapeHtml(buildFranceDiplomatieUrl(plan.destination, r.officialAdvisoryUrl))}" target="_blank" rel="noopener" class="mini-btn">France Diplomatie ↗</a>
       </article>
-      <article class="card">
-        <h3>✅ Checklist interactive</h3>
-        ${checklistHtml}
+      <article class="card" style="border-left:4px solid #c47d17;">
+        <h3>ℹ️ Avertissement — Contenus générés par IA</h3>
+        <p class="muted">Les résultats proposés générés par IA sont fournis <strong>sans garantie</strong> et peuvent contenir des <strong>erreurs ou anomalies</strong>. Ils ne doivent être considérés que comme une <strong>aide à la préparation</strong> : vérifiez toujours les tarifs, horaires et conditions auprès des prestataires officiels.</p>
       </article>
-      ${notesHtml}
       <div class="muted" style="text-align:center;padding:8px 0 4px;">Cap &amp; Escales — © 2026 Arnaud Donne</div>
     </section>
   </main>
 
-  <nav class="bottom-nav" role="tablist" aria-label="Navigation mobile">
-    <button type="button" class="nav-btn active" data-pane="cm-pane-map"><span class="nav-ico">🗺️</span><span>Carte</span></button>
-    <button type="button" class="nav-btn" data-pane="cm-pane-steps"><span class="nav-ico">📅</span><span>Étapes</span></button>
-    <button type="button" class="nav-btn" data-pane="cm-pane-stay"><span class="nav-ico">🏨</span><span>Séjour</span></button>
-    <button type="button" class="nav-btn" data-pane="cm-pane-transport"><span class="nav-ico">✈️</span><span>Transport</span></button>
-    <button type="button" class="nav-btn" data-pane="cm-pane-tours"><span class="nav-ico">🧳</span><span>Voyages</span></button>
-    <button type="button" class="nav-btn" data-pane="cm-pane-summary"><span class="nav-ico">📋</span><span>Synthèse</span></button>
+  <nav class="bottom-nav" role="tablist" aria-label="Navigation Road Book">
+    <button type="button" class="nav-btn active" data-pane="rb-pane-map"><span class="nav-ico">🗺️</span><span>Carte</span></button>
+    <button type="button" class="nav-btn" data-pane="rb-pane-steps"><span class="nav-ico">📅</span><span>Étapes</span></button>
+    <button type="button" class="nav-btn" data-pane="rb-pane-stay"><span class="nav-ico">🏨</span><span>Séjour</span></button>
+    <button type="button" class="nav-btn" data-pane="rb-pane-transport"><span class="nav-ico">✈️</span><span>Transport</span></button>
+    <button type="button" class="nav-btn" data-pane="rb-pane-notes"><span class="nav-ico">📝</span><span>Notes</span></button>
+    <button type="button" class="nav-btn" data-pane="rb-pane-infos"><span class="nav-ico">ℹ️</span><span>Infos</span></button>
   </nav>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""><\/script>
   <script>
     (function(){
       var mapSolutions = ${mapDataJson};
+      var pcNotes = ${notesDataJson};
+      var noteCats = ${noteCatsJson};
+      var notesStorageKey = ${JSON.stringify(notesStorageKey)};
+      var themeStorageKey = ${JSON.stringify(themeStorageKey)};
+
       var activeSolIdx = 0;
-      var activeProvider = 'osm';
-      var map = null, osmLayer = null, googleLayer = null, routeGroup = null, markerGroup = null, currentBounds = null;
+      var activeLayerType = 'm';
+      var map = null, googlePlanLayer = null, googleSatLayer = null, routeGroup = null, markerGroup = null, currentBounds = null;
       var markersByDay = {};
+
+      function esc(str) {
+        return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+      }
 
       function switchPane(paneId) {
         document.querySelectorAll('.nav-btn').forEach(function(b){ b.classList.toggle('active', b.getAttribute('data-pane') === paneId); });
         document.querySelectorAll('.tab-pane').forEach(function(p){ p.classList.toggle('active', p.id === paneId); });
-        if (paneId === 'cm-pane-map' && map) {
+        if (paneId === 'rb-pane-map' && map) {
           setTimeout(function(){ map.invalidateSize(); }, 80);
         }
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2452,25 +1888,34 @@ export function buildCompleteMobileAppHtml({
         b.addEventListener('click', function(){ switchPane(b.getAttribute('data-pane')); });
       });
 
-      var themeBtn = document.querySelector('#cmThemeBtn');
+      try {
+        var savedTheme = localStorage.getItem(themeStorageKey);
+        if (savedTheme === 'dark' || savedTheme === 'light') {
+          document.documentElement.setAttribute('data-theme', savedTheme);
+        }
+      } catch(e){}
+
+      var themeBtn = document.querySelector('#rbThemeBtn');
       if (themeBtn) {
         themeBtn.addEventListener('click', function(){
           var cur = document.documentElement.getAttribute('data-theme');
-          document.documentElement.setAttribute('data-theme', cur === 'dark' ? 'light' : 'dark');
+          var next = cur === 'dark' ? 'light' : 'dark';
+          document.documentElement.setAttribute('data-theme', next);
+          try { localStorage.setItem(themeStorageKey, next); } catch(e){}
         });
       }
 
       function initMap() {
-        var canvas = document.querySelector('#cmMapCanvas');
+        var canvas = document.querySelector('#rbMapCanvas');
         if (!canvas || typeof window.L === 'undefined') {
-          if (canvas) canvas.innerHTML = '<div style="display:grid;place-items:center;height:100%;padding:20px;text-align:center;color:#566a78;">Carte indisponible hors connexion — tous les autres onglets restent 100 % accessibles.</div>';
+          if (canvas) canvas.innerHTML = '<div style="display:grid;place-items:center;height:100%;padding:20px;text-align:center;color:#566a78;">Carte hors connexion — utilisez le bouton « Ouvrir dans l\\'appli Google Maps » ci-dessus ou consultez vos étapes, hébergements, transports et notes 100 % hors ligne.</div>';
           return;
         }
         var L = window.L;
         map = L.map(canvas, { zoomControl: true }).setView([46.5, 2.5], 4);
-        osmLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap', maxZoom: 19 });
-        googleLayer = L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&hl=fr&x={x}&y={y}&z={z}', { subdomains: ['0','1','2','3'], attribution: '&copy; Google Maps', maxZoom: 20 });
-        osmLayer.addTo(map);
+        googlePlanLayer = L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&hl=fr&x={x}&y={y}&z={z}', { subdomains: ['0','1','2','3'], attribution: '&copy; Google Maps', maxZoom: 20 });
+        googleSatLayer = L.tileLayer('https://mt{s}.google.com/vt/lyrs=y&hl=fr&x={x}&y={y}&z={z}', { subdomains: ['0','1','2','3'], attribution: '&copy; Google Maps', maxZoom: 20 });
+        googlePlanLayer.addTo(map);
         routeGroup = L.layerGroup().addTo(map);
         markerGroup = L.layerGroup().addTo(map);
         renderMapSolution(0);
@@ -2478,7 +1923,7 @@ export function buildCompleteMobileAppHtml({
 
       function renderMapSolution(solIdx) {
         var sol = mapSolutions[solIdx] || mapSolutions[0];
-        var gmapsBtn = document.querySelector('#cmBtnGmapsFull');
+        var gmapsBtn = document.querySelector('#rbBtnGmapsFull');
         if (gmapsBtn && sol && sol.gmapsFullUrl) gmapsBtn.href = sol.gmapsFullUrl;
         if (!map || !sol) return;
         var L = window.L;
@@ -2492,12 +1937,15 @@ export function buildCompleteMobileAppHtml({
           pts.push(ll);
           var icon = L.divIcon({
             className: '',
-            html: '<div class="cm-pin" style="background:' + d.color + ';">' + d.dayNumber + '</div>',
+            html: '<div class="rb-pin" style="background:' + d.color + ';">' + d.dayNumber + '</div>',
             iconSize: [26, 26],
             iconAnchor: [13, 13]
           });
-          var acts = (d.topActs || []).map(function(a){ return '• ' + String(a).replace(/</g,'&lt;'); }).join('<br>');
-          var pop = '<div style="min-width:190px;font-family:sans-serif;"><div style="font-size:11px;font-weight:700;color:' + d.color + ';">JOUR ' + d.dayNumber + ' • ' + String(d.locationName).replace(/</g,'&lt;') + '</div><div style="font-weight:700;font-size:13px;margin:2px 0;">' + String(d.title).replace(/</g,'&lt;') + '</div><div style="font-size:11.5px;color:#566a78;">' + String(d.travelTime).replace(/</g,'&lt;') + '</div>' + (acts ? '<div style="font-size:11px;margin-top:4px;">' + acts + '</div>' : '') + '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;"><a href="https://www.google.com/maps/search/?api=1&query=' + d.lat + ',' + d.lng + '" target="_blank" rel="noopener" style="font-size:11px;font-weight:700;color:#0b6e99;">📍 Google Maps ↗</a></div></div>';
+          var acts = (d.topActs || []).map(function(a){ return '• ' + esc(a); }).join('<br>');
+          var legLink = d.legRouteUrl
+            ? '<a href="' + d.legRouteUrl + '" target="_blank" rel="noopener" style="font-size:11px;font-weight:700;color:#1a73e8;">🧭 Trajet J' + d.prevDayNumber + ' → J' + d.dayNumber + ' ↗</a>'
+            : '';
+          var pop = '<div style="min-width:200px;font-family:sans-serif;"><div style="font-size:11px;font-weight:700;color:' + d.color + ';">JOUR ' + d.dayNumber + ' • ' + esc(d.locationName) + '</div><div style="font-weight:700;font-size:13px;margin:2px 0;">' + esc(d.title) + '</div><div style="font-size:11.5px;color:#566a78;">' + esc(d.travelTime) + '</div>' + (acts ? '<div style="font-size:11px;margin-top:4px;">' + acts + '</div>' : '') + '<div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap;"><a href="https://www.google.com/maps/search/?api=1&query=' + d.lat + ',' + d.lng + '" target="_blank" rel="noopener" style="font-size:11px;font-weight:700;color:#0b6e99;">📍 Voir le lieu ↗</a>' + legLink + '</div></div>';
           var m = L.marker(ll, { icon: icon }).bindPopup(pop).addTo(markerGroup);
           markersByDay[d.dayNumber] = m;
         });
@@ -2514,7 +1962,6 @@ export function buildCompleteMobileAppHtml({
           map.fitBounds(currentBounds, { padding: [28, 28], maxZoom: 11 });
         }
 
-        // Tracé routier réel OSRM si en ligne
         (async function(){
           for (var j = 0; j < days.length - 1; j++) {
             var d1 = days[j], d2 = days[j + 1];
@@ -2538,22 +1985,22 @@ export function buildCompleteMobileAppHtml({
         })();
       }
 
-      document.querySelectorAll('[data-cm-provider]').forEach(function(btn){
+      document.querySelectorAll('[data-rb-gmap-layer]').forEach(function(btn){
         btn.addEventListener('click', function(){
-          activeProvider = btn.getAttribute('data-cm-provider') || 'osm';
-          document.querySelectorAll('[data-cm-provider]').forEach(function(b){ b.classList.toggle('active', b === btn); });
+          activeLayerType = btn.getAttribute('data-rb-gmap-layer') || 'm';
+          document.querySelectorAll('[data-rb-gmap-layer]').forEach(function(b){ b.classList.toggle('active', b === btn); });
           if (!map) return;
-          if (activeProvider === 'google') {
-            if (map.hasLayer(osmLayer)) map.removeLayer(osmLayer);
-            googleLayer.addTo(map);
+          if (activeLayerType === 'y') {
+            if (map.hasLayer(googlePlanLayer)) map.removeLayer(googlePlanLayer);
+            googleSatLayer.addTo(map);
           } else {
-            if (map.hasLayer(googleLayer)) map.removeLayer(googleLayer);
-            osmLayer.addTo(map);
+            if (map.hasLayer(googleSatLayer)) map.removeLayer(googleSatLayer);
+            googlePlanLayer.addTo(map);
           }
         });
       });
 
-      var recenterBtn = document.querySelector('#cmBtnRecenter');
+      var recenterBtn = document.querySelector('#rbBtnRecenter');
       if (recenterBtn) {
         recenterBtn.addEventListener('click', function(){
           if (map && currentBounds) { map.invalidateSize(); map.fitBounds(currentBounds, { padding: [28, 28], maxZoom: 11 }); }
@@ -2572,72 +2019,180 @@ export function buildCompleteMobileAppHtml({
       document.querySelectorAll('.js-jump-day').forEach(function(btn){
         btn.addEventListener('click', function(){
           var dayNum = Number(btn.getAttribute('data-day'));
-          var inMap = !!btn.closest('#cm-pane-map');
+          var inMap = !!btn.closest('#rb-pane-map');
           if (inMap && map && markersByDay[dayNum]) {
             var m = markersByDay[dayNum];
             map.flyTo(m.getLatLng(), Math.max(map.getZoom(), 10), { duration: 0.5 });
             m.openPopup();
           } else {
-            var card = document.querySelector('.sol-pane:not([hidden]) .js-cm-day[data-day="' + dayNum + '"]');
+            var card = document.querySelector('.sol-pane:not([hidden]) .js-rb-day[data-day="' + dayNum + '"]');
             if (card) { card.open = true; card.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
           }
         });
       });
 
-      var searchInput = document.querySelector('#cmStepSearch');
+      var searchInput = document.querySelector('#rbStepSearch');
       if (searchInput) {
         searchInput.addEventListener('input', function(){
           var q = (searchInput.value || '').trim().toLowerCase();
-          document.querySelectorAll('.js-cm-day').forEach(function(card){
+          document.querySelectorAll('.js-rb-day').forEach(function(card){
             var txt = card.getAttribute('data-search') || '';
             card.style.display = (!q || txt.indexOf(q) >= 0) ? '' : 'none';
           });
         });
       }
 
-      var toggleAllBtn = document.querySelector('#cmBtnToggleAll');
+      var toggleAllBtn = document.querySelector('#rbBtnToggleAll');
       var allExpanded = false;
       if (toggleAllBtn) {
         toggleAllBtn.addEventListener('click', function(){
           allExpanded = !allExpanded;
           toggleAllBtn.textContent = allExpanded ? 'Tout replier' : 'Tout déplier';
-          document.querySelectorAll('.sol-pane:not([hidden]) .js-cm-day').forEach(function(d){ d.open = allExpanded; });
+          document.querySelectorAll('.sol-pane:not([hidden]) .js-rb-day').forEach(function(d){ d.open = allExpanded; });
         });
       }
 
-      document.querySelectorAll('.js-cm-stay-filter').forEach(function(btn){
+      document.querySelectorAll('.js-rb-stay-filter').forEach(function(btn){
         btn.addEventListener('click', function(){
           var f = btn.getAttribute('data-stay-filter');
-          document.querySelectorAll('.js-cm-stay-filter').forEach(function(b){ b.classList.toggle('active', b === btn); });
+          document.querySelectorAll('.js-rb-stay-filter').forEach(function(b){ b.classList.toggle('active', b === btn); });
           document.querySelectorAll('.stay-group').forEach(function(g){
             g.style.display = (f === 'all' || g.getAttribute('data-stay-kind') === f) ? '' : 'none';
           });
         });
       });
 
-      document.querySelectorAll('.js-cm-note-filter').forEach(function(btn){
-        btn.addEventListener('click', function(){
-          var cat = btn.getAttribute('data-note-cat');
-          document.querySelectorAll('.js-cm-note-filter').forEach(function(b){ b.classList.toggle('active', b === btn); });
-          document.querySelectorAll('.js-cm-note-item').forEach(function(n){
-            n.style.display = (cat === 'all' || n.getAttribute('data-note-cat') === cat) ? '' : 'none';
+      // Onglet Notes personnelles autonome (export PC + ajouts téléphone persistés localStorage)
+      var activeNoteCat = 'all';
+      function getCatMeta(catId) {
+        for (var i = 0; i < noteCats.length; i++) {
+          if (noteCats[i].id === catId) return noteCats[i];
+        }
+        return noteCats[noteCats.length - 1] || { id: 'autre', label: 'Note', icon: '📝', color: '#0b6e99' };
+      }
+
+      function loadPhoneNotesState() {
+        try {
+          var raw = JSON.parse(localStorage.getItem(notesStorageKey) || '{}');
+          return {
+            added: Array.isArray(raw.added) ? raw.added : [],
+            hiddenPcIds: Array.isArray(raw.hiddenPcIds) ? raw.hiddenPcIds : []
+          };
+        } catch(e) {
+          return { added: [], hiddenPcIds: [] };
+        }
+      }
+
+      function savePhoneNotesState(st) {
+        try { localStorage.setItem(notesStorageKey, JSON.stringify(st)); } catch(e){}
+      }
+
+      function getAllVisibleNotes() {
+        var st = loadPhoneNotesState();
+        var base = pcNotes.filter(function(n){ return st.hiddenPcIds.indexOf(n.id) === -1; });
+        return st.added.concat(base);
+      }
+
+      function renderNotes() {
+        var filterBar = document.querySelector('#rbNotesFilterBar');
+        var listEl = document.querySelector('#rbNotesList');
+        if (!filterBar || !listEl) return;
+        var notes = getAllVisibleNotes();
+        var counts = {};
+        notes.forEach(function(n){
+          var c = getCatMeta(n.category).id;
+          counts[c] = (counts[c] || 0) + 1;
+        });
+
+        var filterBtns = '<button type="button" class="day-chip ' + (activeNoteCat === 'all' ? 'active' : '') + '" data-rb-note-cat="all">Toutes (' + notes.length + ')</button>';
+        noteCats.forEach(function(c){
+          var cnt = counts[c.id] || 0;
+          if (cnt > 0) {
+            filterBtns += '<button type="button" class="day-chip ' + (activeNoteCat === c.id ? 'active' : '') + '" data-rb-note-cat="' + esc(c.id) + '">' + c.icon + ' ' + esc(c.label) + ' (' + cnt + ')</button>';
+          }
+        });
+        filterBar.innerHTML = filterBtns;
+        filterBar.querySelectorAll('[data-rb-note-cat]').forEach(function(b){
+          b.addEventListener('click', function(){
+            activeNoteCat = b.getAttribute('data-rb-note-cat') || 'all';
+            renderNotes();
           });
         });
-      });
 
-      var storeKey = ${JSON.stringify(storageKey)};
-      try {
-        var saved = JSON.parse(localStorage.getItem(storeKey) || '{}');
-        document.querySelectorAll('[data-chk-key]').forEach(function(box){
-          var k = box.getAttribute('data-chk-key');
-          if (Object.prototype.hasOwnProperty.call(saved, k)) box.checked = !!saved[k];
-          box.addEventListener('change', function(){
-            saved[k] = box.checked;
-            try { localStorage.setItem(storeKey, JSON.stringify(saved)); } catch(e){}
+        var filtered = activeNoteCat === 'all'
+          ? notes
+          : notes.filter(function(n){ return getCatMeta(n.category).id === activeNoteCat; });
+
+        if (filtered.length === 0) {
+          listEl.innerHTML = '<div class="note-empty">Aucune note dans cette catégorie. Ajoutez-en une ci-dessous !</div>';
+          return;
+        }
+
+        listEl.innerHTML = filtered.map(function(n){
+          var cat = getCatMeta(n.category);
+          var phoneTag = n.source === 'phone' ? ' <span class="badge badge-ocean">Téléphone</span>' : '';
+          return '<div class="sub-card" style="border-left:4px solid ' + cat.color + ';"><div class="note-card-head"><div><div style="font-size:0.74rem;font-weight:700;color:' + cat.color + ';">' + cat.icon + ' ' + esc(cat.label) + phoneTag + '</div><strong>' + esc(n.title) + '</strong></div><button type="button" class="mini-btn mini-btn--danger js-rb-del-note" data-note-id="' + esc(n.id) + '" data-note-source="' + esc(n.source || 'pc') + '" title="Supprimer">✕</button></div>' + (n.detail ? '<div class="muted" style="white-space:pre-wrap;margin-top:4px;">' + esc(n.detail) + '</div>' : '') + '</div>';
+        }).join('');
+
+        listEl.querySelectorAll('.js-rb-del-note').forEach(function(btn){
+          btn.addEventListener('click', function(){
+            var id = btn.getAttribute('data-note-id');
+            var src = btn.getAttribute('data-note-source');
+            var st = loadPhoneNotesState();
+            if (src === 'phone') {
+              st.added = st.added.filter(function(x){ return x.id !== id; });
+            } else if (st.hiddenPcIds.indexOf(id) === -1) {
+              st.hiddenPcIds.push(id);
+            }
+            savePhoneNotesState(st);
+            renderNotes();
           });
         });
-      } catch(e){}
+      }
 
+      var addNoteForm = document.querySelector('#rbAddNoteForm');
+      if (addNoteForm) {
+        addNoteForm.addEventListener('submit', function(e){
+          e.preventDefault();
+          var titleEl = document.querySelector('#rbNewNoteTitle');
+          var catEl = document.querySelector('#rbNewNoteCategory');
+          var detailEl = document.querySelector('#rbNewNoteDetail');
+          var title = (titleEl && titleEl.value || '').trim();
+          if (!title) return;
+          var st = loadPhoneNotesState();
+          st.added.unshift({
+            id: 'ph_' + Date.now(),
+            title: title,
+            category: (catEl && catEl.value) || 'autre',
+            detail: (detailEl && detailEl.value || '').trim(),
+            source: 'phone'
+          });
+          savePhoneNotesState(st);
+          if (titleEl) titleEl.value = '';
+          if (detailEl) detailEl.value = '';
+          activeNoteCat = 'all';
+          renderNotes();
+        });
+      }
+
+      var copyNotesBtn = document.querySelector('#rbBtnCopyNotes');
+      if (copyNotesBtn) {
+        copyNotesBtn.addEventListener('click', function(){
+          var all = getAllVisibleNotes();
+          var txt = all.map(function(n){
+            var c = getCatMeta(n.category);
+            return '[' + c.label + '] ' + n.title + (n.detail ? '\n' + n.detail : '');
+          }).join('\n\n');
+          if (navigator.clipboard && txt) {
+            navigator.clipboard.writeText(txt).then(function(){
+              copyNotesBtn.textContent = '✓ Copié !';
+              setTimeout(function(){ copyNotesBtn.textContent = '📋 Copier tout'; }, 1600);
+            }).catch(function(){});
+          }
+        });
+      }
+
+      renderNotes();
       initMap();
     })();
   <\/script>
@@ -2646,15 +2201,15 @@ export function buildCompleteMobileAppHtml({
 }
 
 /**
- * Déclenche le téléchargement local de l'export complet interactif pour téléphone (.html).
+ * Déclenche le téléchargement local du Road Book Smartphone (.html).
  */
-export function downloadCompleteMobileHtml(htmlString, destination, circuitTitle, { allCount = 0 } = {}) {
-  const fileBase = buildExportBaseName(destination, circuitTitle, allCount);
+export function downloadMobileRoadbookHtml(htmlString, destination, circuitTitle, { allCount = 0 } = {}) {
+  const fileName = buildRoadbookFileName(destination, circuitTitle, allCount);
   const blob = new Blob([htmlString], { type: 'text/html;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `${fileBase} - Voyage Complet Telephone.html`;
+  link.download = fileName;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

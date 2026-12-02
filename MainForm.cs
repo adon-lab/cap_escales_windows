@@ -458,6 +458,169 @@ public sealed class MainForm : Form
                 return;
             }
 
+            if (msgType == "save_html_file")
+            {
+                requestId = root.TryGetProperty("requestId", out var reqIdProp) ? (reqIdProp.GetString() ?? string.Empty) : string.Empty;
+                var suggestedName = root.TryGetProperty("suggestedFileName", out var fnProp) ? (fnProp.GetString() ?? "Cap et Escales - Road Book.html") : "Cap et Escales - Road Book.html";
+                var content = root.TryGetProperty("content", out var contentProp) ? (contentProp.GetString() ?? string.Empty) : string.Empty;
+                var lastDir = root.TryGetProperty("lastDirectory", out var dirProp) ? (dirProp.GetString() ?? string.Empty) : string.Empty;
+                var dialogTitle = root.TryGetProperty("dialogTitle", out var titleProp) && !string.IsNullOrWhiteSpace(titleProp.GetString())
+                    ? titleProp.GetString()!
+                    : "Enregistrer le Road Book Smartphone — Cap & Escales";
+                var revealInExplorer = root.TryGetProperty("revealInExplorer", out var revProp) && revProp.ValueKind == JsonValueKind.True;
+                var postActionUrl = root.TryGetProperty("postActionUrl", out var urlActionProp) ? (urlActionProp.GetString() ?? string.Empty) : string.Empty;
+
+                if (IsDisposed || !IsHandleCreated) return;
+
+                Invoke(() =>
+                {
+                    try
+                    {
+                        using var dialog = new SaveFileDialog
+                        {
+                            Title = dialogTitle,
+                            Filter = "Road Book Smartphone (*.html)|*.html|Tous les fichiers (*.*)|*.*",
+                            DefaultExt = "html",
+                            AddExtension = true,
+                            OverwritePrompt = true,
+                            FileName = suggestedName,
+                            InitialDirectory = (!string.IsNullOrWhiteSpace(lastDir) && Directory.Exists(lastDir))
+                                ? lastDir
+                                : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
+                        };
+
+                        if (dialog.ShowDialog(this) == DialogResult.OK)
+                        {
+                            File.WriteAllText(dialog.FileName, content, new UTF8Encoding(false));
+
+                            if (revealInExplorer)
+                            {
+                                try
+                                {
+                                    Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{dialog.FileName}\"")
+                                    {
+                                        UseShellExecute = true
+                                    });
+                                }
+                                catch
+                                {
+                                    // Ignore si l'Explorateur n'a pas pu être ouvert
+                                }
+                            }
+
+                            if (!string.IsNullOrWhiteSpace(postActionUrl) &&
+                                Uri.TryCreate(postActionUrl, UriKind.Absolute, out var actionUri) &&
+                                (actionUri.Scheme == Uri.UriSchemeHttps || actionUri.Scheme == Uri.UriSchemeMailto))
+                            {
+                                try
+                                {
+                                    Process.Start(new ProcessStartInfo(actionUri.AbsoluteUri)
+                                    {
+                                        UseShellExecute = true
+                                    });
+                                }
+                                catch
+                                {
+                                    // Ignore si le client mail ou navigateur par défaut n'a pas pu s'ouvrir
+                                }
+                            }
+
+                            core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                            {
+                                type = "save_html_file_result",
+                                requestId,
+                                ok = true,
+                                canceled = false,
+                                filePath = dialog.FileName,
+                                fileName = Path.GetFileName(dialog.FileName),
+                                directory = Path.GetDirectoryName(dialog.FileName) ?? string.Empty
+                            }));
+                        }
+                        else
+                        {
+                            core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                            {
+                                type = "save_html_file_result",
+                                requestId,
+                                ok = false,
+                                canceled = true
+                            }));
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                        {
+                            type = "save_html_file_result",
+                            requestId,
+                            ok = false,
+                            canceled = false,
+                            error = ex.Message
+                        }));
+                    }
+                });
+                return;
+            }
+
+            if (msgType == "open_file_action")
+            {
+                requestId = root.TryGetProperty("requestId", out var reqIdProp) ? (reqIdProp.GetString() ?? string.Empty) : string.Empty;
+                var filePath = root.TryGetProperty("filePath", out var fpProp) ? (fpProp.GetString() ?? string.Empty) : string.Empty;
+                var revealInExplorer = root.TryGetProperty("revealInExplorer", out var revProp) && revProp.ValueKind == JsonValueKind.True;
+                var openUrl = root.TryGetProperty("openUrl", out var urlActionProp) ? (urlActionProp.GetString() ?? string.Empty) : string.Empty;
+
+                if (IsDisposed || !IsHandleCreated) return;
+
+                Invoke(() =>
+                {
+                    try
+                    {
+                        if (revealInExplorer && !string.IsNullOrWhiteSpace(filePath) && File.Exists(filePath))
+                        {
+                            try
+                            {
+                                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{filePath}\"")
+                                {
+                                    UseShellExecute = true
+                                });
+                            }
+                            catch
+                            {
+                                // Ignore si l'Explorateur n'a pas pu être ouvert
+                            }
+                        }
+
+                        if (!string.IsNullOrWhiteSpace(openUrl) &&
+                            Uri.TryCreate(openUrl, UriKind.Absolute, out var actionUri) &&
+                            (actionUri.Scheme == Uri.UriSchemeHttps || actionUri.Scheme == Uri.UriSchemeMailto))
+                        {
+                            Process.Start(new ProcessStartInfo(actionUri.AbsoluteUri)
+                            {
+                                UseShellExecute = true
+                            });
+                        }
+
+                        core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                        {
+                            type = "open_file_action_result",
+                            requestId,
+                            ok = true
+                        }));
+                    }
+                    catch (Exception ex)
+                    {
+                        core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                        {
+                            type = "open_file_action_result",
+                            requestId,
+                            ok = false,
+                            error = ex.Message
+                        }));
+                    }
+                });
+                return;
+            }
+
             if (msgType != "http_proxy")
             {
                 return;

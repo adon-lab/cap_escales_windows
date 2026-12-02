@@ -7,10 +7,9 @@
 
 import { store, PERSONAL_NOTE_CATEGORIES, getPersonalNoteCategory } from '../state/store.js';
 import {
-  buildCompleteMobileAppHtml,
   buildMobileRoadbookHtml,
+  buildRoadbookFileName,
   buildTripDocxBytes,
-  downloadCompleteMobileHtml,
   downloadMobileRoadbookHtml,
   downloadWordFile,
   triggerPdfPrint
@@ -25,6 +24,7 @@ export function renderSummaryTab(
     circuit,
     onTripSaved,
     onSaveTripFile = null,
+    onOpenRoadbookShare = null,
     onBookingsChanged = null,
     onAdaptTripWithBookings = null,
     prefillBookingDay = null,
@@ -157,20 +157,12 @@ export function renderSummaryTab(
             <span>Sauvegarder le voyage…</span>
           </button>
 
-          <button type="button" id="btnExportRoadbookHtml" class="btn btn-coral">
+          <button type="button" id="btnExportRoadbookHtml" class="btn btn-coral" title="Exporter pour votre téléphone (Carte Google Maps, étapes, séjour, transports, notes) — enregistrement local, e-mail ou Google Drive">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <rect x="7" y="2" width="10" height="20" rx="2" ry="2" />
               <line x1="12" y1="18" x2="12.01" y2="18" />
             </svg>
-            <span>${isAllExport ? `Road Book ${allCircuits.length} solutions (.html)` : 'Road Book Smartphone (.html)'}</span>
-          </button>
-
-          <button type="button" id="btnExportCompletePhone" class="btn btn-primary" title="Télécharger une mini-application mobile complète avec carte interactive, tous les onglets, liens, comparatifs, budget, checklist et notes">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <rect x="5" y="2" width="14" height="20" rx="2" ry="2" />
-              <circle cx="12" cy="18" r="1" />
-            </svg>
-            <span>${isAllExport ? `Export complet téléphone (${allCircuits.length} solutions)` : 'Export complet téléphone (Carte + Tout)'}</span>
+            <span>${isAllExport ? `Road Book Smartphone (${allCircuits.length} solutions)` : 'Road Book Smartphone (.html)'}</span>
           </button>
 
           <button type="button" id="btnExportWord" class="btn btn-outline">
@@ -974,7 +966,7 @@ export function renderSummaryTab(
     onToast('Voyage sauvegardé localement dans Mes voyages.', 'success');
   });
 
-  // Export Road Book Smartphone HTML
+  // Export Road Book Smartphone HTML (local, e-mail ou Google Drive)
   container.querySelector('#btnExportRoadbookHtml').addEventListener('click', () => {
     try {
       const htmlStr = buildMobileRoadbookHtml({
@@ -982,10 +974,28 @@ export function renderSummaryTab(
         plan,
         circuit,
         circuits: isAllExport ? allCircuits : null,
-        checklistState: store.checklistState,
-        customChecklistItems: store.customChecklistItems,
-        personalNotes: store.personalNotes
+        personalNotes: store.personalNotes,
+        customBookings: store.customBookings
       });
+      const suggestedFileName = buildRoadbookFileName(
+        plan.destination,
+        circuit.title,
+        isAllExport ? allCircuits.length : 0
+      );
+      if (typeof onOpenRoadbookShare === 'function') {
+        onOpenRoadbookShare({
+          htmlStr,
+          suggestedFileName,
+          destination: plan.destination,
+          tripTitle: isAllExport
+            ? `${plan.destination} (${allCircuits.length} solutions)`
+            : `${plan.destination} — ${circuit.title}`,
+          periodLabel: plan.seasonSummary?.periodLabel || '',
+          isAllExport,
+          solutionsCount: isAllExport ? allCircuits.length : 1
+        });
+        return;
+      }
       downloadMobileRoadbookHtml(htmlStr, plan.destination, circuit.title, {
         allCount: isAllExport ? allCircuits.length : 0
       });
@@ -997,33 +1007,6 @@ export function renderSummaryTab(
       );
     } catch (err) {
       onToast(`Erreur lors de l'export HTML : ${err.message}`, 'error');
-    }
-  });
-
-  // Export Complet Téléphone (Carte interactive + tous les onglets + liens + interactivité)
-  container.querySelector('#btnExportCompletePhone').addEventListener('click', () => {
-    try {
-      const htmlStr = buildCompleteMobileAppHtml({
-        criteria,
-        plan,
-        circuit,
-        circuits: isAllExport ? allCircuits : null,
-        checklistState: store.checklistState,
-        customChecklistItems: store.customChecklistItems,
-        personalNotes: store.personalNotes,
-        customBookings: store.customBookings
-      });
-      downloadCompleteMobileHtml(htmlStr, plan.destination, circuit.title, {
-        allCount: isAllExport ? allCircuits.length : 0
-      });
-      onToast(
-        isAllExport
-          ? `Export complet téléphone (${allCircuits.length} solutions + carte) téléchargé !`
-          : 'Export complet téléphone (Carte + tout le voyage) téléchargé !',
-        'success'
-      );
-    } catch (err) {
-      onToast(`Erreur lors de l'export complet téléphone : ${err.message}`, 'error');
     }
   });
 

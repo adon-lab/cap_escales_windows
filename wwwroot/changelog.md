@@ -6,6 +6,21 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [1.26.0] — 2026-12-02
+### Améliorations majeures (Road Book Smartphone autonome Google Maps, onglet Notes & Export Local / E-mail / Google Drive)
+- **Bouton unique « Road Book Smartphone (.html) »** (`summaryView.js`, `exporter.js`) :
+  - Consolidation de l'export mobile autour d'un seul bouton **Road Book Smartphone (.html)** (fonctionne pour 1 voyage ou pour les 3 solutions).
+- **Carte Google Maps uniquement & lancement direct de l'application Google Maps** (`exporter.js`) :
+  - Suppression complète d'OpenStreetMap dans le Road Book Smartphone : la carte interactive utilise exclusivement **Google Maps** (vue Plan et vue Satellite).
+  - Ajout d'un bouton principal **📍 Ouvrir l'itinéraire dans l'appli Google Maps ↗** (et des liens d'itinéraire étape par étape `J(n-1) → Jn` dans les popups et fiches jour) ouvrant directement l'application Google Maps sur smartphone avec le trajet pré-rempli.
+- **Onglet dédié « 📝 Notes » utilisable en autonomie** (`exporter.js`) :
+  - Suppression de l'onglet Voyagistes / Tour-opérateurs et de la checklist dans le Road Book Smartphone.
+  - Ajout d'un 6e onglet **📝 Notes** regroupant toutes vos notes personnelles filtrables par catégorie, avec la possibilité d'ajouter, supprimer et copier des notes directement sur votre téléphone (mémorisées hors connexion sur le smartphone).
+- **Enregistrement local, envoi par e-mail ou sauvegarde Google Drive** (`MainForm.cs`, `index.html`, `app.js`, `components.css`) :
+  - Au clic sur *Road Book Smartphone (.html)*, une fenêtre claire propose : **Enregistrer sur cet ordinateur**, **Envoyer par e-mail** (client mail par défaut ou Gmail web, avec ouverture du dossier sur le fichier prêt à joindre) et **Enregistrer dans Google Drive** (enregistrement local + ouverture du dossier et de Google Drive).
+
+---
+
 ## [1.25.1] — 2026-12-02
 ### Correctif visuel (Formulaire d'ajout d'hébergement, restaurant ou sortie)
 - **Mise en page équilibrée & case à cocher corrigée** (`summaryView.js`, `components.css`) :

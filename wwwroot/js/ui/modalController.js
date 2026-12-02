@@ -80,6 +80,7 @@ export class ModalController {
       btnPasteGeminiWeb: document.getElementById('btnPasteGeminiWeb'),
       btnImportGeminiWebJson: document.getElementById('btnImportGeminiWebJson'),
       adjustTripModal: document.getElementById('adjustTripModal'),
+      roadbookShareModal: document.getElementById('roadbookShareModal'),
       helpModal: document.getElementById('helpModal'),
       btnHelpOpenFlightSettings: document.getElementById('btnHelpOpenFlightSettings'),
       helpChangelogContent: document.getElementById('helpChangelogContent'),
@@ -127,7 +128,8 @@ export class ModalController {
       });
     });
 
-    [this.els.settingsModal, this.els.savedTripsModal, this.els.geminiWebModal, this.els.historyModal, this.els.adjustTripModal, this.els.helpModal].forEach((backdrop) => {
+    [this.els.settingsModal, this.els.savedTripsModal, this.els.geminiWebModal, this.els.historyModal, this.els.adjustTripModal, this.els.roadbookShareModal, this.els.helpModal].forEach((backdrop) => {
+      if (!backdrop) return;
       backdrop.addEventListener('click', (e) => {
         if (e.target === backdrop) {
           backdrop.hidden = true;
@@ -142,6 +144,7 @@ export class ModalController {
         this.els.geminiWebModal.hidden = true;
         this.els.historyModal.hidden = true;
         this.els.adjustTripModal.hidden = true;
+        if (this.els.roadbookShareModal) this.els.roadbookShareModal.hidden = true;
         this.els.helpModal.hidden = true;
       }
     });
@@ -911,6 +914,11 @@ export class ModalController {
     this.els.textareaGeminiWebResponse.value = '';
     this.els.geminiWebErrorBox.hidden = true;
     this.els.geminiWebModal.hidden = false;
+  }
+
+  openModal(modalId) {
+    const el = document.getElementById(modalId);
+    if (el) el.hidden = false;
   }
 
   closeModal(modalId) {
