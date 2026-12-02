@@ -6,6 +6,15 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [1.22.0] — 2026-12-02
+### Ajouts (Choix de l'emplacement de sauvegarde & Bouton « Charger un voyage »)
+- **Choix de l'emplacement de sauvegarde sur l'ordinateur** (`MainForm.cs`, `store.js`, `app.js`, `summaryView.js`) :
+  - Le bouton **Sauvegarder le voyage…** ouvre désormais une fenêtre Windows native permettant de choisir le dossier et le nom du fichier (`.capescales`, pré-rempli avec le nom du voyage sélectionné et mémorisant le dernier dossier utilisé), tout en conservant l'enregistrement dans *Mes voyages*.
+- **Bouton « Charger un voyage »** (`index.html`, `MainForm.cs`, `store.js`, `app.js`, `components.css`) :
+  - Ajout d'un bouton **Charger un voyage** dans l'en-tête principal (ainsi que dans la fenêtre *Mes voyages*) pour ouvrir un fichier `.capescales` enregistré sur l'ordinateur et recharger immédiatement ses circuits, sa checklist et ses notes personnelles.
+
+---
+
 ## [1.21.0] — 2026-12-02
 ### Ajouts & Améliorations (Export des 3 solutions, liens hypertexte Word/PDF, noms de fichiers du voyage, effacement de recherche & alerte de fermeture)
 - **Export des 3 solutions proposées** (`store.js`, `summaryView.js`, `exporter.js`, `components.css`, `print.css`) :

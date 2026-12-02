@@ -47,7 +47,7 @@
           </svg>
         </div>
         <div class="splash-titles">
-          <span class="splash-version-pill">Version 1.21.0 • Application Bureau Windows</span>
+          <span class="splash-version-pill">Version 1.22.0 • Application Bureau Windows</span>
           <h1 id="splashTitle">Cap &amp; Escales</h1>
           <p class="splash-tagline">Assistant de planification de vacances, circuits IA &amp; recherche de transports</p>
           <p class="splash-author">Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés</p>
@@ -142,6 +142,13 @@
           </svg>
           <span>Historique</span>
           <span id="historyCountBadge" class="count-badge" hidden>0</span>
+        </button>
+
+        <button type="button" id="btnLoadTripFile" class="btn btn-ghost" title="Charger un voyage sauvegardé depuis un fichier sur votre ordinateur">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+          </svg>
+          <span>Charger un voyage</span>
         </button>
 
         <button type="button" id="btnSavedTrips" class="btn btn-ghost">
@@ -1402,6 +1409,10 @@
         </div>
         <button type="button" class="icon-close" data-close-modal="savedTripsModal" aria-label="Fermer">&times;</button>
       </div>
+      <div class="saved-trips-toolbar">
+        <span class="field-meta">Vous pouvez aussi ouvrir un fichier voyage enregistré dans un dossier de votre ordinateur.</span>
+        <button type="button" id="btnLoadTripFileFromModal" class="btn btn-secondary btn-sm">📂 Charger un fichier voyage…</button>
+      </div>
       <div id="savedTripsList" class="modal-body saved-trips-list"></div>
     </div>
   </div>
@@ -1850,7 +1861,7 @@
         <!-- Rubrique 6 : Mentions légales -->
         <div class="help-tab-panel" data-help-panel="legal" hidden>
           <div class="help-callout-box">
-            <strong>Cap &amp; Escales — Version 1.21.0 • Application Bureau Windows</strong>
+            <strong>Cap &amp; Escales — Version 1.22.0 • Application Bureau Windows</strong>
             <p>Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés.</p>
           </div>
           <div class="help-guide-grid">

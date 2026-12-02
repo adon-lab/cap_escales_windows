@@ -109,7 +109,8 @@ const DEFAULT_SETTINGS = {
   preferredWebAi: 'gemini', // 'gemini' | 'chatgpt' | 'claude' | 'mistral' | 'perplexity' | 'copilot'
   flightApiProvider: 'serpapi', // 'serpapi' | 'duffel'
   serpApiKey: '',
-  duffelToken: ''
+  duffelToken: '',
+  lastSaveDirectory: ''
 };
 
 function safeReadJson(key, fallback) {
@@ -162,6 +163,7 @@ class AppStore {
     this.personalNotes = [];
     this.activeNoteCategoryFilter = 'all';
     this.exportScope = 'current'; // 'current' | 'all'
+    this.lastSavedFilePath = '';
     this.forceRoundTripPreview = false;
     this.flightStopsFilter = 'any'; // 'any' | 'direct' | 'one_stop' | 'two_plus_stops'
     this.flightCabinClass = 'economy'; // 'economy' | 'premium_economy' | 'business' | 'first'
@@ -208,6 +210,7 @@ class AppStore {
     this.personalNotes = Array.isArray(personalNotes) ? structuredClone(personalNotes) : [];
     this.activeNoteCategoryFilter = 'all';
     this.exportScope = 'current';
+    this.lastSavedFilePath = '';
     this.forceRoundTripPreview = criteria?.returnAirportMode === 'same';
     this.flightStopsFilter = criteria?.flightStopsFilter || 'any';
     this.flightCabinClass = criteria?.flightCabinClass || 'economy';
@@ -235,6 +238,7 @@ class AppStore {
     this.personalNotes = [];
     this.activeNoteCategoryFilter = 'all';
     this.exportScope = 'current';
+    this.lastSavedFilePath = '';
     this.liveFlightsCache = {};
   }
 
@@ -378,6 +382,61 @@ class AppStore {
 
     safeWriteJson(STORAGE_KEYS.SAVED_TRIPS, this.savedTrips);
     return entry;
+  }
+
+  /**
+   * Prépare le contenu complet du voyage courant pour l'enregistrement dans un fichier (.capescales).
+   */
+  buildCurrentTripFilePayload() {
+    if (!this.plan || !this.criteria) return null;
+    const circuit = this.getSelectedCircuit();
+    return {
+      app: 'Cap & Escales',
+      formatVersion: 1,
+      savedAt: new Date().toISOString(),
+      title: `${this.plan.destination} — ${circuit?.title || 'Circuit'}`,
+      criteria: structuredClone(this.criteria),
+      plan: structuredClone(this.plan),
+      sourceMode: this.sourceMode,
+      selectedCircuitId: this.selectedCircuitId,
+      checklistState: { ...this.checklistState },
+      customChecklistItems: [...this.customChecklistItems],
+      personalNotes: structuredClone(this.personalNotes)
+    };
+  }
+
+  /**
+   * Analyse et valide un fichier voyage (.capescales ou .json) chargé depuis le disque.
+   */
+  parseTripFileContent(rawText) {
+    let parsed = null;
+    try {
+      parsed = JSON.parse(String(rawText || ''));
+    } catch {
+      throw new Error('Ce fichier ne contient pas de voyage Cap & Escales valide.');
+    }
+
+    const plan = parsed?.plan && Array.isArray(parsed.plan?.circuits)
+      ? parsed.plan
+      : (Array.isArray(parsed?.circuits) ? parsed : null);
+
+    if (!plan || !Array.isArray(plan.circuits) || plan.circuits.length === 0) {
+      throw new Error('Ce fichier ne contient pas de voyage Cap & Escales valide.');
+    }
+
+    const selectedId = parsed?.selectedCircuitId || plan.circuits[0]?.id || null;
+    const selectedCircuit = plan.circuits.find((c) => c.id === selectedId) || plan.circuits[0];
+
+    return {
+      title: parsed?.title || `${plan.destination || 'Voyage'} — ${selectedCircuit?.title || 'Circuit'}`,
+      criteria: parsed?.criteria || null,
+      plan,
+      sourceMode: parsed?.sourceMode || 'json-import',
+      selectedCircuitId: selectedId,
+      checklistState: parsed?.checklistState && typeof parsed.checklistState === 'object' ? parsed.checklistState : {},
+      customChecklistItems: Array.isArray(parsed?.customChecklistItems) ? parsed.customChecklistItems : [],
+      personalNotes: Array.isArray(parsed?.personalNotes) ? parsed.personalNotes : []
+    };
   }
 
   syncCurrentTripIfSaved() {

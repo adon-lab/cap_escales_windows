@@ -17,7 +17,7 @@ import { escapeHtml, formatEur } from '../utils/formatters.js';
 
 export function renderSummaryTab(
   container,
-  { criteria, plan, circuit, onTripSaved, onToast, editingChecklistIdx = null, editingNoteId = null }
+  { criteria, plan, circuit, onTripSaved, onSaveTripFile = null, onToast, editingChecklistIdx = null, editingNoteId = null }
 ) {
   const b = circuit.budgetEstimateEur;
   const totalTravelers = Math.max(1, criteria.adults + criteria.childrenAges.length);
@@ -106,7 +106,13 @@ export function renderSummaryTab(
         <div>
           <h3>Récapitulatif — ${escapeHtml(isAllExport ? `${plan.destination} (${allCircuits.length} solutions)` : circuit.title)}</h3>
           <p class="field-meta">
-            ${store.currentTripId ? 'Ce voyage est enregistré dans votre sauvegarde locale.' : 'Sauvegardez ce voyage pour retrouver votre itinéraire et votre checklist plus tard.'}
+            ${
+              store.lastSavedFilePath
+                ? `📁 Emplacement enregistré : <strong>${escapeHtml(store.lastSavedFilePath)}</strong>`
+                : store.currentTripId
+                  ? 'Ce voyage est enregistré dans Mes voyages. Vous pouvez aussi le sauvegarder dans un dossier de votre choix.'
+                  : 'Choisissez un emplacement sur votre ordinateur pour sauvegarder ce voyage (et l’ajouter à Mes voyages).'
+            }
           </p>
           ${
             hasMultipleSolutions
@@ -123,13 +129,13 @@ export function renderSummaryTab(
         </div>
 
         <div class="summary-toolbar-actions">
-          <button type="button" id="btnSaveTrip" class="btn btn-secondary">
+          <button type="button" id="btnSaveTrip" class="btn btn-secondary" title="Choisir un emplacement sur votre ordinateur pour sauvegarder ce voyage (et l'enregistrer dans Mes voyages)">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
               <polyline points="17 21 17 13 7 13 7 21" />
               <polyline points="7 3 7 8 15 8" />
             </svg>
-            <span>${store.currentTripId ? 'Mettre à jour la sauvegarde' : 'Sauvegarder localement'}</span>
+            <span>Sauvegarder le voyage…</span>
           </button>
 
           <button type="button" id="btnExportRoadbookHtml" class="btn btn-coral">
@@ -407,6 +413,7 @@ export function renderSummaryTab(
       plan,
       circuit,
       onTripSaved,
+      onSaveTripFile,
       onToast,
       ...opts
     });
@@ -556,8 +563,13 @@ export function renderSummaryTab(
     });
   });
 
-  // Sauvegarde locale localStorage
-  container.querySelector('#btnSaveTrip').addEventListener('click', () => {
+  // Sauvegarde dans un emplacement choisi + sauvegarde locale Mes voyages
+  container.querySelector('#btnSaveTrip').addEventListener('click', async () => {
+    if (typeof onSaveTripFile === 'function') {
+      await onSaveTripFile();
+      rerender();
+      return;
+    }
     store.saveCurrentTrip();
     onTripSaved();
     rerender();

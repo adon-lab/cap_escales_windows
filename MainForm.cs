@@ -330,6 +330,134 @@ public sealed class MainForm : Form
                 return;
             }
 
+            if (msgType == "save_trip_file")
+            {
+                requestId = root.TryGetProperty("requestId", out var reqIdProp) ? (reqIdProp.GetString() ?? string.Empty) : string.Empty;
+                var suggestedName = root.TryGetProperty("suggestedFileName", out var fnProp) ? (fnProp.GetString() ?? "Voyage.capescales") : "Voyage.capescales";
+                var content = root.TryGetProperty("content", out var contentProp) ? (contentProp.GetString() ?? string.Empty) : string.Empty;
+                var lastDir = root.TryGetProperty("lastDirectory", out var dirProp) ? (dirProp.GetString() ?? string.Empty) : string.Empty;
+
+                if (IsDisposed || !IsHandleCreated) return;
+
+                Invoke(() =>
+                {
+                    try
+                    {
+                        using var dialog = new SaveFileDialog
+                        {
+                            Title = "Choisir l'emplacement de sauvegarde du voyage — Cap & Escales",
+                            Filter = "Voyage Cap & Escales (*.capescales)|*.capescales|Tous les fichiers (*.*)|*.*",
+                            DefaultExt = "capescales",
+                            AddExtension = true,
+                            OverwritePrompt = true,
+                            FileName = suggestedName,
+                            InitialDirectory = (!string.IsNullOrWhiteSpace(lastDir) && Directory.Exists(lastDir))
+                                ? lastDir
+                                : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
+                        };
+
+                        if (dialog.ShowDialog(this) == DialogResult.OK)
+                        {
+                            File.WriteAllText(dialog.FileName, content, new UTF8Encoding(false));
+                            core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                            {
+                                type = "save_trip_file_result",
+                                requestId,
+                                ok = true,
+                                canceled = false,
+                                filePath = dialog.FileName,
+                                directory = Path.GetDirectoryName(dialog.FileName) ?? string.Empty
+                            }));
+                        }
+                        else
+                        {
+                            core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                            {
+                                type = "save_trip_file_result",
+                                requestId,
+                                ok = false,
+                                canceled = true
+                            }));
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                        {
+                            type = "save_trip_file_result",
+                            requestId,
+                            ok = false,
+                            canceled = false,
+                            error = ex.Message
+                        }));
+                    }
+                });
+                return;
+            }
+
+            if (msgType == "load_trip_file")
+            {
+                requestId = root.TryGetProperty("requestId", out var reqIdProp) ? (reqIdProp.GetString() ?? string.Empty) : string.Empty;
+                var lastDir = root.TryGetProperty("lastDirectory", out var dirProp) ? (dirProp.GetString() ?? string.Empty) : string.Empty;
+
+                if (IsDisposed || !IsHandleCreated) return;
+
+                Invoke(() =>
+                {
+                    try
+                    {
+                        using var dialog = new OpenFileDialog
+                        {
+                            Title = "Charger un voyage sauvegardé — Cap & Escales",
+                            Filter = "Voyage Cap & Escales (*.capescales;*.json)|*.capescales;*.json|Tous les fichiers (*.*)|*.*",
+                            CheckFileExists = true,
+                            Multiselect = false,
+                            InitialDirectory = (!string.IsNullOrWhiteSpace(lastDir) && Directory.Exists(lastDir))
+                                ? lastDir
+                                : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
+                        };
+
+                        if (dialog.ShowDialog(this) == DialogResult.OK)
+                        {
+                            var fileContent = File.ReadAllText(dialog.FileName, Encoding.UTF8);
+                            core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                            {
+                                type = "load_trip_file_result",
+                                requestId,
+                                ok = true,
+                                canceled = false,
+                                filePath = dialog.FileName,
+                                fileName = Path.GetFileName(dialog.FileName),
+                                directory = Path.GetDirectoryName(dialog.FileName) ?? string.Empty,
+                                content = fileContent
+                            }));
+                        }
+                        else
+                        {
+                            core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                            {
+                                type = "load_trip_file_result",
+                                requestId,
+                                ok = false,
+                                canceled = true
+                            }));
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                        {
+                            type = "load_trip_file_result",
+                            requestId,
+                            ok = false,
+                            canceled = false,
+                            error = ex.Message
+                        }));
+                    }
+                });
+                return;
+            }
+
             if (msgType != "http_proxy")
             {
                 return;

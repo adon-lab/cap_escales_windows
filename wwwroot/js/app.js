@@ -20,6 +20,7 @@ import {
 } from './ui/circuitsView.js';
 import { renderFlightsTab } from './ui/flightsView.js';
 import { renderSummaryTab } from './ui/summaryView.js';
+import { buildExportBaseName } from './services/exporter.js';
 
 class VacancesApp {
   constructor() {
@@ -136,6 +137,7 @@ class VacancesApp {
     this.lastAttemptedCriteria = null;
     this.loadingTimer = null;
     this.splashInterval = null;
+    this.pendingHostFileRequests = new Map();
 
     this.initThemeManager();
     this.initSplashScreen();
@@ -171,7 +173,8 @@ class VacancesApp {
     if (window.chrome?.webview?.addEventListener) {
       window.chrome.webview.addEventListener('message', (event) => {
         const msg = event?.data;
-        if (msg && msg.type === 'save_and_close') {
+        if (!msg) return;
+        if (msg.type === 'save_and_close') {
           if (store.plan) {
             store.saveCurrentTrip();
             this.modalController.refreshHeaderIndicators();
@@ -181,6 +184,15 @@ class VacancesApp {
             window.chrome.webview.postMessage({ type: 'close_confirmed' });
           } catch {
             // ignore
+          }
+          return;
+        }
+
+        if ((msg.type === 'save_trip_file_result' || msg.type === 'load_trip_file_result') && msg.requestId) {
+          const pending = this.pendingHostFileRequests.get(msg.requestId);
+          if (pending) {
+            this.pendingHostFileRequests.delete(msg.requestId);
+            pending.resolve(msg);
           }
         }
       });
@@ -192,6 +204,129 @@ class VacancesApp {
         }
       });
     }
+  }
+
+  requestHostFileAction(payload) {
+    return new Promise((resolve) => {
+      const requestId = `file_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      this.pendingHostFileRequests.set(requestId, { resolve });
+      try {
+        window.chrome.webview.postMessage({ ...payload, requestId });
+      } catch (err) {
+        this.pendingHostFileRequests.delete(requestId);
+        resolve({ ok: false, canceled: false, error: err?.message || 'Erreur de communication.' });
+      }
+    });
+  }
+
+  async saveCurrentTripToFileAsync() {
+    if (!store.plan || !store.criteria) return false;
+    store.saveCurrentTrip();
+    this.modalController.refreshHeaderIndicators();
+
+    const filePayload = store.buildCurrentTripFilePayload();
+    const content = JSON.stringify(filePayload, null, 2);
+    const suggestedFileName = `${buildExportBaseName(store.plan.destination, store.getSelectedCircuit()?.title)}.capescales`;
+
+    if (window.chrome?.webview?.postMessage) {
+      const res = await this.requestHostFileAction({
+        type: 'save_trip_file',
+        suggestedFileName,
+        content,
+        lastDirectory: store.settings.lastSaveDirectory || ''
+      });
+      if (res?.ok) {
+        if (res.directory) {
+          store.updateSettings({ lastSaveDirectory: res.directory });
+        }
+        store.lastSavedFilePath = res.filePath || '';
+        this.notifyHostTripState();
+        this.modalController.showToast(`Voyage sauvegardé dans : ${res.filePath}`, 'success');
+        return true;
+      }
+      if (res?.canceled) {
+        this.modalController.showToast('Enregistrement dans un fichier annulé (voyage conservé dans Mes voyages).', 'info');
+        return false;
+      }
+      this.modalController.showToast(`Impossible d'enregistrer le fichier : ${res?.error || 'erreur inconnue'}`, 'error');
+      return false;
+    }
+
+    const blob = new Blob([content], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = suggestedFileName;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    store.lastSavedFilePath = suggestedFileName;
+    this.notifyHostTripState();
+    this.modalController.showToast(`Fichier « ${suggestedFileName} » téléchargé et sauvegardé.`, 'success');
+    return true;
+  }
+
+  applyLoadedTripFileContent(rawContent, fileName = '', filePath = '', directory = '') {
+    try {
+      const loaded = store.parseTripFileContent(rawContent);
+      if (directory) {
+        store.updateSettings({ lastSaveDirectory: directory });
+      }
+      const criteria = loaded.criteria || this.buildFallbackCriteriaFromPlan(loaded.plan);
+      this.formController.applyCriteria(criteria);
+      store.setActivePlan({
+        criteria,
+        plan: loaded.plan,
+        sourceMode: loaded.sourceMode || 'json-import',
+        selectedCircuitId: loaded.selectedCircuitId,
+        checklistState: loaded.checklistState,
+        customChecklistItems: loaded.customChecklistItems,
+        personalNotes: loaded.personalNotes
+      });
+      store.lastSavedFilePath = filePath || fileName || '';
+      this.showViewState('results');
+      this.switchTab('circuits');
+      this.renderCurrentResults();
+      this.modalController.closeModal('savedTripsModal');
+      this.modalController.showToast(
+        `Voyage « ${loaded.title} » chargé${fileName ? ` depuis ${fileName}` : ''}.`,
+        'success'
+      );
+    } catch (err) {
+      this.modalController.showToast(err?.message || 'Impossible de charger ce fichier voyage.', 'error');
+    }
+  }
+
+  async loadTripFromFileAsync() {
+    if (window.chrome?.webview?.postMessage) {
+      const res = await this.requestHostFileAction({
+        type: 'load_trip_file',
+        lastDirectory: store.settings.lastSaveDirectory || ''
+      });
+      if (res?.canceled) return;
+      if (!res?.ok) {
+        this.modalController.showToast(`Impossible d'ouvrir le fichier : ${res?.error || 'erreur inconnue'}`, 'error');
+        return;
+      }
+      this.applyLoadedTripFileContent(res.content, res.fileName, res.filePath, res.directory);
+      return;
+    }
+
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.capescales,.json,application/json';
+    input.addEventListener('change', async () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        this.applyLoadedTripFileContent(text, file.name, file.name, '');
+      } catch {
+        this.modalController.showToast('Impossible de lire le fichier sélectionné.', 'error');
+      }
+    });
+    input.click();
   }
 
   /**
@@ -295,6 +430,20 @@ class VacancesApp {
     document.getElementById('btnSavedTrips').addEventListener('click', () => {
       this.modalController.openSavedTripsModal();
     });
+
+    const btnLoadTripFile = document.getElementById('btnLoadTripFile');
+    if (btnLoadTripFile) {
+      btnLoadTripFile.addEventListener('click', () => {
+        this.loadTripFromFileAsync();
+      });
+    }
+
+    const btnLoadTripFileFromModal = document.getElementById('btnLoadTripFileFromModal');
+    if (btnLoadTripFileFromModal) {
+      btnLoadTripFileFromModal.addEventListener('click', () => {
+        this.loadTripFromFileAsync();
+      });
+    }
 
     document.getElementById('btnOpenHistory').addEventListener('click', () => {
       this.modalController.openHistoryModal('list');
@@ -903,6 +1052,7 @@ class VacancesApp {
         this.modalController.refreshHeaderIndicators();
         this.notifyHostTripState();
       },
+      onSaveTripFile: () => this.saveCurrentTripToFileAsync(),
       onToast: (msg, variant) => this.modalController.showToast(msg, variant)
     });
     this.notifyHostTripState();
