@@ -6,6 +6,17 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [1.26.1] — 2026-12-02
+### Correctif (Boutons « Sauvegarder un voyage » et « Charger un voyage »)
+- **Correction des boîtes de dialogue natives Windows WebView2** (`MainForm.cs`) :
+  - Passage d'`Invoke(...)` à `BeginInvoke(...)` pour `save_trip_file`, `load_trip_file`, `save_html_file` et `open_file_action` afin d'éviter tout blocage de ré-entrance COM lors de l'ouverture des fenêtres *Enregistrer* / *Ouvrir* depuis WebView2, avec assainissement automatique des noms de fichiers Windows.
+- **Détection automatique des capacités hôte & repli garanti** (`app.js`, `MainForm.cs`) :
+  - Ajout du handshake `host_ping` / `host_capabilities` pour vérifier la disponibilité des boîtes de dialogue natives et basculer immédiatement vers le sélecteur / téléchargement navigateur en cas d'hôte non compatible.
+- **Mise à jour des exécutables `App\CapEtEscales.exe` et `Portable\CapEtEscales.exe` en version `1.26.1.0`** :
+  - Recompilation de l'application cible du raccourci `Cap & Escales.lnk` (`App\CapEtEscales.exe`, qui était restée en `1.0.0.0`) ainsi que de la version portable autonome (`Portable\CapEtEscales.exe`).
+
+---
+
 ## [1.26.0] — 2026-12-02
 ### Améliorations majeures (Road Book Smartphone autonome Google Maps, onglet Notes & Export Local / E-mail / Google Drive)
 - **Bouton unique « Road Book Smartphone (.html) »** (`summaryView.js`, `exporter.js`) :

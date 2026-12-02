@@ -218,6 +218,7 @@ public sealed class MainForm : Form
             {
                 _loadingLabel.Visible = false;
                 _webView.Visible = true;
+                PostHostCapabilities(core);
                 await RevealMainWindowAndCloseSplashAsync();
             };
 
@@ -310,6 +311,12 @@ public sealed class MainForm : Form
             }
 
             var msgType = typeProp.GetString();
+            if (msgType == "host_ping")
+            {
+                PostHostCapabilities(core);
+                return;
+            }
+
             if (msgType == "trip_state")
             {
                 _hasActiveTrip = root.TryGetProperty("hasActiveTrip", out var hasProp) && hasProp.ValueKind == JsonValueKind.True;
@@ -333,13 +340,16 @@ public sealed class MainForm : Form
             if (msgType == "save_trip_file")
             {
                 requestId = root.TryGetProperty("requestId", out var reqIdProp) ? (reqIdProp.GetString() ?? string.Empty) : string.Empty;
-                var suggestedName = root.TryGetProperty("suggestedFileName", out var fnProp) ? (fnProp.GetString() ?? "Voyage.capescales") : "Voyage.capescales";
+                var suggestedName = SanitizeWindowsFileName(
+                    root.TryGetProperty("suggestedFileName", out var fnProp) ? fnProp.GetString() : null,
+                    "Voyage.capescales"
+                );
                 var content = root.TryGetProperty("content", out var contentProp) ? (contentProp.GetString() ?? string.Empty) : string.Empty;
                 var lastDir = root.TryGetProperty("lastDirectory", out var dirProp) ? (dirProp.GetString() ?? string.Empty) : string.Empty;
 
                 if (IsDisposed || !IsHandleCreated) return;
 
-                Invoke(() =>
+                BeginInvoke(new Action(() =>
                 {
                     try
                     {
@@ -391,7 +401,7 @@ public sealed class MainForm : Form
                             error = ex.Message
                         }));
                     }
-                });
+                }));
                 return;
             }
 
@@ -402,7 +412,7 @@ public sealed class MainForm : Form
 
                 if (IsDisposed || !IsHandleCreated) return;
 
-                Invoke(() =>
+                BeginInvoke(new Action(() =>
                 {
                     try
                     {
@@ -454,14 +464,17 @@ public sealed class MainForm : Form
                             error = ex.Message
                         }));
                     }
-                });
+                }));
                 return;
             }
 
             if (msgType == "save_html_file")
             {
                 requestId = root.TryGetProperty("requestId", out var reqIdProp) ? (reqIdProp.GetString() ?? string.Empty) : string.Empty;
-                var suggestedName = root.TryGetProperty("suggestedFileName", out var fnProp) ? (fnProp.GetString() ?? "Cap et Escales - Road Book.html") : "Cap et Escales - Road Book.html";
+                var suggestedName = SanitizeWindowsFileName(
+                    root.TryGetProperty("suggestedFileName", out var fnProp) ? fnProp.GetString() : null,
+                    "Cap et Escales - Road Book.html"
+                );
                 var content = root.TryGetProperty("content", out var contentProp) ? (contentProp.GetString() ?? string.Empty) : string.Empty;
                 var lastDir = root.TryGetProperty("lastDirectory", out var dirProp) ? (dirProp.GetString() ?? string.Empty) : string.Empty;
                 var dialogTitle = root.TryGetProperty("dialogTitle", out var titleProp) && !string.IsNullOrWhiteSpace(titleProp.GetString())
@@ -472,7 +485,7 @@ public sealed class MainForm : Form
 
                 if (IsDisposed || !IsHandleCreated) return;
 
-                Invoke(() =>
+                BeginInvoke(new Action(() =>
                 {
                     try
                     {
@@ -558,7 +571,7 @@ public sealed class MainForm : Form
                             error = ex.Message
                         }));
                     }
-                });
+                }));
                 return;
             }
 
@@ -571,7 +584,7 @@ public sealed class MainForm : Form
 
                 if (IsDisposed || !IsHandleCreated) return;
 
-                Invoke(() =>
+                BeginInvoke(new Action(() =>
                 {
                     try
                     {
@@ -617,7 +630,7 @@ public sealed class MainForm : Form
                             error = ex.Message
                         }));
                     }
-                });
+                }));
                 return;
             }
 
@@ -680,6 +693,33 @@ public sealed class MainForm : Form
         {
             PostProxyResponse(core, requestId, false, 0, "", ex.Message);
         }
+    }
+
+    private static void PostHostCapabilities(CoreWebView2 core)
+    {
+        try
+        {
+            core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+            {
+                type = "host_capabilities",
+                fileDialogs = true,
+                htmlSave = true,
+                openFileAction = true,
+                version = "1.26.1"
+            }));
+        }
+        catch
+        {
+            // Ignore si la WebView est déjà fermée
+        }
+    }
+
+    private static string SanitizeWindowsFileName(string? name, string fallback)
+    {
+        var raw = string.IsNullOrWhiteSpace(name) ? fallback : name.Trim();
+        var invalid = Path.GetInvalidFileNameChars();
+        var cleaned = new string(raw.Select(ch => invalid.Contains(ch) ? '_' : ch).ToArray()).Trim();
+        return string.IsNullOrWhiteSpace(cleaned) ? fallback : cleaned;
     }
 
     private static void PostProxyResponse(

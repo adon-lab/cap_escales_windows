@@ -153,6 +153,8 @@ class VacancesApp {
     this.pendingBookingDay = null;
     this.pendingRoadbookExport = null;
     this.pendingHostFileRequests = new Map();
+    this.hostCapabilities = { ready: false, fileDialogs: false, htmlSave: false };
+    this.hostCapabilityResolvers = [];
 
     this.initThemeManager();
     this.initSplashScreen();
@@ -189,6 +191,16 @@ class VacancesApp {
       window.chrome.webview.addEventListener('message', (event) => {
         const msg = event?.data;
         if (!msg) return;
+        if (msg.type === 'host_capabilities') {
+          this.hostCapabilities = {
+            ready: true,
+            fileDialogs: Boolean(msg.fileDialogs),
+            htmlSave: Boolean(msg.htmlSave)
+          };
+          const resolvers = this.hostCapabilityResolvers.splice(0);
+          resolvers.forEach((fn) => fn(this.hostCapabilities));
+          return;
+        }
         if (msg.type === 'save_and_close') {
           if (store.plan) {
             store.saveCurrentTrip();
@@ -217,6 +229,11 @@ class VacancesApp {
           }
         }
       });
+      try {
+        window.chrome.webview.postMessage({ type: 'host_ping' });
+      } catch {
+        // ignore
+      }
     } else {
       window.addEventListener('beforeunload', (e) => {
         if (store.plan && !store.currentTripId) {
@@ -225,6 +242,33 @@ class VacancesApp {
         }
       });
     }
+  }
+
+  ensureHostCapabilities(timeoutMs = 500) {
+    if (!window.chrome?.webview?.postMessage) {
+      return Promise.resolve({ ready: true, fileDialogs: false, htmlSave: false });
+    }
+    if (this.hostCapabilities.ready) {
+      return Promise.resolve(this.hostCapabilities);
+    }
+    return new Promise((resolve) => {
+      let settled = false;
+      const done = (caps) => {
+        if (settled) return;
+        settled = true;
+        resolve(caps);
+      };
+      this.hostCapabilityResolvers.push(done);
+      try {
+        window.chrome.webview.postMessage({ type: 'host_ping' });
+      } catch {
+        done({ ready: true, fileDialogs: false, htmlSave: false });
+        return;
+      }
+      setTimeout(() => {
+        done({ ready: true, fileDialogs: false, htmlSave: false });
+      }, timeoutMs);
+    });
   }
 
   requestHostFileAction(payload) {
@@ -242,50 +286,56 @@ class VacancesApp {
 
   async saveCurrentTripToFileAsync() {
     if (!store.plan || !store.criteria) return false;
-    store.saveCurrentTrip();
-    this.modalController.refreshHeaderIndicators();
+    try {
+      store.saveCurrentTrip();
+      this.modalController.refreshHeaderIndicators();
 
-    const filePayload = store.buildCurrentTripFilePayload();
-    const content = JSON.stringify(filePayload, null, 2);
-    const suggestedFileName = buildGlobalTripSaveFileName(store.plan, store.criteria);
+      const filePayload = store.buildCurrentTripFilePayload();
+      const content = JSON.stringify(filePayload, null, 2);
+      const suggestedFileName = buildGlobalTripSaveFileName(store.plan, store.criteria);
+      const caps = await this.ensureHostCapabilities();
 
-    if (window.chrome?.webview?.postMessage) {
-      const res = await this.requestHostFileAction({
-        type: 'save_trip_file',
-        suggestedFileName,
-        content,
-        lastDirectory: store.settings.lastSaveDirectory || ''
-      });
-      if (res?.ok) {
-        if (res.directory) {
-          store.updateSettings({ lastSaveDirectory: res.directory });
+      if (caps.fileDialogs) {
+        const res = await this.requestHostFileAction({
+          type: 'save_trip_file',
+          suggestedFileName,
+          content,
+          lastDirectory: store.settings.lastSaveDirectory || ''
+        });
+        if (res?.ok) {
+          if (res.directory) {
+            store.updateSettings({ lastSaveDirectory: res.directory });
+          }
+          store.lastSavedFilePath = res.filePath || '';
+          this.notifyHostTripState();
+          this.modalController.showToast(`Voyage sauvegardé dans : ${res.filePath}`, 'success');
+          return true;
         }
-        store.lastSavedFilePath = res.filePath || '';
-        this.notifyHostTripState();
-        this.modalController.showToast(`Voyage sauvegardé dans : ${res.filePath}`, 'success');
-        return true;
-      }
-      if (res?.canceled) {
-        this.modalController.showToast('Enregistrement dans un fichier annulé (voyage conservé dans Mes voyages).', 'info');
+        if (res?.canceled) {
+          this.modalController.showToast('Enregistrement dans un fichier annulé (voyage conservé dans Mes voyages).', 'info');
+          return false;
+        }
+        this.modalController.showToast(`Impossible d'enregistrer le fichier : ${res?.error || 'erreur inconnue'}`, 'error');
         return false;
       }
-      this.modalController.showToast(`Impossible d'enregistrer le fichier : ${res?.error || 'erreur inconnue'}`, 'error');
+
+      const blob = new Blob([content], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = suggestedFileName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      store.lastSavedFilePath = suggestedFileName;
+      this.notifyHostTripState();
+      this.modalController.showToast(`Fichier « ${suggestedFileName} » téléchargé et sauvegardé.`, 'success');
+      return true;
+    } catch (err) {
+      this.modalController.showToast(`Erreur lors de la sauvegarde : ${err?.message || 'erreur inconnue'}`, 'error');
       return false;
     }
-
-    const blob = new Blob([content], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = suggestedFileName;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
-    store.lastSavedFilePath = suggestedFileName;
-    this.notifyHostTripState();
-    this.modalController.showToast(`Fichier « ${suggestedFileName} » téléchargé et sauvegardé.`, 'success');
-    return true;
   }
 
   openRoadbookShareModal(payload) {
@@ -356,7 +406,8 @@ class VacancesApp {
       }
     };
 
-    if (window.chrome?.webview?.postMessage) {
+    const caps = await this.ensureHostCapabilities();
+    if (caps.htmlSave) {
       if (mode !== 'local' && payload.savedFilePath) {
         await this.requestHostFileAction({
           type: 'open_file_action',
@@ -465,7 +516,8 @@ class VacancesApp {
   }
 
   async loadTripFromFileAsync() {
-    if (window.chrome?.webview?.postMessage) {
+    const caps = await this.ensureHostCapabilities();
+    if (caps.fileDialogs) {
       const res = await this.requestHostFileAction({
         type: 'load_trip_file',
         lastDirectory: store.settings.lastSaveDirectory || ''
@@ -482,8 +534,11 @@ class VacancesApp {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = '.capescales,.json,application/json';
+    input.style.display = 'none';
+    document.body.appendChild(input);
     input.addEventListener('change', async () => {
       const file = input.files?.[0];
+      document.body.removeChild(input);
       if (!file) return;
       try {
         const text = await file.text();
