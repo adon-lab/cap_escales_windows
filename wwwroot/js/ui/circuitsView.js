@@ -532,7 +532,7 @@ function renderActivityRow(act, destination, totalTravelers, locationName = '') 
   return `
     <li class="activity-row ${act.isMajorExpense ? 'activity-row--major' : 'activity-row--paid'}">
       <div class="activity-main">
-        <span>${escapeHtml(act.title)}</span>
+        <span>${act.isUserCustom ? '<span class="tag tag-lagoon" style="margin-right:6px;">✓ Votre choix</span>' : ''}${escapeHtml(act.title)}</span>
         <span class="price-pill ${act.isMajorExpense ? 'price-pill--major' : 'price-pill--paid'}">
           ${act.isMajorExpense ? 'Frais important • ' : ''}${escapeHtml(priceLabel)}
         </span>
@@ -613,7 +613,7 @@ function renderMealsBlock(meals, locationName, destination) {
               <div class="meal-item">
                 <div style="min-width:0;flex:1;">
                   <a href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer" class="meal-link">
-                    <strong>${escapeHtml(r.name)}</strong> ${EXTERNAL_LINK_SVG}
+                    ${r.isUserCustom ? '<span class="tag tag-lagoon" style="margin-right:5px;">✓ Votre choix</span>' : ''}<strong>${escapeHtml(r.name)}</strong> ${EXTERNAL_LINK_SVG}
                   </a>
                   <small>${escapeHtml(r.cuisine)}${r.rating ? ` • <span class="review-rating-pill">★ ${escapeHtml(r.rating)}</span>` : ''}</small>
                   ${r.reviewSnippet ? `<small class="review-snippet-text">« ${escapeHtml(r.reviewSnippet)} »</small>` : ''}
@@ -696,7 +696,7 @@ function renderAccommodationsBlock(day, criteria, destination) {
             return `
               <div class="accom-option-row">
                 <div class="accom-option-info">
-                  <strong>${escapeHtml(opt.name)}${opt.rating ? ` <span class="review-rating-pill" title="Avis voyageurs validés (> 50 avis)">★ ${escapeHtml(opt.rating)}</span>` : ''}</strong>
+                  <strong>${opt.isUserCustom ? '<span class="tag tag-lagoon" style="margin-right:6px;">✓ Votre choix</span>' : ''}${escapeHtml(opt.name)}${opt.rating ? ` <span class="review-rating-pill" title="Avis voyageurs validés (> 50 avis)">★ ${escapeHtml(opt.rating)}</span>` : ''}</strong>
                   <small>${escapeHtml(opt.type)} • ${escapeHtml(opt.roomConfig)}${opt.note ? ` — ${escapeHtml(opt.note)}` : ''}</small>
                   ${opt.reviewSnippet ? `<small class="review-snippet-text" style="display:block;margin-top:3px;">« ${escapeHtml(opt.reviewSnippet)} »</small>` : ''}
                   <div class="accom-option-links">
@@ -735,7 +735,8 @@ export function renderCircuitsTab({
   onFocusDay,
   onDuplicateDay,
   onRemoveDay,
-  onPatchDay
+  onPatchDay,
+  onOpenCustomBookingForDay
 }) {
   const totalTravelers = Math.max(1, criteria.adults + criteria.childrenAges.length);
 
@@ -1035,6 +1036,9 @@ export function renderCircuitsTab({
                 <button type="button" class="btn btn-secondary btn-xs js-patch-specific-day" data-day-number="${day.dayNumber}" data-day-location="${escapeHtml(day.locationName)}" title="Demander à l'assistant d'adapter cette journée uniquement">
                   Adapter cette journée…
                 </button>
+                <button type="button" class="btn btn-outline btn-xs js-add-custom-booking-day" data-day-number="${day.dayNumber}" title="Ajouter votre propre hébergement, restaurant ou sortie sur cette journée">
+                  + Mon hôtel / resto / sortie
+                </button>
               </div>
             </div>
           </article>
@@ -1116,6 +1120,14 @@ export function renderCircuitsTab({
       btn.addEventListener('click', () => {
         if (typeof onPatchDay === 'function') {
           onPatchDay(Number(btn.dataset.dayNumber), btn.dataset.dayLocation || '');
+        }
+      });
+    });
+
+    timelineContainer.querySelectorAll('.js-add-custom-booking-day').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (typeof onOpenCustomBookingForDay === 'function') {
+          onOpenCustomBookingForDay(Number(btn.dataset.dayNumber));
         }
       });
     });

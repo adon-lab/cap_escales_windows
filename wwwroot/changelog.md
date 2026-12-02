@@ -6,6 +6,16 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [1.24.0] — 2026-12-02
+### Ajouts (Bouton « Modifier le voyage » sur l'onglet 1 & Insertion de vos hébergements, restaurants et sorties)
+- **Bouton « Modifier le voyage » sur l'onglet 1** (`index.html`, `app.js`, `modalController.js`, `components.css`) :
+  - Lorsqu'un voyage est chargé, un bouton **Modifier le voyage** apparaît à côté de *Créer mon voyage* : il applique immédiatement les changements locaux (voyageurs, ville de départ) ou pré-remplit la demande d'adaptation avec les critères modifiés.
+- **Insertion de vos propres hébergements, restaurants & sorties** (`store.js`, `summaryView.js`, `circuitsView.js`, `app.js`, `components.css`) :
+  - Ajout dans l'onglet *Synthèse & Export* d'une section **✨ Mes hébergements, restaurants & sorties choisis** (également accessible en 1 clic depuis chaque journée via `+ Mon hôtel / resto / sortie`).
+  - Vos ajouts (avec leurs tarifs réels et le choix *Remplacer l'estimation* ou *Ajouter en plus*) sont injectés dans les journées concernées avec le badge **✓ Votre choix**, recalculent immédiatement la synthèse budgétaire, sont sauvegardés dans *Mes voyages* et les fichiers `.capescales`, et peuvent être utilisés en 1 clic pour **🤖 Adapter le voyage à mes choix** via l'assistant IA.
+
+---
+
 ## [1.23.0] — 2026-12-02
 ### Améliorations (Préfixe « Cap et Escales » sur les exports, nom global de sauvegarde & restauration complète des paramètres initiaux)
 - **Préfixe « Cap et Escales - » sur tous les exports** (`exporter.js`) :

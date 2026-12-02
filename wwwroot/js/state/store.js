@@ -161,6 +161,7 @@ class AppStore {
     this.checklistState = {};
     this.customChecklistItems = [];
     this.personalNotes = [];
+    this.customBookings = [];
     this.activeNoteCategoryFilter = 'all';
     this.exportScope = 'current'; // 'current' | 'all'
     this.lastSavedFilePath = '';
@@ -194,7 +195,8 @@ class AppStore {
     tripId = null,
     checklistState = {},
     customChecklistItems = [],
-    personalNotes = []
+    personalNotes = [],
+    customBookings = []
   }) {
     this.currentTripId = tripId;
     this.criteria = criteria;
@@ -208,6 +210,7 @@ class AppStore {
     this.checklistState = { ...checklistState };
     this.customChecklistItems = [...customChecklistItems];
     this.personalNotes = Array.isArray(personalNotes) ? structuredClone(personalNotes) : [];
+    this.customBookings = Array.isArray(customBookings) ? structuredClone(customBookings) : [];
     this.activeNoteCategoryFilter = 'all';
     this.exportScope = 'current';
     this.lastSavedFilePath = '';
@@ -220,6 +223,7 @@ class AppStore {
         ? [...criteria.organizedBudgetScales]
         : ['eco', 'mid', 'comfort', 'luxury'];
     this.liveFlightsCache = {};
+    this.syncCustomBookingsToActiveCircuit();
   }
 
   clearActivePlan() {
@@ -236,6 +240,8 @@ class AppStore {
     this.checklistState = {};
     this.customChecklistItems = [];
     this.personalNotes = [];
+    this.customBookings = [];
+    this.customBookings = [];
     this.activeNoteCategoryFilter = 'all';
     this.exportScope = 'current';
     this.lastSavedFilePath = '';
@@ -256,6 +262,7 @@ class AppStore {
     this.activeDayNumber = 1;
     this.expandedDays = new Set([1]);
     this.forceRoundTripPreview = this.criteria?.returnAirportMode === 'same';
+    this.syncCustomBookingsToActiveCircuit();
   }
 
   toggleChecklistItem(itemKey) {
@@ -351,6 +358,218 @@ class AppStore {
     return true;
   }
 
+  addCustomBooking({
+    type = 'accommodation',
+    dayNumber = 1,
+    nights = 1,
+    mealSlot = 'dinner',
+    name = '',
+    priceEur = 0,
+    priceMode = 'total',
+    replaceSuggested = true,
+    addressOrNote = '',
+    url = ''
+  }) {
+    const cleanName = String(name || '').trim();
+    if (!cleanName) return null;
+    const validType = ['accommodation', 'restaurant', 'activity'].includes(type) ? type : 'accommodation';
+    const booking = {
+      id: `bk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      type: validType,
+      dayNumber: Math.max(1, Number(dayNumber) || 1),
+      nights: validType === 'accommodation' ? Math.max(1, Math.min(30, Number(nights) || 1)) : 1,
+      mealSlot: validType === 'restaurant' ? (mealSlot === 'lunch' ? 'lunch' : 'dinner') : '',
+      name: cleanName,
+      priceEur: Math.max(0, Number(priceEur) || 0),
+      priceMode: validType === 'accommodation' ? 'per_night' : (priceMode === 'per_person' ? 'per_person' : 'total'),
+      replaceSuggested: Boolean(replaceSuggested),
+      addressOrNote: String(addressOrNote || '').trim(),
+      url: String(url || '').trim(),
+      updatedAt: new Date().toISOString()
+    };
+    this.customBookings.push(booking);
+    this.syncCustomBookingsToActiveCircuit();
+    this.syncCurrentTripIfSaved();
+    return booking;
+  }
+
+  updateCustomBooking(bookingId, patch) {
+    const idx = this.customBookings.findIndex((b) => b.id === bookingId);
+    if (idx < 0) return false;
+    const prev = this.customBookings[idx];
+    const nextType = ['accommodation', 'restaurant', 'activity'].includes(patch?.type) ? patch.type : prev.type;
+    const cleanName = String(patch?.name !== undefined ? patch.name : prev.name).trim();
+    if (!cleanName) return false;
+    this.customBookings[idx] = {
+      ...prev,
+      type: nextType,
+      dayNumber: Math.max(1, Number(patch?.dayNumber ?? prev.dayNumber) || 1),
+      nights: nextType === 'accommodation' ? Math.max(1, Math.min(30, Number(patch?.nights ?? prev.nights) || 1)) : 1,
+      mealSlot: nextType === 'restaurant' ? ((patch?.mealSlot ?? prev.mealSlot) === 'lunch' ? 'lunch' : 'dinner') : '',
+      name: cleanName,
+      priceEur: Math.max(0, Number(patch?.priceEur ?? prev.priceEur) || 0),
+      priceMode: nextType === 'accommodation' ? 'per_night' : ((patch?.priceMode ?? prev.priceMode) === 'per_person' ? 'per_person' : 'total'),
+      replaceSuggested: patch?.replaceSuggested !== undefined ? Boolean(patch.replaceSuggested) : prev.replaceSuggested,
+      addressOrNote: String(patch?.addressOrNote !== undefined ? patch.addressOrNote : prev.addressOrNote).trim(),
+      url: String(patch?.url !== undefined ? patch.url : prev.url).trim(),
+      updatedAt: new Date().toISOString()
+    };
+    this.syncCustomBookingsToActiveCircuit();
+    this.syncCurrentTripIfSaved();
+    return true;
+  }
+
+  removeCustomBooking(bookingId) {
+    const prevLen = this.customBookings.length;
+    this.customBookings = this.customBookings.filter((b) => b.id !== bookingId);
+    if (this.customBookings.length === prevLen) return false;
+    this.syncCustomBookingsToActiveCircuit();
+    this.syncCurrentTripIfSaved();
+    return true;
+  }
+
+  getCustomBookingsSummary(circuit = this.getSelectedCircuit()) {
+    const totalTravelers = Math.max(1, (this.criteria?.adults || 2) + (this.criteria?.childrenAges?.length || 0));
+    let accommodationTotal = 0;
+    let restaurantTotal = 0;
+    let activityTotal = 0;
+    this.customBookings.forEach((bk) => {
+      if (bk.type === 'accommodation') {
+        accommodationTotal += Math.max(0, Number(bk.priceEur) || 0) * Math.max(1, Number(bk.nights) || 1);
+      } else {
+        const mult = bk.priceMode === 'per_person' ? totalTravelers : 1;
+        const cost = Math.max(0, Number(bk.priceEur) || 0) * mult;
+        if (bk.type === 'restaurant') restaurantTotal += cost;
+        else activityTotal += cost;
+      }
+    });
+    const baseTotal = Number(circuit?._baseBudgetEstimateEur?.grandTotal ?? circuit?.budgetEstimateEur?.grandTotal ?? 0);
+    const currentTotal = Number(circuit?.budgetEstimateEur?.grandTotal ?? 0);
+    return {
+      count: this.customBookings.length,
+      accommodationTotal: Math.round(accommodationTotal),
+      restaurantTotal: Math.round(restaurantTotal),
+      activityTotal: Math.round(activityTotal),
+      totalCustomEur: Math.round(accommodationTotal + restaurantTotal + activityTotal),
+      deltaVsBaseEur: Math.round(currentTotal - baseTotal)
+    };
+  }
+
+  syncCustomBookingsToActiveCircuit() {
+    const circuit = this.getSelectedCircuit();
+    if (!circuit || !Array.isArray(circuit.days)) return;
+
+    if (!circuit._baseBudgetEstimateEur && circuit.budgetEstimateEur) {
+      circuit._baseBudgetEstimateEur = structuredClone(circuit.budgetEstimateEur);
+    }
+
+    // Retire les précédents ajouts personnels injectés pour reconstruire proprement
+    circuit.days.forEach((day) => {
+      if (Array.isArray(day.activities)) {
+        day.activities = day.activities.filter((a) => !(a && typeof a === 'object' && a.isUserCustom));
+      }
+      if (day.meals) {
+        if (Array.isArray(day.meals.lunch)) {
+          day.meals.lunch = day.meals.lunch.filter((m) => !(m && m.isUserCustom));
+        }
+        if (Array.isArray(day.meals.dinner)) {
+          day.meals.dinner = day.meals.dinner.filter((m) => !(m && m.isUserCustom));
+        }
+      }
+      if (Array.isArray(day.accommodationOptions)) {
+        day.accommodationOptions = day.accommodationOptions.filter((o) => !(o && o.isUserCustom));
+      }
+    });
+
+    const base = circuit._baseBudgetEstimateEur || circuit.budgetEstimateEur;
+    if (!base) return;
+
+    const totalTravelers = Math.max(1, (this.criteria?.adults || 2) + (this.criteria?.childrenAges?.length || 0));
+    const totalNights = Math.max(1, circuit.days.length - 1);
+    const avgAiNight = (Number(base.accommodationTotal) || 0) / totalNights;
+    const avgAiDayActFood = (Number(base.activitiesAndFoodTotal) || 0) / Math.max(1, circuit.days.length);
+
+    let accomDelta = 0;
+    let actFoodDelta = 0;
+
+    this.customBookings.forEach((bk) => {
+      if (bk.type === 'accommodation') {
+        const nights = Math.max(1, Number(bk.nights) || 1);
+        const nightPrice = Math.max(0, Number(bk.priceEur) || 0);
+        for (let offset = 0; offset < nights; offset += 1) {
+          const targetDay = circuit.days.find((d) => d.dayNumber === bk.dayNumber + offset);
+          if (targetDay) {
+            if (!Array.isArray(targetDay.accommodationOptions)) targetDay.accommodationOptions = [];
+            targetDay.accommodationOptions.unshift({
+              name: bk.name,
+              type: 'Votre hébergement',
+              roomConfig: bk.addressOrNote || 'Choix personnel',
+              estimatedNightEur: nightPrice,
+              websiteUrl: bk.url || '',
+              note: 'Ajouté par vous',
+              isUserCustom: true,
+              customBookingId: bk.id
+            });
+          }
+        }
+        const totalBk = nightPrice * nights;
+        accomDelta += bk.replaceSuggested ? (totalBk - avgAiNight * nights) : totalBk;
+      } else if (bk.type === 'restaurant') {
+        const targetDay = circuit.days.find((d) => d.dayNumber === bk.dayNumber);
+        const totalBk = bk.priceMode === 'per_person' ? (Number(bk.priceEur) || 0) * totalTravelers : (Number(bk.priceEur) || 0);
+        if (targetDay) {
+          if (!targetDay.meals) targetDay.meals = { lunch: [], dinner: [] };
+          const slot = bk.mealSlot === 'lunch' ? 'lunch' : 'dinner';
+          if (!Array.isArray(targetDay.meals[slot])) targetDay.meals[slot] = [];
+          targetDay.meals[slot].unshift({
+            name: bk.name,
+            cuisine: bk.addressOrNote || 'Votre restaurant choisi',
+            priceRangeEur: totalBk > 0 ? `${Math.round(totalBk)} € (groupe)` : 'Choix personnel',
+            url: bk.url || '',
+            isUserCustom: true,
+            customBookingId: bk.id
+          });
+        }
+        const estAiMeal = avgAiDayActFood * 0.32;
+        actFoodDelta += bk.replaceSuggested ? (totalBk - estAiMeal) : totalBk;
+      } else if (bk.type === 'activity') {
+        const targetDay = circuit.days.find((d) => d.dayNumber === bk.dayNumber);
+        const totalBk = bk.priceMode === 'per_person' ? (Number(bk.priceEur) || 0) * totalTravelers : (Number(bk.priceEur) || 0);
+        const perPers = totalTravelers > 0 ? Math.round(totalBk / totalTravelers) : Math.round(totalBk);
+        if (targetDay) {
+          if (!Array.isArray(targetDay.activities)) targetDay.activities = [];
+          targetDay.activities.unshift({
+            title: bk.name,
+            isPaid: totalBk > 0,
+            isMajorExpense: totalBk >= 150,
+            estimatedPricePerPersonEur: perPers,
+            providerName: 'Votre sortie / réservation',
+            providerUrl: bk.url || '',
+            note: bk.addressOrNote || 'Ajouté par vous',
+            isUserCustom: true,
+            customBookingId: bk.id
+          });
+        }
+        const estAiAct = avgAiDayActFood * 0.35;
+        actFoodDelta += bk.replaceSuggested ? (totalBk - estAiAct) : totalBk;
+      }
+    });
+
+    const nextAccom = Math.max(0, Math.round((Number(base.accommodationTotal) || 0) + accomDelta));
+    const nextActFood = Math.max(0, Math.round((Number(base.activitiesAndFoodTotal) || 0) + actFoodDelta));
+    const flightsTot = Number(base.flightsTotal) || 0;
+    const localTransTot = Number(base.localTransportTotal) || 0;
+
+    circuit.budgetEstimateEur = {
+      ...base,
+      flightsTotal: flightsTot,
+      accommodationTotal: nextAccom,
+      localTransportTotal: localTransTot,
+      activitiesAndFoodTotal: nextActFood,
+      grandTotal: flightsTot + nextAccom + localTransTot + nextActFood
+    };
+  }
+
   /**
    * Construit le titre global du voyage (destination + durée + nombre de solutions, sans figer un seul circuit).
    */
@@ -382,7 +601,8 @@ class AppStore {
       selectedCircuitId: this.selectedCircuitId,
       checklistState: { ...this.checklistState },
       customChecklistItems: [...this.customChecklistItems],
-      personalNotes: structuredClone(this.personalNotes)
+      personalNotes: structuredClone(this.personalNotes),
+      customBookings: structuredClone(this.customBookings)
     };
 
     const existingIdx = this.savedTrips.findIndex((t) => t.id === id);
@@ -412,7 +632,8 @@ class AppStore {
       selectedCircuitId: this.selectedCircuitId,
       checklistState: { ...this.checklistState },
       customChecklistItems: [...this.customChecklistItems],
-      personalNotes: structuredClone(this.personalNotes)
+      personalNotes: structuredClone(this.personalNotes),
+      customBookings: structuredClone(this.customBookings)
     };
   }
 
@@ -445,7 +666,8 @@ class AppStore {
       selectedCircuitId: selectedId,
       checklistState: parsed?.checklistState && typeof parsed.checklistState === 'object' ? parsed.checklistState : {},
       customChecklistItems: Array.isArray(parsed?.customChecklistItems) ? parsed.customChecklistItems : [],
-      personalNotes: Array.isArray(parsed?.personalNotes) ? parsed.personalNotes : []
+      personalNotes: Array.isArray(parsed?.personalNotes) ? parsed.personalNotes : [],
+      customBookings: Array.isArray(parsed?.customBookings) ? parsed.customBookings : []
     };
   }
 
@@ -461,6 +683,7 @@ class AppStore {
       this.savedTrips[idx].checklistState = { ...this.checklistState };
       this.savedTrips[idx].customChecklistItems = [...this.customChecklistItems];
       this.savedTrips[idx].personalNotes = structuredClone(this.personalNotes);
+      this.savedTrips[idx].customBookings = structuredClone(this.customBookings);
       this.savedTrips[idx].selectedCircuitId = this.selectedCircuitId;
       safeWriteJson(STORAGE_KEYS.SAVED_TRIPS, this.savedTrips);
     }
@@ -515,12 +738,14 @@ class AppStore {
     // Ajuste les budgets et le nombre de jours de chaque circuit sans regénérer via l'IA
     (this.plan.circuits || []).forEach((circuit) => {
       if (circuit.budgetEstimateEur) {
-        const b = circuit.budgetEstimateEur;
+        const b = circuit._baseBudgetEstimateEur || circuit.budgetEstimateEur;
         b.flightsTotal = Math.round((Number(b.flightsTotal) || 0) * paxRatio);
         b.accommodationTotal = Math.round((Number(b.accommodationTotal) || 0) * dayRatio * Math.max(0.75, Math.sqrt(paxRatio)));
         b.localTransportTotal = Math.round((Number(b.localTransportTotal) || 0) * dayRatio);
         b.activitiesAndFoodTotal = Math.round((Number(b.activitiesAndFoodTotal) || 0) * paxRatio * dayRatio);
         b.grandTotal = b.flightsTotal + b.accommodationTotal + b.localTransportTotal + b.activitiesAndFoodTotal;
+        circuit._baseBudgetEstimateEur = structuredClone(b);
+        circuit.budgetEstimateEur = structuredClone(b);
       }
 
       if (Array.isArray(circuit.days) && circuit.days.length > 0 && nextDuration !== circuit.days.length) {
@@ -531,6 +756,7 @@ class AppStore {
     // Vide le cache temps réel des vols (dates/passagers/départ modifiés)
     this.liveFlightsCache = {};
     this.activeDayNumber = Math.min(this.activeDayNumber, nextDuration);
+    this.syncCustomBookingsToActiveCircuit();
     this.syncCurrentTripIfSaved();
 
     return {
@@ -633,15 +859,17 @@ class AppStore {
 
     if (circuit.budgetEstimateEur) {
       const ratio = nextDuration / prevDuration;
-      const b = circuit.budgetEstimateEur;
-      b.accommodationTotal = Math.round((Number(b.accommodationTotal) || 0) * ratio);
-      b.localTransportTotal = Math.round((Number(b.localTransportTotal) || 0) * ratio);
-      b.activitiesAndFoodTotal = Math.round((Number(b.activitiesAndFoodTotal) || 0) * ratio);
-      b.grandTotal = b.flightsTotal + b.accommodationTotal + b.localTransportTotal + b.activitiesAndFoodTotal;
+      const baseRef = circuit._baseBudgetEstimateEur || circuit.budgetEstimateEur;
+      baseRef.accommodationTotal = Math.round((Number(baseRef.accommodationTotal) || 0) * ratio);
+      baseRef.localTransportTotal = Math.round((Number(baseRef.localTransportTotal) || 0) * ratio);
+      baseRef.activitiesAndFoodTotal = Math.round((Number(baseRef.activitiesAndFoodTotal) || 0) * ratio);
+      baseRef.grandTotal = baseRef.flightsTotal + baseRef.accommodationTotal + baseRef.localTransportTotal + baseRef.activitiesAndFoodTotal;
+      circuit._baseBudgetEstimateEur = structuredClone(baseRef);
     }
 
     this.activeDayNumber = dayNumber + 1;
     this.liveFlightsCache = {};
+    this.syncCustomBookingsToActiveCircuit();
     this.syncCurrentTripIfSaved();
     return true;
   }
@@ -669,15 +897,17 @@ class AppStore {
 
     if (circuit.budgetEstimateEur) {
       const ratio = nextDuration / prevDuration;
-      const b = circuit.budgetEstimateEur;
-      b.accommodationTotal = Math.round((Number(b.accommodationTotal) || 0) * ratio);
-      b.localTransportTotal = Math.round((Number(b.localTransportTotal) || 0) * ratio);
-      b.activitiesAndFoodTotal = Math.round((Number(b.activitiesAndFoodTotal) || 0) * ratio);
-      b.grandTotal = b.flightsTotal + b.accommodationTotal + b.localTransportTotal + b.activitiesAndFoodTotal;
+      const baseRef = circuit._baseBudgetEstimateEur || circuit.budgetEstimateEur;
+      baseRef.accommodationTotal = Math.round((Number(baseRef.accommodationTotal) || 0) * ratio);
+      baseRef.localTransportTotal = Math.round((Number(baseRef.localTransportTotal) || 0) * ratio);
+      baseRef.activitiesAndFoodTotal = Math.round((Number(baseRef.activitiesAndFoodTotal) || 0) * ratio);
+      baseRef.grandTotal = baseRef.flightsTotal + baseRef.accommodationTotal + baseRef.localTransportTotal + baseRef.activitiesAndFoodTotal;
+      circuit._baseBudgetEstimateEur = structuredClone(baseRef);
     }
 
     this.activeDayNumber = Math.min(dayNumber, nextDuration);
     this.liveFlightsCache = {};
+    this.syncCustomBookingsToActiveCircuit();
     this.syncCurrentTripIfSaved();
     return true;
   }

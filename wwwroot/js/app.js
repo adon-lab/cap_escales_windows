@@ -64,7 +64,8 @@ class VacancesApp {
       btnMapOpenTab: document.getElementById('btnMapOpenTab'),
       btnMapGoogleMaps: document.getElementById('btnMapGoogleMaps'),
       flightsContent: document.getElementById('flightsContent'),
-      summaryContent: document.getElementById('summaryContent')
+      summaryContent: document.getElementById('summaryContent'),
+      btnModifyFromForm: document.getElementById('btnModifyFromForm')
     };
 
     this.mapController = new MapController('itineraryMap');
@@ -149,6 +150,7 @@ class VacancesApp {
     this.lastAttemptedCriteria = null;
     this.loadingTimer = null;
     this.splashInterval = null;
+    this.pendingBookingDay = null;
     this.pendingHostFileRequests = new Map();
 
     this.initThemeManager();
@@ -294,7 +296,8 @@ class VacancesApp {
         selectedCircuitId: loaded.selectedCircuitId,
         checklistState: loaded.checklistState,
         customChecklistItems: loaded.customChecklistItems,
-        personalNotes: loaded.personalNotes
+        personalNotes: loaded.personalNotes,
+        customBookings: loaded.customBookings || []
       });
       store.lastSavedFilePath = filePath || fileName || '';
       this.showViewState('results');
@@ -469,6 +472,12 @@ class VacancesApp {
     if (btnHeaderPasteAiTrip) {
       btnHeaderPasteAiTrip.addEventListener('click', () => {
         this.modalController.openHistoryModal('import');
+      });
+    }
+
+    if (this.els.btnModifyFromForm) {
+      this.els.btnModifyFromForm.addEventListener('click', () => {
+        this.handleModifyTripFromForm();
       });
     }
 
@@ -687,7 +696,8 @@ class VacancesApp {
       tripId: trip.id,
       checklistState: trip.checklistState || {},
       customChecklistItems: trip.customChecklistItems || [],
-      personalNotes: trip.personalNotes || []
+      personalNotes: trip.personalNotes || [],
+      customBookings: trip.customBookings || []
     });
 
     this.showViewState('results');
@@ -815,6 +825,111 @@ class VacancesApp {
   }
 
   /**
+   * Met à jour le voyage en cours depuis l'onglet 1 lorsqu'un ou plusieurs critères ont été modifiés.
+   */
+  handleModifyTripFromForm() {
+    if (!store.plan || !store.criteria) {
+      this.modalController.showToast('Créez ou chargez d\'abord un voyage pour le modifier.', 'warning');
+      return;
+    }
+
+    const prev = store.criteria;
+    const next = this.formController.getCriteria();
+
+    const sameJson = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+    const changes = [];
+    if ((prev.destination || '') !== (next.destination || '')) changes.push(`Destination : ${prev.destination || '—'} → ${next.destination || '—'}`);
+    if (prev.startDate !== next.startDate || Number(prev.durationDays) !== Number(next.durationDays)) {
+      changes.push(`Dates / durée : ${prev.startDate || '—'} (${prev.durationDays} j) → ${next.startDate || '—'} (${next.durationDays} j)`);
+    }
+    if (Number(prev.adults) !== Number(next.adults) || !sameJson(prev.childrenAges || [], next.childrenAges || [])) {
+      changes.push(`Voyageurs : ${prev.adults} adulte(s) → ${next.adults} adulte(s)${next.childrenAges?.length ? ` + ${next.childrenAges.length} enfant(s)` : ''}`);
+    }
+    if ((prev.originLabel || prev.originIata || '') !== (next.originLabel || next.originIata || '')) {
+      changes.push(`Départ : ${prev.originLabel || prev.originIata || '—'} → ${next.originLabel || next.originIata || '—'}`);
+    }
+    if ((prev.transportMode || '') !== (next.transportMode || '') || !sameJson(prev.transportModes || [], next.transportModes || [])) {
+      changes.push(`Moyen(s) de transport : ${(next.transportModes || [next.transportMode]).join(' + ')}`);
+    }
+    if ((prev.otherTransportDescription || '') !== (next.otherTransportDescription || '') && next.otherTransportDescription) {
+      changes.push(`Transport précisé : ${next.otherTransportDescription}`);
+    }
+    if ((prev.arrivalCity || '') !== (next.arrivalCity || '')) changes.push(`Ville d'arrivée : ${next.arrivalCity || '—'}`);
+    if ((prev.pace || '') !== (next.pace || '')) changes.push(`Rythme : ${next.pace}`);
+    if ((prev.budgetLevel || '') !== (next.budgetLevel || '') || Number(prev.budgetCapEur || 0) !== Number(next.budgetCapEur || 0)) {
+      changes.push(`Budget : ${next.budgetLevel}${next.budgetCapEur ? ` (plafond ${next.budgetCapEur} €)` : ''}`);
+    }
+    if (!sameJson(prev.accommodations || [], next.accommodations || []) || !sameJson(prev.hotelStandings || [], next.hotelStandings || [])) {
+      changes.push(`Hébergements : ${(next.accommodations || []).join(', ')}${next.hotelStandings?.length ? ` (${next.hotelStandings.join(', ')})` : ''}`);
+    }
+    if (!sameJson(prev.diningStyles || [], next.diningStyles || [])) changes.push(`Restauration : ${(next.diningStyles || []).join(', ')}`);
+    if ((prev.hikingLevel || '') !== (next.hikingLevel || '')) changes.push(`Randonnées : ${next.hikingLevel}`);
+    if ((prev.travelerProfile || '') !== (next.travelerProfile || '') || (prev.adventureProfile || '') !== (next.adventureProfile || '')) {
+      changes.push(`Profil / tempérament : ${next.travelerProfile || '—'} / ${next.adventureProfile || '—'}`);
+    }
+    if (Number(prev.planningDetailLevel || 3) !== Number(next.planningDetailLevel || 3) || (prev.localGuideMode || 'none') !== (next.localGuideMode || 'none') || Boolean(prev.ecoResponsible) !== Boolean(next.ecoResponsible)) {
+      changes.push('Options de planning / guide / éco-responsable modifiées');
+    }
+    if (!sameJson(prev.majorStops || [], next.majorStops || [])) {
+      changes.push(`Étapes imposées : ${next.majorStops?.length ? next.majorStops.map((s) => s.city).join(' → ') : 'Aucune'}`);
+    }
+    if ((prev.wishes || '') !== (next.wishes || '')) changes.push(`Envies : ${next.wishes || '—'}`);
+
+    const onlyLocalFieldsChanged =
+      changes.length > 0 &&
+      (prev.destination || '') === (next.destination || '') &&
+      prev.startDate === next.startDate &&
+      Number(prev.durationDays) === Number(next.durationDays) &&
+      (prev.transportMode || '') === (next.transportMode || '') &&
+      sameJson(prev.transportModes || [], next.transportModes || []) &&
+      (prev.pace || '') === (next.pace || '') &&
+      (prev.budgetLevel || '') === (next.budgetLevel || '') &&
+      Number(prev.budgetCapEur || 0) === Number(next.budgetCapEur || 0) &&
+      sameJson(prev.accommodations || [], next.accommodations || []) &&
+      sameJson(prev.hotelStandings || [], next.hotelStandings || []) &&
+      sameJson(prev.diningStyles || [], next.diningStyles || []) &&
+      (prev.hikingLevel || '') === (next.hikingLevel || '') &&
+      !sameJson(prev.majorStops || [], next.majorStops || []) === false &&
+      (prev.wishes || '') === (next.wishes || '') &&
+      Boolean(prev.ecoResponsible) === Boolean(next.ecoResponsible);
+
+    if (onlyLocalFieldsChanged) {
+      store.applyLocalCriteriaAdjustment({
+        startDate: prev.startDate,
+        durationDays: prev.durationDays,
+        adults: next.adults,
+        childrenAges: next.childrenAges,
+        originIata: next.originIata,
+        originLabel: next.originLabel
+      });
+      store.criteria = { ...next, startDate: prev.startDate, endDate: prev.endDate, durationDays: prev.durationDays };
+      store.syncCustomBookingsToActiveCircuit();
+      store.syncCurrentTripIfSaved();
+      this.showViewState('results');
+      this.switchTab('circuits');
+      this.renderCurrentResults();
+      this.modalController.showToast('Voyage mis à jour instantanément avec vos nouveaux critères !', 'success');
+      return;
+    }
+
+    const diffInstruction =
+      changes.length > 0
+        ? `Adapte ce voyage aux nouveaux critères choisis :\n- ${changes.join('\n- ')}`
+        : '';
+
+    store.criteria = {
+      ...next,
+      startDate: prev.startDate,
+      endDate: prev.endDate,
+      durationDays: prev.durationDays
+    };
+    this.modalController.openAdjustTripModal('ai', diffInstruction, {
+      startDate: next.startDate,
+      durationDays: next.durationDays
+    });
+  }
+
+  /**
    * Synchronise l'état visuel des onglets 2 à 5 selon qu'un voyage actif est chargé ou non.
    */
   syncTripTabsAvailability() {
@@ -826,6 +941,9 @@ class VacancesApp {
     });
     if (this.els.btnAdjustTrip) {
       this.els.btnAdjustTrip.hidden = !hasTrip;
+    }
+    if (this.els.btnModifyFromForm) {
+      this.els.btnModifyFromForm.hidden = !hasTrip;
     }
     if (this.els.headerTripStrip) {
       this.els.headerTripStrip.hidden = !hasTrip;
@@ -1023,6 +1141,14 @@ class VacancesApp {
           'ai',
           `Modifie uniquement le Jour ${dayNumber}${locationName ? ` (${locationName})` : ''} : `
         );
+      },
+      onOpenCustomBookingForDay: (dayNumber) => {
+        this.pendingBookingDay = dayNumber;
+        this.switchTab('summary');
+        this.renderCurrentResults();
+        requestAnimationFrame(() => {
+          document.getElementById('customBookingsSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
       }
     });
 
@@ -1055,15 +1181,34 @@ class VacancesApp {
     });
 
     // Onglet 3 : Récapitulatif, Budget, Checklist & Exports
+    const prefillDay = this.pendingBookingDay;
+    this.pendingBookingDay = null;
     renderSummaryTab(this.els.summaryContent, {
       criteria,
       plan,
       circuit: selectedCircuit,
+      prefillBookingDay: prefillDay,
       onTripSaved: () => {
         this.modalController.refreshHeaderIndicators();
         this.notifyHostTripState();
       },
       onSaveTripFile: () => this.saveCurrentTripToFileAsync(),
+      onBookingsChanged: () => {
+        this.renderCurrentResults();
+      },
+      onAdaptTripWithBookings: () => {
+        const listLines = (store.customBookings || []).map((bk) => {
+          if (bk.type === 'accommodation') {
+            return `J${bk.dayNumber} (${bk.nights || 1} nuit${(bk.nights || 1) > 1 ? 's' : ''}) — Hébergement imposé : ${bk.name}${bk.addressOrNote ? ` (${bk.addressOrNote})` : ''}`;
+          }
+          if (bk.type === 'restaurant') {
+            return `J${bk.dayNumber} (${bk.mealSlot === 'lunch' ? 'Midi' : 'Soir'}) — Restaurant imposé : ${bk.name}${bk.addressOrNote ? ` (${bk.addressOrNote})` : ''}`;
+          }
+          return `J${bk.dayNumber} — Sortie / Visite imposée : ${bk.name}${bk.addressOrNote ? ` (${bk.addressOrNote})` : ''}`;
+        });
+        const instruction = `Intègre mes hébergements, restaurants et sorties choisis personnellement et adapte les trajets et visites des journées concernées autour de ces emplacements :\n- ${listLines.join('\n- ')}`;
+        this.modalController.openAdjustTripModal('ai', instruction);
+      },
       onToast: (msg, variant) => this.modalController.showToast(msg, variant)
     });
     this.notifyHostTripState();

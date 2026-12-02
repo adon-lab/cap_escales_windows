@@ -1001,7 +1001,7 @@ export class ModalController {
       .filter((n) => Number.isFinite(n) && n >= 0 && n <= 17);
   }
 
-  openAdjustTripModal(initialTab = 'ai', prefillInstruction = '') {
+  openAdjustTripModal(initialTab = 'ai', prefillInstruction = '', overrideDates = null) {
     if (!store.criteria || !store.plan) {
       this.showToast('Créez ou ouvrez d\'abord un voyage pour le modifier.', 'warning');
       return;
@@ -1040,8 +1040,8 @@ export class ModalController {
         .join('');
     }
 
-    this.els.adjPatchStartDate.value = c.startDate || '';
-    this.els.adjPatchDuration.value = String(circuit?.days?.length || c.durationDays || 10);
+    this.els.adjPatchStartDate.value = overrideDates?.startDate || c.startDate || '';
+    this.els.adjPatchDuration.value = String(overrideDates?.durationDays || circuit?.days?.length || c.durationDays || 10);
     this.els.chkPatchSeasonality.checked = true;
     this.els.textareaPatchInstruction.value = prefillInstruction || '';
     this.els.textareaPatchJsonInput.value = '';
