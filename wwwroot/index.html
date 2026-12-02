@@ -47,7 +47,7 @@
           </svg>
         </div>
         <div class="splash-titles">
-          <span class="splash-version-pill">Version 1.27.0 • Application Bureau Windows</span>
+          <span class="splash-version-pill">Version 1.27.1 • Application Bureau Windows</span>
           <h1 id="splashTitle">Cap &amp; Escales</h1>
           <p class="splash-tagline">Assistant de planification de vacances, circuits IA &amp; recherche de transports</p>
           <p class="splash-author">Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés</p>
@@ -1880,7 +1880,7 @@
         <!-- Rubrique 6 : Mentions légales -->
         <div class="help-tab-panel" data-help-panel="legal" hidden>
           <div class="help-callout-box">
-            <strong>Cap &amp; Escales — Version 1.27.0 • Application Bureau Windows</strong>
+            <strong>Cap &amp; Escales — Version 1.27.1 • Application Bureau Windows</strong>
             <p>Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés.</p>
           </div>
           <div class="help-guide-grid">
@@ -1912,19 +1912,19 @@
   </div>
 
   <!-- Modale Export & Partage du Road Book Smartphone -->
-  <div id="roadbookShareModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="roadbookShareTitle" hidden>
-    <div class="modal-card modal-card--wide">
+  <div id="roadbookShareModal" class="modal-backdrop no-print" role="dialog" aria-modal="true" aria-labelledby="roadbookShareTitle" hidden>
+    <div class="modal-dialog modal-dialog--wide">
       <div class="modal-header">
         <div>
           <h2 id="roadbookShareTitle">📱 Exporter le Road Book Smartphone</h2>
           <p id="roadbookShareSubtitle" class="field-meta" style="margin-top:4px;"></p>
         </div>
-        <button type="button" class="btn-icon-close" data-close-modal="roadbookShareModal" aria-label="Fermer">&times;</button>
+        <button type="button" class="icon-close" data-close-modal="roadbookShareModal" aria-label="Fermer">&times;</button>
       </div>
 
       <div class="modal-body">
         <p class="field-meta" style="margin-bottom:14px;">
-          Fichier autonome à ouvrir sur votre téléphone (carte Google Maps avec itinéraires dans l'appli, étapes jour par jour, hébergements, transports et vos notes personnelles). Choisissez comment l'enregistrer ou l'envoyer :
+          Fichier autonome à ouvrir sur votre téléphone (carte Google Maps avec itinéraires dans l'appli, étapes jour par jour, hébergements, transports et vos notes personnelles). Choisissez comment l'exporter :
         </p>
 
         <div class="roadbook-share-grid">
@@ -1932,30 +1932,23 @@
             <span class="roadbook-share-card-ico" aria-hidden="true">💾</span>
             <span class="roadbook-share-card-body">
               <strong>Enregistrer sur cet ordinateur</strong>
-              <small>Choisissez le dossier de destination et enregistrez le fichier <code>.html</code> sur votre PC ou une clé USB.</small>
+              <small>Choisissez le dossier de destination sur votre PC ou une clé USB pour enregistrer le fichier <code>.html</code>.</small>
             </span>
           </button>
 
-          <div class="roadbook-share-card roadbook-share-card--group">
-            <button type="button" id="btnRoadbookSendMail" class="roadbook-share-card-main">
-              <span class="roadbook-share-card-ico" aria-hidden="true">✉️</span>
-              <span class="roadbook-share-card-body">
-                <strong>Envoyer par e-mail</strong>
-                <small>Enregistre le fichier, ouvre son dossier pour le joindre en 1 clic et prépare un e-mail prêt à envoyer vers votre téléphone.</small>
-              </span>
-            </button>
-            <div class="roadbook-share-card-sub">
-              <button type="button" id="btnRoadbookSendGmail" class="btn btn-outline btn-xs">
-                Ouvrir plutôt Gmail (web) ↗
-              </button>
-            </div>
-          </div>
+          <button type="button" id="btnRoadbookSendGmail" class="roadbook-share-card">
+            <span class="roadbook-share-card-ico" aria-hidden="true">✉️</span>
+            <span class="roadbook-share-card-body">
+              <strong>Exporter vers Gmail (navigateur)</strong>
+              <small>Enregistre automatiquement le fichier dans vos Téléchargements (dossier ouvert sur le fichier) et ouvre Gmail dans votre navigateur avec un message prêt à envoyer.</small>
+            </span>
+          </button>
 
           <button type="button" id="btnRoadbookSaveDrive" class="roadbook-share-card">
             <span class="roadbook-share-card-ico" aria-hidden="true">☁️</span>
             <span class="roadbook-share-card-body">
-              <strong>Enregistrer dans Google Drive</strong>
-              <small>Enregistre le fichier localement, ouvre son dossier sur le fichier prêt à glisser-déposer et ouvre votre Google Drive.</small>
+              <strong>Exporter vers Google Drive (version web)</strong>
+              <small>Enregistre automatiquement le fichier dans vos Téléchargements (dossier ouvert sur le fichier) et ouvre Google Drive dans votre navigateur — glissez simplement le fichier dedans.</small>
             </span>
           </button>
         </div>

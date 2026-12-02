@@ -355,24 +355,6 @@ class VacancesApp {
     this.modalController.openModal('roadbookShareModal');
   }
 
-  buildRoadbookMailtoUrl(payload, fileName) {
-    const tripName = payload.tripTitle || payload.destination || 'Mon voyage';
-    const subject = `Road Book Smartphone — ${tripName}`;
-    const bodyLines = [
-      `Bonjour,`,
-      ``,
-      `Voici le Road Book Smartphone autonome pour le voyage : ${tripName}.`,
-      `Fichier à joindre à cet e-mail : ${fileName}`,
-      ``,
-      `Comment l'utiliser sur votre téléphone :`,
-      `1. Téléchargez la pièce jointe (${fileName}) sur votre smartphone.`,
-      `2. Ouvrez le fichier dans votre navigateur (Chrome / Safari) : il fonctionne même hors connexion pour vos étapes, hébergements, transports et notes personnelles, et lance vos itinéraires directement dans l'application Google Maps.`,
-      ``,
-      `Bon voyage avec Cap & Escales !`
-    ];
-    return `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyLines.join('\n'))}`;
-  }
-
   buildRoadbookGmailUrl(payload, fileName) {
     const tripName = payload.tripTitle || payload.destination || 'Mon voyage';
     const subject = `Road Book Smartphone — ${tripName}`;
@@ -380,7 +362,11 @@ class VacancesApp {
       `Bonjour,`,
       ``,
       `Voici le Road Book Smartphone autonome pour le voyage : ${tripName}.`,
-      `Glissez-déposez le fichier « ${fileName} » dans ce message pour l'envoyer vers votre téléphone.`,
+      `Glissez-déposez le fichier « ${fileName} » (enregistré dans vos Téléchargements) dans ce message pour l'envoyer vers votre téléphone.`,
+      ``,
+      `Comment l'utiliser sur votre téléphone :`,
+      `1. Téléchargez la pièce jointe (${fileName}) sur votre smartphone.`,
+      `2. Ouvrez le fichier dans votre navigateur (Chrome / Safari) : il fonctionne même hors connexion pour vos étapes, hébergements, transports et notes personnelles, et lance vos itinéraires directement dans l'application Google Maps.`,
       ``,
       `Bon voyage avec Cap & Escales !`
     ];
@@ -393,8 +379,7 @@ class VacancesApp {
 
     const fileName = payload.suggestedFileName || 'Cap et Escales - Road Book.html';
     let postActionUrl = '';
-    if (mode === 'email') postActionUrl = this.buildRoadbookMailtoUrl(payload, fileName);
-    else if (mode === 'gmail') postActionUrl = this.buildRoadbookGmailUrl(payload, fileName);
+    if (mode === 'gmail') postActionUrl = this.buildRoadbookGmailUrl(payload, fileName);
     else if (mode === 'drive') postActionUrl = 'https://drive.google.com/drive/my-drive';
 
     const showSavedBox = (filePath) => {
@@ -416,28 +401,22 @@ class VacancesApp {
           openUrl: postActionUrl
         });
         if (mode === 'drive') {
-          this.modalController.showToast('Dossier ouvert sur votre fichier et Google Drive lancé — glissez le fichier dans Drive !', 'success');
+          this.modalController.showToast('Google Drive ouvert dans votre navigateur — glissez le fichier sélectionné depuis le dossier !', 'success');
         } else {
-          this.modalController.showToast('Dossier ouvert sur votre fichier et messagerie lancée — joignez le fichier .html !', 'success');
+          this.modalController.showToast('Gmail ouvert dans votre navigateur — glissez le fichier sélectionné dans le message !', 'success');
         }
         return;
       }
-
-      const dialogTitles = {
-        local: 'Enregistrer le Road Book Smartphone — Cap & Escales',
-        email: 'Enregistrer le Road Book avant envoi par e-mail — Cap & Escales',
-        gmail: 'Enregistrer le Road Book avant envoi via Gmail — Cap & Escales',
-        drive: 'Enregistrer le Road Book avant envoi vers Google Drive — Cap & Escales'
-      };
 
       const res = await this.requestHostFileAction({
         type: 'save_html_file',
         suggestedFileName: fileName,
         content: payload.htmlStr,
         lastDirectory: store.settings.lastSaveDirectory || '',
+        autoSave: mode !== 'local',
         revealInExplorer: mode !== 'local',
         postActionUrl,
-        dialogTitle: dialogTitles[mode] || dialogTitles.local
+        dialogTitle: 'Enregistrer le Road Book Smartphone — Cap & Escales'
       });
 
       if (res?.canceled) {
@@ -449,7 +428,7 @@ class VacancesApp {
         return;
       }
 
-      if (res.directory) {
+      if (mode === 'local' && res.directory) {
         store.updateSettings({ lastSaveDirectory: res.directory });
       }
       payload.savedFilePath = res.filePath || '';
@@ -458,9 +437,9 @@ class VacancesApp {
       if (mode === 'local') {
         this.modalController.showToast(`Road Book enregistré : ${res.filePath}`, 'success');
       } else if (mode === 'drive') {
-        this.modalController.showToast('Road Book enregistré ! Glissez-le depuis le dossier ouvert vers votre Google Drive.', 'success');
+        this.modalController.showToast('Google Drive ouvert dans votre navigateur ! Glissez-y le fichier depuis le dossier ouvert.', 'success');
       } else {
-        this.modalController.showToast('Road Book enregistré ! Joignez le fichier sélectionné à votre e-mail.', 'success');
+        this.modalController.showToast('Gmail ouvert dans votre navigateur ! Glissez-y le fichier depuis le dossier ouvert.', 'success');
       }
       return;
     }
@@ -815,9 +794,6 @@ class VacancesApp {
     // Actions de la modale Export & Partage du Road Book Smartphone
     document.getElementById('btnRoadbookSaveLocal')?.addEventListener('click', () => {
       this.executeRoadbookShareAction('local');
-    });
-    document.getElementById('btnRoadbookSendMail')?.addEventListener('click', () => {
-      this.executeRoadbookShareAction('email');
     });
     document.getElementById('btnRoadbookSendGmail')?.addEventListener('click', () => {
       this.executeRoadbookShareAction('gmail');

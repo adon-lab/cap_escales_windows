@@ -6344,33 +6344,6 @@ textarea.form-textarea:focus {
   transform: translateY(-1px);
 }
 
-.roadbook-share-card--group {
-  flex-direction: column;
-  gap: 10px;
-  cursor: default;
-}
-
-.roadbook-share-card--group:hover {
-  transform: none;
-}
-
-.roadbook-share-card-main {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  width: 100%;
-  text-align: left;
-  background: none;
-  border: none;
-  padding: 0;
-  color: inherit;
-  cursor: pointer;
-}
-
-.roadbook-share-card-sub {
-  padding-left: 46px;
-}
-
 .roadbook-share-card-ico {
   font-size: 1.65rem;
   line-height: 1;

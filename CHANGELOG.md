@@ -6,6 +6,16 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [1.27.1] — 2026-12-02
+### Correctif (Modale d'export Road Book Smartphone : Gmail web & Google Drive web)
+- **3 actions distinctes sans fenêtre « Enregistrer sous » inutile** (`MainForm.cs`, `app.js`, `index.html`) :
+  - **💾 Enregistrer sur cet ordinateur** : ouvre la fenêtre de choix du dossier pour enregistrer le fichier `.html`.
+  - **✉️ Exporter vers Gmail (navigateur)** : enregistre automatiquement le fichier dans vos *Téléchargements* (dossier ouvert sur le fichier) et ouvre **Gmail** directement dans votre navigateur avec le message pré-rempli.
+  - **☁️ Exporter vers Google Drive (version web)** : enregistre automatiquement le fichier dans vos *Téléchargements* (dossier ouvert sur le fichier) et ouvre **Google Drive** directement dans votre navigateur.
+- **Fond opaque & lisibilité de la modale** (`index.html`, `components.css`) : correction des classes de dialogue (`modal-dialog`, `icon-close`).
+
+---
+
 ## [1.27.0] — 2026-12-02
 ### Correctifs & Nouvelles fonctionnalités (Road Book Smartphone, Choix personnels Hébergements/Repas & Manuel Utilisateur complet)
 - **Correctif critique du Road Book Smartphone (`.html`)** (`exporter.js`) :

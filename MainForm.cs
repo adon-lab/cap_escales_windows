@@ -481,6 +481,7 @@ public sealed class MainForm : Form
                     ? titleProp.GetString()!
                     : "Enregistrer le Road Book Smartphone — Cap & Escales";
                 var revealInExplorer = root.TryGetProperty("revealInExplorer", out var revProp) && revProp.ValueKind == JsonValueKind.True;
+                var autoSave = root.TryGetProperty("autoSave", out var autoProp) && autoProp.ValueKind == JsonValueKind.True;
                 var postActionUrl = root.TryGetProperty("postActionUrl", out var urlActionProp) ? (urlActionProp.GetString() ?? string.Empty) : string.Empty;
 
                 if (IsDisposed || !IsHandleCreated) return;
@@ -489,41 +490,51 @@ public sealed class MainForm : Form
                 {
                     try
                     {
-                        using var dialog = new SaveFileDialog
-                        {
-                            Title = dialogTitle,
-                            Filter = "Road Book Smartphone (*.html)|*.html|Tous les fichiers (*.*)|*.*",
-                            DefaultExt = "html",
-                            AddExtension = true,
-                            OverwritePrompt = true,
-                            FileName = suggestedName,
-                            InitialDirectory = (!string.IsNullOrWhiteSpace(lastDir) && Directory.Exists(lastDir))
-                                ? lastDir
-                                : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
-                        };
+                        string? savedPath = null;
 
-                        if (dialog.ShowDialog(this) == DialogResult.OK)
+                        if (autoSave)
                         {
-                            File.WriteAllText(dialog.FileName, content, new UTF8Encoding(false));
-
-                            if (revealInExplorer)
+                            var downloadsDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+                            var targetDir = Directory.Exists(downloadsDir)
+                                ? downloadsDir
+                                : (!string.IsNullOrWhiteSpace(lastDir) && Directory.Exists(lastDir)
+                                    ? lastDir
+                                    : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
+                            Directory.CreateDirectory(targetDir);
+                            savedPath = Path.Combine(targetDir, suggestedName);
+                            File.WriteAllText(savedPath, content, new UTF8Encoding(false));
+                        }
+                        else
+                        {
+                            using var dialog = new SaveFileDialog
                             {
-                                try
-                                {
-                                    Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{dialog.FileName}\"")
-                                    {
-                                        UseShellExecute = true
-                                    });
-                                }
-                                catch
-                                {
-                                    // Ignore si l'Explorateur n'a pas pu être ouvert
-                                }
-                            }
+                                Title = dialogTitle,
+                                Filter = "Road Book Smartphone (*.html)|*.html|Tous les fichiers (*.*)|*.*",
+                                DefaultExt = "html",
+                                AddExtension = true,
+                                OverwritePrompt = true,
+                                FileName = suggestedName,
+                                InitialDirectory = (!string.IsNullOrWhiteSpace(lastDir) && Directory.Exists(lastDir))
+                                    ? lastDir
+                                    : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
+                            };
 
-                            if (!string.IsNullOrWhiteSpace(postActionUrl) &&
+                            if (dialog.ShowDialog(this) == DialogResult.OK)
+                            {
+                                File.WriteAllText(dialog.FileName, content, new UTF8Encoding(false));
+                                savedPath = dialog.FileName;
+                            }
+                        }
+
+                        if (!string.IsNullOrWhiteSpace(savedPath))
+                        {
+                            if (IsExternalHttpUri(postActionUrl))
+                            {
+                                OpenInSystemBrowser(postActionUrl);
+                            }
+                            else if (!string.IsNullOrWhiteSpace(postActionUrl) &&
                                 Uri.TryCreate(postActionUrl, UriKind.Absolute, out var actionUri) &&
-                                (actionUri.Scheme == Uri.UriSchemeHttps || actionUri.Scheme == Uri.UriSchemeMailto))
+                                actionUri.Scheme == Uri.UriSchemeMailto)
                             {
                                 try
                                 {
@@ -534,7 +545,22 @@ public sealed class MainForm : Form
                                 }
                                 catch
                                 {
-                                    // Ignore si le client mail ou navigateur par défaut n'a pas pu s'ouvrir
+                                    // Ignore si le client mail n'a pas pu s'ouvrir
+                                }
+                            }
+
+                            if (revealInExplorer)
+                            {
+                                try
+                                {
+                                    Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{savedPath}\"")
+                                    {
+                                        UseShellExecute = true
+                                    });
+                                }
+                                catch
+                                {
+                                    // Ignore si l'Explorateur n'a pas pu être ouvert
                                 }
                             }
 
@@ -544,9 +570,9 @@ public sealed class MainForm : Form
                                 requestId,
                                 ok = true,
                                 canceled = false,
-                                filePath = dialog.FileName,
-                                fileName = Path.GetFileName(dialog.FileName),
-                                directory = Path.GetDirectoryName(dialog.FileName) ?? string.Empty
+                                filePath = savedPath,
+                                fileName = Path.GetFileName(savedPath),
+                                directory = Path.GetDirectoryName(savedPath) ?? string.Empty
                             }));
                         }
                         else
@@ -603,9 +629,13 @@ public sealed class MainForm : Form
                             }
                         }
 
-                        if (!string.IsNullOrWhiteSpace(openUrl) &&
+                        if (IsExternalHttpUri(openUrl))
+                        {
+                            OpenInSystemBrowser(openUrl);
+                        }
+                        else if (!string.IsNullOrWhiteSpace(openUrl) &&
                             Uri.TryCreate(openUrl, UriKind.Absolute, out var actionUri) &&
-                            (actionUri.Scheme == Uri.UriSchemeHttps || actionUri.Scheme == Uri.UriSchemeMailto))
+                            actionUri.Scheme == Uri.UriSchemeMailto)
                         {
                             Process.Start(new ProcessStartInfo(actionUri.AbsoluteUri)
                             {
@@ -705,7 +735,7 @@ public sealed class MainForm : Form
                 fileDialogs = true,
                 htmlSave = true,
                 openFileAction = true,
-                version = "1.27.0"
+                version = "1.27.1"
             }));
         }
         catch
