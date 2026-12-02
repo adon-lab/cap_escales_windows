@@ -197,6 +197,7 @@
       const routeLayer = L.layerGroup().addTo(map);
       const markersLayer = L.layerGroup().addTo(map);
       const detailLayer = L.layerGroup().addTo(map);
+      const dayHighlightLayer = L.layerGroup().addTo(map);
 
       const validDays = [];
       const validPoints = [];
@@ -241,12 +242,61 @@
       });
 
       // Lien Google Maps multi-étapes (jusqu'à 9 points)
+      let fullGmapsUrl = 'https://www.google.com/maps';
       if (validPoints.length >= 2) {
         const step = Math.max(1, Math.floor(validPoints.length / 9));
         const sampled = validPoints.filter((_, i) => i === 0 || i === validPoints.length - 1 || i % step === 0).slice(0, 10);
-        gmapsEl.href = `https://www.google.com/maps/dir/${sampled.map((p) => `${p[0]},${p[1]}`).join('/')}`;
+        fullGmapsUrl = `https://www.google.com/maps/dir/${sampled.map((p) => `${p[0]},${p[1]}`).join('/')}`;
       } else if (validPoints.length === 1) {
-        gmapsEl.href = `https://www.google.com/maps/search/?api=1&query=${validPoints[0][0]},${validPoints[0][1]}`;
+        fullGmapsUrl = `https://www.google.com/maps/search/?api=1&query=${validPoints[0][0]},${validPoints[0][1]}`;
+      }
+      gmapsEl.href = fullGmapsUrl;
+
+      async function focusDetailedDay(dayNum) {
+        dayHighlightLayer.clearLayers();
+        stripEl.querySelectorAll('.detached-day-pill').forEach((b) => {
+          b.classList.toggle('active', Number(b.dataset.day) === dayNum);
+        });
+        const idx = validDays.findIndex((d) => d.dayNumber === dayNum);
+        const m = markersByDay.get(dayNum);
+        if (idx < 0) {
+          if (m) {
+            map.flyTo(m.getLatLng(), Math.max(map.getZoom(), 10), { duration: 0.6 });
+            m.openPopup();
+          }
+          return;
+        }
+        const d = validDays[idx];
+        const prev = idx > 0 ? validDays[idx - 1] : null;
+        titleEl.textContent = `Jour ${d.dayNumber} — ${d.title || d.locationName || ''} (${destination || 'Itinéraire'})`;
+
+        if (prev && haversineKm(prev.latLng, d.latLng) >= 0.3) {
+          gmapsEl.href = `https://www.google.com/maps/dir/${prev.latLng[0]},${prev.latLng[1]}/${d.latLng[0]},${d.latLng[1]}`;
+          const isAir = haversineKm(prev.latLng, d.latLng) > 1800;
+          L.polyline([prev.latLng, d.latLng], { color: '#e86a50', weight: 6, opacity: 0.92, dashArray: isAir ? '8, 8' : null }).addTo(dayHighlightLayer);
+          map.fitBounds(L.latLngBounds([prev.latLng, d.latLng]), { padding: [60, 60], maxZoom: 12 });
+          if (m) m.openPopup();
+          if (!isAir) {
+            try {
+              const url = `https://router.project-osrm.org/route/v1/driving/${prev.latLng[1]},${prev.latLng[0]};${d.latLng[1]},${d.latLng[0]}?overview=full&geometries=geojson`;
+              const resp = await fetch(url);
+              if (resp.ok) {
+                const data = await resp.json();
+                const rawCoords = data?.routes?.[0]?.geometry?.coordinates;
+                if (Array.isArray(rawCoords) && rawCoords.length >= 2) {
+                  dayHighlightLayer.clearLayers();
+                  L.polyline(rawCoords.map(([lng, lat]) => [lat, lng]), { color: '#e86a50', weight: 6, opacity: 0.95 }).addTo(dayHighlightLayer);
+                }
+              }
+            } catch {
+              // ignore
+            }
+          }
+        } else {
+          gmapsEl.href = `https://www.google.com/maps/search/?api=1&query=${d.latLng[0]},${d.latLng[1]}`;
+          map.flyTo(d.latLng, Math.max(map.getZoom(), 11), { duration: 0.55 });
+          if (m) m.openPopup();
+        }
       }
 
       // Pastilles d'accès direct par jour
@@ -258,13 +308,7 @@
 
       stripEl.querySelectorAll('.detached-day-pill').forEach((btn) => {
         btn.addEventListener('click', () => {
-          const dayNum = Number(btn.dataset.day);
-          stripEl.querySelectorAll('.detached-day-pill').forEach((b) => b.classList.toggle('active', b === btn));
-          const m = markersByDay.get(dayNum);
-          if (m) {
-            map.flyTo(m.getLatLng(), Math.max(map.getZoom(), 10), { duration: 0.6 });
-            m.openPopup();
-          }
+          focusDetailedDay(Number(btn.dataset.day));
         });
       });
 
@@ -382,7 +426,15 @@
         });
       })();
 
+      if (payload?.focusDayNumber) {
+        focusDetailedDay(Number(payload.focusDayNumber));
+      }
+
       document.getElementById('btnDetachedRecenter').addEventListener('click', () => {
+        dayHighlightLayer.clearLayers();
+        stripEl.querySelectorAll('.detached-day-pill').forEach((b) => b.classList.remove('active'));
+        titleEl.textContent = `${destination ? destination + ' — ' : ''}${circuit.title || 'Itinéraire'}`;
+        gmapsEl.href = fullGmapsUrl;
         if (bounds) {
           map.invalidateSize();
           map.fitBounds(bounds, { padding: [36, 36], maxZoom: 11 });

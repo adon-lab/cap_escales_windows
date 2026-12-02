@@ -7,7 +7,7 @@ import { store } from './state/store.js';
 import { validateTripCriteria } from './utils/validators.js';
 import { addDaysToIso, toIsoDate } from './utils/formatters.js';
 import { getDemoPlanForCriteria } from './data/demoData.js';
-import { getTransportIconSvg, getTransportModeMeta, filterVerifiedOrganizedTours } from './services/bookingLinks.js';
+import { getTransportIconSvg, getTransportModeMeta, filterVerifiedOrganizedTours, buildCircuitGoogleMapsUrl } from './services/bookingLinks.js';
 import { FormController } from './ui/formController.js';
 import { MapController } from './ui/mapController.js';
 import { ModalController } from './ui/modalController.js';
@@ -60,6 +60,7 @@ class VacancesApp {
       btnRecenterMap: document.getElementById('btnRecenterMap'),
       btnMapFullscreen: document.getElementById('btnMapFullscreen'),
       btnMapOpenTab: document.getElementById('btnMapOpenTab'),
+      btnMapGoogleMaps: document.getElementById('btnMapGoogleMaps'),
       flightsContent: document.getElementById('flightsContent'),
       summaryContent: document.getElementById('summaryContent')
     };
@@ -333,23 +334,7 @@ class VacancesApp {
     // Ouvrir la carte dans un onglet / fenêtre séparée autonome
     if (this.els.btnMapOpenTab) {
       this.els.btnMapOpenTab.addEventListener('click', () => {
-        const circuit = store.getSelectedCircuit();
-        if (!store.plan || !circuit) return;
-        try {
-          const payload = {
-            destination: store.plan.destination || '',
-            circuit,
-            criteria: store.criteria || {},
-            theme: document.documentElement.getAttribute('data-theme') || 'light'
-          };
-          localStorage.setItem('cap_escales_detached_map_v1', JSON.stringify(payload));
-          const win = window.open('map.html', '_blank', 'width=1360,height=880,resizable=yes');
-          if (!win) {
-            this.modalController.showToast('La fenêtre séparée a été bloquée : utilisez « Plein écran » ou autorisez l\'ouverture.', 'info');
-          }
-        } catch {
-          this.modalController.showToast('Impossible d\'ouvrir la carte dans un onglet séparé.', 'error');
-        }
+        this.openDetachedMapWindow(null);
       });
     }
 
@@ -659,6 +644,27 @@ class VacancesApp {
     document.documentElement.setAttribute('data-circuit-theme', String(idx % 4));
   }
 
+  openDetachedMapWindow(focusDayNumber = null) {
+    const circuit = store.getSelectedCircuit();
+    if (!store.plan || !circuit) return;
+    try {
+      const payload = {
+        destination: store.plan.destination || '',
+        circuit,
+        criteria: store.criteria || {},
+        theme: document.documentElement.getAttribute('data-theme') || 'light',
+        focusDayNumber: focusDayNumber ? Number(focusDayNumber) : null
+      };
+      localStorage.setItem('cap_escales_detached_map_v1', JSON.stringify(payload));
+      const win = window.open('map.html', '_blank', 'width=1360,height=880,resizable=yes');
+      if (!win) {
+        this.modalController.showToast('La fenêtre séparée a été bloquée : utilisez « Plein écran » ou autorisez l\'ouverture.', 'info');
+      }
+    } catch {
+      this.modalController.showToast('Impossible d\'ouvrir la carte dans un onglet séparé.', 'error');
+    }
+  }
+
   /**
    * Met à jour le rendu complet des onglets de résultats et de la carte Leaflet pour le plan actif.
    */
@@ -722,6 +728,10 @@ class VacancesApp {
     });
     renderAdvisoriesBanner(this.els.advisoriesBanner, { plan });
 
+    if (this.els.btnMapGoogleMaps) {
+      this.els.btnMapGoogleMaps.href = buildCircuitGoogleMapsUrl(selectedCircuit, plan.destination);
+    }
+
     // Onglet 1 : Circuits + Navigation rapide par étapes + Accordéon + Carte
     renderCircuitsTab({
       cardsContainer: this.els.circuitsCardsGrid,
@@ -740,6 +750,13 @@ class VacancesApp {
       },
       onFocusDay: (dayNumber) => {
         this.mapController.focusDay(dayNumber);
+      },
+      onFocusDayRoute: (dayNumber) => {
+        this.mapController.focusDayRoute(dayNumber);
+        this.els.mapCardContainer?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      },
+      onOpenDayMapWindow: (dayNumber) => {
+        this.openDetachedMapWindow(dayNumber);
       },
       onDuplicateDay: (dayNumber) => {
         if (store.duplicateDayOnPlace(dayNumber)) {

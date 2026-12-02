@@ -6,6 +6,18 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [1.18.0] — 2026-12-02
+### Améliorations (Barre des jours sous la carte, Vue détaillée unique & Parcours détaillé du jour sur carte/Google Maps)
+- **Barre de navigation des jours sous la carte** (`index.html`) :
+  - Déplacement de la barre `#stepNavigatorBar` juste en dessous de la carte interactive.
+- **Vue détaillée unique avec tiroirs escamotables** (`circuitsView.js`) :
+  - Conservation exclusive de la vue détaillée actuelle (avec les 3 tiroirs escamotables *Points à éviter*, *Restauration* et *Hébergements* par journée).
+- **Boutons « Parcours détaillé » par jour & « Voir sur Google Maps » global** (`bookingLinks.js`, `mapController.js`, `map.html`, `circuitsView.js`, `app.js`, `index.html`, `components.css`) :
+  - Ajout d'un bouton **📍 Voir sur Google Maps ↗** sur la carte complète du circuit.
+  - Ajout sur chaque journée des boutons **🗺️ Voir l'étape du jour sur la carte** (surlignage du trajet détaillé `J(n-1) → Jn`), **↗ Fenêtre séparée (Jn)** et **📍 Google Maps (parcours Jn) ↗**.
+
+---
+
 ## [1.17.0] — 2026-12-02
 ### Améliorations (Aération globale, Affichage Simplifié/Détaillé escamotable & 2 sous-onglets Transport)
 - **Interface globalement plus aérée et lisible** (`layout.css`, `components.css`) :

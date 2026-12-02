@@ -1472,3 +1472,90 @@ export async function fetchDayHighlightPhotosAsync(day, destination = '') {
   DAY_PHOTOS_CACHE.set(cacheKey, results);
   return results;
 }
+
+/**
+ * Construit le lien Google Maps complet d'un circuit (jusqu'à 10 étapes GPS échantillonnées).
+ */
+export function buildCircuitGoogleMapsUrl(circuit, destination = '') {
+  const days = Array.isArray(circuit?.days) ? circuit.days : [];
+  const validPoints = [];
+  days.forEach((day) => {
+    const lat = Number(day?.coordinates?.lat);
+    const lng = Number(day?.coordinates?.lng);
+    if (Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0)) {
+      validPoints.push([lat, lng]);
+    }
+  });
+
+  if (validPoints.length >= 2) {
+    const step = Math.max(1, Math.floor(validPoints.length / 9));
+    const sampled = validPoints.filter((_, i) => i === 0 || i === validPoints.length - 1 || i % step === 0).slice(0, 10);
+    return `https://www.google.com/maps/dir/${sampled.map((p) => `${p[0]},${p[1]}`).join('/')}`;
+  }
+  if (validPoints.length === 1) {
+    return `https://www.google.com/maps/search/?api=1&query=${validPoints[0][0]},${validPoints[0][1]}`;
+  }
+
+  const names = days.map((d) => [d?.locationName, destination].filter(Boolean).join(', ')).filter(Boolean);
+  if (names.length >= 2) {
+    return `https://www.google.com/maps/dir/${names.slice(0, 8).map((n) => encodeURIComponent(n)).join('/')}`;
+  }
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(names[0] || destination || 'Voyage')}`;
+}
+
+/**
+ * Construit le lien Google Maps du parcours détaillé d'une journée (J(n-1) -> visites du jour -> Jn).
+ */
+export function buildDayRouteGoogleMapsUrl(days = [], dayNumber = 1, destination = '') {
+  const list = Array.isArray(days) ? days : [];
+  const idx = list.findIndex((d) => d && d.dayNumber === dayNumber);
+  if (idx < 0) {
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(destination || 'Voyage')}`;
+  }
+
+  const day = list[idx];
+  const prevDay = idx > 0 ? list[idx - 1] : null;
+  const toPointParam = (d) => {
+    const lat = Number(d?.coordinates?.lat);
+    const lng = Number(d?.coordinates?.lng);
+    if (Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0)) {
+      return `${lat},${lng}`;
+    }
+    return [d?.locationName, destination].filter(Boolean).join(', ');
+  };
+
+  const stops = [];
+  if (prevDay) {
+    const prevParam = toPointParam(prevDay);
+    if (prevParam) stops.push(prevParam);
+  }
+
+  const dayLoc = day.locationName || destination || '';
+  const extraVisits = [];
+  (day.activities || []).forEach((act) => {
+    if (extraVisits.length >= 2) return;
+    const rawTitle = typeof act === 'string' ? act : (act?.photoQuery || act?.title || '');
+    const clean = String(rawTitle).replace(/\s*\(.*?\)\s*/g, ' ').trim();
+    if (!clean || clean.length < 4 || /arrivée|départ|transfert|check-in|enregistrement|vol/i.test(clean)) return;
+    const q = [clean, dayLoc, destination].filter(Boolean).join(', ');
+    if (q && !extraVisits.includes(q)) extraVisits.push(q);
+  });
+
+  if (prevDay) {
+    extraVisits.forEach((v) => stops.push(v));
+  }
+  const endParam = toPointParam(day);
+  if (endParam && endParam !== stops[stops.length - 1]) {
+    stops.push(endParam);
+  }
+  if (!prevDay) {
+    extraVisits.forEach((v) => {
+      if (v !== stops[stops.length - 1]) stops.push(v);
+    });
+  }
+
+  if (stops.length >= 2) {
+    return `https://www.google.com/maps/dir/${stops.map((s) => encodeURIComponent(s)).join('/')}`;
+  }
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(stops[0] || dayLoc || destination || 'Voyage')}`;
+}

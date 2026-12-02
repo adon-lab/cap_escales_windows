@@ -25,6 +25,7 @@ export class MapController {
     this.layerGroup = null;
     this.routeLayerGroup = null;
     this.detailLayerGroup = null;
+    this.dayHighlightLayerGroup = null;
     this.markersByDay = new Map();
     this.currentBounds = null;
     this.currentDays = [];
@@ -128,6 +129,7 @@ export class MapController {
     this.routeLayerGroup = L.layerGroup().addTo(this.map);
     this.layerGroup = L.layerGroup().addTo(this.map);
     this.detailLayerGroup = L.layerGroup().addTo(this.map);
+    this.dayHighlightLayerGroup = L.layerGroup().addTo(this.map);
 
     this.map.on('zoomend', () => {
       this.renderZoomDetails();
@@ -147,6 +149,7 @@ export class MapController {
     this.routeLayerGroup.clearLayers();
     this.layerGroup.clearLayers();
     this.detailLayerGroup.clearLayers();
+    this.dayHighlightLayerGroup?.clearLayers();
     this.markersByDay.clear();
     this.currentBounds = null;
     this.currentRoutePolylines = [];
@@ -385,10 +388,67 @@ export class MapController {
   }
 
   /**
+   * Met en évidence le parcours détaillé d'une journée (J(n-1) -> Jn) sur la carte
+   * avec tracé routier réel OSRM et zoom détaillé.
+   */
+  async focusDayRoute(dayNumber) {
+    if (!this.map || !window.L) return;
+    const L = window.L;
+    this.dayHighlightLayerGroup?.clearLayers();
+
+    const idx = this.currentDays.findIndex((d) => d.dayNumber === dayNumber);
+    if (idx < 0) {
+      this.focusDay(dayNumber);
+      return;
+    }
+
+    const day = this.currentDays[idx];
+    const prev = idx > 0 ? this.currentDays[idx - 1] : null;
+    const marker = this.markersByDay.get(dayNumber);
+
+    if (prev && haversineKm(prev.latLng, day.latLng) >= 0.3) {
+      const distKm = haversineKm(prev.latLng, day.latLng);
+      const isAir = distKm > 1800;
+      const fallbackLine = L.polyline([prev.latLng, day.latLng], {
+        color: '#e86a50',
+        weight: 6,
+        opacity: 0.92,
+        dashArray: isAir ? '8, 8' : null
+      }).addTo(this.dayHighlightLayerGroup);
+
+      const segBounds = L.latLngBounds([prev.latLng, day.latLng]);
+      this.map.fitBounds(segBounds, { padding: [60, 60], maxZoom: 12 });
+      if (marker) marker.openPopup();
+
+      if (!isAir) {
+        try {
+          const roadCoords = await this.fetchRoadSegment(prev.latLng, day.latLng);
+          if (roadCoords && this.dayHighlightLayerGroup) {
+            this.dayHighlightLayerGroup.clearLayers();
+            L.polyline(roadCoords, {
+              color: '#e86a50',
+              weight: 6,
+              opacity: 0.95
+            }).addTo(this.dayHighlightLayerGroup);
+          }
+        } catch {
+          // conserve fallbackLine
+          void fallbackLine;
+        }
+      }
+      return;
+    }
+
+    this.map.flyTo(day.latLng, Math.max(this.map.getZoom(), 11), { duration: 0.55 });
+    if (marker) marker.openPopup();
+  }
+
+  /**
    * Recentre la vue sur l'ensemble du circuit.
    */
   recenter() {
     if (!this.map || !this.currentBounds) return;
+    this.dayHighlightLayerGroup?.clearLayers();
     this.map.invalidateSize();
     this.map.fitBounds(this.currentBounds, { padding: [36, 36], maxZoom: 11 });
   }

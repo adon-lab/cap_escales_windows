@@ -47,7 +47,7 @@
           </svg>
         </div>
         <div class="splash-titles">
-          <span class="splash-version-pill">Version 1.17.0 • Application Bureau Windows</span>
+          <span class="splash-version-pill">Version 1.18.0 • Application Bureau Windows</span>
           <h1 id="splashTitle">Cap &amp; Escales</h1>
           <p class="splash-tagline">Assistant de planification de vacances, circuits IA &amp; recherche de transports</p>
           <p class="splash-author">Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés</p>
@@ -1199,9 +1199,6 @@
           <div id="selectedCircuitDetail" class="circuit-detail-wrapper">
             <div class="detail-header card" id="selectedCircuitHeader"></div>
 
-            <!-- Barre de navigation rapide des étapes (J1..Jn + Précédent/Suivant + Tout déplier) -->
-            <div id="stepNavigatorBar" class="card step-nav-bar no-print"></div>
-
             <div class="detail-split">
               <!-- Carte interactive Leaflet -->
               <div id="mapCardContainer" class="card map-card no-print">
@@ -1214,6 +1211,7 @@
                     <button type="button" id="btnRecenterMap" class="btn btn-ghost btn-sm" title="Recentrer sur tout le parcours">Recentrer</button>
                     <button type="button" id="btnMapFullscreen" class="btn btn-outline btn-sm" title="Afficher la carte en plein écran">⛶ Plein écran</button>
                     <button type="button" id="btnMapOpenTab" class="btn btn-secondary btn-sm" title="Ouvrir la carte dans une fenêtre / onglet séparé">↗ Onglet séparé</button>
+                    <a id="btnMapGoogleMaps" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" title="Ouvrir l'itinéraire complet sur Google Maps">📍 Voir sur Google Maps ↗</a>
                   </div>
                 </div>
                 <div id="itineraryMap" class="leaflet-map-container" aria-label="Carte de l'itinéraire"></div>
@@ -1224,6 +1222,9 @@
                   <span style="margin-left:auto;color:var(--text-muted);">🖱️ Molette libre • <strong>Ctrl + molette</strong> pour zoomer</span>
                 </div>
               </div>
+
+              <!-- Barre de navigation rapide des étapes sous la carte (J1..Jn + Précédent/Suivant + Tout déplier) -->
+              <div id="stepNavigatorBar" class="card step-nav-bar no-print"></div>
 
               <!-- Étapes jour par jour (Accordéon propre, 0 scroll excessif) -->
               <div class="timeline-column">
@@ -1841,7 +1842,7 @@
         <!-- Rubrique 6 : Mentions légales -->
         <div class="help-tab-panel" data-help-panel="legal" hidden>
           <div class="help-callout-box">
-            <strong>Cap &amp; Escales — Version 1.17.0 • Application Bureau Windows</strong>
+            <strong>Cap &amp; Escales — Version 1.18.0 • Application Bureau Windows</strong>
             <p>Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés.</p>
           </div>
           <div class="help-guide-grid">

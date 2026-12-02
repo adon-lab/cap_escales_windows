@@ -5698,3 +5698,19 @@ textarea.form-textarea:focus {
 :root[data-theme="dark"] .transport-subtab-btn.active {
   background: linear-gradient(135deg, var(--ocean-100) 0%, var(--white) 100%);
 }
+
+.day-map-actions-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--ocean-50);
+  border: 1px solid rgba(11, 110, 153, 0.22);
+}
+
+:root[data-theme="dark"] .day-map-actions-bar {
+  background: rgba(47, 160, 207, 0.08);
+  border-color: rgba(74, 180, 224, 0.24);
+}
