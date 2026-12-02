@@ -5699,18 +5699,83 @@ textarea.form-textarea:focus {
   background: linear-gradient(135deg, var(--ocean-100) 0%, var(--white) 100%);
 }
 
-.day-map-actions-bar {
-  display: flex;
+/* Switch OpenStreetMap ↔ Google Maps + Légende par jour */
+.map-provider-switch {
+  display: inline-flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  background: var(--ocean-50);
-  border: 1px solid rgba(11, 110, 153, 0.22);
+  padding: 3px;
+  border-radius: var(--radius-full);
+  background: var(--sand-100);
+  border: 1px solid var(--border-subtle);
+  gap: 2px;
 }
 
-:root[data-theme="dark"] .day-map-actions-bar {
-  background: rgba(47, 160, 207, 0.08);
-  border-color: rgba(74, 180, 224, 0.24);
+.map-switch-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 5px 11px;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: all 0.16s ease;
+  white-space: nowrap;
+}
+
+.map-switch-btn:hover {
+  color: var(--text-primary);
+}
+
+.map-switch-btn.active {
+  background: var(--ocean-700);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(11, 110, 153, 0.25);
+}
+
+.map-day-legend {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.map-day-legend:empty {
+  display: none;
+}
+
+.map-day-legend-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: var(--sand-50);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.map-day-legend-chip i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+:root[data-theme="dark"] .map-provider-switch {
+  background: rgba(15, 29, 39, 0.85);
+  border-color: rgba(74, 180, 224, 0.25);
+}
+
+:root[data-theme="dark"] .map-switch-btn.active {
+  background: var(--ocean-500);
+  color: #0b161e;
+}
+
+:root[data-theme="dark"] .map-day-legend-chip {
+  background: rgba(15, 29, 39, 0.7);
+  border-color: rgba(74, 180, 224, 0.22);
 }

@@ -6,6 +6,18 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [1.19.0] — 2026-12-02
+### Améliorations (Switch OpenStreetMap ↔ Google Maps intégré & Couleurs distinctes par jour)
+- **Switch intégré OpenStreetMap ↔ Google Maps sur la carte globale** (`index.html`, `mapController.js`, `app.js`, `map.html`, `components.css`) :
+  - Ajout d'un bouton segmenté **🗺️ OpenStreetMap | 📍 Google Maps** dans l'en-tête de la carte principale et de la fenêtre séparée (`map.html`), permettant de basculer le fond de carte directement sans quitter l'application ni perdre les marqueurs et tracés.
+  - Ajout des fonds **Google Maps (Plan)** et **Google Maps (Satellite)** dans le sélecteur de couches Leaflet avec synchronisation bidirectionnelle.
+- **Une couleur de trajet distincte par jour** (`mapController.js`, `map.html`, `index.html`, `components.css`) :
+  - Attribution d'une couleur dédiée par journée sur les marqueurs numérotés, les segments du tracé routier (OSRM / initial) avec halo blanc de contraste, infobulle `Jx → Jy` et légende dynamique par pastilles (`#mapDayLegend`).
+- **Suppression des boutons de carte par journée** (`circuitsView.js`, `app.js`, `components.css`) :
+  - Retrait de la barre `.day-map-actions-bar` dans chaque fiche journée tout en conservant la barre de navigation des jours sous la carte (`#stepNavigatorBar`), la vue détaillée escamotable et le bouton global **📍 Voir sur Google Maps ↗**.
+
+---
+
 ## [1.18.0] — 2026-12-02
 ### Améliorations (Barre des jours sous la carte, Vue détaillée unique & Parcours détaillé du jour sur carte/Google Maps)
 - **Barre de navigation des jours sous la carte** (`index.html`) :

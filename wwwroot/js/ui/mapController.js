@@ -18,10 +18,28 @@ function haversineKm(a, b) {
 
 const OSRM_ROUTE_CACHE = new Map();
 
+const DAY_ROUTE_COLORS = [
+  '#0b6e99',
+  '#e05a47',
+  '#1f8a70',
+  '#8b5cf6',
+  '#d97706',
+  '#0284c7',
+  '#db2777',
+  '#059669',
+  '#dc2626',
+  '#4f46e5',
+  '#0d9488',
+  '#ca8a04'
+];
+
 export class MapController {
   constructor(containerId) {
     this.containerId = containerId;
     this.map = null;
+    this.baseLayers = null;
+    this.activeProvider = 'osm';
+    this.onProviderChange = null;
     this.layerGroup = null;
     this.routeLayerGroup = null;
     this.detailLayerGroup = null;
@@ -96,7 +114,7 @@ export class MapController {
       { passive: false }
     );
 
-    // Tuiles 100 % gratuites et sans clé API (OpenStreetMap + variantes)
+    // Tuiles 100 % gratuites et sans clé API (OpenStreetMap + variantes + Google Maps)
     const osmStandard = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       maxZoom: 19
@@ -112,19 +130,53 @@ export class MapController {
       maxZoom: 17
     });
 
-    osmStandard.addTo(this.map);
+    const googlePlan = L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&hl=fr&x={x}&y={y}&z={z}', {
+      subdomains: ['0', '1', '2', '3'],
+      attribution: '&copy; Google Maps',
+      maxZoom: 20
+    });
+
+    const googleSat = L.tileLayer('https://mt{s}.google.com/vt/lyrs=y&hl=fr&x={x}&y={y}&z={z}', {
+      subdomains: ['0', '1', '2', '3'],
+      attribution: '&copy; Google Maps',
+      maxZoom: 20
+    });
+
+    this.baseLayers = {
+      osm: osmStandard,
+      osmFrance,
+      openTopo,
+      google: googlePlan,
+      googleSat
+    };
+
+    if (this.activeProvider === 'google') {
+      googlePlan.addTo(this.map);
+    } else {
+      osmStandard.addTo(this.map);
+    }
 
     L.control
       .layers(
         {
           'OpenStreetMap': osmStandard,
           'OSM France (clair)': osmFrance,
-          'Relief (Topo)': openTopo
+          'Relief (Topo)': openTopo,
+          'Google Maps (Plan)': googlePlan,
+          'Google Maps (Satellite)': googleSat
         },
         null,
         { position: 'topright' }
       )
       .addTo(this.map);
+
+    this.map.on('baselayerchange', (e) => {
+      const nextProvider = e.layer === googlePlan || e.layer === googleSat ? 'google' : 'osm';
+      this.activeProvider = nextProvider;
+      if (typeof this.onProviderChange === 'function') {
+        this.onProviderChange(nextProvider);
+      }
+    });
 
     this.routeLayerGroup = L.layerGroup().addTo(this.map);
     this.layerGroup = L.layerGroup().addTo(this.map);
@@ -136,6 +188,33 @@ export class MapController {
     });
 
     return true;
+  }
+
+  /**
+   * Bascule le fond de carte entre OpenStreetMap ('osm') et Google Maps ('google').
+   */
+  setBaseProvider(provider = 'osm') {
+    const normalized = provider === 'google' ? 'google' : 'osm';
+    this.activeProvider = normalized;
+    if (!this.map || !this.baseLayers) {
+      if (typeof this.onProviderChange === 'function') this.onProviderChange(normalized);
+      return;
+    }
+
+    Object.values(this.baseLayers).forEach((layer) => {
+      if (this.map.hasLayer(layer)) {
+        this.map.removeLayer(layer);
+      }
+    });
+
+    const targetLayer = normalized === 'google' ? this.baseLayers.google : this.baseLayers.osm;
+    if (targetLayer) {
+      targetLayer.addTo(this.map);
+    }
+
+    if (typeof this.onProviderChange === 'function') {
+      this.onProviderChange(normalized);
+    }
   }
 
   /**
@@ -166,13 +245,14 @@ export class MapController {
       }
 
       const latLng = [lat, lng];
+      const dayColor = DAY_ROUTE_COLORS[idx % DAY_ROUTE_COLORS.length];
       validPoints.push(latLng);
-      validDays.push({ ...day, latLng });
+      validDays.push({ ...day, latLng, color: dayColor });
 
       const isEndpoint = idx === 0 || idx === days.length - 1;
       const icon = L.divIcon({
         className: 'custom-map-pin-wrapper',
-        html: `<div class="custom-map-pin ${isEndpoint ? 'custom-map-pin--airport' : ''}">${day.dayNumber}</div>`,
+        html: `<div class="custom-map-pin ${isEndpoint ? 'custom-map-pin--airport' : ''}" style="background:${dayColor};border-color:#ffffff;">${day.dayNumber}</div>`,
         iconSize: [30, 30],
         iconAnchor: [15, 15],
         popupAnchor: [0, -14]
@@ -181,7 +261,7 @@ export class MapController {
       const marker = L.marker(latLng, { icon });
       const popupHtml = `
         <div style="min-width:210px;font-family:Inter,Segoe UI,sans-serif;">
-          <div style="font-size:11px;font-weight:700;color:#0b6e99;text-transform:uppercase;">Jour ${day.dayNumber} • ${escapeHtml(day.locationName)}</div>
+          <div style="font-size:11px;font-weight:700;color:${dayColor};text-transform:uppercase;">Jour ${day.dayNumber} • ${escapeHtml(day.locationName)}</div>
           <div style="font-weight:700;font-size:13px;margin:3px 0;color:#152530;">${escapeHtml(day.title)}</div>
           <div style="font-size:12px;color:#4a5e6d;">Trajet : ${escapeHtml(day.travelTime)}</div>
         </div>
@@ -197,16 +277,30 @@ export class MapController {
     });
 
     this.currentDays = validDays;
+    this.renderDayLegend(validDays);
 
-    // Tracé initial immédiat (0 latence)
-    if (validPoints.length >= 2) {
-      const fallbackLine = L.polyline(validPoints, {
-        color: '#0b6e99',
-        weight: 3.5,
-        opacity: 0.8,
-        dashArray: '8, 7'
-      }).addTo(this.routeLayerGroup);
-      this.currentRoutePolylines.push({ line: fallbackLine, isAir: false });
+    // Tracé initial immédiat (0 latence) avec une couleur distincte par jour
+    if (validDays.length >= 2) {
+      for (let i = 0; i < validDays.length - 1; i += 1) {
+        const a = validDays[i];
+        const b = validDays[i + 1];
+        const color = DAY_ROUTE_COLORS[i % DAY_ROUTE_COLORS.length];
+        const halo = L.polyline([a.latLng, b.latLng], {
+          color: '#ffffff',
+          weight: 6.5,
+          opacity: 0.72
+        }).addTo(this.routeLayerGroup);
+        const fallbackLine = L.polyline([a.latLng, b.latLng], {
+          color,
+          weight: 3.5,
+          opacity: 0.88,
+          dashArray: '8, 7'
+        }).addTo(this.routeLayerGroup);
+        fallbackLine.bindTooltip(`J${a.dayNumber} → J${b.dayNumber} : ${a.locationName} → ${b.locationName}`, {
+          sticky: true
+        });
+        this.currentRoutePolylines.push({ line: fallbackLine, halo, isAir: false });
+      }
     }
 
     if (validPoints.length > 0) {
@@ -231,23 +325,34 @@ export class MapController {
     // Découpe les points en segments routiers vs sauts aériens (> 1800 km)
     const segments = [];
     for (let i = 0; i < validDays.length - 1; i += 1) {
-      const from = validDays[i].latLng;
-      const to = validDays[i + 1].latLng;
+      const fromDay = validDays[i];
+      const toDay = validDays[i + 1];
+      const from = fromDay.latLng;
+      const to = toDay.latLng;
       const distKm = haversineKm(from, to);
       if (distKm < 0.3) continue; // même ville
-      segments.push({ from, to, isAir: distKm > 1800 });
+      segments.push({
+        from,
+        to,
+        isAir: distKm > 1800,
+        color: DAY_ROUTE_COLORS[i % DAY_ROUTE_COLORS.length],
+        fromDay: fromDay.dayNumber,
+        toDay: toDay.dayNumber,
+        fromName: fromDay.locationName || '',
+        toName: toDay.locationName || ''
+      });
     }
     if (segments.length === 0) return;
 
     const resolvedPolylines = [];
     for (const seg of segments) {
       if (seg.isAir) {
-        resolvedPolylines.push({ coords: [seg.from, seg.to], isAir: true });
+        resolvedPolylines.push({ ...seg, coords: [seg.from, seg.to], isAir: true });
         continue;
       }
       const cacheKey = `${seg.from[0].toFixed(4)},${seg.from[1].toFixed(4)}->${seg.to[0].toFixed(4)},${seg.to[1].toFixed(4)}`;
       if (OSRM_ROUTE_CACHE.has(cacheKey)) {
-        resolvedPolylines.push({ coords: OSRM_ROUTE_CACHE.get(cacheKey), isAir: false });
+        resolvedPolylines.push({ ...seg, coords: OSRM_ROUTE_CACHE.get(cacheKey), isAir: false });
         continue;
       }
       try {
@@ -259,13 +364,13 @@ export class MapController {
         if (Array.isArray(rawCoords) && rawCoords.length >= 2) {
           const latLngs = rawCoords.map(([lng, lat]) => [lat, lng]);
           OSRM_ROUTE_CACHE.set(cacheKey, latLngs);
-          resolvedPolylines.push({ coords: latLngs, isAir: false });
+          resolvedPolylines.push({ ...seg, coords: latLngs, isAir: false });
           continue;
         }
       } catch {
         // Repli silencieux sur ligne droite si hors ligne ou île sans route
       }
-      resolvedPolylines.push({ coords: [seg.from, seg.to], isAir: false, dashed: true });
+      resolvedPolylines.push({ ...seg, coords: [seg.from, seg.to], isAir: false, dashed: true });
     }
 
     if (seq !== this.routeSeq || !this.map) return;
@@ -276,14 +381,41 @@ export class MapController {
     const roadWeight = zoom >= 10 ? 5 : 3.5;
 
     resolvedPolylines.forEach((seg) => {
+      const baseWeight = seg.isAir ? 3 : roadWeight;
+      const halo = L.polyline(seg.coords, {
+        color: '#ffffff',
+        weight: baseWeight + 3,
+        opacity: 0.78
+      }).addTo(this.routeLayerGroup);
       const line = L.polyline(seg.coords, {
-        color: seg.isAir ? '#e86a50' : '#0b6e99',
-        weight: seg.isAir ? 2.5 : roadWeight,
-        opacity: seg.isAir ? 0.85 : 0.88,
+        color: seg.color || (seg.isAir ? '#e86a50' : '#0b6e99'),
+        weight: baseWeight,
+        opacity: 0.92,
         dashArray: seg.isAir ? '6, 8' : seg.dashed ? '8, 7' : null
       }).addTo(this.routeLayerGroup);
-      this.currentRoutePolylines.push({ line, isAir: seg.isAir });
+      line.bindTooltip(`J${seg.fromDay} → J${seg.toDay} : ${seg.fromName} → ${seg.toName}`, {
+        sticky: true
+      });
+      this.currentRoutePolylines.push({ line, halo, isAir: seg.isAir });
     });
+  }
+
+  /**
+   * Met à jour la légende dynamique des couleurs par jour sous la carte.
+   */
+  renderDayLegend(validDays) {
+    const legendEl = document.getElementById('mapDayLegend');
+    if (!legendEl) return;
+    if (!Array.isArray(validDays) || validDays.length === 0) {
+      legendEl.innerHTML = '';
+      return;
+    }
+    legendEl.innerHTML = validDays
+      .map(
+        (d, idx) =>
+          `<span class="map-day-legend-chip" title="Jour ${d.dayNumber} : ${escapeHtml(d.locationName || '')}"><i style="background:${DAY_ROUTE_COLORS[idx % DAY_ROUTE_COLORS.length]};"></i>J${d.dayNumber}</span>`
+      )
+      .join('');
   }
 
   /**
@@ -301,7 +433,9 @@ export class MapController {
     // Adapte l'épaisseur du tracé routier au zoom
     this.currentRoutePolylines.forEach((item) => {
       if (!item.isAir) {
-        item.line.setStyle({ weight: zoom >= 10 ? 5 : 3.5 });
+        const w = zoom >= 10 ? 5 : 3.5;
+        item.line.setStyle({ weight: w });
+        if (item.halo) item.halo.setStyle({ weight: w + 3 });
       }
     });
 

@@ -10,7 +10,6 @@
 
 import {
   buildAccommodationSearchLinks,
-  buildDayRouteGoogleMapsUrl,
   buildFranceDiplomatieUrl,
   buildGoogleTouristPhotosUrl,
   buildVerifiedReviewsLinks,
@@ -718,8 +717,6 @@ export function renderCircuitsTab({
   selectedCircuit,
   onSelectCircuit,
   onFocusDay,
-  onFocusDayRoute,
-  onOpenDayMapWindow,
   onDuplicateDay,
   onRemoveDay,
   onPatchDay
@@ -986,7 +983,6 @@ export function renderCircuitsTab({
           ${tipHtml}
           ${(avoidDrawer || mealsDrawer || accomDrawer) ? `<div class="day-drawers-stack">${avoidDrawer}${mealsDrawer}${accomDrawer}</div>` : ''}
         `;
-        const dayGmapsUrl = buildDayRouteGoogleMapsUrl(days, day.dayNumber, plan.destination);
 
         return `
           <article class="day-card ${isActive ? 'active-day' : ''} ${isExpanded ? 'is-expanded' : ''}" data-day-number="${day.dayNumber}">
@@ -1011,17 +1007,6 @@ export function renderCircuitsTab({
                 ${activitiesHtml}
               </ul>
               ${detailedDrawersHtml}
-              <div class="day-map-actions-bar no-print">
-                <button type="button" class="btn btn-secondary btn-xs js-view-day-map" data-day-number="${day.dayNumber}" title="Centrer la carte sur le parcours détaillé de ce jour">
-                  🗺️ Voir l'étape du jour sur la carte
-                </button>
-                <button type="button" class="btn btn-outline btn-xs js-open-day-map-window" data-day-number="${day.dayNumber}" title="Ouvrir le parcours détaillé de ce jour dans une fenêtre séparée">
-                  ↗ Fenêtre séparée (J${day.dayNumber})
-                </button>
-                <a href="${escapeHtml(dayGmapsUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-xs" title="Ouvrir le parcours détaillé de cette journée sur Google Maps">
-                  📍 Google Maps (parcours J${day.dayNumber}) ↗
-                </a>
-              </div>
               <div class="day-quick-edit-bar no-print">
                 <button type="button" class="btn btn-outline btn-xs js-duplicate-day" data-day-number="${day.dayNumber}" title="Ajoute une journée supplémentaire sur cette même étape sans regénérer">
                   + 1 nuit ici
@@ -1091,26 +1076,6 @@ export function renderCircuitsTab({
           store.activeDayNumber = clickedDay;
           renderStepsAndNavigator(false);
           onFocusDay(clickedDay);
-        }
-      });
-    });
-
-    timelineContainer.querySelectorAll('.js-view-day-map').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const targetDay = Number(btn.dataset.dayNumber);
-        store.activeDayNumber = targetDay;
-        if (typeof onFocusDayRoute === 'function') {
-          onFocusDayRoute(targetDay);
-        } else if (typeof onFocusDay === 'function') {
-          onFocusDay(targetDay);
-        }
-      });
-    });
-
-    timelineContainer.querySelectorAll('.js-open-day-map-window').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (typeof onOpenDayMapWindow === 'function') {
-          onOpenDayMapWindow(Number(btn.dataset.dayNumber));
         }
       });
     });

@@ -57,6 +57,7 @@ class VacancesApp {
       daysCountLabel: document.getElementById('daysCountLabel'),
       mapCardContainer: document.getElementById('mapCardContainer'),
       mapSubtitle: document.getElementById('mapSubtitle'),
+      mapProviderSwitch: document.getElementById('mapProviderSwitch'),
       btnRecenterMap: document.getElementById('btnRecenterMap'),
       btnMapFullscreen: document.getElementById('btnMapFullscreen'),
       btnMapOpenTab: document.getElementById('btnMapOpenTab'),
@@ -306,6 +307,21 @@ class VacancesApp {
     this.els.btnRecenterMap.addEventListener('click', () => {
       this.mapController.recenter();
     });
+
+    // Switch OpenStreetMap ↔ Google Maps sur la carte globale
+    const syncMapProviderButtons = (provider) => {
+      this.els.mapProviderSwitch?.querySelectorAll('[data-map-provider]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.mapProvider === provider);
+      });
+    };
+    this.mapController.onProviderChange = syncMapProviderButtons;
+    if (this.els.mapProviderSwitch) {
+      this.els.mapProviderSwitch.querySelectorAll('[data-map-provider]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.mapController.setBaseProvider(btn.dataset.mapProvider || 'osm');
+        });
+      });
+    }
 
     // Mode Plein écran pour la carte Leaflet
     const toggleMapFullscreen = (forceState = null) => {
@@ -653,7 +669,8 @@ class VacancesApp {
         circuit,
         criteria: store.criteria || {},
         theme: document.documentElement.getAttribute('data-theme') || 'light',
-        focusDayNumber: focusDayNumber ? Number(focusDayNumber) : null
+        focusDayNumber: focusDayNumber ? Number(focusDayNumber) : null,
+        mapProvider: this.mapController.activeProvider || 'osm'
       };
       localStorage.setItem('cap_escales_detached_map_v1', JSON.stringify(payload));
       const win = window.open('map.html', '_blank', 'width=1360,height=880,resizable=yes');
@@ -750,13 +767,6 @@ class VacancesApp {
       },
       onFocusDay: (dayNumber) => {
         this.mapController.focusDay(dayNumber);
-      },
-      onFocusDayRoute: (dayNumber) => {
-        this.mapController.focusDayRoute(dayNumber);
-        this.els.mapCardContainer?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      },
-      onOpenDayMapWindow: (dayNumber) => {
-        this.openDetachedMapWindow(dayNumber);
       },
       onDuplicateDay: (dayNumber) => {
         if (store.duplicateDayOnPlace(dayNumber)) {

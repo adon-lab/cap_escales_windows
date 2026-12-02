@@ -101,6 +101,10 @@
         <span id="detachedSub">Chargement des étapes…</span>
       </div>
       <div class="detached-map-actions">
+        <div id="detachedMapProviderSwitch" class="map-provider-switch" role="group" aria-label="Fond de carte">
+          <button type="button" class="map-switch-btn active" data-map-provider="osm">🗺️ OpenStreetMap</button>
+          <button type="button" class="map-switch-btn" data-map-provider="google">📍 Google Maps</button>
+        </div>
         <button type="button" id="btnDetachedRecenter" class="btn btn-ghost btn-sm">Recentrer</button>
         <button type="button" id="btnDetachedFullscreen" class="btn btn-outline btn-sm">⛶ Plein écran</button>
         <a id="btnDetachedGmaps" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">📍 Google Maps ↗</a>
@@ -178,6 +182,21 @@
       const L = window.L;
       const map = L.map(canvasEl, { zoomControl: true, scrollWheelZoom: true }).setView([48.85, 2.35], 4);
 
+      const DAY_ROUTE_COLORS = [
+        '#0b6e99',
+        '#e05a47',
+        '#1f8a70',
+        '#8b5cf6',
+        '#d97706',
+        '#0284c7',
+        '#db2777',
+        '#059669',
+        '#dc2626',
+        '#4f46e5',
+        '#0d9488',
+        '#ca8a04'
+      ];
+
       const osmStandard = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; OpenStreetMap contributors',
         maxZoom: 19
@@ -190,9 +209,50 @@
         attribution: '&copy; OpenTopoMap',
         maxZoom: 17
       });
+      const googlePlan = L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&hl=fr&x={x}&y={y}&z={z}', {
+        subdomains: ['0', '1', '2', '3'],
+        attribution: '&copy; Google Maps',
+        maxZoom: 20
+      });
+      const googleSat = L.tileLayer('https://mt{s}.google.com/vt/lyrs=y&hl=fr&x={x}&y={y}&z={z}', {
+        subdomains: ['0', '1', '2', '3'],
+        attribution: '&copy; Google Maps',
+        maxZoom: 20
+      });
 
-      osmStandard.addTo(map);
-      L.control.layers({ 'OpenStreetMap': osmStandard, 'OSM France (clair)': osmFrance, 'Relief (Topo)': openTopo }, null, { position: 'topright' }).addTo(map);
+      const baseLayers = [osmStandard, osmFrance, openTopo, googlePlan, googleSat];
+      const switchEl = document.getElementById('detachedMapProviderSwitch');
+      function syncDetachedProviderButtons(provider) {
+        switchEl?.querySelectorAll('[data-map-provider]').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.mapProvider === provider);
+        });
+      }
+      function setDetachedProvider(provider) {
+        const normalized = provider === 'google' ? 'google' : 'osm';
+        baseLayers.forEach((layer) => {
+          if (map.hasLayer(layer)) map.removeLayer(layer);
+        });
+        (normalized === 'google' ? googlePlan : osmStandard).addTo(map);
+        syncDetachedProviderButtons(normalized);
+      }
+
+      setDetachedProvider(payload?.mapProvider === 'google' ? 'google' : 'osm');
+      L.control.layers({
+        'OpenStreetMap': osmStandard,
+        'OSM France (clair)': osmFrance,
+        'Relief (Topo)': openTopo,
+        'Google Maps (Plan)': googlePlan,
+        'Google Maps (Satellite)': googleSat
+      }, null, { position: 'topright' }).addTo(map);
+
+      map.on('baselayerchange', (e) => {
+        syncDetachedProviderButtons(e.layer === googlePlan || e.layer === googleSat ? 'google' : 'osm');
+      });
+      switchEl?.querySelectorAll('[data-map-provider]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          setDetachedProvider(btn.dataset.mapProvider || 'osm');
+        });
+      });
 
       const routeLayer = L.layerGroup().addTo(map);
       const markersLayer = L.layerGroup().addTo(map);
@@ -209,13 +269,14 @@
         const lng = Number(day.coordinates?.lng);
         if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) return;
         const latLng = [lat, lng];
+        const dayColor = DAY_ROUTE_COLORS[idx % DAY_ROUTE_COLORS.length];
         validPoints.push(latLng);
-        validDays.push({ ...day, latLng });
+        validDays.push({ ...day, latLng, color: dayColor });
 
         const isEndpoint = idx === 0 || idx === circuit.days.length - 1;
         const icon = L.divIcon({
           className: 'custom-map-pin-wrapper',
-          html: `<div class="custom-map-pin ${isEndpoint ? 'custom-map-pin--airport' : ''}">${day.dayNumber}</div>`,
+          html: `<div class="custom-map-pin ${isEndpoint ? 'custom-map-pin--airport' : ''}" style="background:${dayColor};border-color:#ffffff;">${day.dayNumber}</div>`,
           iconSize: [30, 30],
           iconAnchor: [15, 15],
           popupAnchor: [0, -14]
@@ -312,9 +373,16 @@
         });
       });
 
-      if (validPoints.length >= 2) {
-        const line = L.polyline(validPoints, { color: '#0b6e99', weight: 3.5, opacity: 0.8, dashArray: '8, 7' }).addTo(routeLayer);
-        routePolylines.push({ line, isAir: false });
+      if (validDays.length >= 2) {
+        for (let i = 0; i < validDays.length - 1; i += 1) {
+          const a = validDays[i];
+          const b = validDays[i + 1];
+          const color = DAY_ROUTE_COLORS[i % DAY_ROUTE_COLORS.length];
+          const halo = L.polyline([a.latLng, b.latLng], { color: '#ffffff', weight: 6.5, opacity: 0.72 }).addTo(routeLayer);
+          const line = L.polyline([a.latLng, b.latLng], { color, weight: 3.5, opacity: 0.88, dashArray: '8, 7' }).addTo(routeLayer);
+          line.bindTooltip(`J${a.dayNumber} → J${b.dayNumber} : ${a.locationName} → ${b.locationName}`, { sticky: true });
+          routePolylines.push({ line, halo, isAir: false });
+        }
       }
 
       const bounds = validPoints.length > 0 ? L.latLngBounds(validPoints) : null;
@@ -326,7 +394,11 @@
         const zoom = map.getZoom();
         detailLayer.clearLayers();
         routePolylines.forEach((item) => {
-          if (!item.isAir) item.line.setStyle({ weight: zoom >= 10 ? 5 : 3.5 });
+          if (!item.isAir) {
+            const w = zoom >= 10 ? 5 : 3.5;
+            item.line.setStyle({ weight: w });
+            if (item.halo) item.halo.setStyle({ weight: w + 3 });
+          }
         });
         subEl.textContent =
           zoom >= 10
@@ -387,12 +459,21 @@
         if (validDays.length < 2) return;
         const resolved = [];
         for (let i = 0; i < validDays.length - 1; i += 1) {
-          const from = validDays[i].latLng;
-          const to = validDays[i + 1].latLng;
+          const fromDay = validDays[i];
+          const toDay = validDays[i + 1];
+          const from = fromDay.latLng;
+          const to = toDay.latLng;
           const distKm = haversineKm(from, to);
           if (distKm < 0.3) continue;
+          const segMeta = {
+            color: DAY_ROUTE_COLORS[i % DAY_ROUTE_COLORS.length],
+            fromDay: fromDay.dayNumber,
+            toDay: toDay.dayNumber,
+            fromName: fromDay.locationName || '',
+            toName: toDay.locationName || ''
+          };
           if (distKm > 1800) {
-            resolved.push({ coords: [from, to], isAir: true });
+            resolved.push({ ...segMeta, coords: [from, to], isAir: true });
             continue;
           }
           try {
@@ -402,13 +483,13 @@
             const data = await resp.json();
             const rawCoords = data?.routes?.[0]?.geometry?.coordinates;
             if (Array.isArray(rawCoords) && rawCoords.length >= 2) {
-              resolved.push({ coords: rawCoords.map(([lng, lat]) => [lat, lng]), isAir: false });
+              resolved.push({ ...segMeta, coords: rawCoords.map(([lng, lat]) => [lat, lng]), isAir: false });
               continue;
             }
           } catch {
             // ignore
           }
-          resolved.push({ coords: [from, to], isAir: false, dashed: true });
+          resolved.push({ ...segMeta, coords: [from, to], isAir: false, dashed: true });
         }
 
         if (resolved.length === 0) return;
@@ -416,13 +497,20 @@
         routePolylines = [];
         const roadWeight = map.getZoom() >= 10 ? 5 : 3.5;
         resolved.forEach((seg) => {
+          const baseWeight = seg.isAir ? 3 : roadWeight;
+          const halo = L.polyline(seg.coords, {
+            color: '#ffffff',
+            weight: baseWeight + 3,
+            opacity: 0.78
+          }).addTo(routeLayer);
           const line = L.polyline(seg.coords, {
-            color: seg.isAir ? '#e86a50' : '#0b6e99',
-            weight: seg.isAir ? 2.5 : roadWeight,
-            opacity: seg.isAir ? 0.85 : 0.88,
+            color: seg.color || (seg.isAir ? '#e86a50' : '#0b6e99'),
+            weight: baseWeight,
+            opacity: 0.92,
             dashArray: seg.isAir ? '6, 8' : seg.dashed ? '8, 7' : null
           }).addTo(routeLayer);
-          routePolylines.push({ line, isAir: seg.isAir });
+          line.bindTooltip(`J${seg.fromDay} → J${seg.toDay} : ${seg.fromName} → ${seg.toName}`, { sticky: true });
+          routePolylines.push({ line, halo, isAir: seg.isAir });
         });
       })();
 
