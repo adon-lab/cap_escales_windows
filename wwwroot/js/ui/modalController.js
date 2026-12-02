@@ -957,10 +957,11 @@ export class ModalController {
           year: 'numeric'
         });
         const period = `${formatDateFr(t.criteria?.startDate, true)} → ${formatDateFr(t.criteria?.endDate, true)}`;
+        const displayTitle = (t.plan || t.criteria) ? store.buildGlobalTripTitle(t.plan, t.criteria) : (t.title || 'Voyage sauvegardé');
         return `
           <div class="saved-trip-item" data-trip-id="${escapeHtml(t.id)}">
             <div>
-              <strong>${escapeHtml(t.title)}</strong>
+              <strong>${escapeHtml(displayTitle)}</strong>
               <div class="saved-trip-meta">
                 ${escapeHtml(period)} • Départ ${escapeHtml(t.criteria?.originIata || '—')} • Sauvegardé le ${savedDate}
               </div>

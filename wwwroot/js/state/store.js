@@ -142,6 +142,11 @@ class AppStore {
 
     this.savedTrips = safeReadJson(STORAGE_KEYS.SAVED_TRIPS, []);
     if (!Array.isArray(this.savedTrips)) this.savedTrips = [];
+    this.savedTrips.forEach((t) => {
+      if (t && (t.plan || t.criteria)) {
+        t.title = this.buildGlobalTripTitle(t.plan, t.criteria);
+      }
+    });
 
     this.searchHistory = safeReadJson(STORAGE_KEYS.SEARCH_HISTORY, []);
     if (!Array.isArray(this.searchHistory)) this.searchHistory = [];

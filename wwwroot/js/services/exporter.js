@@ -13,6 +13,7 @@ import {
   COMBINABLE_TRANSPORT_META,
   buildAccommodationSearchLinks,
   buildArrivalCarRentalInfo,
+  buildCircuitGoogleMapsUrl,
   buildDetailedCarItinerary,
   buildFranceDiplomatieUrl,
   buildLinksForTransportMode,
@@ -1775,6 +1776,885 @@ export function downloadMobileRoadbookHtml(htmlString, destination, circuitTitle
   const link = document.createElement('a');
   link.href = url;
   link.download = `${fileBase} - Road Book.html`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+/* ==========================================================================
+   Export Complet Téléphone (.html autonome : Carte interactive + 6 onglets)
+   ========================================================================== */
+export function buildCompleteMobileAppHtml({
+  criteria,
+  plan,
+  circuit,
+  circuits = null,
+  checklistState = {},
+  customChecklistItems = [],
+  personalNotes = [],
+  customBookings = []
+}) {
+  const targetCircuits = Array.isArray(circuits) && circuits.length > 0 ? circuits : [circuit];
+  const isMulti = targetCircuits.length > 1;
+  const primaryCircuit = targetCircuits[0] || circuit;
+
+  const travelers = formatTravelersSummary(criteria.adults, criteria.childrenAges);
+  const totalTravelers = Math.max(1, (criteria.adults || 2) + (criteria.childrenAges?.length || 0));
+  const modeMeta = getTransportModeMeta(criteria.transportMode || 'flight');
+  const isFlightMode =
+    (criteria.transportMode || 'flight') === 'flight' ||
+    (criteria.transportMode !== 'other' && /^[A-Z]{3}$/.test(criteria.originIata || ''));
+  const profileStr = PROFILE_LABELS[criteria.travelerProfile || ''] || 'Voyageurs';
+  const adventureStr = ADVENTURE_LABELS[criteria.adventureProfile || 'balanced'] || 'Équilibré';
+  const hikingLabelStr = HIKING_LABELS[criteria.hikingLevel || 'moderate'] || HIKING_LABELS.moderate;
+  const selectedComboModes =
+    Array.isArray(criteria.transportModes) && criteria.transportModes.length > 0
+      ? criteria.transportModes
+      : [criteria.transportMode === 'cruise' ? 'ferry' : (criteria.transportMode || 'flight')];
+  const comboSummary = selectedComboModes.map((m) => COMBINABLE_TRANSPORT_META[m]?.label || m).join(' + ');
+
+  const DAY_COLORS = [
+    '#0b6e99',
+    '#e05a47',
+    '#1f8a70',
+    '#8b5cf6',
+    '#d97706',
+    '#0284c7',
+    '#db2777',
+    '#059669',
+    '#dc2626',
+    '#4f46e5',
+    '#0d9488',
+    '#ca8a04'
+  ];
+
+  const solutionsData = targetCircuits.map((curCircuit, solIdx) => {
+    const fp = curCircuit.flightPlan || {};
+    const days = Array.isArray(curCircuit.days) ? curCircuit.days : [];
+    const gmapsFullUrl = buildCircuitGoogleMapsUrl(curCircuit, plan.destination);
+
+    const mapDays = days
+      .map((d, dIdx) => {
+        const lat = Number(d.coordinates?.lat);
+        const lng = Number(d.coordinates?.lng);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) return null;
+        return {
+          dayNumber: d.dayNumber,
+          title: d.title || '',
+          locationName: d.locationName || '',
+          travelTime: d.travelTime || 'Sur place',
+          lat,
+          lng,
+          color: DAY_COLORS[dIdx % DAY_COLORS.length],
+          topActs: (d.activities || [])
+            .slice(0, 2)
+            .map((a) => (typeof a === 'string' ? a : a?.title || ''))
+            .filter(Boolean)
+        };
+      })
+      .filter(Boolean);
+
+    const dayJumpChips = days
+      .map(
+        (d, dIdx) =>
+          `<button type="button" class="day-chip js-jump-day" data-day="${d.dayNumber}" style="border-left:4px solid ${DAY_COLORS[dIdx % DAY_COLORS.length]};">J${d.dayNumber}</button>`
+      )
+      .join('');
+
+    const stepsHtml = days
+      .map((day, dIdx) => {
+        const dayColor = DAY_COLORS[dIdx % DAY_COLORS.length];
+        const dayDate = criteria.startDate
+          ? formatDateFr(addDaysToIso(criteria.startDate, Math.max(0, day.dayNumber - 1)), true)
+          : '';
+        const hasCoords =
+          Number.isFinite(day.coordinates?.lat) &&
+          Number.isFinite(day.coordinates?.lng) &&
+          (day.coordinates.lat !== 0 || day.coordinates.lng !== 0);
+        const gpsUrl = hasCoords
+          ? `https://www.google.com/maps/search/?api=1&query=${day.coordinates.lat},${day.coordinates.lng}`
+          : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${day.locationName}, ${plan.destination}`)}`;
+
+        const actsHtml = (day.activities || [])
+          .map((act) => {
+            if (typeof act === 'string') {
+              return `<li class="act-item act-free"><div class="act-top"><span>${escapeHtml(act)}</span><span class="badge badge-green">Libre</span></div></li>`;
+            }
+            const customBadge = act.isUserCustom ? '<span class="badge badge-green" style="margin-right:5px;">✓ Votre choix</span>' : '';
+            if (!act.isPaid) {
+              return `<li class="act-item act-free"><div class="act-top"><span>${customBadge}${escapeHtml(act.title)}</span><span class="badge badge-green">Accès libre</span></div></li>`;
+            }
+            const prov = resolveProviderUrl(act.providerName, act.title, plan.destination, act.providerUrl);
+            const rev = buildVerifiedReviewsLinks(act.title, day.locationName, plan.destination, 'activity');
+            const pPers = act.estimatedPricePerPersonEur > 0 ? `~${formatEur(act.estimatedPricePerPersonEur)}/pers` : 'Payant';
+            const pGrp = act.estimatedPricePerPersonEur > 0 && totalTravelers > 1 ? ` (~${formatEur(act.estimatedPricePerPersonEur * totalTravelers)} gr.)` : '';
+            const provBlock =
+              Array.isArray(act.providers) && act.providers.length >= 2
+                ? act.providers
+                    .map((p, pIdx) => {
+                      const pLink = resolveProviderUrl(p.name, act.title, plan.destination, p.url);
+                      const pRev = buildVerifiedReviewsLinks(p.name, day.locationName, plan.destination, 'provider');
+                      return `<div class="act-sub"><span><strong>#${pIdx + 1} ${escapeHtml(p.name)}</strong>${p.rating ? ` ★ ${escapeHtml(p.rating)}` : ''}</span><div class="btn-row"><a href="${escapeHtml(pLink.url)}" target="_blank" rel="noopener" class="mini-btn">Réserver ↗</a><a href="${escapeHtml(pRev.primaryUrl)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(pRev.primaryLabel)} ↗</a><a href="${escapeHtml(pRev.secondaryUrl)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(pRev.secondaryLabel)} ↗</a></div></div>`;
+                    })
+                    .join('')
+                : `<div class="act-sub"><span>Prestataire : ${escapeHtml(act.providerName || 'Site officiel')}</span><div class="btn-row"><a href="${escapeHtml(prov.url)}" target="_blank" rel="noopener" class="mini-btn">Réserver ↗</a><a href="${escapeHtml(rev.primaryUrl)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(rev.primaryLabel)} ↗</a><a href="${escapeHtml(rev.secondaryUrl)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(rev.secondaryLabel)} ↗</a></div></div>`;
+            return `<li class="act-item ${act.isMajorExpense ? 'act-major' : 'act-paid'}"><div class="act-top"><strong>${customBadge}${act.isMajorExpense ? '⚠️ ' : ''}${escapeHtml(act.title)}</strong><span class="badge ${act.isMajorExpense ? 'badge-coral' : 'badge-ocean'}">${escapeHtml(pPers + pGrp)}</span></div>${provBlock}</li>`;
+          })
+          .join('');
+
+        const avoidHtml =
+          Array.isArray(day.toAvoid) && day.toAvoid.length > 0
+            ? `<details class="drawer drawer-avoid"><summary>⚠️ À éviter (${day.toAvoid.length})</summary><div class="drawer-body">${day.toAvoid
+                .filter((it) => it && it.name)
+                .map(
+                  (it) =>
+                    `<div class="sub-card"><strong>${escapeHtml(it.name)}</strong>${it.rating ? ` <span class="badge badge-amber">★ ${escapeHtml(it.rating)}</span>` : ''}${it.reason ? `<div class="muted">${escapeHtml(it.reason)}</div>` : ''}${it.betterAlternative ? `<div class="muted" style="color:var(--green);">✅ Mieux vaut : ${escapeHtml(it.betterAlternative)}</div>` : ''}</div>`
+                )
+                .join('')}</div></details>`
+            : '';
+
+        const lunch = day.meals?.lunch || [];
+        const dinner = day.meals?.dinner || [];
+        const renderMealSlot = (label, list) =>
+          list.length === 0
+            ? ''
+            : `<div class="meal-kicker" style="margin-top:6px;">${label}</div>${list
+                .map((m) => {
+                  const l = resolveRestaurantUrl(m.name, day.locationName, plan.destination, m.url);
+                  const rev = buildVerifiedReviewsLinks(m.name, day.locationName, plan.destination, 'restaurant');
+                  return `<div class="sub-card"><div class="sub-card-top"><strong>${m.isUserCustom ? '<span class="badge badge-green" style="margin-right:4px;">✓ Votre choix</span>' : ''}${escapeHtml(m.name)}</strong><span class="badge badge-amber">${escapeHtml(m.priceRangeEur || '')}</span></div><div class="muted">${escapeHtml(m.cuisine || '')}</div><div class="btn-row"><a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" class="mini-btn">Voir le resto ↗</a><a href="${escapeHtml(rev.primaryUrl)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(rev.primaryLabel)} ↗</a></div></div>`;
+                })
+                .join('')}`;
+
+        const mealsDrawerHtml =
+          lunch.length + dinner.length > 0
+            ? `<details class="drawer"><summary>🍽️ Restaurants (${lunch.length + dinner.length})</summary><div class="drawer-body">${renderMealSlot('☀️ Midi', lunch)}${renderMealSlot('🌙 Soir', dinner)}</div></details>`
+            : '';
+
+        const accoms = (day.accommodationOptions || []).filter((a) => a && a.estimatedNightEur > 0);
+        const { checkIn, checkOut } = getStepStayDates(criteria.startDate, day.dayNumber);
+        const accomsDrawerHtml =
+          accoms.length > 0
+            ? `<details class="drawer"><summary>🛏️ Hébergements (${accoms.length})</summary><div class="drawer-body">${accoms
+                .map((opt) => {
+                  const site = sanitizeExternalUrl(opt.websiteUrl);
+                  const rev = buildVerifiedReviewsLinks(opt.name, day.locationName, plan.destination, 'hotel');
+                  const hSearch = buildAccommodationSearchLinks({
+                    queryName: `${opt.name} ${day.locationName}`,
+                    locationName: day.locationName,
+                    destination: plan.destination,
+                    checkIn,
+                    checkOut,
+                    adults: criteria.adults,
+                    childrenAges: criteria.childrenAges
+                  });
+                  return `<div class="sub-card"><div class="sub-card-top"><strong>${opt.isUserCustom ? '<span class="badge badge-green" style="margin-right:4px;">✓ Votre choix</span>' : ''}${escapeHtml(opt.name)}</strong><span class="badge badge-green">~${formatEur(opt.estimatedNightEur)}/nuit</span></div><div class="muted">${escapeHtml(opt.type || '')} • ${escapeHtml(opt.roomConfig || '')}</div><div class="btn-row"><a href="${escapeHtml(hSearch.bookingUrl)}" target="_blank" rel="noopener" class="mini-btn mini-btn--dark">Booking ↗</a><a href="${escapeHtml(hSearch.googleHotelsUrl)}" target="_blank" rel="noopener" class="mini-btn">Google Hotels ↗</a><a href="${escapeHtml(rev.primaryUrl)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(rev.primaryLabel)} ↗</a>${site ? `<a href="${escapeHtml(site)}" target="_blank" rel="noopener" class="mini-btn">Site ↗</a>` : ''}</div></div>`;
+                })
+                .join('')}</div></details>`
+            : '';
+
+        const searchText = [
+          day.title,
+          day.locationName,
+          ...(day.activities || []).map((a) => (typeof a === 'string' ? a : a.title || '')),
+          ...lunch.map((m) => m.name),
+          ...dinner.map((m) => m.name),
+          ...accoms.map((a) => a.name)
+        ]
+          .join(' ')
+          .toLowerCase();
+
+        return `
+          <details class="card cm-day-card js-cm-day" data-day="${day.dayNumber}" data-search="${escapeHtml(searchText)}" ${dIdx === 0 ? 'open' : ''}>
+            <summary class="cm-day-summary">
+              <div class="day-head" style="margin:0;">
+                <span class="day-badge" style="background:${dayColor};">J${day.dayNumber}</span>
+                <div>
+                  <div class="day-meta">${escapeHtml(day.locationName)}${dayDate ? ` • ${escapeHtml(dayDate)}` : ''} • ${escapeHtml(day.travelTime || 'Sur place')}</div>
+                  <strong>${escapeHtml(day.title)}</strong>
+                </div>
+              </div>
+              <span class="chev">▾</span>
+            </summary>
+            <div class="cm-day-body">
+              <ul class="act-list">${actsHtml}</ul>
+              ${day.logisticsTip ? `<div class="tip-box"><strong>💡 Logistique :</strong> ${escapeHtml(day.logisticsTip)}</div>` : ''}
+              ${avoidHtml}${mealsDrawerHtml}${accomsDrawerHtml}
+              <a href="${escapeHtml(gpsUrl)}" target="_blank" rel="noopener" class="tap-btn tap-btn--outline">📍 Ouvrir l'étape sur Google Maps ↗</a>
+            </div>
+          </details>
+        `;
+      })
+      .join('');
+
+    const stayHtml = days
+      .map((day) => {
+        const accoms = (day.accommodationOptions || []).filter((a) => a && a.estimatedNightEur > 0);
+        const lunch = day.meals?.lunch || [];
+        const dinner = day.meals?.dinner || [];
+        if (accoms.length === 0 && lunch.length === 0 && dinner.length === 0) return '';
+        const { checkIn, checkOut } = getStepStayDates(criteria.startDate, day.dayNumber);
+        const stageSearch = buildAccommodationSearchLinks({
+          queryName: day.locationName,
+          locationName: day.locationName,
+          destination: plan.destination,
+          checkIn,
+          checkOut,
+          adults: criteria.adults,
+          childrenAges: criteria.childrenAges
+        });
+        const accomPart =
+          accoms.length > 0
+            ? `<div class="stay-group" data-stay-kind="accom"><div class="meal-kicker">🛏️ Hébergements (${escapeHtml(checkIn)} → ${escapeHtml(checkOut)})</div><div class="btn-row"><a href="${escapeHtml(stageSearch.bookingUrl)}" target="_blank" rel="noopener" class="mini-btn mini-btn--dark">Booking ↗</a><a href="${escapeHtml(stageSearch.googleHotelsUrl)}" target="_blank" rel="noopener" class="mini-btn">Google Hotels ↗</a><a href="${escapeHtml(stageSearch.airbnbUrl)}" target="_blank" rel="noopener" class="mini-btn mini-btn--coral">Airbnb ↗</a></div>${accoms
+                .map((opt) => {
+                  const site = sanitizeExternalUrl(opt.websiteUrl);
+                  const rev = buildVerifiedReviewsLinks(opt.name, day.locationName, plan.destination, 'hotel');
+                  return `<div class="sub-card"><div class="sub-card-top"><strong>${opt.isUserCustom ? '<span class="badge badge-green">✓ Votre choix</span> ' : ''}${escapeHtml(opt.name)}</strong><span class="badge badge-green">~${formatEur(opt.estimatedNightEur)}/nuit</span></div><div class="muted">${escapeHtml(opt.type || '')}</div><div class="btn-row"><a href="${escapeHtml(rev.primaryUrl)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(rev.primaryLabel)} ↗</a>${site ? `<a href="${escapeHtml(site)}" target="_blank" rel="noopener" class="mini-btn">Site ↗</a>` : ''}</div></div>`;
+                })
+                .join('')}</div>`
+            : '';
+        const mealPart =
+          lunch.length + dinner.length > 0
+            ? `<div class="stay-group" data-stay-kind="resto" style="margin-top:8px;"><div class="meal-kicker">🍽️ Restaurants</div>${[...lunch.map((m) => ({ ...m, slot: 'Midi' })), ...dinner.map((m) => ({ ...m, slot: 'Soir' }))]
+                .map((m) => {
+                  const l = resolveRestaurantUrl(m.name, day.locationName, plan.destination, m.url);
+                  const rev = buildVerifiedReviewsLinks(m.name, day.locationName, plan.destination, 'restaurant');
+                  return `<div class="sub-card"><div class="sub-card-top"><strong>${m.isUserCustom ? '<span class="badge badge-green">✓ Votre choix</span> ' : ''}${m.slot} — ${escapeHtml(m.name)}</strong><span class="badge badge-amber">${escapeHtml(m.priceRangeEur || '')}</span></div><div class="muted">${escapeHtml(m.cuisine || '')}</div><div class="btn-row"><a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" class="mini-btn">Voir le resto ↗</a><a href="${escapeHtml(rev.primaryUrl)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(rev.primaryLabel)} ↗</a></div></div>`;
+                })
+                .join('')}</div>`
+            : '';
+        return `<article class="card"><h3>Jour ${day.dayNumber} — ${escapeHtml(day.locationName)}</h3>${accomPart}${mealPart}</article>`;
+      })
+      .join('');
+
+    const breakdownHtml = (fp.transportBreakdown || [])
+      .map(
+        (tb) =>
+          `<div class="sub-card"><div class="sub-card-top"><strong>${escapeHtml(tb.label || tb.mode)}</strong><span class="badge badge-ocean">${tb.estimatedBudgetEur > 0 ? formatEur(tb.estimatedBudgetEur) : 'Inclus'}</span></div>${tb.role ? `<div class="muted">${escapeHtml(tb.role)}</div>` : ''}${(tb.routes || []).length > 0 ? `<div class="muted">${escapeHtml(tb.routes.join(' • '))}</div>` : ''}</div>`
+      )
+      .join('');
+
+    let flightHtml = '';
+    if (isFlightMode && fp.arrivalAirport && fp.departureAirport) {
+      const fLinks = generateAllFlightLinks({
+        originIata: criteria.originIata,
+        arrivalIata: fp.arrivalAirport.iata,
+        departureIata: fp.departureAirport.iata,
+        startDate: criteria.startDate,
+        endDate: criteria.endDate,
+        adults: criteria.adults,
+        childrenAges: criteria.childrenAges
+      });
+      const pk = getAirportParkingInfo(criteria.originIata, criteria.durationDays, criteria.startDate, criteria.endDate);
+      const carInfo = buildArrivalCarRentalInfo({
+        arrivalIata: fp.arrivalAirport.iata,
+        arrivalCity: fp.arrivalAirport.city,
+        departureIata: fp.departureAirport.iata,
+        departureCity: fp.departureAirport.city,
+        destination: plan.destination,
+        startDate: criteria.startDate,
+        endDate: criteria.endDate,
+        adults: criteria.adults,
+        childrenCount: criteria.childrenAges.length
+      });
+      flightHtml = `
+        <article class="card">
+          <h3>✈️ Liaison aérienne principale</h3>
+          <p class="muted"><strong>${escapeHtml(fLinks.routeLabel)}</strong> • ${escapeHtml(fp.avgFlightDuration || '')} • ${escapeHtml(fp.typicalStops || '')}</p>
+          ${fp.bookingTip ? `<div class="tip-box">${escapeHtml(fp.bookingTip)}</div>` : ''}
+          <div class="btn-row">${(fLinks.providers || []).map((p) => `<a href="${escapeHtml(p.url)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(p.name)} ↗</a>`).join('')}</div>
+        </article>
+        ${
+          (fp.domesticFlights || []).length > 0
+            ? `<article class="card"><h3>🛫 Vols intérieurs (${fp.domesticFlights.length})</h3>${fp.domesticFlights
+                .map((df) => {
+                  const lDate = criteria.startDate ? addDaysToIso(criteria.startDate, Math.max(0, df.dayNumber - 1)) : '';
+                  const ow = df.fromIata && df.toIata
+                    ? generateOneWayFlightLinks({ fromIata: df.fromIata, toIata: df.toIata, date: lDate, adults: criteria.adults, childrenAges: criteria.childrenAges })
+                    : null;
+                  return `<div class="sub-card"><strong>J${df.dayNumber} : ${escapeHtml(df.fromCity)} (${escapeHtml(df.fromIata)}) → ${escapeHtml(df.toCity)} (${escapeHtml(df.toIata)})</strong><div class="muted">${escapeHtml(df.airlineName)} • ${escapeHtml(df.duration)} • ~${formatEur(df.estimatedPricePerPersonEur)}/pers</div>${ow ? `<div class="btn-row"><a href="${escapeHtml(ow.googleFlights)}" target="_blank" rel="noopener" class="mini-btn">Google Flights ↗</a><a href="${escapeHtml(ow.skyscanner)}" target="_blank" rel="noopener" class="mini-btn">Skyscanner ↗</a></div>` : ''}</div>`;
+                })
+                .join('')}</article>`
+            : ''
+        }
+        <article class="card">
+          <h3>🅿️ Parkings (${escapeHtml(pk.airportName)}) &amp; 🚗 Voiture sur place</h3>
+          <div class="muted"><strong>Catégorie conseillée :</strong> ${escapeHtml(carInfo.recommendedCategory)}</div>
+          <div class="btn-row">
+            ${(pk.official || []).slice(0, 1).map((p) => `<a href="${escapeHtml(p.url)}" target="_blank" rel="noopener" class="mini-btn">Parking officiel (~${formatEur(p.estimatedTotalEur)}) ↗</a>`).join('')}
+            ${(carInfo.localRentals || []).slice(0, 2).map((l) => `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(l.name)} ↗</a>`).join('')}
+            ${(carInfo.internationalRentals || []).slice(0, 2).map((r) => `<a href="${escapeHtml(r.url)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(r.name)} ↗</a>`).join('')}
+          </div>
+        </article>
+      `;
+    } else {
+      const mLinks = buildLinksForTransportMode(criteria.transportMode || 'car', {
+        origin: criteria.originLabel || criteria.originIata || '',
+        destination: criteria.arrivalCity || plan.destination || '',
+        startDate: criteria.startDate || '',
+        endDate: criteria.endDate || ''
+      });
+      flightHtml = `<article class="card"><h3>🚆 Liaison principale</h3><p class="muted">${escapeHtml(criteria.originLabel || criteria.originIata || '—')} → ${escapeHtml(criteria.arrivalCity || plan.destination)}</p><div class="btn-row">${(mLinks || []).map((l) => `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(l.label || l.name || 'Voir')} ↗</a>`).join('')}</div></article>`;
+    }
+
+    let carHtml = '';
+    if (criteria.transportMode === 'car' || selectedComboModes.includes('car') || selectedComboModes.includes('van')) {
+      const carPlan = buildDetailedCarItinerary({
+        origin: criteria.originLabel || criteria.originIata,
+        destination: criteria.destination,
+        arrivalCity: criteria.arrivalCity || '',
+        majorStops: criteria.majorStops || [],
+        days,
+        startDate: criteria.startDate || '',
+        firstStopName: days[0]?.locationName || criteria.destination
+      });
+      if (Array.isArray(carPlan?.stages) && carPlan.stages.length >= 2) {
+        carHtml = `<article class="card"><h3>🗺️ Itinéraire routier (${carPlan.stages.length} étapes)</h3><div class="btn-row"><a href="${escapeHtml(carPlan.fullGoogleMapsUrl)}" target="_blank" rel="noopener" class="mini-btn mini-btn--dark">Google Maps complet ↗</a>${(carPlan.googleMapsChunks || []).map((c) => `<a href="${escapeHtml(c.url)}" target="_blank" rel="noopener" class="mini-btn">Partie ${c.part} ↗</a>`).join('')}<a href="https://www.viamichelin.fr/" target="_blank" rel="noopener" class="mini-btn">ViaMichelin ↗</a></div></article>`;
+      }
+    }
+
+    const b = curCircuit.budgetEstimateEur || { flightsTotal: 0, accommodationTotal: 0, localTransportTotal: 0, activitiesAndFoodTotal: 0, grandTotal: 0 };
+    const tot = Math.max(1, b.grandTotal || 0);
+    const budgetBars = [
+      ['Transport principal', b.flightsTotal || 0, '#0b6e99'],
+      ['Hébergements', b.accommodationTotal || 0, '#1f8a70'],
+      ['Transport sur place', b.localTransportTotal || 0, '#e86a50'],
+      ['Activités & Repas', b.activitiesAndFoodTotal || 0, '#d97706']
+    ]
+      .map(([lbl, val, col]) => {
+        const pct = Math.round((val / tot) * 100);
+        return `<div style="margin-top:8px;"><div class="sub-card-top"><span>${lbl}</span><strong>${formatEur(val)} (${pct}%)</strong></div><div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${col};"></div></div></div>`;
+      })
+      .join('');
+
+    const budgetCardHtml = `
+      <article class="card">
+        <h3>💶 Budget estimé — ${escapeHtml(curCircuit.style || `Solution ${solIdx + 1}`)}</h3>
+        <div class="budget-hero">
+          <strong>${formatEur(b.grandTotal || 0)}</strong>
+          <span>~${formatEur((b.grandTotal || 0) / totalTravelers)} / pers. • ~${formatEur((b.grandTotal || 0) / Math.max(1, criteria.durationDays || 1))} / jour</span>
+        </div>
+        ${budgetBars}
+      </article>
+    `;
+
+    return {
+      circuit: curCircuit,
+      mapDays,
+      gmapsFullUrl,
+      dayJumpChips,
+      stepsHtml,
+      stayHtml,
+      transportHtml: `${breakdownHtml ? `<article class="card"><h3>Détail par transport</h3>${breakdownHtml}</article>` : ''}${flightHtml}${carHtml}`,
+      budgetCardHtml
+    };
+  });
+
+  const verifiedTours = filterVerifiedOrganizedTours(plan.organizedToursComparison || [], plan.destination);
+  const toursHtml =
+    verifiedTours.length > 0
+      ? verifiedTours
+          .map((t) => {
+            const l = resolveTourOperatorUrl(t.operatorName, t.tourTitle, plan.destination, t.url);
+            return `<article class="card"><div class="sub-card-top"><strong>${escapeHtml(t.operatorName)}</strong><span class="badge badge-ocean">${t.durationDays} j • ${formatEur(t.estimatedPricePerPersonEur)}/pers.</span></div><div style="font-weight:700;margin:4px 0;">${escapeHtml(t.tourTitle)}</div><div class="muted">${escapeHtml(t.includes || '')}</div><div class="btn-row"><a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" class="mini-btn">Voir l'offre chez ${escapeHtml(t.operatorName)} ↗</a></div></article>`;
+          })
+          .join('')
+      : '<article class="card"><p class="muted">Aucun circuit organisé comparatif disponible pour ce voyage.</p></article>';
+
+  const s = plan.seasonSummary || {};
+  const r = plan.countryRisks || {};
+  const allCats = [...(plan.checklist || [])];
+  if (customChecklistItems.length > 0) allCats.push({ category: 'Ajouts personnels', items: customChecklistItems });
+  const checklistHtml = allCats
+    .map(
+      (cat, cIdx) => `<div class="chk-cat"><h4>${escapeHtml(cat?.category || 'Préparation')}</h4>${(cat?.items || [])
+        .map((item, iIdx) => {
+          const key = `${cIdx}:${iIdx}:${item}`;
+          const checked = Boolean(checklistState[key]);
+          return `<label class="chk-row"><input type="checkbox" data-chk-key="${escapeHtml(key)}" ${checked ? 'checked' : ''} /><span>${escapeHtml(item)}</span></label>`;
+        })
+        .join('')}</div>`
+    )
+    .join('');
+
+  const notesArr = Array.isArray(personalNotes) ? personalNotes : [];
+  const usedNoteCats = [];
+  notesArr.forEach((n) => {
+    const c = getPersonalNoteCategory(n.category);
+    if (!usedNoteCats.some((x) => x.id === c.id)) usedNoteCats.push(c);
+  });
+  const notesFilterHtml =
+    usedNoteCats.length > 1
+      ? `<div class="day-strip" style="margin-bottom:6px;"><button type="button" class="day-chip active js-cm-note-filter" data-note-cat="all">Toutes (${notesArr.length})</button>${usedNoteCats
+          .map((c) => `<button type="button" class="day-chip js-cm-note-filter" data-note-cat="${escapeHtml(c.id)}">${c.icon} ${escapeHtml(c.label)}</button>`)
+          .join('')}</div>`
+      : '';
+  const notesHtml =
+    notesArr.length > 0
+      ? `<article class="card"><h3>📝 Mes notes personnelles</h3>${notesFilterHtml}${notesArr
+          .map((n) => {
+            const cat = getPersonalNoteCategory(n.category);
+            return `<div class="sub-card js-cm-note-item" data-note-cat="${escapeHtml(cat.id)}" style="border-left:4px solid ${cat.color};"><div style="font-size:0.74rem;font-weight:700;color:${cat.color};">${cat.icon} ${escapeHtml(cat.label)}</div><strong>${escapeHtml(n.title || 'Note')}</strong>${n.detail ? `<div class="muted" style="white-space:pre-wrap;margin-top:3px;">${escapeHtml(n.detail)}</div>` : ''}</div>`;
+          })
+          .join('')}</article>`
+      : '';
+
+  const bookingsArr = Array.isArray(customBookings) ? customBookings : [];
+  const customBookingsHtml =
+    bookingsArr.length > 0
+      ? `<article class="card"><h3>✨ Vos hébergements, restaurants &amp; sorties choisis</h3>${bookingsArr
+          .map(
+            (bk) =>
+              `<div class="sub-card"><div class="sub-card-top"><strong>J${bk.dayNumber} — ${escapeHtml(bk.name)}</strong><span class="badge badge-green">${formatEur(bk.priceEur || 0)}</span></div>${bk.addressOrNote ? `<div class="muted">${escapeHtml(bk.addressOrNote)}</div>` : ''}</div>`
+          )
+          .join('')}</article>`
+      : '';
+
+  const storageKey = `cap_escales_cm_chk_${(plan.destination || 'voyage').toLowerCase().replace(/[^a-z0-9]/g, '')}_${(primaryCircuit.id || 'c1').replace(/[^a-z0-9]/g, '')}`;
+  const mapDataJson = JSON.stringify(
+    solutionsData.map((sd) => ({ days: sd.mapDays, gmapsFullUrl: sd.gmapsFullUrl }))
+  ).replace(/</g, '\\u003c');
+
+  return `<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Cap et Escales — ${escapeHtml(plan.destination)}</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <style>
+    :root { --bg:#f4f7f9; --card:#ffffff; --text:#152530; --muted:#566a78; --border:#dce5ec; --ocean:#0b6e99; --ocean-dark:#064e70; --coral:#e86a50; --green:#1f8a70; --amber:#b8700a; }
+    [data-theme="dark"] { --bg:#0d1821; --card:#142431; --text:#ecf3f8; --muted:#9fb4c3; --border:#243a4c; --ocean:#38a5d6; --ocean-dark:#76c8ec; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); padding-bottom:84px; -webkit-text-size-adjust:100%; }
+    .top-bar { position:sticky; top:0; z-index:40; background:linear-gradient(135deg,#04364d,#0b6e99); color:#fff; padding:11px 14px; display:flex; align-items:center; justify-content:space-between; gap:10px; box-shadow:0 2px 10px rgba(0,0,0,0.16); }
+    .top-bar h1 { margin:0; font-size:1rem; line-height:1.2; }
+    .top-bar small { display:block; opacity:0.86; font-size:0.73rem; margin-top:2px; }
+    .theme-toggle { background:rgba(255,255,255,0.18); border:1px solid rgba(255,255,255,0.3); color:#fff; border-radius:999px; padding:6px 10px; font-size:0.78rem; font-weight:700; cursor:pointer; }
+    .sol-switcher { display:flex; gap:6px; overflow-x:auto; padding:8px 12px; background:var(--card); border-bottom:1px solid var(--border); position:sticky; top:56px; z-index:35; }
+    .sol-btn { flex:0 0 auto; border:1px solid var(--border); background:var(--bg); color:var(--text); border-radius:999px; padding:6px 12px; font-size:0.77rem; font-weight:700; cursor:pointer; }
+    .sol-btn.active { background:var(--ocean); border-color:var(--ocean); color:#fff; }
+    .wrap { max-width:780px; margin:0 auto; padding:12px; display:flex; flex-direction:column; gap:12px; }
+    .tab-pane { display:none; flex-direction:column; gap:12px; }
+    .tab-pane.active { display:flex; }
+    .sol-pane[hidden] { display:none !important; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:13px; box-shadow:0 1px 4px rgba(0,0,0,0.04); }
+    .card h3 { margin:0 0 6px; font-size:0.98rem; color:var(--ocean-dark); }
+    .map-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; }
+    .provider-switch { display:inline-flex; padding:3px; border-radius:999px; background:var(--bg); border:1px solid var(--border); gap:2px; }
+    .provider-btn { border:none; background:none; color:var(--muted); font-size:0.75rem; font-weight:700; padding:5px 10px; border-radius:999px; cursor:pointer; }
+    .provider-btn.active { background:var(--ocean); color:#fff; }
+    #cmMapCanvas { width:100%; height:56vh; min-height:330px; max-height:540px; border-radius:12px; border:1px solid var(--border); z-index:1; }
+    .day-strip { display:flex; gap:6px; overflow-x:auto; padding:4px 2px; scrollbar-width:none; }
+    .day-chip { flex:0 0 auto; padding:6px 11px; border-radius:999px; background:var(--card); border:1px solid var(--border); color:var(--ocean-dark); font-weight:700; font-size:0.78rem; cursor:pointer; }
+    .day-chip.active { background:var(--ocean); color:#fff; border-color:var(--ocean); }
+    .search-box { width:100%; padding:9px 12px; border-radius:10px; border:1px solid var(--border); background:var(--card); color:var(--text); font-size:0.86rem; }
+    .cm-day-card { padding:0; overflow:hidden; }
+    .cm-day-summary { list-style:none; cursor:pointer; padding:12px 14px; display:flex; align-items:center; justify-content:space-between; gap:10px; }
+    .cm-day-summary::-webkit-details-marker { display:none; }
+    .cm-day-card[open] .chev { transform:rotate(180deg); }
+    .chev { font-size:0.85rem; color:var(--muted); transition:transform 0.16s ease; }
+    .cm-day-body { padding:0 14px 14px; border-top:1px solid var(--border); padding-top:10px; }
+    .day-head { display:flex; gap:10px; align-items:center; }
+    .day-badge { min-width:34px; height:34px; border-radius:10px; color:#fff; font-weight:800; font-size:0.84rem; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+    .day-meta { font-size:0.73rem; color:var(--muted); font-weight:600; margin-bottom:2px; }
+    .act-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; }
+    .act-item { padding:10px; border-radius:10px; border:1px solid var(--border); font-size:0.85rem; }
+    .act-paid { border-left:4px solid var(--ocean); }
+    .act-major { border-left:4px solid var(--coral); }
+    .act-free { border-left:4px solid var(--green); }
+    .act-top { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
+    .act-sub { margin-top:6px; padding-top:6px; border-top:1px dashed var(--border); font-size:0.77rem; color:var(--muted); display:flex; flex-direction:column; gap:4px; }
+    .drawer { margin-top:8px; border:1px solid var(--border); border-radius:10px; padding:8px 10px; background:var(--bg); }
+    .drawer summary { cursor:pointer; font-weight:700; font-size:0.82rem; color:var(--ocean-dark); }
+    .drawer-avoid summary { color:#c0392b; }
+    .drawer-body { margin-top:8px; display:flex; flex-direction:column; gap:6px; }
+    .badge { padding:2px 8px; border-radius:999px; font-size:0.7rem; font-weight:700; white-space:nowrap; }
+    .badge-ocean { background:rgba(11,110,153,0.14); color:var(--ocean-dark); }
+    .badge-coral { background:rgba(232,106,80,0.18); color:#c2442a; }
+    .badge-green { background:rgba(31,138,112,0.16); color:var(--green); }
+    .badge-amber { background:rgba(184,112,10,0.16); color:var(--amber); }
+    .tip-box { margin-top:8px; padding:9px 11px; border-radius:9px; background:rgba(11,110,153,0.08); font-size:0.79rem; line-height:1.45; }
+    .tap-btn { display:block; text-align:center; margin-top:10px; padding:9px 12px; border-radius:10px; font-weight:700; font-size:0.82rem; text-decoration:none; }
+    .tap-btn--outline { border:1px solid var(--ocean); color:var(--ocean-dark); }
+    .sub-card { padding:9px 11px; border-radius:10px; border:1px solid var(--border); margin-top:6px; background:var(--card); }
+    .sub-card-top { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
+    .muted { font-size:0.79rem; color:var(--muted); line-height:1.4; }
+    .btn-row { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+    .mini-btn { display:inline-flex; align-items:center; padding:5px 10px; border-radius:999px; background:rgba(11,110,153,0.1); color:var(--ocean-dark); text-decoration:none; font-size:0.75rem; font-weight:700; border:none; cursor:pointer; }
+    .mini-btn--dark { background:#003580; color:#fff; }
+    .mini-btn--coral { background:#e8565d; color:#fff; }
+    .meal-kicker { font-size:0.76rem; font-weight:800; color:var(--amber); text-transform:uppercase; }
+    .budget-hero { display:flex; flex-direction:column; gap:2px; padding:10px 12px; border-radius:10px; background:rgba(11,110,153,0.08); }
+    .budget-hero strong { font-size:1.35rem; color:var(--ocean-dark); }
+    .budget-hero span { font-size:0.78rem; color:var(--muted); }
+    .bar-track { height:7px; border-radius:999px; background:var(--border); overflow:hidden; margin-top:4px; }
+    .bar-fill { height:100%; border-radius:999px; }
+    .chk-cat h4 { margin:10px 0 6px; font-size:0.85rem; color:var(--ocean-dark); }
+    .chk-row { display:flex; align-items:center; gap:9px; padding:7px 4px; border-bottom:1px solid var(--border); font-size:0.84rem; cursor:pointer; }
+    .chk-row input { width:18px; height:18px; accent-color:var(--green); flex-shrink:0; }
+    .chk-row input:checked + span { text-decoration:line-through; opacity:0.65; }
+    .cm-pin { width:26px; height:26px; border-radius:50%; color:#fff; border:2px solid #fff; box-shadow:0 2px 6px rgba(0,0,0,0.3); display:flex; align-items:center; justify-content:center; font-weight:800; font-size:11px; }
+    .bottom-nav { position:fixed; bottom:0; left:0; right:0; z-index:40; background:var(--card); border-top:1px solid var(--border); display:grid; grid-template-columns:repeat(6,1fr); padding:4px 2px calc(4px + env(safe-area-inset-bottom)); box-shadow:0 -2px 12px rgba(0,0,0,0.08); }
+    .nav-btn { border:none; background:none; color:var(--muted); padding:6px 2px; display:flex; flex-direction:column; align-items:center; gap:2px; font-size:0.65rem; font-weight:700; cursor:pointer; border-radius:8px; }
+    .nav-btn.active { color:var(--ocean); background:rgba(11,110,153,0.1); }
+    .nav-ico { font-size:1.1rem; line-height:1; }
+  </style>
+</head>
+<body>
+  <header class="top-bar">
+    <div>
+      <h1>${escapeHtml(plan.destination)} — ${escapeHtml(isMulti ? `${targetCircuits.length} solutions` : primaryCircuit.title)}</h1>
+      <small>${escapeHtml(formatDateFr(criteria.startDate, true))} → ${escapeHtml(formatDateFr(criteria.endDate, true))} (${criteria.durationDays} j) • ${escapeHtml(travelers)} • ${escapeHtml(profileStr)}</small>
+    </div>
+    <button type="button" class="theme-toggle" id="cmThemeBtn">☀️ / 🌙</button>
+  </header>
+
+  ${
+    isMulti
+      ? `<div class="sol-switcher" role="tablist" aria-label="Choisir la solution">${solutionsData
+          .map(
+            (sd, idx) =>
+              `<button type="button" class="sol-btn ${idx === 0 ? 'active' : ''}" data-sol-btn="${idx}">Option ${idx + 1} • ${escapeHtml(sd.circuit.style || `Circuit ${idx + 1}`)}</button>`
+          )
+          .join('')}</div>`
+      : ''
+  }
+
+  <main class="wrap">
+    <!-- 1. CARTE INTERACTIVE -->
+    <section id="cm-pane-map" class="tab-pane active">
+      <article class="card">
+        <div class="map-toolbar">
+          <div class="provider-switch" role="group" aria-label="Fond de carte">
+            <button type="button" class="provider-btn active" data-cm-provider="osm">🗺️ OpenStreetMap</button>
+            <button type="button" class="provider-btn" data-cm-provider="google">📍 Google Maps</button>
+          </div>
+          <div class="btn-row" style="margin:0;">
+            <button type="button" id="cmBtnRecenter" class="mini-btn">Recentrer</button>
+            <a id="cmBtnGmapsFull" href="${escapeHtml(solutionsData[0]?.gmapsFullUrl || 'https://www.google.com/maps')}" target="_blank" rel="noopener" class="mini-btn mini-btn--dark">📍 Google Maps ↗</a>
+          </div>
+        </div>
+        <div id="cmMapCanvas" aria-label="Carte interactive du circuit"></div>
+        <div id="cmMapChips" style="margin-top:8px;">
+          ${solutionsData
+            .map(
+              (sd, idx) =>
+                `<div class="sol-pane day-strip" data-sol-idx="${idx}" ${idx === 0 ? '' : 'hidden'}>${sd.dayJumpChips}</div>`
+            )
+            .join('')}
+        </div>
+      </article>
+    </section>
+
+    <!-- 2. ÉTAPES JOUR PAR JOUR -->
+    <section id="cm-pane-steps" class="tab-pane">
+      <div style="display:flex;gap:8px;align-items:center;">
+        <input type="search" id="cmStepSearch" class="search-box" placeholder="Filtrer une étape, visite, restaurant ou hôtel…" />
+        <button type="button" id="cmBtnToggleAll" class="mini-btn" style="white-space:nowrap;padding:9px 11px;">Tout déplier</button>
+      </div>
+      ${solutionsData
+        .map(
+          (sd, idx) =>
+            `<div class="sol-pane" data-sol-idx="${idx}" ${idx === 0 ? '' : 'hidden'}><div class="day-strip" style="margin-bottom:8px;">${sd.dayJumpChips}</div>${sd.stepsHtml}</div>`
+        )
+        .join('')}
+    </section>
+
+    <!-- 3. HÉBERGEMENTS & RESTAURANTS -->
+    <section id="cm-pane-stay" class="tab-pane">
+      <div class="day-strip">
+        <button type="button" class="day-chip active js-cm-stay-filter" data-stay-filter="all">Tous</button>
+        <button type="button" class="day-chip js-cm-stay-filter" data-stay-filter="accom">🛏️ Hébergements</button>
+        <button type="button" class="day-chip js-cm-stay-filter" data-stay-filter="resto">🍽️ Restaurants</button>
+      </div>
+      ${solutionsData
+        .map(
+          (sd, idx) =>
+            `<div class="sol-pane" data-sol-idx="${idx}" ${idx === 0 ? '' : 'hidden'}>${sd.stayHtml}</div>`
+        )
+        .join('')}
+    </section>
+
+    <!-- 4. TRANSPORTS -->
+    <section id="cm-pane-transport" class="tab-pane">
+      <article class="card">
+        <h3>🚦 Transports choisis</h3>
+        <div class="muted">${escapeHtml(comboSummary)} • Départ : ${escapeHtml(criteria.originLabel || criteria.originIata || '—')}</div>
+      </article>
+      ${solutionsData
+        .map(
+          (sd, idx) =>
+            `<div class="sol-pane" data-sol-idx="${idx}" ${idx === 0 ? '' : 'hidden'}>${sd.transportHtml}</div>`
+        )
+        .join('')}
+    </section>
+
+    <!-- 5. COMPARATIFS VOYAGISTES -->
+    <section id="cm-pane-tours" class="tab-pane">
+      ${toursHtml}
+    </section>
+
+    <!-- 6. SYNTHÈSE, BUDGET, CHECKLIST & NOTES -->
+    <section id="cm-pane-summary" class="tab-pane">
+      ${solutionsData
+        .map(
+          (sd, idx) =>
+            `<div class="sol-pane" data-sol-idx="${idx}" ${idx === 0 ? '' : 'hidden'}>${sd.budgetCardHtml}</div>`
+        )
+        .join('')}
+      ${customBookingsHtml}
+      <article class="card">
+        <h3>☀️ Météo &amp; Risques pays</h3>
+        <div class="muted"><strong>${escapeHtml(s.weatherAlertTitle || s.periodLabel || '')}</strong> (${escapeHtml(s.avgTempC || '—')}) • ${escapeHtml(adventureStr)} • ${escapeHtml(hikingLabelStr)}</div>
+        <p class="muted">${escapeHtml(s.weatherAlertDetail || s.weatherSummary || '')}</p>
+        <p class="muted"><strong>Sécurité :</strong> ${escapeHtml(r.summary || '')}</p>
+        <a href="${escapeHtml(buildFranceDiplomatieUrl(plan.destination, r.officialAdvisoryUrl))}" target="_blank" rel="noopener" class="mini-btn">France Diplomatie ↗</a>
+      </article>
+      <article class="card">
+        <h3>✅ Checklist interactive</h3>
+        ${checklistHtml}
+      </article>
+      ${notesHtml}
+      <div class="muted" style="text-align:center;padding:8px 0 4px;">Cap &amp; Escales — © 2026 Arnaud Donne</div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav" role="tablist" aria-label="Navigation mobile">
+    <button type="button" class="nav-btn active" data-pane="cm-pane-map"><span class="nav-ico">🗺️</span><span>Carte</span></button>
+    <button type="button" class="nav-btn" data-pane="cm-pane-steps"><span class="nav-ico">📅</span><span>Étapes</span></button>
+    <button type="button" class="nav-btn" data-pane="cm-pane-stay"><span class="nav-ico">🏨</span><span>Séjour</span></button>
+    <button type="button" class="nav-btn" data-pane="cm-pane-transport"><span class="nav-ico">✈️</span><span>Transport</span></button>
+    <button type="button" class="nav-btn" data-pane="cm-pane-tours"><span class="nav-ico">🧳</span><span>Voyages</span></button>
+    <button type="button" class="nav-btn" data-pane="cm-pane-summary"><span class="nav-ico">📋</span><span>Synthèse</span></button>
+  </nav>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""><\/script>
+  <script>
+    (function(){
+      var mapSolutions = ${mapDataJson};
+      var activeSolIdx = 0;
+      var activeProvider = 'osm';
+      var map = null, osmLayer = null, googleLayer = null, routeGroup = null, markerGroup = null, currentBounds = null;
+      var markersByDay = {};
+
+      function switchPane(paneId) {
+        document.querySelectorAll('.nav-btn').forEach(function(b){ b.classList.toggle('active', b.getAttribute('data-pane') === paneId); });
+        document.querySelectorAll('.tab-pane').forEach(function(p){ p.classList.toggle('active', p.id === paneId); });
+        if (paneId === 'cm-pane-map' && map) {
+          setTimeout(function(){ map.invalidateSize(); }, 80);
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      document.querySelectorAll('.nav-btn').forEach(function(b){
+        b.addEventListener('click', function(){ switchPane(b.getAttribute('data-pane')); });
+      });
+
+      var themeBtn = document.querySelector('#cmThemeBtn');
+      if (themeBtn) {
+        themeBtn.addEventListener('click', function(){
+          var cur = document.documentElement.getAttribute('data-theme');
+          document.documentElement.setAttribute('data-theme', cur === 'dark' ? 'light' : 'dark');
+        });
+      }
+
+      function initMap() {
+        var canvas = document.querySelector('#cmMapCanvas');
+        if (!canvas || typeof window.L === 'undefined') {
+          if (canvas) canvas.innerHTML = '<div style="display:grid;place-items:center;height:100%;padding:20px;text-align:center;color:#566a78;">Carte indisponible hors connexion — tous les autres onglets restent 100 % accessibles.</div>';
+          return;
+        }
+        var L = window.L;
+        map = L.map(canvas, { zoomControl: true }).setView([46.5, 2.5], 4);
+        osmLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap', maxZoom: 19 });
+        googleLayer = L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&hl=fr&x={x}&y={y}&z={z}', { subdomains: ['0','1','2','3'], attribution: '&copy; Google Maps', maxZoom: 20 });
+        osmLayer.addTo(map);
+        routeGroup = L.layerGroup().addTo(map);
+        markerGroup = L.layerGroup().addTo(map);
+        renderMapSolution(0);
+      }
+
+      function renderMapSolution(solIdx) {
+        var sol = mapSolutions[solIdx] || mapSolutions[0];
+        var gmapsBtn = document.querySelector('#cmBtnGmapsFull');
+        if (gmapsBtn && sol && sol.gmapsFullUrl) gmapsBtn.href = sol.gmapsFullUrl;
+        if (!map || !sol) return;
+        var L = window.L;
+        routeGroup.clearLayers();
+        markerGroup.clearLayers();
+        markersByDay = {};
+        var days = sol.days || [];
+        var pts = [];
+        days.forEach(function(d){
+          var ll = [d.lat, d.lng];
+          pts.push(ll);
+          var icon = L.divIcon({
+            className: '',
+            html: '<div class="cm-pin" style="background:' + d.color + ';">' + d.dayNumber + '</div>',
+            iconSize: [26, 26],
+            iconAnchor: [13, 13]
+          });
+          var acts = (d.topActs || []).map(function(a){ return '• ' + String(a).replace(/</g,'&lt;'); }).join('<br>');
+          var pop = '<div style="min-width:190px;font-family:sans-serif;"><div style="font-size:11px;font-weight:700;color:' + d.color + ';">JOUR ' + d.dayNumber + ' • ' + String(d.locationName).replace(/</g,'&lt;') + '</div><div style="font-weight:700;font-size:13px;margin:2px 0;">' + String(d.title).replace(/</g,'&lt;') + '</div><div style="font-size:11.5px;color:#566a78;">' + String(d.travelTime).replace(/</g,'&lt;') + '</div>' + (acts ? '<div style="font-size:11px;margin-top:4px;">' + acts + '</div>' : '') + '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;"><a href="https://www.google.com/maps/search/?api=1&query=' + d.lat + ',' + d.lng + '" target="_blank" rel="noopener" style="font-size:11px;font-weight:700;color:#0b6e99;">📍 Google Maps ↗</a></div></div>';
+          var m = L.marker(ll, { icon: icon }).bindPopup(pop).addTo(markerGroup);
+          markersByDay[d.dayNumber] = m;
+        });
+
+        for (var i = 0; i < days.length - 1; i++) {
+          var a = days[i], b = days[i + 1];
+          L.polyline([[a.lat, a.lng], [b.lat, b.lng]], { color: '#ffffff', weight: 6, opacity: 0.75 }).addTo(routeGroup);
+          L.polyline([[a.lat, a.lng], [b.lat, b.lng]], { color: a.color, weight: 3.5, opacity: 0.9, dashArray: '7,6' }).addTo(routeGroup);
+        }
+
+        if (pts.length > 0) {
+          currentBounds = L.latLngBounds(pts);
+          map.invalidateSize();
+          map.fitBounds(currentBounds, { padding: [28, 28], maxZoom: 11 });
+        }
+
+        // Tracé routier réel OSRM si en ligne
+        (async function(){
+          for (var j = 0; j < days.length - 1; j++) {
+            var d1 = days[j], d2 = days[j + 1];
+            var dLat = (d2.lat - d1.lat) * Math.PI / 180;
+            var dLon = (d2.lng - d1.lng) * Math.PI / 180;
+            var s = Math.sin(dLat/2)*Math.sin(dLat/2) + Math.cos(d1.lat*Math.PI/180)*Math.cos(d2.lat*Math.PI/180)*Math.sin(dLon/2)*Math.sin(dLon/2);
+            var km = 2 * 6371 * Math.asin(Math.sqrt(s));
+            if (km < 0.3 || km > 1800) continue;
+            try {
+              var resp = await fetch('https://router.project-osrm.org/route/v1/driving/' + d1.lng + ',' + d1.lat + ';' + d2.lng + ',' + d2.lat + '?overview=full&geometries=geojson');
+              if (!resp.ok) continue;
+              var json = await resp.json();
+              var coords = json && json.routes && json.routes[0] && json.routes[0].geometry && json.routes[0].geometry.coordinates;
+              if (coords && coords.length >= 2 && activeSolIdx === solIdx) {
+                var latLngs = coords.map(function(c){ return [c[1], c[0]]; });
+                L.polyline(latLngs, { color: '#ffffff', weight: 6.5, opacity: 0.8 }).addTo(routeGroup);
+                L.polyline(latLngs, { color: d1.color, weight: 3.8, opacity: 0.95 }).addTo(routeGroup);
+              }
+            } catch(e) {}
+          }
+        })();
+      }
+
+      document.querySelectorAll('[data-cm-provider]').forEach(function(btn){
+        btn.addEventListener('click', function(){
+          activeProvider = btn.getAttribute('data-cm-provider') || 'osm';
+          document.querySelectorAll('[data-cm-provider]').forEach(function(b){ b.classList.toggle('active', b === btn); });
+          if (!map) return;
+          if (activeProvider === 'google') {
+            if (map.hasLayer(osmLayer)) map.removeLayer(osmLayer);
+            googleLayer.addTo(map);
+          } else {
+            if (map.hasLayer(googleLayer)) map.removeLayer(googleLayer);
+            osmLayer.addTo(map);
+          }
+        });
+      });
+
+      var recenterBtn = document.querySelector('#cmBtnRecenter');
+      if (recenterBtn) {
+        recenterBtn.addEventListener('click', function(){
+          if (map && currentBounds) { map.invalidateSize(); map.fitBounds(currentBounds, { padding: [28, 28], maxZoom: 11 }); }
+        });
+      }
+
+      document.querySelectorAll('.sol-btn').forEach(function(sb){
+        sb.addEventListener('click', function(){
+          activeSolIdx = Number(sb.getAttribute('data-sol-btn')) || 0;
+          document.querySelectorAll('.sol-btn').forEach(function(x){ x.classList.toggle('active', x === sb); });
+          document.querySelectorAll('.sol-pane').forEach(function(sp){ sp.hidden = Number(sp.getAttribute('data-sol-idx')) !== activeSolIdx; });
+          renderMapSolution(activeSolIdx);
+        });
+      });
+
+      document.querySelectorAll('.js-jump-day').forEach(function(btn){
+        btn.addEventListener('click', function(){
+          var dayNum = Number(btn.getAttribute('data-day'));
+          var inMap = !!btn.closest('#cm-pane-map');
+          if (inMap && map && markersByDay[dayNum]) {
+            var m = markersByDay[dayNum];
+            map.flyTo(m.getLatLng(), Math.max(map.getZoom(), 10), { duration: 0.5 });
+            m.openPopup();
+          } else {
+            var card = document.querySelector('.sol-pane:not([hidden]) .js-cm-day[data-day="' + dayNum + '"]');
+            if (card) { card.open = true; card.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+          }
+        });
+      });
+
+      var searchInput = document.querySelector('#cmStepSearch');
+      if (searchInput) {
+        searchInput.addEventListener('input', function(){
+          var q = (searchInput.value || '').trim().toLowerCase();
+          document.querySelectorAll('.js-cm-day').forEach(function(card){
+            var txt = card.getAttribute('data-search') || '';
+            card.style.display = (!q || txt.indexOf(q) >= 0) ? '' : 'none';
+          });
+        });
+      }
+
+      var toggleAllBtn = document.querySelector('#cmBtnToggleAll');
+      var allExpanded = false;
+      if (toggleAllBtn) {
+        toggleAllBtn.addEventListener('click', function(){
+          allExpanded = !allExpanded;
+          toggleAllBtn.textContent = allExpanded ? 'Tout replier' : 'Tout déplier';
+          document.querySelectorAll('.sol-pane:not([hidden]) .js-cm-day').forEach(function(d){ d.open = allExpanded; });
+        });
+      }
+
+      document.querySelectorAll('.js-cm-stay-filter').forEach(function(btn){
+        btn.addEventListener('click', function(){
+          var f = btn.getAttribute('data-stay-filter');
+          document.querySelectorAll('.js-cm-stay-filter').forEach(function(b){ b.classList.toggle('active', b === btn); });
+          document.querySelectorAll('.stay-group').forEach(function(g){
+            g.style.display = (f === 'all' || g.getAttribute('data-stay-kind') === f) ? '' : 'none';
+          });
+        });
+      });
+
+      document.querySelectorAll('.js-cm-note-filter').forEach(function(btn){
+        btn.addEventListener('click', function(){
+          var cat = btn.getAttribute('data-note-cat');
+          document.querySelectorAll('.js-cm-note-filter').forEach(function(b){ b.classList.toggle('active', b === btn); });
+          document.querySelectorAll('.js-cm-note-item').forEach(function(n){
+            n.style.display = (cat === 'all' || n.getAttribute('data-note-cat') === cat) ? '' : 'none';
+          });
+        });
+      });
+
+      var storeKey = ${JSON.stringify(storageKey)};
+      try {
+        var saved = JSON.parse(localStorage.getItem(storeKey) || '{}');
+        document.querySelectorAll('[data-chk-key]').forEach(function(box){
+          var k = box.getAttribute('data-chk-key');
+          if (Object.prototype.hasOwnProperty.call(saved, k)) box.checked = !!saved[k];
+          box.addEventListener('change', function(){
+            saved[k] = box.checked;
+            try { localStorage.setItem(storeKey, JSON.stringify(saved)); } catch(e){}
+          });
+        });
+      } catch(e){}
+
+      initMap();
+    })();
+  <\/script>
+</body>
+</html>`;
+}
+
+/**
+ * Déclenche le téléchargement local de l'export complet interactif pour téléphone (.html).
+ */
+export function downloadCompleteMobileHtml(htmlString, destination, circuitTitle, { allCount = 0 } = {}) {
+  const fileBase = buildExportBaseName(destination, circuitTitle, allCount);
+  const blob = new Blob([htmlString], { type: 'text/html;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${fileBase} - Voyage Complet Telephone.html`;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

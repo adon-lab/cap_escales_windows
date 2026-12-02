@@ -6,6 +6,18 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [1.25.0] — 2026-12-02
+### Ajouts (Export complet interactif pour téléphone avec carte & Titre générique dans « Mes voyages »)
+- **Export complet interactif pour téléphone (Carte + Tout)** (`exporter.js`, `summaryView.js`) :
+  - Ajout d'un bouton **Export complet téléphone (Carte + Tout)** générant un fichier `.html` autonome (`Cap et Escales - ... - Voyage Complet Telephone.html`) consultable sur smartphone avec **6 onglets interactifs** :
+    - **🗺️ Carte** : carte Leaflet interactive avec switch **OpenStreetMap ↔ Google Maps**, couleur distincte par jour, tracé routier et marqueurs cliquables.
+    - **📅 Étapes** : recherche en direct, accès rapide par jour, accordéon dépliable, liens de réservation/avis et tiroirs *À éviter*, *Restaurants* et *Hébergements*.
+    - **🏨 Séjour**, **✈️ Transport**, **🧳 Voyages (Comparatifs)** et **📋 Synthèse** (budget, météo/risques, checklist persistante, notes filtrables par catégorie et choix personnels), avec bascule entre les 3 solutions si l'option multi-solutions est sélectionnée.
+- **Titre générique dans « Mes voyages »** (`store.js`, `modalController.js`, `app.js`) :
+  - Les voyages affichés dans *Mes voyages* utilisent désormais systématiquement le titre générique global (ex. `Islande (10 j • 3 voyages)`) au lieu du titre d'un circuit isolé.
+
+---
+
 ## [1.24.0] — 2026-12-02
 ### Ajouts (Bouton « Modifier le voyage » sur l'onglet 1 & Insertion de vos hébergements, restaurants et sorties)
 - **Bouton « Modifier le voyage » sur l'onglet 1** (`index.html`, `app.js`, `modalController.js`, `components.css`) :

@@ -703,7 +703,8 @@ class VacancesApp {
     this.showViewState('results');
     this.switchTab('circuits');
     this.renderCurrentResults();
-    this.modalController.showToast(`Voyage "${trip.title}" rechargé.`, 'success');
+    const displayTitle = store.buildGlobalTripTitle(trip.plan, trip.criteria);
+    this.modalController.showToast(`Voyage "${displayTitle}" rechargé.`, 'success');
   }
 
   /**
