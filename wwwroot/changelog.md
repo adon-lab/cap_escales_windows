@@ -6,6 +6,16 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [1.20.0] — 2026-12-02
+### Ajouts (Repères visuels de génération par IA & Catégorisation / Filtrage des notes personnelles)
+- **Repères visuels de génération en cours selon l'IA choisie** (`store.js`, `index.html`, `modalController.js`, `components.css`) :
+  - Ajout d'un encadré dynamique dans l'assistant de création et l'assistant de modification indiquant, pour l'IA sélectionnée (Gemini, ChatGPT, Claude, Le Chat Mistral, Perplexity ou Copilot), comment reconnaître visuellement que la réponse est **En cours** et quand elle est **Terminée**.
+- **Catégorisation et filtrage des notes personnelles** (`store.js`, `summaryView.js`, `exporter.js`, `components.css`) :
+  - Ajout de 8 catégories (*Réservation & Billets*, *Hébergement & Accès*, *Vols & Transports*, *Restauration & Sorties*, *Visites & Activités*, *Contacts & Urgences*, *Budget & Paiements*, *Mémo / Autre*) lors de l'ajout et de l'édition des notes.
+  - Ajout d'une barre de filtres avec compteurs par catégorie dans l'onglet *Synthèse & Export*, et affichage de la catégorie dans les exports Word (`.docx`) et Road Book (`.html`).
+
+---
+
 ## [1.19.0] — 2026-12-02
 ### Améliorations (Switch OpenStreetMap ↔ Google Maps intégré & Couleurs distinctes par jour)
 - **Switch intégré OpenStreetMap ↔ Google Maps sur la carte globale** (`index.html`, `mapController.js`, `app.js`, `map.html`, `components.css`) :

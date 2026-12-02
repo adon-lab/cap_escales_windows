@@ -47,7 +47,7 @@
           </svg>
         </div>
         <div class="splash-titles">
-          <span class="splash-version-pill">Version 1.19.0 • Application Bureau Windows</span>
+          <span class="splash-version-pill">Version 1.20.0 • Application Bureau Windows</span>
           <h1 id="splashTitle">Cap &amp; Escales</h1>
           <p class="splash-tagline">Assistant de planification de vacances, circuits IA &amp; recherche de transports</p>
           <p class="splash-author">Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés</p>
@@ -1438,6 +1438,7 @@
               Laissez l'assistant <strong>terminer entièrement sa réponse</strong> sans fermer sa page, puis copiez-la en totalité avant de revenir ici.
               Si la réponse s'interrompt, écrivez simplement <em>« continue »</em> dans la conversation.
             </p>
+            <div id="webAiGenerationHint" class="ai-gen-status-hint" aria-live="polite"></div>
           </div>
         </div>
 
@@ -1615,6 +1616,8 @@
               <span class="field-label" style="font-size:0.78rem;">Assistant IA utilisé :</span>
               <div class="ai-picker-grid ai-picker-grid--compact" id="patchAiPickerGrid" role="radiogroup" aria-label="Choix de l'assistant IA pour modifier le voyage"></div>
             </div>
+
+            <div id="patchAiGenerationHint" class="ai-gen-status-hint ai-gen-status-hint--compact" aria-live="polite"></div>
 
             <div class="step-actions-row">
               <button type="button" id="btnCopyPatchPromptWeb" class="btn btn-primary">
@@ -1847,7 +1850,7 @@
         <!-- Rubrique 6 : Mentions légales -->
         <div class="help-tab-panel" data-help-panel="legal" hidden>
           <div class="help-callout-box">
-            <strong>Cap &amp; Escales — Version 1.19.0 • Application Bureau Windows</strong>
+            <strong>Cap &amp; Escales — Version 1.20.0 • Application Bureau Windows</strong>
             <p>Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés.</p>
           </div>
           <div class="help-guide-grid">

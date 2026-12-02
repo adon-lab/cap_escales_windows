@@ -4415,6 +4415,81 @@ textarea.form-textarea:focus {
   color: var(--text-secondary);
 }
 
+.ai-gen-status-hint {
+  margin-top: 9px;
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(196, 125, 23, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ai-gen-status-hint--compact {
+  margin-top: 2px;
+  background: var(--sand-50);
+  border-color: var(--border-subtle);
+}
+
+.ai-gen-status-title {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--ocean-900);
+}
+
+.ai-gen-status-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.77rem;
+  line-height: 1.42;
+  color: var(--text-secondary);
+}
+
+.ai-gen-pill {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 1px 8px;
+  border-radius: var(--radius-full);
+  font-size: 0.71rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.ai-gen-pill--progress {
+  background: rgba(217, 119, 6, 0.16);
+  color: #9a5104;
+  border: 1px solid rgba(217, 119, 6, 0.35);
+}
+
+.ai-gen-pill--done {
+  background: rgba(5, 150, 105, 0.14);
+  color: #065f46;
+  border: 1px solid rgba(5, 150, 105, 0.32);
+}
+
+:root[data-theme="dark"] .ai-gen-status-hint {
+  background: rgba(15, 29, 39, 0.55);
+  border-color: rgba(231, 194, 124, 0.25);
+}
+
+:root[data-theme="dark"] .ai-gen-status-hint--compact {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(74, 180, 224, 0.2);
+}
+
+:root[data-theme="dark"] .ai-gen-pill--progress {
+  color: #fbbf24;
+  background: rgba(217, 119, 6, 0.2);
+}
+
+:root[data-theme="dark"] .ai-gen-pill--done {
+  color: #34d399;
+  background: rgba(5, 150, 105, 0.2);
+}
+
 /* Fiches détaillées par moyen de transport cumulé (Onglet 4 Transport) */
 .combined-transport-card {
   padding: 20px 22px;
@@ -5383,10 +5458,105 @@ textarea.form-textarea:focus {
 
 .personal-note-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
+}
+
+.personal-note-head-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
+}
+
+.personal-note-cat-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  font-size: 0.71rem;
+  font-weight: 700;
+  color: var(--note-cat-color, var(--ocean-700));
+  background: color-mix(in srgb, var(--note-cat-color, var(--ocean-700)) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--note-cat-color, var(--ocean-700)) 28%, transparent);
+}
+
+.personal-notes-filter-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--sand-50);
+  border: 1px solid var(--border-subtle);
+}
+
+.note-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-strong);
+  background: var(--white);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all var(--ease-fast);
+}
+
+.note-filter-pill:hover {
+  border-color: var(--note-cat-color, var(--ocean-600));
+  color: var(--text-primary);
+}
+
+.note-filter-pill.is-empty-cat {
+  opacity: 0.72;
+}
+
+.note-filter-pill.active {
+  background: var(--note-cat-color, var(--ocean-700));
+  border-color: var(--note-cat-color, var(--ocean-700));
+  color: #ffffff;
+  opacity: 1;
+}
+
+.note-filter-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: var(--radius-full);
+  font-size: 0.69rem;
+  font-weight: 800;
+  background: rgba(11, 110, 153, 0.12);
+  color: var(--text-primary);
+}
+
+.note-filter-pill.active .note-filter-count {
+  background: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}
+
+.personal-note-composer-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 230px;
+  gap: 10px;
+}
+
+@media (max-width: 680px) {
+  .personal-note-composer-row {
+    grid-template-columns: 1fr;
+  }
 }
 
 .personal-note-head strong {
@@ -5445,8 +5615,10 @@ textarea.form-textarea:focus {
 }
 
 .personal-note-composer input,
+.personal-note-composer select,
 .personal-note-composer textarea,
 .personal-note-edit-form input,
+.personal-note-edit-form select,
 .personal-note-edit-form textarea {
   width: 100%;
   padding: 10px 12px;
@@ -5461,8 +5633,10 @@ textarea.form-textarea:focus {
 }
 
 .personal-note-composer input:focus,
+.personal-note-composer select:focus,
 .personal-note-composer textarea:focus,
 .personal-note-edit-form input:focus,
+.personal-note-edit-form select:focus,
 .personal-note-edit-form textarea:focus {
   outline: none;
   border-color: var(--ocean-600);
@@ -5489,8 +5663,13 @@ textarea.form-textarea:focus {
 :root[data-theme="dark"] .personal-notes-empty,
 :root[data-theme="dark"] .personal-note-item,
 :root[data-theme="dark"] .personal-note-composer,
+:root[data-theme="dark"] .personal-notes-filter-bar,
 :root[data-theme="dark"] .other-transport-box {
   background: rgba(255, 255, 255, 0.03);
+}
+
+:root[data-theme="dark"] .note-filter-pill:not(.active) {
+  background: rgba(15, 29, 39, 0.72);
 }
 
 /* ==========================================================================

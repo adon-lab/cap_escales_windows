@@ -7,6 +7,7 @@
 
 import { addDaysToIso, escapeHtml, formatDateFr, formatEur, formatTravelersSummary } from '../utils/formatters.js';
 import { getAirportParkingInfo } from '../data/airports.js';
+import { getPersonalNoteCategory } from '../state/store.js';
 import { generateAllFlightLinks, generateOneWayFlightLinks } from './flightLinks.js';
 import {
   COMBINABLE_TRANSPORT_META,
@@ -668,7 +669,8 @@ export function buildTripDocxBytes({ criteria, plan, circuit, checklistState = {
     parts.push(wH1('7. Mes notes personnelles'));
     personalNotes.forEach((note) => {
       if (!note?.title && !note?.detail) return;
-      parts.push(wH2(note.title || 'Note'));
+      const cat = getPersonalNoteCategory(note.category);
+      parts.push(wH2(`[${cat.label}] ${note.title || 'Note'}`));
       if (note.detail) {
         parts.push(wPara(note.detail));
       }
@@ -1305,10 +1307,10 @@ export function buildMobileRoadbookHtml({ criteria, plan, circuit, checklistStat
           ? `<article class="card">
               <h3>📝 Mes notes personnelles</h3>
               ${personalNotes
-                .map(
-                  (n) =>
-                    `<div class="sub-card"><strong>${escapeHtml(n.title || 'Note')}</strong>${n.detail ? `<div class="muted" style="margin-top:4px;white-space:pre-wrap;">${escapeHtml(n.detail)}</div>` : ''}</div>`
-                )
+                .map((n) => {
+                  const cat = getPersonalNoteCategory(n.category);
+                  return `<div class="sub-card" style="border-left:4px solid ${cat.color};padding-left:10px;"><div style="font-size:0.75rem;font-weight:700;color:${cat.color};margin-bottom:2px;">${cat.icon} ${escapeHtml(cat.label)}</div><strong>${escapeHtml(n.title || 'Note')}</strong>${n.detail ? `<div class="muted" style="margin-top:4px;white-space:pre-wrap;">${escapeHtml(n.detail)}</div>` : ''}</div>`;
+                })
                 .join('')}
             </article>`
           : ''

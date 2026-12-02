@@ -22,47 +22,86 @@ export const WEB_AI_ASSISTANTS = [
     name: 'Google Gemini',
     shortName: 'Gemini',
     url: 'https://gemini.google.com/app',
-    tagline: 'Gratuit ou Google AI Pro'
+    tagline: 'Gratuit ou Google AI Pro',
+    generationStatusGuide: {
+      inProgress: "Étoile bleue animée qui scintille en haut à gauche de la réponse, texte qui continue d'apparaître et bouton carré Arrêter (■) visible à droite de la zone de saisie.",
+      done: "L'étoile redevient fixe, le bouton carré (■) disparaît et la barre d'icônes (Copier 📋, 👍/👎) apparaît tout en bas du message."
+    }
   },
   {
     id: 'chatgpt',
     name: 'ChatGPT (OpenAI)',
     shortName: 'ChatGPT',
     url: 'https://chatgpt.com/',
-    tagline: 'Gratuit ou ChatGPT Plus'
+    tagline: 'Gratuit ou ChatGPT Plus',
+    generationStatusGuide: {
+      inProgress: "Point qui pulse en bout de texte (ou mention « Réflexion en cours… ») et bouton rond avec carré Arrêter (■) dans la barre d'envoi.",
+      done: "Le bouton carré (■) redevient la flèche d'envoi (↑) et l'icône Copier (📋) apparaît sous la réponse."
+    }
   },
   {
     id: 'claude',
     name: 'Claude (Anthropic)',
     shortName: 'Claude',
     url: 'https://claude.ai/new',
-    tagline: 'Gratuit ou Claude Pro'
+    tagline: 'Gratuit ou Claude Pro',
+    generationStatusGuide: {
+      inProgress: "Icône astérisque orange animée, texte qui défile en continu et bouton Arrêter (■) visible à droite du champ de saisie.",
+      done: "L'animation s'arrête, le bouton (■) disparaît et les boutons Copier / Réessayer s'affichent en bas du message."
+    }
   },
   {
     id: 'mistral',
     name: 'Le Chat (Mistral AI)',
     shortName: 'Le Chat (Mistral)',
     url: 'https://chat.mistral.ai/chat',
-    tagline: 'IA française • Gratuit ou Pro'
+    tagline: 'IA française • Gratuit ou Pro',
+    generationStatusGuide: {
+      inProgress: "Curseur actif en bout de texte qui s'écrit en direct et bouton Arrêter (■) affiché dans la barre de saisie en bas.",
+      done: "Le curseur disparaît, le bouton d'envoi redevient disponible et l'icône Copier (📋) s'affiche sous la réponse."
+    }
   },
   {
     id: 'perplexity',
     name: 'Perplexity',
     shortName: 'Perplexity',
     url: 'https://www.perplexity.ai/',
-    tagline: 'Recherche web en direct'
+    tagline: 'Recherche web en direct',
+    generationStatusGuide: {
+      inProgress: "Indicateur d'étapes animé (« Recherche… », « Rédaction… ») et bouton Arrêter (■) actif dans la barre du bas.",
+      done: "Les sources et la barre d'actions (Copier 📋, Partager, Réécrire) apparaissent sous la réponse complète."
+    }
   },
   {
     id: 'copilot',
     name: 'Microsoft Copilot',
     shortName: 'Copilot',
     url: 'https://copilot.microsoft.com/',
-    tagline: 'Compte Microsoft gratuit'
+    tagline: 'Compte Microsoft gratuit',
+    generationStatusGuide: {
+      inProgress: "Animation de saisie en cours, texte qui apparaît progressivement et bouton Arrêter la réponse (■) visible près de la zone de saisie.",
+      done: "Le bouton Arrêter disparaît et les icônes Copier (📋) / J'aime s'affichent en bas de la bulle."
+    }
   }
 ];
 
 export function getWebAiAssistant(id) {
   return WEB_AI_ASSISTANTS.find((a) => a.id === id) || WEB_AI_ASSISTANTS[0];
+}
+
+export const PERSONAL_NOTE_CATEGORIES = [
+  { id: 'reservation', label: 'Réservation & Billets', icon: '🎫', color: '#0b6e99' },
+  { id: 'hebergement', label: 'Hébergement & Accès', icon: '🛏️', color: '#1f8a70' },
+  { id: 'transport', label: 'Vols & Transports', icon: '✈️', color: '#0284c7' },
+  { id: 'restaurant', label: 'Restauration & Sorties', icon: '🍽️', color: '#d97706' },
+  { id: 'visite', label: 'Visites & Activités', icon: '🗺️', color: '#7c3aed' },
+  { id: 'contact', label: 'Contacts & Urgences', icon: '📞', color: '#dc2626' },
+  { id: 'budget', label: 'Budget & Paiements', icon: '💶', color: '#059669' },
+  { id: 'autre', label: 'Mémo / Autre', icon: '📌', color: '#64748b' }
+];
+
+export function getPersonalNoteCategory(categoryId) {
+  return PERSONAL_NOTE_CATEGORIES.find((c) => c.id === categoryId) || PERSONAL_NOTE_CATEGORIES[PERSONAL_NOTE_CATEGORIES.length - 1];
 }
 
 const DEFAULT_SETTINGS = {
@@ -121,6 +160,7 @@ class AppStore {
     this.checklistState = {};
     this.customChecklistItems = [];
     this.personalNotes = [];
+    this.activeNoteCategoryFilter = 'all';
     this.forceRoundTripPreview = false;
     this.flightStopsFilter = 'any'; // 'any' | 'direct' | 'one_stop' | 'two_plus_stops'
     this.flightCabinClass = 'economy'; // 'economy' | 'premium_economy' | 'business' | 'first'
@@ -165,6 +205,7 @@ class AppStore {
     this.checklistState = { ...checklistState };
     this.customChecklistItems = [...customChecklistItems];
     this.personalNotes = Array.isArray(personalNotes) ? structuredClone(personalNotes) : [];
+    this.activeNoteCategoryFilter = 'all';
     this.forceRoundTripPreview = criteria?.returnAirportMode === 'same';
     this.flightStopsFilter = criteria?.flightStopsFilter || 'any';
     this.flightCabinClass = criteria?.flightCabinClass || 'economy';
@@ -244,7 +285,7 @@ class AppStore {
     return true;
   }
 
-  addPersonalNote(title, detail) {
+  addPersonalNote(title, detail, category = 'autre') {
     const cleanTitle = String(title || '').trim();
     const cleanDetail = String(detail || '').trim();
     if (!cleanTitle && !cleanDetail) return null;
@@ -252,6 +293,7 @@ class AppStore {
       id: `note_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       title: cleanTitle || 'Note sans titre',
       detail: cleanDetail,
+      category: getPersonalNoteCategory(category).id,
       updatedAt: new Date().toISOString()
     };
     this.personalNotes.push(note);
@@ -259,7 +301,7 @@ class AppStore {
     return note;
   }
 
-  updatePersonalNote(noteId, title, detail) {
+  updatePersonalNote(noteId, title, detail, category = null) {
     const idx = this.personalNotes.findIndex((n) => n.id === noteId);
     if (idx < 0) return false;
     const cleanTitle = String(title || '').trim();
@@ -269,6 +311,7 @@ class AppStore {
       ...this.personalNotes[idx],
       title: cleanTitle || 'Note sans titre',
       detail: cleanDetail,
+      category: getPersonalNoteCategory(category || this.personalNotes[idx].category).id,
       updatedAt: new Date().toISOString()
     };
     this.syncCurrentTripIfSaved();

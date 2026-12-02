@@ -5,7 +5,7 @@
  *  - Checklist de préparation interactive (cochable + ajout personnalisé)
  */
 
-import { store } from '../state/store.js';
+import { store, PERSONAL_NOTE_CATEGORIES, getPersonalNoteCategory } from '../state/store.js';
 import {
   buildMobileRoadbookHtml,
   buildTripDocxBytes,
@@ -62,6 +62,25 @@ export function renderSummaryTab(
     });
   }
   const notes = Array.isArray(store.personalNotes) ? store.personalNotes : [];
+  const activeFilter = store.activeNoteCategoryFilter || 'all';
+  const countsByCat = {};
+  PERSONAL_NOTE_CATEGORIES.forEach((c) => {
+    countsByCat[c.id] = 0;
+  });
+  notes.forEach((n) => {
+    const cat = getPersonalNoteCategory(n.category);
+    countsByCat[cat.id] = (countsByCat[cat.id] || 0) + 1;
+  });
+  const filteredNotes =
+    activeFilter === 'all'
+      ? notes
+      : notes.filter((n) => getPersonalNoteCategory(n.category).id === activeFilter);
+  const activeFilterCategory = activeFilter === 'all' ? null : getPersonalNoteCategory(activeFilter);
+  const defaultNewNoteCategory = activeFilter !== 'all' ? activeFilter : 'reservation';
+  const notesCountLabel =
+    activeFilter === 'all'
+      ? `${notes.length} note${notes.length > 1 ? 's' : ''}`
+      : `${filteredNotes.length} / ${notes.length} note${notes.length > 1 ? 's' : ''}`;
 
   let totalItems = 0;
   let checkedItems = 0;
@@ -236,14 +255,37 @@ export function renderSummaryTab(
         </section>
       </div>
 
-      <!-- Notes personnelles multiples (nom + détail) -->
+      <!-- Notes personnelles multiples (nom + catégorie + détail) -->
       <section class="card personal-notes-card">
         <div class="personal-notes-header">
           <div>
             <h3>📝 Mes notes personnelles</h3>
-            <p class="field-meta">Enregistrez autant de notes que vous le souhaitez (références de réservation, contacts, adresses, rappels…). Elles sont sauvegardées avec le voyage et incluses dans vos exports.</p>
+            <p class="field-meta">Enregistrez autant de notes que vous le souhaitez (références de réservation, contacts, adresses, rappels…) et classez-les par catégorie. Elles sont sauvegardées avec le voyage et incluses dans vos exports.</p>
           </div>
-          <span class="tag tag-ocean">${notes.length} note${notes.length > 1 ? 's' : ''}</span>
+          <span class="tag tag-ocean">${notesCountLabel}</span>
+        </div>
+
+        <div class="personal-notes-filter-bar no-print" role="tablist" aria-label="Filtrer les notes par catégorie">
+          <button type="button" class="note-filter-pill js-note-filter-btn ${activeFilter === 'all' ? 'active' : ''}" data-note-filter="all" role="tab" aria-selected="${activeFilter === 'all'}">
+            Toutes <span class="note-filter-count">${notes.length}</span>
+          </button>
+          ${PERSONAL_NOTE_CATEGORIES.map((cat) => {
+            const count = countsByCat[cat.id] || 0;
+            const isActive = activeFilter === cat.id;
+            return `
+              <button
+                type="button"
+                class="note-filter-pill js-note-filter-btn ${isActive ? 'active' : ''} ${count === 0 ? 'is-empty-cat' : ''}"
+                data-note-filter="${escapeHtml(cat.id)}"
+                role="tab"
+                aria-selected="${isActive}"
+                style="--note-cat-color:${cat.color};"
+              >
+                <span>${cat.icon} ${escapeHtml(cat.label)}</span>
+                ${count > 0 ? `<span class="note-filter-count">${count}</span>` : ''}
+              </button>
+            `;
+          }).join('')}
         </div>
 
         <div class="personal-notes-list">
@@ -254,45 +296,80 @@ export function renderSummaryTab(
                   <strong>Aucune note personnelle pour le moment</strong>
                   <small>Ajoutez ci-dessous vos numéros de dossier, codes d'accès, contacts utiles ou mémos.</small>
                 </div>`
-              : notes
-                  .map((note) => {
-                    if (editingNoteId === note.id) {
+              : filteredNotes.length === 0
+                ? `<div class="personal-notes-empty">
+                    <span class="personal-notes-empty-ico" aria-hidden="true">${activeFilterCategory?.icon || '🔍'}</span>
+                    <strong>Aucune note dans la catégorie « ${escapeHtml(activeFilterCategory?.label || '')} »</strong>
+                    <small>Ajoutez une note dans cette catégorie ci-dessous ou revenez à l'affichage complet.</small>
+                    <button type="button" class="btn btn-outline btn-xs js-reset-note-filter" style="margin-top:6px;">Afficher toutes les notes</button>
+                  </div>`
+                : filteredNotes
+                    .map((note) => {
+                      const cat = getPersonalNoteCategory(note.category);
+                      if (editingNoteId === note.id) {
+                        return `
+                          <form class="personal-note-item personal-note-edit-form no-print" data-note-id="${escapeHtml(note.id)}" style="border-left-color:${cat.color};">
+                            <div class="personal-note-composer-row">
+                              <div class="personal-note-field">
+                                <label class="personal-note-field-label">Nom de la note</label>
+                                <input type="text" class="js-edit-note-title" value="${escapeHtml(note.title)}" placeholder="Nom de la note" required />
+                              </div>
+                              <div class="personal-note-field">
+                                <label class="personal-note-field-label">Catégorie</label>
+                                <select class="js-edit-note-category">
+                                  ${PERSONAL_NOTE_CATEGORIES.map(
+                                    (c) =>
+                                      `<option value="${escapeHtml(c.id)}" ${c.id === cat.id ? 'selected' : ''}>${c.icon} ${escapeHtml(c.label)}</option>`
+                                  ).join('')}
+                                </select>
+                              </div>
+                            </div>
+                            <label class="personal-note-field-label">Détail</label>
+                            <textarea rows="3" class="js-edit-note-detail" placeholder="Détail de la note...">${escapeHtml(note.detail || '')}</textarea>
+                            <div class="personal-note-edit-actions">
+                              <button type="button" class="btn btn-ghost btn-xs js-cancel-note-edit">Annuler</button>
+                              <button type="submit" class="btn btn-primary btn-xs">Enregistrer</button>
+                            </div>
+                          </form>
+                        `;
+                      }
                       return `
-                        <form class="personal-note-item personal-note-edit-form no-print" data-note-id="${escapeHtml(note.id)}">
-                          <label class="personal-note-field-label">Nom de la note</label>
-                          <input type="text" class="js-edit-note-title" value="${escapeHtml(note.title)}" placeholder="Nom de la note" required />
-                          <label class="personal-note-field-label">Détail</label>
-                          <textarea rows="3" class="js-edit-note-detail" placeholder="Détail de la note...">${escapeHtml(note.detail || '')}</textarea>
-                          <div class="personal-note-edit-actions">
-                            <button type="button" class="btn btn-ghost btn-xs js-cancel-note-edit">Annuler</button>
-                            <button type="submit" class="btn btn-primary btn-xs">Enregistrer</button>
+                        <article class="personal-note-item" style="border-left-color:${cat.color};">
+                          <div class="personal-note-head">
+                            <div class="personal-note-head-main">
+                              <span class="personal-note-cat-badge" style="--note-cat-color:${cat.color};">${cat.icon} ${escapeHtml(cat.label)}</span>
+                              <strong>${escapeHtml(note.title)}</strong>
+                            </div>
+                            <div class="personal-note-actions no-print">
+                              <button type="button" class="checklist-icon-btn js-edit-note" data-note-id="${escapeHtml(note.id)}" title="Modifier cette note" aria-label="Modifier">✏️ Modifier</button>
+                              <button type="button" class="checklist-icon-btn checklist-icon-btn--danger js-delete-note" data-note-id="${escapeHtml(note.id)}" title="Supprimer cette note" aria-label="Supprimer">🗑️ Supprimer</button>
+                            </div>
                           </div>
-                        </form>
+                          ${note.detail ? `<p class="personal-note-detail">${escapeHtml(note.detail)}</p>` : ''}
+                        </article>
                       `;
-                    }
-                    return `
-                      <article class="personal-note-item">
-                        <div class="personal-note-head">
-                          <strong>${escapeHtml(note.title)}</strong>
-                          <div class="personal-note-actions no-print">
-                            <button type="button" class="checklist-icon-btn js-edit-note" data-note-id="${escapeHtml(note.id)}" title="Modifier cette note" aria-label="Modifier">✏️ Modifier</button>
-                            <button type="button" class="checklist-icon-btn checklist-icon-btn--danger js-delete-note" data-note-id="${escapeHtml(note.id)}" title="Supprimer cette note" aria-label="Supprimer">🗑️ Supprimer</button>
-                          </div>
-                        </div>
-                        ${note.detail ? `<p class="personal-note-detail">${escapeHtml(note.detail)}</p>` : ''}
-                      </article>
-                    `;
-                  })
-                  .join('')
+                    })
+                    .join('')
           }
         </div>
 
         <form id="addPersonalNoteForm" class="personal-note-composer no-print">
           <div class="personal-note-composer-title">Ajouter une nouvelle note</div>
           <div class="personal-note-composer-fields">
-            <div class="personal-note-field">
-              <label for="inputNewNoteTitle" class="personal-note-field-label">Nom de la note</label>
-              <input type="text" id="inputNewNoteTitle" placeholder="Ex : N° de vol &amp; PNR, Code boîte à clés, Contact loueur…" />
+            <div class="personal-note-composer-row">
+              <div class="personal-note-field">
+                <label for="inputNewNoteTitle" class="personal-note-field-label">Nom de la note</label>
+                <input type="text" id="inputNewNoteTitle" placeholder="Ex : N° de vol &amp; PNR, Code boîte à clés, Contact loueur…" />
+              </div>
+              <div class="personal-note-field">
+                <label for="selectNewNoteCategory" class="personal-note-field-label">Catégorie</label>
+                <select id="selectNewNoteCategory">
+                  ${PERSONAL_NOTE_CATEGORIES.map(
+                    (c) =>
+                      `<option value="${escapeHtml(c.id)}" ${c.id === defaultNewNoteCategory ? 'selected' : ''}>${c.icon} ${escapeHtml(c.label)}</option>`
+                  ).join('')}
+                </select>
+              </div>
             </div>
             <div class="personal-note-field">
               <label for="inputNewNoteDetail" class="personal-note-field-label">Détail</label>
@@ -385,14 +462,34 @@ export function renderSummaryTab(
     }
   });
 
-  // Événements notes personnelles
+  // Événements notes personnelles (filtres, ajout, modification, suppression)
+  container.querySelectorAll('.js-note-filter-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      store.activeNoteCategoryFilter = btn.dataset.noteFilter || 'all';
+      rerender();
+    });
+  });
+
+  const resetNoteFilterBtn = container.querySelector('.js-reset-note-filter');
+  if (resetNoteFilterBtn) {
+    resetNoteFilterBtn.addEventListener('click', () => {
+      store.activeNoteCategoryFilter = 'all';
+      rerender();
+    });
+  }
+
   const addNoteForm = container.querySelector('#addPersonalNoteForm');
   if (addNoteForm) {
     addNoteForm.addEventListener('submit', (e) => {
       e.preventDefault();
       const titleInp = container.querySelector('#inputNewNoteTitle');
       const detailInp = container.querySelector('#inputNewNoteDetail');
-      if (store.addPersonalNote(titleInp?.value, detailInp?.value)) {
+      const categorySel = container.querySelector('#selectNewNoteCategory');
+      const added = store.addPersonalNote(titleInp?.value, detailInp?.value, categorySel?.value);
+      if (added) {
+        if (store.activeNoteCategoryFilter !== 'all' && store.activeNoteCategoryFilter !== added.category) {
+          store.activeNoteCategoryFilter = added.category;
+        }
         rerender();
         onToast('Note personnelle ajoutée.', 'success');
       }
@@ -422,7 +519,8 @@ export function renderSummaryTab(
       e.preventDefault();
       const titleInp = editNoteForm.querySelector('.js-edit-note-title');
       const detailInp = editNoteForm.querySelector('.js-edit-note-detail');
-      if (store.updatePersonalNote(editNoteForm.dataset.noteId, titleInp?.value, detailInp?.value)) {
+      const catSel = editNoteForm.querySelector('.js-edit-note-category');
+      if (store.updatePersonalNote(editNoteForm.dataset.noteId, titleInp?.value, detailInp?.value, catSel?.value)) {
         rerender();
         onToast('Note personnelle mise à jour.', 'success');
       }

@@ -68,6 +68,7 @@ export class ModalController {
       chkSaveWebAiDefault: document.getElementById('chkSaveWebAiDefault'),
       webAiStep1Title: document.getElementById('webAiStep1Title'),
       webAiStep2Title: document.getElementById('webAiStep2Title'),
+      webAiGenerationHint: document.getElementById('webAiGenerationHint'),
       geminiWebCriteriaSummary: document.getElementById('geminiWebCriteriaSummary'),
       textareaGeminiWebPrompt: document.getElementById('textareaGeminiWebPrompt'),
       textareaGeminiWebResponse: document.getElementById('textareaGeminiWebResponse'),
@@ -96,6 +97,7 @@ export class ModalController {
       chkPatchSeasonality: document.getElementById('chkPatchSeasonality'),
       adjustPatchStatusBox: document.getElementById('adjustPatchStatusBox'),
       patchAiPickerGrid: document.getElementById('patchAiPickerGrid'),
+      patchAiGenerationHint: document.getElementById('patchAiGenerationHint'),
       patchManualSummaryLabel: document.getElementById('patchManualSummaryLabel'),
       btnCopyPatchPromptWeb: document.getElementById('btnCopyPatchPromptWeb'),
       btnUpdateDemoDatesOnly: document.getElementById('btnUpdateDemoDatesOnly'),
@@ -861,6 +863,24 @@ export class ModalController {
     }
     if (this.els.patchManualSummaryLabel) {
       this.els.patchManualSummaryLabel.textContent = `Étape 2 : collez ici la réponse de ${activeAi.shortName}`;
+    }
+    const guide = activeAi.generationStatusGuide || {};
+    const hintHtml = `
+      <div class="ai-gen-status-title">👀 Repères visuels dans ${escapeHtml(activeAi.shortName)} :</div>
+      <div class="ai-gen-status-row">
+        <span class="ai-gen-pill ai-gen-pill--progress">● En cours</span>
+        <span>${escapeHtml(guide.inProgress || "Le texte continue de s'afficher progressivement.")}</span>
+      </div>
+      <div class="ai-gen-status-row">
+        <span class="ai-gen-pill ai-gen-pill--done">✓ Terminé</span>
+        <span>${escapeHtml(guide.done || "La barre d'actions (Copier) apparaît sous la réponse complète.")}</span>
+      </div>
+    `;
+    if (this.els.webAiGenerationHint) {
+      this.els.webAiGenerationHint.innerHTML = hintHtml;
+    }
+    if (this.els.patchAiGenerationHint) {
+      this.els.patchAiGenerationHint.innerHTML = hintHtml;
     }
     this.refreshHeaderIndicators();
   }
