@@ -110,25 +110,99 @@ textarea {
   display: none !important;
 }
 
-/* Bouton unique Options & Réglages */
-.android-unified-menu-btn {
+/* Bouton unique Options & Réglages + Sélecteur 3 voyages */
+.android-unified-menu-btn,
+.android-switch-trip-btn {
   display: inline-flex !important;
   align-items: center !important;
-  gap: 6px !important;
+  justify-content: center !important;
+  gap: 4px !important;
   min-height: 36px !important;
-  padding: 0 12px !important;
+  height: 36px !important;
+  padding: 0 10px !important;
   border-radius: var(--radius-pill) !important;
   border: 1px solid var(--border-subtle) !important;
   background: var(--sand-100) !important;
   color: var(--text-primary) !important;
-  font-size: 0.84rem !important;
-  font-weight: 600 !important;
+  font-size: 0.82rem !important;
+  font-weight: 700 !important;
   cursor: pointer !important;
   flex-shrink: 0 !important;
+  white-space: nowrap !important;
+}
+
+.android-switch-trip-btn {
+  background: var(--ocean-100) !important;
+  color: var(--ocean-800) !important;
+  border-color: var(--ocean-200) !important;
 }
 
 [data-theme="dark"] .android-unified-menu-btn {
   background: rgba(255, 255, 255, 0.08) !important;
+}
+
+[data-theme="dark"] .android-switch-trip-btn {
+  background: rgba(70, 178, 222, 0.22) !important;
+  color: #ffffff !important;
+  border-color: rgba(70, 178, 222, 0.4) !important;
+}
+
+/* Ligne dédiée affichant distinctement le titre du voyage sélectionné */
+.android-active-trip-bar:not([hidden]) {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  width: 100% !important;
+  max-width: 100vw !important;
+  padding: 6px 12px !important;
+  border: none !important;
+  border-top: 1px solid var(--border-subtle) !important;
+  background: var(--ocean-50) !important;
+  color: var(--text-primary) !important;
+  text-align: left !important;
+  cursor: pointer !important;
+}
+
+.android-active-trip-bar[data-circuit-idx="1"] {
+  background: var(--lagoon-100) !important;
+}
+
+.android-active-trip-bar[data-circuit-idx="2"] {
+  background: var(--coral-100) !important;
+}
+
+[data-theme="dark"] .android-active-trip-bar:not([hidden]) {
+  background: rgba(11, 110, 153, 0.2) !important;
+}
+
+.android-active-trip-badge {
+  flex-shrink: 0 !important;
+  padding: 2px 8px !important;
+  border-radius: var(--radius-pill) !important;
+  background: var(--ocean-700) !important;
+  color: #ffffff !important;
+  font-size: 0.72rem !important;
+  font-weight: 700 !important;
+  white-space: nowrap !important;
+}
+
+.android-active-trip-bar[data-circuit-idx="1"] .android-active-trip-badge {
+  background: var(--lagoon-600) !important;
+}
+
+.android-active-trip-bar[data-circuit-idx="2"] .android-active-trip-badge {
+  background: var(--coral-500) !important;
+}
+
+.android-active-trip-title {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  font-size: 0.84rem !important;
+  font-weight: 700 !important;
+  color: var(--text-primary) !important;
 }
 
 /* Barre des 5 onglets toujours visible sous la barre titre */
@@ -355,17 +429,16 @@ main.app-shell {
 }
 
 .transport-subtabs-bar {
-  display: flex !important;
-  flex-wrap: nowrap !important;
-  overflow-x: auto !important;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   position: relative !important;
   top: auto !important;
-  gap: 8px !important;
-  padding: 6px !important;
+  gap: 6px !important;
+  padding: 5px !important;
   border-radius: 16px !important;
+  width: 100% !important;
   max-width: 100% !important;
+  overflow: hidden !important;
 }
 
 .transport-subtabs-bar::-webkit-scrollbar {
@@ -373,9 +446,27 @@ main.app-shell {
 }
 
 .transport-subtab-btn {
-  flex: 0 0 auto !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  flex: initial !important;
   border-radius: 12px !important;
-  min-height: 42px !important;
+  min-height: 44px !important;
+  padding: 8px 6px !important;
+  white-space: normal !important;
+  word-break: break-word !important;
+  text-align: center !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 0.78rem !important;
+  line-height: 1.25 !important;
+}
+
+.transport-subtab-btn small,
+.transport-subtab-btn span {
+  max-width: 100% !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  font-size: 0.72rem !important;
 }
 
 @media (max-width: 900px) {

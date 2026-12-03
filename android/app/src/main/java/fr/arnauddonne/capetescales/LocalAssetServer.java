@@ -119,9 +119,89 @@ public final class LocalAssetServer {
         "      menuBtn.id = 'btnAndroidUnifiedMenu';\n" +
         "      menuBtn.className = 'android-unified-menu-btn';\n" +
         "      menuBtn.setAttribute('aria-label', 'Menu et réglages');\n" +
-        "      menuBtn.innerHTML = '⚙️ <span>Options</span>';\n" +
+        "      menuBtn.innerHTML = '⚙️';\n" +
         "      rightActions.appendChild(menuBtn);\n" +
+        "      const switchTripBtn = document.createElement('button');\n" +
+        "      switchTripBtn.type = 'button';\n" +
+        "      switchTripBtn.id = 'btnAndroidSwitchTrip';\n" +
+        "      switchTripBtn.className = 'android-switch-trip-btn';\n" +
+        "      switchTripBtn.hidden = true;\n" +
+        "      switchTripBtn.setAttribute('aria-label', 'Changer de voyage');\n" +
+        "      switchTripBtn.innerHTML = '🔀 <span>1/3</span>';\n" +
+        "      rightActions.appendChild(switchTripBtn);\n" +
         "      headerInner.appendChild(rightActions);\n" +
+        "      const appHeader = document.querySelector('.app-header');\n" +
+        "      const activeTripBar = document.createElement('button');\n" +
+        "      activeTripBar.type = 'button';\n" +
+        "      activeTripBar.id = 'androidActiveTripBar';\n" +
+        "      activeTripBar.className = 'android-active-trip-bar';\n" +
+        "      activeTripBar.hidden = true;\n" +
+        "      activeTripBar.innerHTML = '<span class=\"android-active-trip-badge\" id=\"androidActiveTripBadge\">Voyage 1/3</span><span class=\"android-active-trip-title\" id=\"androidActiveTripTitle\"></span>';\n" +
+        "      if (appHeader) appHeader.appendChild(activeTripBar);\n" +
+        "      const tripModal = document.createElement('div');\n" +
+        "      tripModal.id = 'androidTripSwitcherModal';\n" +
+        "      tripModal.className = 'modal-backdrop no-print';\n" +
+        "      tripModal.hidden = true;\n" +
+        "      tripModal.innerHTML = `\n" +
+        "        <div class=\"modal-dialog modal-dialog--compact\">\n" +
+        "          <div class=\"modal-header\">\n" +
+        "            <div><h2>Choisir un voyage</h2></div>\n" +
+        "            <button type=\"button\" class=\"icon-close\" id=\"btnCloseAndroidTripModal\" aria-label=\"Fermer\">&times;</button>\n" +
+        "          </div>\n" +
+        "          <div class=\"modal-body android-menu-list\" id=\"androidTripSwitcherList\"></div>\n" +
+        "        </div>\n" +
+        "      `;\n" +
+        "      document.body.appendChild(tripModal);\n" +
+        "      const closeTripModal = () => { tripModal.hidden = true; };\n" +
+        "      const openTripModal = () => { syncAndroidTripState(); tripModal.hidden = false; };\n" +
+        "      switchTripBtn.addEventListener('click', openTripModal);\n" +
+        "      activeTripBar.addEventListener('click', openTripModal);\n" +
+        "      document.getElementById('btnCloseAndroidTripModal')?.addEventListener('click', closeTripModal);\n" +
+        "      tripModal.addEventListener('click', (e) => { if (e.target === tripModal) closeTripModal(); });\n" +
+        "      const syncAndroidTripState = () => {\n" +
+        "        const banner = document.getElementById('tripOverviewBanner');\n" +
+        "        const pills = banner ? Array.from(banner.querySelectorAll('.overview-circuit-pill')) : [];\n" +
+        "        const hasTrip = Boolean(banner && !banner.hidden && pills.length > 0);\n" +
+        "        switchTripBtn.hidden = !hasTrip;\n" +
+        "        activeTripBar.hidden = !hasTrip;\n" +
+        "        if (!hasTrip) return;\n" +
+        "        let activeIdx = pills.findIndex((p) => p.classList.contains('active'));\n" +
+        "        if (activeIdx < 0) activeIdx = 0;\n" +
+        "        const total = pills.length;\n" +
+        "        const badgeText = 'Voyage ' + (activeIdx + 1) + '/' + total;\n" +
+        "        const titleEl = banner.querySelector('.overview-title, h2, h3');\n" +
+        "        const titleText = titleEl ? (titleEl.textContent || '').trim() : (pills[activeIdx].textContent || '').trim();\n" +
+        "        const swSpan = switchTripBtn.querySelector('span');\n" +
+        "        if (swSpan) swSpan.textContent = (activeIdx + 1) + '/' + total;\n" +
+        "        activeTripBar.setAttribute('data-circuit-idx', String(activeIdx % 4));\n" +
+        "        const barBadge = document.getElementById('androidActiveTripBadge');\n" +
+        "        const barTitle = document.getElementById('androidActiveTripTitle');\n" +
+        "        if (barBadge) barBadge.textContent = badgeText;\n" +
+        "        if (barTitle) barTitle.textContent = titleText;\n" +
+        "        const list = document.getElementById('androidTripSwitcherList');\n" +
+        "        if (list) {\n" +
+        "          list.innerHTML = '';\n" +
+        "          pills.forEach((pill, i) => {\n" +
+        "            const isAct = i === activeIdx;\n" +
+        "            const btn = document.createElement('button');\n" +
+        "            btn.type = 'button';\n" +
+        "            btn.className = 'btn ' + (isAct ? 'btn-primary' : 'btn-outline') + ' android-menu-item android-trip-choice-btn';\n" +
+        "            btn.setAttribute('data-circuit-idx', String(i % 4));\n" +
+        "            btn.textContent = (isAct ? '✓ ' : '') + 'Voyage ' + (i + 1) + ' — ' + (pill.textContent || '').trim();\n" +
+        "            btn.addEventListener('click', () => {\n" +
+        "              pill.click();\n" +
+        "              closeTripModal();\n" +
+        "            });\n" +
+        "            list.appendChild(btn);\n" +
+        "          });\n" +
+        "        }\n" +
+        "      };\n" +
+        "      const ovBanner = document.getElementById('tripOverviewBanner');\n" +
+        "      if (ovBanner) {\n" +
+        "        const ovObs = new MutationObserver(() => syncAndroidTripState());\n" +
+        "        ovObs.observe(ovBanner, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });\n" +
+        "        syncAndroidTripState();\n" +
+        "      }\n" +
         "      const menuModal = document.createElement('div');\n" +
         "      menuModal.id = 'androidUnifiedMenuModal';\n" +
         "      menuModal.className = 'modal-backdrop no-print';\n" +
