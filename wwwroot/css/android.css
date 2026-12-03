@@ -52,6 +52,8 @@ textarea {
 .map-legend > span:last-child,
 .summary-save-sidecar-check,
 #circuitsCardsGrid,
+#selectedCircuitHeader,
+.circuits-subtabs-bar,
 #tripOverviewBanner .btn-clear-active-search {
   display: none !important;
 }
@@ -518,7 +520,10 @@ main.app-shell {
   font-size: 0.8rem !important;
 }
 
-/* Masquer le grand encart du voyage sur les onglets Agences, Transport et Synthèse */
+/* Masquer tout récapitulatif sur l'onglet 1 (Préparer) + grand encart sur onglets 3, 4 et 5 */
+html[data-android-tab="prepare"] #headerTripStrip,
+html[data-android-tab="prepare"] #activeTripJumpBar,
+html[data-android-tab="prepare"] #androidActiveTripBar,
 html[data-android-tab="tours"] #headerTripStrip,
 html[data-android-tab="flights"] #headerTripStrip,
 html[data-android-tab="summary"] #headerTripStrip {
@@ -546,38 +551,113 @@ html[data-android-tab="summary"] #headerTripStrip {
   padding: 8px !important;
 }
 
-/* Verrouillage carte pour permettre le scroll vertical de la page */
-.map-frame {
-  position: relative !important;
-}
-
-.android-map-scroll-shield {
-  position: absolute !important;
-  inset: 0 !important;
-  z-index: 450 !important;
-  touch-action: pan-y !important;
-  background: transparent !important;
-}
-
-.android-map-scroll-shield.is-unlocked {
+/* ==========================================================================
+   3b. Onglet Voyage : 3 onglets fixes en bas (Détail / Événements / Carte)
+   ========================================================================== */
+.android-voyage-bottom-bar {
   display: none !important;
 }
 
-.android-map-lock-btn {
-  position: absolute !important;
-  right: 10px !important;
-  bottom: 10px !important;
-  z-index: 500 !important;
-  padding: 6px 12px !important;
-  min-height: 34px !important;
+html[data-android-tab="circuits"] .android-voyage-bottom-bar {
+  position: fixed !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  z-index: 1210 !important;
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+  padding: 6px 10px calc(8px + env(safe-area-inset-bottom, 0px)) !important;
+  background: rgba(255, 255, 255, 0.96) !important;
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  border-top: 1px solid var(--border-subtle) !important;
+  box-shadow: 0 -6px 20px rgba(6, 40, 61, 0.1) !important;
+}
+
+[data-theme="dark"] html[data-android-tab="circuits"] .android-voyage-bottom-bar {
+  background: rgba(19, 31, 40, 0.96) !important;
+}
+
+.android-voyage-tab {
+  position: relative !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  min-height: 44px !important;
+  padding: 6px 8px !important;
+  border: none !important;
   border-radius: var(--radius-pill) !important;
-  border: 1px solid var(--border-subtle) !important;
-  background: rgba(255, 255, 255, 0.94) !important;
-  color: var(--ocean-900) !important;
-  font-size: 0.76rem !important;
+  background: var(--sand-100) !important;
+  color: var(--text-secondary) !important;
+  font-size: 0.84rem !important;
   font-weight: 700 !important;
-  box-shadow: var(--shadow-sm) !important;
   cursor: pointer !important;
+}
+
+[data-theme="dark"] .android-voyage-tab {
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+.android-voyage-tab.active {
+  background: var(--ocean-700) !important;
+  color: #ffffff !important;
+  box-shadow: var(--shadow-xs) !important;
+}
+
+.android-voyage-badge:not([hidden]) {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 18px !important;
+  height: 18px !important;
+  padding: 0 5px !important;
+  border-radius: var(--radius-pill) !important;
+  background: var(--coral-500) !important;
+  color: #ffffff !important;
+  font-size: 0.7rem !important;
+  font-weight: 700 !important;
+}
+
+/* Vue Détail journalier : masque la carte */
+html[data-android-voyage-view="itinerary"] #mapCardContainer {
+  display: none !important;
+}
+
+/* Vue Carte : masque Détail journalier + grand encart et affiche la carte en grand */
+html[data-android-voyage-view="map"] #stepNavigatorBar,
+html[data-android-voyage-view="map"] .timeline-column,
+html[data-android-tab="circuits"][data-android-voyage-view="map"] #headerTripStrip {
+  display: none !important;
+}
+
+html[data-android-voyage-view="map"] #mapCardContainer,
+html[data-android-voyage-view="map"] .map-frame,
+html[data-android-voyage-view="map"] #itineraryMap {
+  height: 62vh !important;
+  min-height: 360px !important;
+}
+
+/* Encart avertissement IA + bouton Coller dans l'onglet 1 */
+.generate-launchpad .ai-disclaimer-banner {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  margin-top: 4px !important;
+  width: 100% !important;
+}
+
+.android-launchpad-paste-btn {
+  width: 100% !important;
+  justify-content: center !important;
+  min-height: 42px !important;
+}
+
+.android-overview-tagline {
+  font-size: 0.86rem !important;
+  font-weight: 600 !important;
+  color: var(--text-primary) !important;
 }
 
 /* Résumé + thématique intégrés au 1er pavé + swipe */

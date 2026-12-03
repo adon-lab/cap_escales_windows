@@ -107,23 +107,68 @@ public final class LocalAssetServer {
         "    if (advBanner && eventsPanel) {\n" +
         "      eventsPanel.appendChild(advBanner);\n" +
         "    }\n" +
-        "    // Verrouiller la carte par défaut pour scroller la page au doigt, avec bouton pour déplacer la carte\n" +
-        "    const mapFrame = document.querySelector('.map-frame');\n" +
-        "    if (mapFrame && !document.getElementById('androidMapScrollShield')) {\n" +
-        "      const shield = document.createElement('div');\n" +
-        "      shield.id = 'androidMapScrollShield';\n" +
-        "      shield.className = 'android-map-scroll-shield';\n" +
-        "      mapFrame.appendChild(shield);\n" +
-        "      const lockBtn = document.createElement('button');\n" +
-        "      lockBtn.type = 'button';\n" +
-        "      lockBtn.id = 'btnAndroidMapLock';\n" +
-        "      lockBtn.className = 'android-map-lock-btn';\n" +
-        "      lockBtn.textContent = '✋ Déplacer la carte';\n" +
-        "      lockBtn.addEventListener('click', () => {\n" +
-        "        const unlocked = shield.classList.toggle('is-unlocked');\n" +
-        "        lockBtn.textContent = unlocked ? '🔒 Défiler la page' : '✋ Déplacer la carte';\n" +
+        "    // Déplacer l'avertissement IA en bas de l'onglet 1 avec explication code + bouton Coller la réponse\n" +
+        "    const aiDisclaimer = document.querySelector('#tabCircuits .ai-disclaimer-banner');\n" +
+        "    const launchpad = document.querySelector('#tabPrepare .generate-launchpad');\n" +
+        "    if (aiDisclaimer && launchpad) {\n" +
+        "      const discDiv = aiDisclaimer.querySelector('div');\n" +
+        "      if (discDiv) {\n" +
+        "        discDiv.innerHTML = '<strong>Aide IA indicative :</strong> vérifiez toujours horaires, tarifs et réservations officiels.<br>⏳ La génération peut prendre <strong>plusieurs minutes</strong>. L\\'IA va produire un texte technique en code qui peut paraître illisible : <strong>c\\'est tout à fait normal</strong>, copiez-le puis collez-le ci-dessous.';\n" +
+        "      }\n" +
+        "      if (!document.getElementById('btnAndroidLaunchpadPasteAi')) {\n" +
+        "        const pasteBtn = document.createElement('button');\n" +
+        "        pasteBtn.type = 'button';\n" +
+        "        pasteBtn.id = 'btnAndroidLaunchpadPasteAi';\n" +
+        "        pasteBtn.className = 'btn btn-outline btn-sm android-launchpad-paste-btn';\n" +
+        "        pasteBtn.textContent = '📋 Coller la réponse de l\\'IA';\n" +
+        "        pasteBtn.addEventListener('click', () => {\n" +
+        "          document.getElementById('btnHeaderPasteAiTrip')?.click();\n" +
+        "        });\n" +
+        "        aiDisclaimer.appendChild(pasteBtn);\n" +
+        "      }\n" +
+        "      launchpad.appendChild(aiDisclaimer);\n" +
+        "    }\n" +
+        "    // 3 onglets fixes en bas pour l'onglet Voyage : Détail, Événements, Carte\n" +
+        "    document.documentElement.setAttribute('data-android-voyage-view', 'itinerary');\n" +
+        "    if (!document.getElementById('androidVoyageBottomBar')) {\n" +
+        "      const vBar = document.createElement('nav');\n" +
+        "      vBar.id = 'androidVoyageBottomBar';\n" +
+        "      vBar.className = 'android-voyage-bottom-bar no-print';\n" +
+        "      vBar.setAttribute('aria-label', 'Vues du voyage');\n" +
+        "      vBar.innerHTML = `\n" +
+        "        <button type=\"button\" class=\"android-voyage-tab active\" data-voyage-view=\"itinerary\"><span>📅</span><span>Détail</span></button>\n" +
+        "        <button type=\"button\" class=\"android-voyage-tab\" data-voyage-view=\"events\"><span>🎉</span><span>Événements</span><span class=\"android-voyage-badge\" id=\"androidVoyageEventsBadge\" hidden>0</span></button>\n" +
+        "        <button type=\"button\" class=\"android-voyage-tab\" data-voyage-view=\"map\"><span>🗺️</span><span>Carte</span></button>\n" +
+        "      `;\n" +
+        "      document.body.appendChild(vBar);\n" +
+        "      const setVoyageView = (view) => {\n" +
+        "        document.documentElement.setAttribute('data-android-voyage-view', view);\n" +
+        "        vBar.querySelectorAll('.android-voyage-tab').forEach((b) => {\n" +
+        "          b.classList.toggle('active', b.dataset.voyageView === view);\n" +
+        "        });\n" +
+        "        if (view === 'events') {\n" +
+        "          document.getElementById('btnCircuitSubTabEvents')?.click();\n" +
+        "        } else {\n" +
+        "          document.getElementById('btnCircuitSubTabItinerary')?.click();\n" +
+        "          if (view === 'map') {\n" +
+        "            setTimeout(() => { window.dispatchEvent(new Event('resize')); }, 80);\n" +
+        "            setTimeout(() => { document.getElementById('btnRecenterMap')?.click(); }, 180);\n" +
+        "          }\n" +
+        "        }\n" +
+        "      };\n" +
+        "      vBar.querySelectorAll('.android-voyage-tab').forEach((b) => {\n" +
+        "        b.addEventListener('click', () => setVoyageView(b.dataset.voyageView));\n" +
         "      });\n" +
-        "      mapFrame.appendChild(lockBtn);\n" +
+        "      const evBadgeSrc = document.getElementById('circuitEventsCountBadge');\n" +
+        "      const evBadgeDst = document.getElementById('androidVoyageEventsBadge');\n" +
+        "      if (evBadgeSrc && evBadgeDst) {\n" +
+        "        const syncEvBadge = () => {\n" +
+        "          evBadgeDst.textContent = evBadgeSrc.textContent;\n" +
+        "          evBadgeDst.hidden = evBadgeSrc.hidden;\n" +
+        "        };\n" +
+        "        new MutationObserver(syncEvBadge).observe(evBadgeSrc, { childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });\n" +
+        "        syncEvBadge();\n" +
+        "      }\n" +
         "    }\n" +
         "    // Regrouper les visites journalières dans un sous-menu cliquable (comme Restos & Hôtels)\n" +
         "    const wrapDayActivities = () => {\n" +
@@ -217,13 +262,23 @@ public final class LocalAssetServer {
         "      switchTripBtn.setAttribute('aria-label', 'Changer de voyage');\n" +
         "      switchTripBtn.innerHTML = '🔀 <span>1/3</span>';\n" +
         "      rightActions.appendChild(switchTripBtn);\n" +
+        "      const resetTopBtn = document.createElement('button');\n" +
+        "      resetTopBtn.type = 'button';\n" +
+        "      resetTopBtn.id = 'btnAndroidResetAll';\n" +
+        "      resetTopBtn.className = 'android-reset-all-btn';\n" +
+        "      resetTopBtn.hidden = true;\n" +
+        "      resetTopBtn.textContent = '↺ Tout réinitialiser';\n" +
+        "      resetTopBtn.addEventListener('click', () => {\n" +
+        "        document.querySelector('.js-clear-active-search')?.click();\n" +
+        "      });\n" +
+        "      rightActions.appendChild(resetTopBtn);\n" +
         "      headerInner.appendChild(rightActions);\n" +
         "      const appHeader = document.querySelector('.app-header');\n" +
         "      const activeTripBar = document.createElement('div');\n" +
         "      activeTripBar.id = 'androidActiveTripBar';\n" +
         "      activeTripBar.className = 'android-active-trip-bar';\n" +
         "      activeTripBar.hidden = true;\n" +
-        "      activeTripBar.innerHTML = '<button type=\"button\" class=\"android-active-trip-main\" id=\"btnAndroidActiveTripMain\"><span class=\"android-active-trip-badge\" id=\"androidActiveTripBadge\">Voyage 1/3</span><span class=\"android-active-trip-title\" id=\"androidActiveTripTitle\"></span></button><button type=\"button\" class=\"android-reset-all-btn\" id=\"btnAndroidResetAll\">↺ Tout réinitialiser</button>';\n" +
+        "      activeTripBar.innerHTML = '<button type=\"button\" class=\"android-active-trip-main\" id=\"btnAndroidActiveTripMain\"><span class=\"android-active-trip-badge\" id=\"androidActiveTripBadge\">Voyage 1/3</span><span class=\"android-active-trip-title\" id=\"androidActiveTripTitle\"></span></button>';\n" +
         "      if (appHeader) appHeader.appendChild(activeTripBar);\n" +
         "      const tripModal = document.createElement('div');\n" +
         "      tripModal.id = 'androidTripSwitcherModal';\n" +
@@ -243,9 +298,6 @@ public final class LocalAssetServer {
         "      const openTripModal = () => { syncAndroidTripState(); tripModal.hidden = false; };\n" +
         "      switchTripBtn.addEventListener('click', openTripModal);\n" +
         "      document.getElementById('btnAndroidActiveTripMain')?.addEventListener('click', openTripModal);\n" +
-        "      document.getElementById('btnAndroidResetAll')?.addEventListener('click', () => {\n" +
-        "        document.querySelector('.js-clear-active-search')?.click();\n" +
-        "      });\n" +
         "      document.getElementById('btnCloseAndroidTripModal')?.addEventListener('click', closeTripModal);\n" +
         "      tripModal.addEventListener('click', (e) => { if (e.target === tripModal) closeTripModal(); });\n" +
         "      const syncAndroidTripState = () => {\n" +
@@ -253,6 +305,7 @@ public final class LocalAssetServer {
         "        const pills = banner ? Array.from(banner.querySelectorAll('.overview-circuit-pill')) : [];\n" +
         "        const hasTrip = Boolean(banner && !banner.hidden && pills.length > 0);\n" +
         "        switchTripBtn.hidden = !hasTrip;\n" +
+        "        resetTopBtn.hidden = !hasTrip;\n" +
         "        activeTripBar.hidden = !hasTrip;\n" +
         "        if (!hasTrip) return;\n" +
         "        let activeIdx = pills.findIndex((p) => p.classList.contains('active'));\n" +
@@ -268,19 +321,27 @@ public final class LocalAssetServer {
         "        const barTitle = document.getElementById('androidActiveTripTitle');\n" +
         "        if (barBadge) barBadge.textContent = badgeText;\n" +
         "        if (barTitle) barTitle.textContent = titleText;\n" +
-        "        // Intégrer résumé + thématique dans le 1er pavé détaillé et activer le swipe horizontal\n" +
+        "        // Intégrer grande thématique + résumé + stats dans le 1er pavé détaillé\n" +
         "        const selectedCard = document.querySelector('#circuitsCardsGrid .circuit-card.selected');\n" +
+        "        const selHeader = document.getElementById('selectedCircuitHeader');\n" +
         "        const overviewMain = banner.querySelector('.overview-banner-main');\n" +
         "        if (overviewMain && !overviewMain.querySelector('.android-overview-summary-box')) {\n" +
         "          const themeStyle = (pills[activeIdx]?.textContent || '').trim();\n" +
+        "          const taglineTxt = selHeader?.querySelector('p')?.textContent?.trim() || '';\n" +
         "          const sumTxt = selectedCard?.querySelector('.circuit-summary')?.textContent?.trim() || '';\n" +
         "          const box = document.createElement('div');\n" +
         "          box.className = 'android-overview-summary-box';\n" +
         "          if (themeStyle) {\n" +
         "            const th = document.createElement('div');\n" +
         "            th.className = 'android-overview-theme';\n" +
-        "            th.textContent = '✨ Thématique : ' + themeStyle;\n" +
+        "            th.textContent = '✨ ' + themeStyle;\n" +
         "            box.appendChild(th);\n" +
+        "          }\n" +
+        "          if (taglineTxt) {\n" +
+        "            const tg = document.createElement('div');\n" +
+        "            tg.className = 'android-overview-tagline';\n" +
+        "            tg.textContent = taglineTxt;\n" +
+        "            box.appendChild(tg);\n" +
         "          }\n" +
         "          if (sumTxt) {\n" +
         "            const p = document.createElement('p');\n" +

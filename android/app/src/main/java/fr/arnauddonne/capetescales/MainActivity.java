@@ -94,6 +94,7 @@ public class MainActivity extends Activity {
     private byte[] pendingBinaryBytes;
     private String pendingBinaryMime;
     private String pendingPickFolderRequestId;
+    private long lastBackPressMs = 0L;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -236,19 +237,49 @@ public class MainActivity extends Activity {
     }
 
     private void handleAndroidBack() {
-        webView.evaluateJavascript(
-            "(function(){ const open = Array.from(document.querySelectorAll('.modal-backdrop')).find(m => !m.hidden); if (open) { open.hidden = true; return 'closed'; } return ''; })()",
-            value -> {
-                if (value != null && value.contains("closed")) {
-                    return;
-                }
-                if (webView.canGoBack()) {
-                    webView.goBack();
-                } else {
-                    finish();
-                }
+        final String js =
+            "(function(){" +
+            "  const dl = document.getElementById('androidDirectAiLoading');" +
+            "  if (dl && !dl.hidden) { document.getElementById('btnCancelAndroidDirectAi')?.click(); return 'handled'; }" +
+            "  const modals = Array.from(document.querySelectorAll('.modal-backdrop')).filter(m => !m.hidden);" +
+            "  if (modals.length > 0) {" +
+            "    const top = modals[modals.length - 1];" +
+            "    const closeBtn = top.querySelector('.icon-close, [data-close-modal]');" +
+            "    if (closeBtn) closeBtn.click(); else top.hidden = true;" +
+            "    return 'handled';" +
+            "  }" +
+            "  const splash = document.getElementById('splashOverlay');" +
+            "  if (splash && !splash.hidden) { document.getElementById('btnDismissSplash')?.click(); return 'handled'; }" +
+            "  const actTab = document.querySelector('#mainTabsBar .tab-btn[data-tab].active')?.dataset?.tab || 'prepare';" +
+            "  if (actTab === 'circuits') {" +
+            "    const vView = document.documentElement.getAttribute('data-android-voyage-view') || 'itinerary';" +
+            "    if (vView !== 'itinerary') {" +
+            "      document.querySelector('#androidVoyageBottomBar [data-voyage-view=\"itinerary\"]')?.click();" +
+            "      return 'handled';" +
+            "    }" +
+            "  }" +
+            "  if (actTab !== 'prepare') {" +
+            "    document.querySelector('#mainTabsBar .tab-btn[data-tab=\"prepare\"]')?.click();" +
+            "    return 'handled';" +
+            "  }" +
+            "  return '';" +
+            "})()";
+        webView.evaluateJavascript(js, value -> {
+            if (value != null && value.contains("handled")) {
+                return;
             }
-        );
+            if (webView.canGoBack()) {
+                webView.goBack();
+                return;
+            }
+            long now = System.currentTimeMillis();
+            if (now - lastBackPressMs < 2000L) {
+                finish();
+            } else {
+                lastBackPressMs = now;
+                Toast.makeText(this, "Appuyez encore une fois pour quitter", Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     @Override
