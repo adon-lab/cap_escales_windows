@@ -667,19 +667,32 @@ function adaptDemoPlan(basePlan, criteria, demoKey = 'islande') {
             dates: 'Selon la saison sèche (Décembre – Avril)',
             location: 'Guanacaste (Liberia, Santa Cruz) & Vallée Centrale',
             isRecurringAnnual: true,
+            priceEstimate: 'Gratuit (arènes : 10–25 €)',
             description: 'Défilés équestres traditionnels, musique marimba, danses folkloriques et stands gastronomiques typiques.',
             bookingTip: 'Accès libre en centre-ville ; privilégiez la fin d\'après-midi pour l\'ambiance.',
-            url: ''
+            bookingUrl: 'https://www.visitcostarica.com/'
           },
           {
-            name: 'Observation de la ponte des tortues luth & vertes',
+            name: 'Observation nocturne de la ponte des tortues luth & vertes',
             category: 'local',
             dates: 'Toute l\'année selon les plages (Tortuguero : Juil.–Oct. / Pacifique : Oct.–Mars)',
             location: 'Tortuguero & Côte Pacifique (Ostional)',
             isRecurringAnnual: true,
+            priceEstimate: '35–55 € / pers. (guide officiel)',
             description: 'Sortie nocturne encadrée par des guides naturalistes officiels pour observer les tortues sur le sable.',
-            bookingTip: 'Réservation obligatoire la veille via votre lodge ou un guide certifié MINAE.',
-            url: ''
+            bookingTip: 'Réservation obligatoire via votre lodge ou un guide certifié MINAE.',
+            bookingUrl: 'https://www.sinac.go.cr/'
+          },
+          {
+            name: 'Théâtre National du Costa Rica — Spectacles & concerts',
+            category: 'spectacle',
+            dates: 'Toute l\'année (programmation hebdomadaire)',
+            location: 'San José (Centre historique)',
+            isRecurringAnnual: false,
+            priceEstimate: '15–45 € / pers.',
+            description: 'Concerts symphoniques, danse contemporaine et visites théâtralisées dans le joyau architectural néoclassique de San José.',
+            bookingTip: 'Billets en ligne sur le site officiel du Teatro Nacional.',
+            bookingUrl: 'https://www.teatronacional.go.cr/'
           },
           {
             name: 'Marchés fermiers du samedi (Feria del Agricultor)',
@@ -687,9 +700,10 @@ function adaptDemoPlan(basePlan, criteria, demoKey = 'islande') {
             dates: 'Chaque samedi matin',
             location: 'San José, La Fortuna & Quepos',
             isRecurringAnnual: true,
+            priceEstimate: 'Accès libre',
             description: 'Fruits tropicaux frais, café artisanal et spécialités locales à prix doux au contact des habitants.',
             bookingTip: 'Y aller entre 07h30 et 10h30 pour le meilleur choix.',
-            url: ''
+            bookingUrl: ''
           }
         ]
       : [
@@ -699,9 +713,10 @@ function adaptDemoPlan(basePlan, criteria, demoKey = 'islande') {
             dates: 'Mi-août (récurrent chaque année) & concerts estivaux',
             location: 'Reykjavík (Centre & Harpa)',
             isRecurringAnnual: true,
+            priceEstimate: 'Gratuit (scènes publiques)',
             description: 'Concerts gratuits en plein air, expositions dans les musées, spectacles de rue et feu d\'artifice sur le vieux port.',
             bookingTip: 'Réservez votre hébergement à Reykjavík plusieurs mois à l\'avance si vos dates coïncident.',
-            url: 'https://visitreykjavik.is/'
+            bookingUrl: 'https://visitreykjavik.is/'
           },
           {
             name: 'Spectacles & concerts à la salle Harpa',
@@ -709,9 +724,21 @@ function adaptDemoPlan(basePlan, criteria, demoKey = 'islande') {
             dates: 'Toute l\'année selon programmation',
             location: 'Reykjavík — Salle Harpa',
             isRecurringAnnual: false,
+            priceEstimate: '30–95 € / pers.',
             description: 'Concerts symphoniques, musique islandaise contemporaine et spectacles visuels dans l\'architecture de verre emblématique.',
             bookingTip: 'Consultez la billetterie officielle Harpa 2 à 4 semaines avant le départ.',
-            url: 'https://www.harpa.is/'
+            bookingUrl: 'https://www.harpa.is/en/events'
+          },
+          {
+            name: 'Iceland Airwaves / Festivals musicaux de Reykjavík',
+            category: 'concert',
+            dates: 'Automne / selon calendrier annuel',
+            location: 'Reykjavík (salles du centre-ville)',
+            isRecurringAnnual: true,
+            priceEstimate: 'Pass festival ~130–180 €',
+            description: 'Scène musicale internationale et groupes islandais réputés dans les bars et salles emblématiques de la capitale.',
+            bookingTip: 'Pass à réserver tôt sur la billetterie officielle du festival.',
+            bookingUrl: 'https://icelandairwaves.is/'
           },
           {
             name: 'Récolte des moutons (Réttir) en campagne',
@@ -719,9 +746,70 @@ function adaptDemoPlan(basePlan, criteria, demoKey = 'islande') {
             dates: 'Fin août à mi-septembre',
             location: 'Sud & Ouest de l\'Islande',
             isRecurringAnnual: true,
+            priceEstimate: 'Gratuit',
             description: 'Tradition rurale ancestrale où les fermiers rassemblent les troupeaux descendus des hauts plateaux.',
             bookingTip: 'Renseignez-vous auprès des offices de tourisme locaux sur place.',
-            url: ''
+            bookingUrl: ''
+          }
+        ];
+  plan.advanceBookingAlerts =
+    demoKey === 'costa_rica'
+      ? [
+          {
+            name: 'Parc National Manuel Antonio (billets officiels SINAC)',
+            category: 'nature',
+            leadTime: '1 à 2 mois à l\'avance (haute saison)',
+            location: 'Quepos / Côte Pacifique',
+            reason: 'Quota journalier strict ; aucune vente de billets aux guichets à l\'entrée du parc.',
+            tip: 'Achetez exclusivement sur le portail officiel SINAC et choisissez le créneau de 07h00 (fermé le mardi).',
+            bookingUrl: 'https://serviciosenlinea.sinac.go.cr/'
+          },
+          {
+            name: 'Parc National Corcovado (secteur Sirena avec guide obligatoire)',
+            category: 'nature',
+            leadTime: '2 à 4 mois à l\'avance',
+            location: 'Péninsule d\'Osa',
+            reason: 'Accès très contingenté pour préserver la faune et nuitées au poste de Sirena limitées.',
+            tip: 'Passez par une agence/guide certifié dès que vos dates de vol sont fixées.',
+            bookingUrl: 'https://serviciosenlinea.sinac.go.cr/'
+          },
+          {
+            name: 'Parc National Volcan Poás (cratère)',
+            category: 'nature',
+            leadTime: '2 à 4 semaines à l\'avance',
+            location: 'Vallée Centrale (Alajuela)',
+            reason: 'Créneaux horaires de 20 min au belvédère en quantité limitée, surtout le matin avant les nuages.',
+            tip: 'Privilégiez les premiers créneaux entre 08h00 et 09h20 sur SINAC.',
+            bookingUrl: 'https://serviciosenlinea.sinac.go.cr/'
+          }
+        ]
+      : [
+          {
+            name: 'Blue Lagoon (créneaux horaires d\'entrée)',
+            category: 'attraction',
+            leadTime: '1 à 3 mois à l\'avance',
+            location: 'Péninsule de Reykjanes (Grindavík)',
+            reason: 'Entrée uniquement sur créneau horaire réservé ; les horaires de milieu de journée et fin d\'après-midi affichent complet très tôt.',
+            tip: 'Réservez directement sur bluelagoon.com (formule Comfort ou Premium) en lien avec votre vol à Keflavík.',
+            bookingUrl: 'https://www.bluelagoon.com/'
+          },
+          {
+            name: 'Grottes de glace naturelles du Vatnajökull / Katla',
+            category: 'nature',
+            leadTime: '1 à 2 mois à l\'avance',
+            location: 'Jökulsárlón / Vík',
+            reason: 'Groupes restreints avec guides glaciers certifiés et créneaux matinaux très demandés.',
+            tip: 'Réservez auprès d\'un opérateur certifié avec politique d\'annulation météo flexible.',
+            bookingUrl: 'https://www.guidetoiceland.is/'
+          },
+          {
+            name: 'Sky Lagoon (Rituel 7 étapes)',
+            category: 'attraction',
+            leadTime: '3 à 6 semaines à l\'avance',
+            location: 'Kópavogur / Reykjavík',
+            reason: 'Créneaux coucher de soleil et week-ends rapidement complets.',
+            tip: 'Réservez sur skylagoon.com pour garantir l\'horaire souhaité.',
+            bookingUrl: 'https://www.skylagoon.com/'
           }
         ];
   plan.majorDisruptiveEvents =

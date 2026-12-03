@@ -352,9 +352,10 @@ Consignes impératives :
 14. ${localGuideMeta.rule}
 15. ${hikingMeta.rule}
 16. Génère une checklist de préparation (3 catégories, 3 à 4 éléments chacune) adaptée au pays, à la saison et au mode de transport.${ecoRule}
-17. ÉVÉNEMENTS, SPECTACLES & ALERTES PERTURBATRICES (eventsAndFestivals & majorDisruptiveEvents) :
+17. ÉVÉNEMENTS, RÉSERVATIONS TRÈS ANTICIPÉES & ALERTES PERTURBATRICES (eventsAndFestivals, advanceBookingAlerts & majorDisruptiveEvents) :
     - Recherche sur la période EXACTEMENT demandée (${formatDateFr(criteria.startDate)} → ${formatDateFr(criteria.endDate)}) et dans les régions/étapes traversées :
-      • eventsAndFestivals : 3 à 8 événements marquants (festivals annuels récurrents comme Carnaval, Fête nationale, floraisons, spectacles/résidences/concerts célèbres, événements culturels ou fêtes locales sur les étapes) avec name, category ("festival"|"spectacle"|"concert"|"local"|"culture"), dates, location, isRecurringAnnual (true/false), description, bookingTip et url officielle (ou "").
+      • eventsAndFestivals : 4 à 8 vraies suggestions concrètes (spectacles, concerts/résidences célèbres, festivals annuels récurrents comme Carnaval, Fête nationale, floraisons, événements culturels/sportifs ou fêtes locales sur les étapes) avec name, category ("festival"|"spectacle"|"concert"|"local"|"culture"|"sport"), dates, location, isRecurringAnnual (true/false), priceEstimate (ex: "Gratuit" ou "40–90 € / pers."), description détaillée, bookingTip concret et bookingUrl (URL officielle de billetterie/information si connue, sinon "").
+      • advanceBookingAlerts : TOUTES les visites, musées, attractions, spectacles ou sites naturels du circuit nécessitant une réservation très longtemps à l'avance (semaines ou mois avant le départ : quotas limités, créneaux pris d'assaut, permis obligatoires — ex: Alhambra, Maison d'Anne Frank, Statue de la Liberté, Blue Lagoon, Manuel Antonio/Corcovado SINAC, Sagrada Família, Studio Ghibli, grands spectacles…) avec name, category ("musee"|"attraction"|"spectacle"|"nature"|"autre"), leadTime (ex: "2 à 3 mois à l'avance"), location, reason, tip et bookingUrl (URL officielle de réservation ou "").
       • majorDisruptiveEvents : avertissements sur tout événement majeur susceptible de perturber fortement le voyage sur cette période (Coupe du Monde, Jeux Olympiques, grand sommet international, salon géant, grande fête nationale / Golden Week saturant hôtels, transports et sites) avec name, severity ("eleve"|"modere"|"info"), dates, affectedArea, impact et advice (ou tableau vide [] s'il n'y en a aucun).
 ${combinedTransportRule}
 
@@ -568,13 +569,25 @@ IMPORTANT : Réponds UNIQUEMENT avec un bloc de code JSON valide (\`\`\`json ...
   "eventsAndFestivals": [
     {
       "name": "Nom du festival, spectacle, concert ou fête locale",
-      "category": "festival | spectacle | concert | local | culture",
+      "category": "festival | spectacle | concert | local | culture | sport",
       "dates": "Dates exactes ou période",
       "location": "Ville / Étape",
       "isRecurringAnnual": true,
+      "priceEstimate": "Ex : Gratuit ou 45–85 € / pers.",
       "description": "Description concrète de l'événement et de son intérêt pour le voyageur.",
-      "bookingTip": "Conseil de réservation ou horaire conseillé",
-      "url": ""
+      "bookingTip": "Conseil de réservation, placement ou horaire conseillé",
+      "bookingUrl": ""
+    }
+  ],
+  "advanceBookingAlerts": [
+    {
+      "name": "Nom du musée, site naturel, attraction ou spectacle à réserver très tôt",
+      "category": "musee | attraction | spectacle | nature | autre",
+      "leadTime": "Ex : 2 à 3 mois à l'avance",
+      "location": "Ville / Étape",
+      "reason": "Pourquoi les places partent vite (quotas journaliers, créneaux limités…).",
+      "tip": "Créneau conseillé, site officiel à utiliser, pièces à prévoir.",
+      "bookingUrl": ""
     }
   ],
   "majorDisruptiveEvents": [

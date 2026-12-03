@@ -2063,7 +2063,10 @@ class VacancesApp {
     renderAdvisoriesBanner(this.els.advisoriesBanner, { plan });
     renderEventsAndAlertsTab(this.els.circuitEventsContent, { plan, criteria });
     if (this.els.circuitEventsCountBadge) {
-      const evTotal = (plan.eventsAndFestivals?.length || 0) + (plan.majorDisruptiveEvents?.length || 0);
+      const evTotal =
+        (plan.eventsAndFestivals?.length || 0) +
+        (plan.advanceBookingAlerts?.length || 0) +
+        (plan.majorDisruptiveEvents?.length || 0);
       this.els.circuitEventsCountBadge.textContent = String(evTotal);
       this.els.circuitEventsCountBadge.hidden = evTotal === 0;
     }

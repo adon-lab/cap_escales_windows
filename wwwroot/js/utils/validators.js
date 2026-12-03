@@ -470,9 +470,24 @@ export function validateAndNormalizePlan(rawPlan) {
             dates: String(e.dates || '').trim(),
             location: String(e.location || '').trim(),
             isRecurringAnnual: Boolean(e.isRecurringAnnual),
+            priceEstimate: String(e.priceEstimate || '').trim(),
             description: String(e.description || '').trim(),
             bookingTip: String(e.bookingTip || '').trim(),
-            url: String(e.url || '').trim()
+            bookingUrl: String(e.bookingUrl || e.url || '').trim(),
+            url: String(e.bookingUrl || e.url || '').trim()
+          }))
+      : [],
+    advanceBookingAlerts: Array.isArray(rawPlan.advanceBookingAlerts)
+      ? rawPlan.advanceBookingAlerts
+          .filter((a) => a && (a.name || a.title))
+          .map((a) => ({
+            name: String(a.name || a.title || '').trim(),
+            category: String(a.category || 'attraction').toLowerCase(),
+            leadTime: String(a.leadTime || 'Plusieurs semaines à l\'avance').trim(),
+            location: String(a.location || '').trim(),
+            reason: String(a.reason || '').trim(),
+            tip: String(a.tip || '').trim(),
+            bookingUrl: String(a.bookingUrl || a.url || '').trim()
           }))
       : [],
     majorDisruptiveEvents: Array.isArray(rawPlan.majorDisruptiveEvents)

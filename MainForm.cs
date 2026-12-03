@@ -811,6 +811,20 @@ public sealed class MainForm : Form
                                     // Ignore si le client mail n'a pas pu s'ouvrir
                                 }
                             }
+                            else
+                            {
+                                try
+                                {
+                                    Process.Start(new ProcessStartInfo(savedPath)
+                                    {
+                                        UseShellExecute = true
+                                    });
+                                }
+                                catch
+                                {
+                                    // Ignore si le navigateur par défaut n'a pas pu s'ouvrir
+                                }
+                            }
 
                             if (revealInExplorer)
                             {
@@ -1195,7 +1209,7 @@ public sealed class MainForm : Form
                 folderPicker = true,
                 openFolder = true,
                 manualPath = _userManualPath,
-                version = "2.4.0"
+                version = "2.5.0"
             }));
         }
         catch

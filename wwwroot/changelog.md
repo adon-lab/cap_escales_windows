@@ -6,6 +6,17 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [2.5.0] — 2026-12-03
+### Ajouts & Améliorations (Ouverture auto Road Book HTML, Événements avec billetterie en priorité & Visites à réserver très longtemps à l'avance)
+- **Ouverture automatique du Road Book Smartphone (`.html`) dans le navigateur web** (`MainForm.cs`) :
+  - Après enregistrement local d'un fichier `.html`, celui-ci s'ouvre désormais automatiquement dans votre navigateur web par défaut (comme les exports Word et PDF).
+- **Sous-onglet « 🎉 Événements, Réservations & Alertes » enrichi et réordonné** (`index.html`, `circuitsView.js`, `components.css`, `app.js`, `exporter.js`) :
+  - **1. Événements, spectacles & fêtes en premier** : affichage prioritaire des suggestions détaillées (tarif indicatif, dates, lieu, description, astuce) avec bouton direct **🎟️ Réserver / Billetterie** (site officiel ou recherche billets).
+  - **2. Visites & sites à réserver très longtemps à l'avance (`advanceBookingAlerts`)** (`geminiApi.js`, `validators.js`, `demoData.js`, `circuitsView.js`, `exporter.js`) : nouvelle section dédiée signalant les musées, attractions, spectacles et sites naturels à quotas stricts (avec délai recommandé, justification, conseil et lien officiel de réservation).
+  - **3. Avertissements événements majeurs ensuite** : placés après les propositions d'événements et les réservations anticipées.
+
+---
+
 ## [2.4.0] — 2026-12-03
 ### Ajouts & Correctifs (Événements & Alertes majeures, Réinitialisation critères, Ouverture auto Word/PDF, Correctif Road Book HTML)
 - **Sous-onglet « 🎉 Événements & Alertes majeures » dans l'onglet 2** (`index.html`, `geminiApi.js`, `validators.js`, `demoData.js`, `circuitsView.js`, `exporter.js`, `app.js`, `components.css`) :

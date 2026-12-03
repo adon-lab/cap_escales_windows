@@ -7081,3 +7081,62 @@ textarea.form-textarea:focus {
   font-size: 0.88rem;
   color: var(--text-secondary);
 }
+
+.event-card-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.event-price-pill {
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--ocean-100);
+  color: var(--ocean-800);
+}
+
+.pill-advance-count {
+  background: var(--amber-100);
+  color: var(--amber-600);
+  border-color: rgba(196, 125, 23, 0.35);
+}
+
+.advance-bookings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+  gap: 14px;
+}
+
+.advance-booking-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+  border-left: 4px solid var(--amber-600);
+}
+
+.advance-booking-card h4 {
+  margin: 0;
+  font-size: 1.02rem;
+  color: var(--text-primary);
+}
+
+.advance-leadtime-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 0.76rem;
+  font-weight: 700;
+  background: var(--amber-100);
+  color: var(--amber-600);
+}
+
+[data-theme="dark"] .advance-leadtime-pill,
+[data-theme="dark"] .pill-advance-count {
+  color: #fcd34d;
+  background: rgba(245, 158, 11, 0.16);
+}

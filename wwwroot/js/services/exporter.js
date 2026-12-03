@@ -518,11 +518,32 @@ export function buildTripDocxBytes({ criteria, plan, circuit, circuits = null, c
     )
   );
 
-  // Événements, spectacles & alertes majeures sur la période
+  // Événements, réservations très anticipées & alertes majeures sur la période
   const evList = Array.isArray(plan.eventsAndFestivals) ? plan.eventsAndFestivals : [];
+  const advList = Array.isArray(plan.advanceBookingAlerts) ? plan.advanceBookingAlerts : [];
   const majList = Array.isArray(plan.majorDisruptiveEvents) ? plan.majorDisruptiveEvents : [];
-  if (evList.length > 0 || majList.length > 0) {
-    parts.push(wH1('Événements, spectacles & alertes majeures sur la période'));
+  if (evList.length > 0 || advList.length > 0 || majList.length > 0) {
+    parts.push(wH1('Événements, réservations anticipées & alertes majeures'));
+    evList.forEach((ev) => {
+      const recur = ev.isRecurringAnnual ? ' [Récurrent chaque année]' : '';
+      const priceStr = ev.priceEstimate ? ` • Tarif : ${ev.priceEstimate}` : '';
+      const evUrl = sanitizeExternalUrl(ev.bookingUrl || ev.url);
+      const baseText = `${ev.dates ? `${ev.dates} • ` : ''}${ev.location || ''}${recur}${priceStr}${ev.description ? ` — ${ev.description}` : ''}${ev.bookingTip ? ` (${ev.bookingTip})` : ''}`;
+      if (evUrl) {
+        parts.push(wRichBullet(`${ev.name || 'Événement'} : `, wLink(evUrl, 'Réserver / Infos') + wRun(` — ${baseText}`), '0B6E99'));
+      } else {
+        parts.push(wBullet(`${ev.name || 'Événement'} : `, baseText, '0B6E99'));
+      }
+    });
+    advList.forEach((ab) => {
+      const abUrl = sanitizeExternalUrl(ab.bookingUrl);
+      const baseText = `[Réserver ${ab.leadTime || 'très en avance'}]${ab.location ? ` • ${ab.location}` : ''}${ab.reason ? ` — ${ab.reason}` : ''}${ab.tip ? ` (${ab.tip})` : ''}`;
+      if (abUrl) {
+        parts.push(wRichBullet(`⏳ ${ab.name || 'Visite à anticiper'} : `, wLink(abUrl, 'Billetterie officielle') + wRun(` — ${baseText}`), 'C47D17'));
+      } else {
+        parts.push(wBullet(`⏳ ${ab.name || 'Visite à anticiper'} : `, baseText, 'C47D17'));
+      }
+    });
     majList.forEach((m) => {
       parts.push(
         wCallout(
@@ -536,16 +557,6 @@ export function buildTripDocxBytes({ criteria, plan, circuit, circuits = null, c
           m.severity === 'eleve' ? 'C93B3B' : 'C47D17'
         )
       );
-    });
-    evList.forEach((ev) => {
-      const recur = ev.isRecurringAnnual ? ' [Récurrent chaque année]' : '';
-      const evUrl = sanitizeExternalUrl(ev.url);
-      const baseText = `${ev.dates ? `${ev.dates} • ` : ''}${ev.location || ''}${recur}${ev.description ? ` — ${ev.description}` : ''}${ev.bookingTip ? ` (${ev.bookingTip})` : ''}`;
-      if (evUrl) {
-        parts.push(wRichBullet(`${ev.name || 'Événement'} : `, wLink(evUrl, evUrl) + wRun(` — ${baseText}`), '0B6E99'));
-      } else {
-        parts.push(wBullet(`${ev.name || 'Événement'} : `, baseText, '0B6E99'));
-      }
     });
   }
 
@@ -1234,11 +1245,23 @@ export function preparePdfPrintDom(options = null) {
       .join('')}</div></section>`;
 
     const pdfEventsList = Array.isArray(plan.eventsAndFestivals) ? plan.eventsAndFestivals : [];
+    const pdfAdvanceList = Array.isArray(plan.advanceBookingAlerts) ? plan.advanceBookingAlerts : [];
     const pdfMajorList = Array.isArray(plan.majorDisruptiveEvents) ? plan.majorDisruptiveEvents : [];
     const pdfEventsHtml =
-      pdfEventsList.length > 0 || pdfMajorList.length > 0
+      pdfEventsList.length > 0 || pdfAdvanceList.length > 0 || pdfMajorList.length > 0
         ? `<section class="pdf-section">
-            <h2>Événements, spectacles &amp; alertes majeures</h2>
+            <h2>Événements, réservations anticipées &amp; alertes</h2>
+            ${pdfEventsList.length > 0 ? `<ul class="pdf-list" style="margin-bottom:8px;">${pdfEventsList
+              .map(
+                (ev) => {
+                  const evUrl = sanitizeExternalUrl(ev.bookingUrl || ev.url);
+                  return `<li><strong>${escapeHtml(ev.name || '')}</strong>${ev.isRecurringAnnual ? ' <span class="pdf-muted">(Récurrent chaque année)</span>' : ''}${ev.priceEstimate ? ` <span class="pdf-muted">[${escapeHtml(ev.priceEstimate)}]</span>` : ''} — ${escapeHtml(ev.dates || '')}${ev.location ? ` • ${escapeHtml(ev.location)}` : ''}${ev.description ? ` : ${escapeHtml(ev.description)}` : ''}${ev.bookingTip ? ` <em>(${escapeHtml(ev.bookingTip)})</em>` : ''}${evUrl ? ` — <span class="pdf-muted">${escapeHtml(evUrl)}</span>` : ''}</li>`;
+                }
+              )
+              .join('')}</ul>` : ''}
+            ${pdfAdvanceList.length > 0 ? `<div class="pdf-info-card" style="border-left-color:#c47d17;margin-bottom:8px;"><h3>⏳ Visites à réserver très longtemps à l'avance</h3><ul class="pdf-list">${pdfAdvanceList
+              .map((ab) => `<li><strong>${escapeHtml(ab.name || '')}</strong> (${escapeHtml(ab.leadTime || 'Très en avance')})${ab.location ? ` • ${escapeHtml(ab.location)}` : ''}${ab.reason ? ` — ${escapeHtml(ab.reason)}` : ''}${ab.tip ? ` <em>(${escapeHtml(ab.tip)})</em>` : ''}</li>`)
+              .join('')}</ul></div>` : ''}
             ${pdfMajorList
               .map(
                 (m) =>
@@ -1248,12 +1271,6 @@ export function preparePdfPrintDom(options = null) {
                   </div>`
               )
               .join('')}
-            ${pdfEventsList.length > 0 ? `<ul class="pdf-list">${pdfEventsList
-              .map(
-                (ev) =>
-                  `<li><strong>${escapeHtml(ev.name || '')}</strong>${ev.isRecurringAnnual ? ' <span class="pdf-muted">(Récurrent chaque année)</span>' : ''} — ${escapeHtml(ev.dates || '')}${ev.location ? ` • ${escapeHtml(ev.location)}` : ''}${ev.description ? ` : ${escapeHtml(ev.description)}` : ''}${ev.bookingTip ? ` <em>(${escapeHtml(ev.bookingTip)})</em>` : ''}</li>`
-              )
-              .join('')}</ul>` : ''}
           </section>`
         : '';
 
@@ -2095,12 +2112,21 @@ export function buildMobileRoadbookHtml({
       ${customBookingsHtml}
       ${(() => {
         const rbEvs = Array.isArray(plan.eventsAndFestivals) ? plan.eventsAndFestivals : [];
+        const rbAdv = Array.isArray(plan.advanceBookingAlerts) ? plan.advanceBookingAlerts : [];
         const rbMaj = Array.isArray(plan.majorDisruptiveEvents) ? plan.majorDisruptiveEvents : [];
-        if (rbEvs.length === 0 && rbMaj.length === 0) return '';
-        return `<article class="card"><h3>🎉 Événements &amp; Alertes majeures</h3>${rbMaj
-          .map((m) => `<div class="sub-card" style="border-left:4px solid #c93b3b;"><strong>⚠️ ${escapeHtml(m.name || '')}</strong><div class="muted">${escapeHtml(m.dates || '')} • ${escapeHtml(m.impact || '')}</div></div>`)
-          .join('')}${rbEvs
-          .map((ev) => `<div class="sub-card"><strong>${escapeHtml(ev.name || '')}</strong><div class="muted">${escapeHtml(ev.dates || '')}${ev.location ? ` • ${escapeHtml(ev.location)}` : ''}${ev.description ? ` — ${escapeHtml(ev.description)}` : ''}</div></div>`)
+        if (rbEvs.length === 0 && rbAdv.length === 0 && rbMaj.length === 0) return '';
+        return `<article class="card"><h3>🎉 Événements, Réservations &amp; Alertes</h3>${rbEvs
+          .map((ev) => {
+            const evUrl = sanitizeExternalUrl(ev.bookingUrl || ev.url);
+            return `<div class="sub-card"><strong>${escapeHtml(ev.name || '')}</strong>${ev.priceEstimate ? ` <span class="muted">(${escapeHtml(ev.priceEstimate)})</span>` : ''}<div class="muted">${escapeHtml(ev.dates || '')}${ev.location ? ` • ${escapeHtml(ev.location)}` : ''}${ev.description ? ` — ${escapeHtml(ev.description)}` : ''}</div>${evUrl ? `<div style="margin-top:4px;"><a href="${escapeHtml(evUrl)}" target="_blank" rel="noopener" class="mini-btn">🎟️ Réserver ↗</a></div>` : ''}</div>`;
+          })
+          .join('')}${rbAdv
+          .map((ab) => {
+            const abUrl = sanitizeExternalUrl(ab.bookingUrl);
+            return `<div class="sub-card" style="border-left:4px solid #c47d17;"><strong>⏳ ${escapeHtml(ab.name || '')} (${escapeHtml(ab.leadTime || 'Très en avance')})</strong><div class="muted">${escapeHtml(ab.location || '')}${ab.reason ? ` — ${escapeHtml(ab.reason)}` : ''}${ab.tip ? ` (${escapeHtml(ab.tip)})` : ''}</div>${abUrl ? `<div style="margin-top:4px;"><a href="${escapeHtml(abUrl)}" target="_blank" rel="noopener" class="mini-btn">🎟️ Billetterie officielle ↗</a></div>` : ''}</div>`;
+          })
+          .join('')}${rbMaj
+          .map((m) => `<div class="sub-card" style="border-left:4px solid #c93b3b;"><strong>⚠️ ${escapeHtml(m.name || '')}</strong><div class="muted">${escapeHtml(m.dates || '')} • ${escapeHtml(m.impact || '')}${m.advice ? ` — ${escapeHtml(m.advice)}` : ''}</div></div>`)
           .join('')}</article>`;
       })()}
       <article class="card">
