@@ -96,7 +96,6 @@ public final class LocalAssetServer {
         "    // Retirer la liste déroulante par défaut sur la destination\n" +
         "    const destInput = document.getElementById('inputDestination');\n" +
         "    if (destInput) destInput.removeAttribute('list');\n" +
-        "    document.getElementById('destinationsList')?.remove();\n" +
         "    // Réorganiser les 5 étapes de préparation dans un ordre plus logique\n" +
         "    const tripForm = document.getElementById('tripForm');\n" +
         "    const formErr = document.getElementById('formErrorBox');\n" +

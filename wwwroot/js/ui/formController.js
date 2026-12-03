@@ -264,9 +264,11 @@ export class FormController {
   }
 
   initDataLists() {
-    this.els.destinationsList.innerHTML = POPULAR_DESTINATIONS.map(
-      (dest) => `<option value="${dest}"></option>`
-    ).join('');
+    if (this.els.destinationsList) {
+      this.els.destinationsList.innerHTML = POPULAR_DESTINATIONS.map(
+        (dest) => `<option value="${dest}"></option>`
+      ).join('');
+    }
 
     this.els.airportsList.innerHTML = DEPARTURE_AIRPORTS.map(
       (a) => `<option value="${formatAirportLabel(a)}"></option>`
