@@ -299,9 +299,9 @@ public final class LocalAssetServer {
         "      try {\n" +
         "        const raw = localStorage.getItem(DIRECT_AI_KEY);\n" +
         "        const parsed = raw ? JSON.parse(raw) : {};\n" +
-        "        return { provider: parsed.provider || 'gemini', apiKey: (parsed.apiKey || '').trim() };\n" +
+        "        return { provider: parsed.provider || 'gemini', model: parsed.model || 'auto', apiKey: (parsed.apiKey || '').trim() };\n" +
         "      } catch (_) {\n" +
-        "        return { provider: 'gemini', apiKey: '' };\n" +
+        "        return { provider: 'gemini', model: 'auto', apiKey: '' };\n" +
         "      }\n" +
         "    };\n" +
         "    const saveDirectAiCfg = (cfg) => {\n" +
@@ -322,6 +322,14 @@ public final class LocalAssetServer {
         "            <option value=\"mistral\">Mistral AI</option>\n" +
         "            <option value=\"openai\">OpenAI (ChatGPT API)</option>\n" +
         "          </select>\n" +
+        "          <label for=\"selAndroidDirectModel\" class=\"field-label\" style=\"margin-top:8px;\">Modèle IA</label>\n" +
+        "          <select id=\"selAndroidDirectModel\">\n" +
+        "            <option value=\"auto\">Auto (détection automatique du meilleur modèle)</option>\n" +
+        "            <option value=\"gemini-2.0-flash\">Gemini 2.0 Flash</option>\n" +
+        "            <option value=\"gemini-2.5-flash\">Gemini 2.5 Flash</option>\n" +
+        "            <option value=\"gemini-2.5-pro\">Gemini 2.5 Pro</option>\n" +
+        "            <option value=\"gemini-1.5-flash\">Gemini 1.5 Flash</option>\n" +
+        "          </select>\n" +
         "          <label for=\"inpAndroidDirectKey\" class=\"field-label\" style=\"margin-top:8px;\">Clé API personnelle</label>\n" +
         "          <div class=\"password-row\">\n" +
         "            <input type=\"password\" id=\"inpAndroidDirectKey\" placeholder=\"AIza... ou clé API\" autocomplete=\"off\" spellcheck=\"false\" />\n" +
@@ -332,16 +340,20 @@ public final class LocalAssetServer {
         "      `;\n" +
         "      settingsForm.prepend(fs);\n" +
         "      const selProv = document.getElementById('selAndroidDirectProvider');\n" +
+        "      const selMod = document.getElementById('selAndroidDirectModel');\n" +
         "      const inpKey = document.getElementById('inpAndroidDirectKey');\n" +
         "      const btnTog = document.getElementById('btnToggleAndroidDirectKey');\n" +
         "      const cfgInit = readDirectAiCfg();\n" +
         "      if (selProv) selProv.value = cfgInit.provider;\n" +
+        "      if (selMod) selMod.value = cfgInit.model || 'auto';\n" +
         "      if (inpKey) inpKey.value = cfgInit.apiKey;\n" +
         "      const persistDirect = () => saveDirectAiCfg({\n" +
         "        provider: selProv ? selProv.value : 'gemini',\n" +
+        "        model: selMod ? selMod.value : 'auto',\n" +
         "        apiKey: inpKey ? inpKey.value.trim() : ''\n" +
         "      });\n" +
         "      selProv?.addEventListener('change', persistDirect);\n" +
+        "      selMod?.addEventListener('change', persistDirect);\n" +
         "      inpKey?.addEventListener('input', persistDirect);\n" +
         "      settingsForm.addEventListener('submit', persistDirect);\n" +
         "      btnTog?.addEventListener('click', () => {\n" +
@@ -359,7 +371,7 @@ public final class LocalAssetServer {
         "      <div class=\"card android-direct-loading-card\">\n" +
         "        <div class=\"android-direct-spinner\" aria-hidden=\"true\"></div>\n" +
         "        <h3>✨ Création de votre voyage en cours…</h3>\n" +
-        "        <p>La génération complète (3 circuits, hôtels, restos, événements) peut prendre <strong>1 à 3 minutes</strong>.</p>\n" +
+        "        <p>La génération complète (3 circuits, hôtels, restos, événements) peut prendre <strong>2 à 6 minutes</strong> (délai étendu jusqu'à 10 min).</p>\n" +
         "        <p class=\"android-direct-notif-tip\">🔔 Vous pouvez quitter ou mettre l'appli en arrière-plan : une <strong>notification Android</strong> vous préviendra dès que votre voyage est prêt.</p>\n" +
         "        <div class=\"android-direct-timer\" id=\"androidDirectAiTimer\">Temps écoulé : 00:00</div>\n" +
         "        <button type=\"button\" class=\"btn btn-outline\" id=\"btnCancelAndroidDirectAi\">Annuler</button>\n" +
@@ -423,6 +435,7 @@ public final class LocalAssetServer {
         "        type: 'direct_ai_generate',\n" +
         "        requestId: activeDirectReqId,\n" +
         "        provider: cfg.provider,\n" +
+        "        model: cfg.model || 'auto',\n" +
         "        apiKey: cfg.apiKey,\n" +
         "        prompt,\n" +
         "        destination\n" +

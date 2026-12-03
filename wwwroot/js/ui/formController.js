@@ -895,6 +895,10 @@ export class FormController {
 
     if (this.els.transportComboCheckboxes) {
       const boxes = Array.from(this.els.transportComboCheckboxes.querySelectorAll('input[type="checkbox"]'));
+      if (this.transportMode !== 'flight' && this.transportMode !== 'mixed') {
+        const flightBox = boxes.find((b) => b.value === 'flight');
+        if (flightBox) flightBox.checked = false;
+      }
       const mappedVal = this.transportMode === 'cruise' ? 'ferry' : this.transportMode;
       const targetBox = boxes.find((b) => b.value === mappedVal);
       if (targetBox) targetBox.checked = true;
