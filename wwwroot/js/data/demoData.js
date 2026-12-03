@@ -658,6 +658,94 @@ function adaptDemoPlan(basePlan, criteria, demoKey = 'islande') {
   plan.seasonSummary = evaluateDemoSeason(demoKey, criteria.startDate);
   plan.countryRisks = DEMO_COUNTRY_RISKS[demoKey] || DEMO_COUNTRY_RISKS.islande;
   plan.organizedToursComparison = DEMO_ORGANIZED_TOURS[demoKey] || DEMO_ORGANIZED_TOURS.islande;
+  plan.eventsAndFestivals =
+    demoKey === 'costa_rica'
+      ? [
+          {
+            name: 'Fiestas Cívicas & Rodeos traditionnels (Tope)',
+            category: 'festival',
+            dates: 'Selon la saison sèche (Décembre – Avril)',
+            location: 'Guanacaste (Liberia, Santa Cruz) & Vallée Centrale',
+            isRecurringAnnual: true,
+            description: 'Défilés équestres traditionnels, musique marimba, danses folkloriques et stands gastronomiques typiques.',
+            bookingTip: 'Accès libre en centre-ville ; privilégiez la fin d\'après-midi pour l\'ambiance.',
+            url: ''
+          },
+          {
+            name: 'Observation de la ponte des tortues luth & vertes',
+            category: 'local',
+            dates: 'Toute l\'année selon les plages (Tortuguero : Juil.–Oct. / Pacifique : Oct.–Mars)',
+            location: 'Tortuguero & Côte Pacifique (Ostional)',
+            isRecurringAnnual: true,
+            description: 'Sortie nocturne encadrée par des guides naturalistes officiels pour observer les tortues sur le sable.',
+            bookingTip: 'Réservation obligatoire la veille via votre lodge ou un guide certifié MINAE.',
+            url: ''
+          },
+          {
+            name: 'Marchés fermiers du samedi (Feria del Agricultor)',
+            category: 'local',
+            dates: 'Chaque samedi matin',
+            location: 'San José, La Fortuna & Quepos',
+            isRecurringAnnual: true,
+            description: 'Fruits tropicaux frais, café artisanal et spécialités locales à prix doux au contact des habitants.',
+            bookingTip: 'Y aller entre 07h30 et 10h30 pour le meilleur choix.',
+            url: ''
+          }
+        ]
+      : [
+          {
+            name: 'Reykjavík Culture Night (Menningarnótt) & Festivals d\'été',
+            category: 'festival',
+            dates: 'Mi-août (récurrent chaque année) & concerts estivaux',
+            location: 'Reykjavík (Centre & Harpa)',
+            isRecurringAnnual: true,
+            description: 'Concerts gratuits en plein air, expositions dans les musées, spectacles de rue et feu d\'artifice sur le vieux port.',
+            bookingTip: 'Réservez votre hébergement à Reykjavík plusieurs mois à l\'avance si vos dates coïncident.',
+            url: 'https://visitreykjavik.is/'
+          },
+          {
+            name: 'Spectacles & concerts à la salle Harpa',
+            category: 'spectacle',
+            dates: 'Toute l\'année selon programmation',
+            location: 'Reykjavík — Salle Harpa',
+            isRecurringAnnual: false,
+            description: 'Concerts symphoniques, musique islandaise contemporaine et spectacles visuels dans l\'architecture de verre emblématique.',
+            bookingTip: 'Consultez la billetterie officielle Harpa 2 à 4 semaines avant le départ.',
+            url: 'https://www.harpa.is/'
+          },
+          {
+            name: 'Récolte des moutons (Réttir) en campagne',
+            category: 'local',
+            dates: 'Fin août à mi-septembre',
+            location: 'Sud & Ouest de l\'Islande',
+            isRecurringAnnual: true,
+            description: 'Tradition rurale ancestrale où les fermiers rassemblent les troupeaux descendus des hauts plateaux.',
+            bookingTip: 'Renseignez-vous auprès des offices de tourisme locaux sur place.',
+            url: ''
+          }
+        ];
+  plan.majorDisruptiveEvents =
+    demoKey === 'costa_rica'
+      ? [
+          {
+            name: 'Semana Santa (Semaine Sainte) & Fêtes de fin d\'année',
+            severity: 'modere',
+            dates: 'Fin décembre – début janvier et semaine de Pâques',
+            affectedArea: 'Côte Pacifique (Manuel Antonio, Guanacaste) & Routes nationales',
+            impact: 'Forte affluence locale, embouteillages vers les plages et tarifs d\'hébergement en hausse.',
+            advice: 'Réservez vos hébergements et billets de parcs nationaux (SINAC) plusieurs semaines à l\'avance.'
+          }
+        ]
+      : [
+          {
+            name: 'Haute saison estivale & croisières à Reykjavík / Cercle d\'Or',
+            severity: 'info',
+            dates: 'Juillet – Août',
+            affectedArea: 'Reykjavík, Cercle d\'Or, Vík',
+            impact: 'Affluence importante aux heures de pointe (11h–15h) et disponibilité limitée sur les hôtels de charme.',
+            advice: 'Visitez les sites majeurs tôt le matin (avant 9h30) ou en soirée grâce à la lumière prolongée.'
+          }
+        ];
   const adults = criteria.adults || 2;
   const childrenCount = criteria.childrenAges?.length || 0;
   const effectiveTravelers = adults + childrenCount * 0.78;

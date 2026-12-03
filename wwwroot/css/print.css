@@ -6,7 +6,7 @@
 @media print {
   @page {
     size: A4 portrait;
-    margin: 12mm 13mm;
+    margin: 0;
   }
 
   * {
@@ -22,17 +22,20 @@
   :root[data-theme="dark"] {
     height: auto !important;
     overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
     background: #ffffff !important;
-    color: #152530 !important;
+    color: #1e293b !important;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif !important;
     font-size: 9.5pt !important;
-    line-height: 1.42 !important;
+    line-height: 1.45 !important;
     --white: #ffffff;
     --sand-50: #fcfbf9;
-    --sand-100: #f8f5f0;
-    --sand-200: #efe9df;
-    --text-primary: #152530;
-    --text-secondary: #4a5e6d;
-    --text-muted: #708391;
+    --sand-100: #f8fafc;
+    --sand-200: #f1f5f9;
+    --text-primary: #1e293b;
+    --text-secondary: #475569;
+    --text-muted: #64748b;
     --ocean-900: #04364d;
     --ocean-800: #064e70;
     --ocean-700: #0b6e99;
@@ -314,78 +317,262 @@
     text-underline-offset: 2px;
   }
 
-  /* Mode impression des 3 solutions */
-  body.print-all-solutions .app-header,
-  body.print-all-solutions .app-shell,
-  body.print-all-solutions .modal-backdrop,
-  body.print-all-solutions .toast-container {
+  /* Mode PDF éditorial moderne et clair (1 ou 3 solutions, zéro bord bleu) */
+  body.print-clean-pdf .app-header,
+  body.print-clean-pdf .app-shell,
+  body.print-clean-pdf .modal-backdrop,
+  body.print-clean-pdf .toast-container {
     display: none !important;
   }
 
-  body.print-all-solutions #printAllSolutionsContainer {
+  body.print-clean-pdf #printCleanPdfContainer {
     display: block !important;
-    color: #152530 !important;
-    font-size: 9.2pt !important;
-    line-height: 1.42 !important;
+    background: #ffffff !important;
+    color: #1e293b !important;
+    font-size: 9.4pt !important;
+    line-height: 1.45 !important;
   }
 
-  #printAllSolutionsContainer h1 {
-    font-size: 16pt !important;
-    color: #04364d !important;
+  #printCleanPdfContainer .pdf-doc-header {
+    padding: 0 0 12px 0 !important;
+    margin-bottom: 16px !important;
+    border-bottom: 2px solid #e86a50 !important;
+  }
+
+  #printCleanPdfContainer .pdf-doc-kicker {
+    font-size: 7.8pt !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.08em !important;
+    color: #e86a50 !important;
+    margin-bottom: 4px !important;
+  }
+
+  #printCleanPdfContainer h1 {
+    font-size: 19pt !important;
+    color: #064e70 !important;
+    margin: 0 0 5px !important;
+  }
+
+  #printCleanPdfContainer .pdf-doc-meta {
+    margin: 0 !important;
+    font-size: 9.5pt !important;
+    color: #4a5e6d !important;
+  }
+
+  #printCleanPdfContainer h2 {
+    font-size: 13pt !important;
+    color: #064e70 !important;
+    border-bottom: 1px solid #0b6e99 !important;
+    padding-bottom: 4px !important;
+    margin: 16px 0 9px !important;
+    break-after: avoid !important;
+  }
+
+  #printCleanPdfContainer h3 {
+    font-size: 9.8pt !important;
+    color: #064e70 !important;
     margin: 0 0 4px !important;
   }
 
-  #printAllSolutionsContainer h2 {
-    font-size: 12.5pt !important;
-    color: #064e70 !important;
-    border-bottom: 1.5px solid #0b6e99 !important;
-    padding-bottom: 3px !important;
-    margin: 14px 0 8px !important;
-    break-after: avoid !important;
-  }
-
-  #printAllSolutionsContainer h4 {
+  #printCleanPdfContainer h4 {
     font-size: 9.8pt !important;
-    color: #04364d !important;
-    margin: 8px 0 4px !important;
-    break-after: avoid !important;
+    color: #0f172a !important;
+    margin: 0 !important;
   }
 
-  #printAllSolutionsContainer table {
+  #printCleanPdfContainer .pdf-section {
+    margin-bottom: 14px !important;
+  }
+
+  #printCleanPdfContainer .pdf-two-col {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 10px !important;
+  }
+
+  #printCleanPdfContainer .pdf-info-card,
+  #printCleanPdfContainer .pdf-note-box,
+  #printCleanPdfContainer .pdf-checklist-cat {
+    background: #f8fafc !important;
+    border: 1px solid #e2e8f0 !important;
+    border-left: 3px solid #0b6e99 !important;
+    border-radius: 6px !important;
+    padding: 8px 10px !important;
+    break-inside: avoid !important;
+  }
+
+  #printCleanPdfContainer .pdf-info-card p,
+  #printCleanPdfContainer .pdf-note-box p {
+    margin: 3px 0 0 !important;
+    font-size: 8.6pt !important;
+    color: #334155 !important;
+  }
+
+  #printCleanPdfContainer .pdf-kpi-row {
+    display: grid !important;
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 8px !important;
+    margin-bottom: 8px !important;
+  }
+
+  #printCleanPdfContainer .pdf-kpi {
+    background: #f8fafc !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 6px !important;
+    padding: 7px 10px !important;
+  }
+
+  #printCleanPdfContainer .pdf-kpi small {
+    display: block !important;
+    font-size: 7.6pt !important;
+    color: #64748b !important;
+  }
+
+  #printCleanPdfContainer .pdf-kpi strong {
+    font-size: 11pt !important;
+    color: #0f172a !important;
+  }
+
+  #printCleanPdfContainer .pdf-table {
     width: 100% !important;
     border-collapse: collapse !important;
-    margin: 8px 0 12px !important;
+    margin: 6px 0 10px !important;
     font-size: 8.5pt !important;
   }
 
-  #printAllSolutionsContainer th,
-  #printAllSolutionsContainer td {
-    border: 1px solid #cbd5e1 !important;
-    padding: 5px 7px !important;
+  #printCleanPdfContainer .pdf-table th,
+  #printCleanPdfContainer .pdf-table td {
+    border: 1px solid #e2e8f0 !important;
+    padding: 5px 8px !important;
     text-align: left !important;
     vertical-align: top !important;
   }
 
-  #printAllSolutionsContainer th {
-    background: #064e70 !important;
-    color: #ffffff !important;
+  #printCleanPdfContainer .pdf-table th {
+    background: #f1f5f9 !important;
+    color: #0f172a !important;
+    font-weight: 700 !important;
   }
 
-  #printAllSolutionsContainer .print-sol-break {
+  #printCleanPdfContainer .pdf-day-card {
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 7px !important;
+    padding: 9px 11px !important;
+    margin-bottom: 9px !important;
+    background: #ffffff !important;
+    break-inside: avoid !important;
+  }
+
+  #printCleanPdfContainer .pdf-day-head {
+    display: flex !important;
+    align-items: center !important;
+    gap: 9px !important;
+    margin-bottom: 6px !important;
+    padding-bottom: 5px !important;
+    border-bottom: 1px solid #f1f5f9 !important;
+  }
+
+  #printCleanPdfContainer .pdf-day-badge {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    min-width: 26px !important;
+    height: 26px !important;
+    border-radius: 6px !important;
+    background: #0b6e99 !important;
+    color: #ffffff !important;
+    font-weight: 800 !important;
+    font-size: 8.5pt !important;
+  }
+
+  #printCleanPdfContainer .pdf-day-sub {
+    font-size: 8pt !important;
+    color: #64748b !important;
+  }
+
+  #printCleanPdfContainer .pdf-block-label {
+    font-size: 8pt !important;
+    font-weight: 700 !important;
+    color: #0b6e99 !important;
+    margin: 5px 0 2px !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.03em !important;
+  }
+
+  #printCleanPdfContainer .pdf-block-label--warn {
+    color: #b91c1c !important;
+  }
+
+  #printCleanPdfContainer .pdf-list {
+    margin: 2px 0 4px !important;
+    padding-left: 15px !important;
+    font-size: 8.7pt !important;
+  }
+
+  #printCleanPdfContainer .pdf-list li {
+    margin-bottom: 2px !important;
+  }
+
+  #printCleanPdfContainer .pdf-time-badge {
+    display: inline-block !important;
+    padding: 1px 5px !important;
+    border-radius: 4px !important;
+    background: #e0f2fe !important;
+    color: #0369a1 !important;
+    font-size: 7.8pt !important;
+    font-weight: 700 !important;
+  }
+
+  #printCleanPdfContainer .pdf-muted {
+    color: #64748b !important;
+    font-size: 8.2pt !important;
+  }
+
+  #printCleanPdfContainer .pdf-tip {
+    margin-top: 5px !important;
+    padding: 5px 8px !important;
+    border-radius: 5px !important;
+    background: #f8fafc !important;
+    font-size: 8.2pt !important;
+    color: #334155 !important;
+  }
+
+  #printCleanPdfContainer .pdf-thumbs-row {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+    margin-top: 4px !important;
+  }
+
+  #printCleanPdfContainer .pdf-thumb-card {
+    display: inline-flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 4px !important;
+    padding: 2px !important;
+    font-size: 7pt !important;
+    color: #475569 !important;
+  }
+
+  #printCleanPdfContainer .pdf-thumb-card img {
+    width: 64px !important;
+    height: 46px !important;
+    object-fit: cover !important;
+    border-radius: 3px !important;
+  }
+
+  #printCleanPdfContainer .pdf-page-break {
     break-before: page !important;
     page-break-before: always !important;
   }
 
-  #printAllSolutionsContainer .print-sol-day {
-    border: 1px solid #dce5ec !important;
-    border-radius: 7px !important;
-    padding: 7px 10px !important;
-    margin-bottom: 7px !important;
-    break-inside: avoid !important;
-  }
-
-  #printAllSolutionsContainer ul {
-    margin: 3px 0 4px !important;
-    padding-left: 16px !important;
+  #printCleanPdfContainer .pdf-doc-footer {
+    margin-top: 14px !important;
+    padding-top: 6px !important;
+    border-top: 1px solid #e2e8f0 !important;
+    text-align: center !important;
+    font-size: 8pt !important;
+    color: #64748b !important;
   }
 }

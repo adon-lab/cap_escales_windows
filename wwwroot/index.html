@@ -47,7 +47,7 @@
           </svg>
         </div>
         <div class="splash-titles">
-          <span class="splash-version-pill">Version 2.3.0 • Application Bureau Windows</span>
+          <span class="splash-version-pill">Version 2.4.0 • Application Bureau Windows</span>
           <h1 id="splashTitle">Cap &amp; Escales</h1>
           <p class="splash-tagline">Assistant de planification de vacances, circuits IA &amp; recherche de transports</p>
           <p class="splash-author">Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés</p>
@@ -129,7 +129,7 @@
           <span id="modeBadgeLabel">Exemples gratuits</span>
         </button>
 
-        <button type="button" id="btnHeaderPasteAiTrip" class="btn btn-header-paste-ai" title="Vous avez déjà la réponse de votre assistant IA ? Collez-la ici pour afficher votre voyage">
+        <button type="button" id="btnHeaderPasteAiTrip" class="btn btn-header-paste-ai" title="Collez ici la réponse obtenue depuis un prompt généré lors de la préparation d'un voyage dans l'onglet 1">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
             <rect x="8" y="2" width="8" height="4" rx="1" ry="1" />
@@ -1089,6 +1089,9 @@
               </svg>
               <span>Modifier le voyage</span>
             </button>
+            <button type="button" id="btnResetTripForm" class="btn btn-ghost btn-lg launchpad-reset" title="Remettre tous les critères de préparation à zéro">
+              🔄 Réinitialiser tous les critères
+            </button>
           </div>
         </div>
       </form>
@@ -1225,6 +1228,18 @@
       <div id="resultsContainer" class="results-container" hidden>
         <!-- Onglet 2 : Voyage obtenu, Disclaimer IA, Météo/Risques, 3 circuits, Carte Leaflet & Étapes jour par jour -->
         <section id="tabCircuits" class="tab-panel active" role="tabpanel">
+          <!-- Sous-onglets de l'onglet 2 : Itinéraire & Carte / Événements & Alertes majeures -->
+          <div class="circuits-subtabs-bar no-print" role="tablist" aria-label="Vues de l'itinéraire">
+            <button type="button" id="btnCircuitSubTabItinerary" class="circuits-subtab-btn active" role="tab" aria-selected="true">
+              🗺️ Itinéraire &amp; Carte
+            </button>
+            <button type="button" id="btnCircuitSubTabEvents" class="circuits-subtab-btn" role="tab" aria-selected="false">
+              🎉 Événements &amp; Alertes majeures
+              <span id="circuitEventsCountBadge" class="subtab-badge" hidden>0</span>
+            </button>
+          </div>
+
+          <div id="circuitSubTabItineraryPanel">
           <!-- Disclaimer IA : aide à la préparation sans garantie (onglet 2 uniquement) -->
           <div class="ai-disclaimer-banner" role="note">
             <span class="ai-disclaimer-icon" aria-hidden="true">ℹ️</span>
@@ -1283,6 +1298,12 @@
                 <div id="daysTimeline" class="days-timeline"></div>
               </div>
             </div>
+          </div>
+          </div>
+
+          <!-- Sous-onglet 2.2 : Événements, Spectacles & Alertes majeures -->
+          <div id="circuitSubTabEventsPanel" hidden>
+            <div id="circuitEventsContent" class="events-alerts-section"></div>
           </div>
         </section>
 
@@ -1442,6 +1463,10 @@
             <p class="field-meta">
               Proposé automatiquement lors de chaque sauvegarde (<code>.capescales</code>), export Word (<code>.docx</code>), PDF ou Road Book Smartphone (<code>.html</code>).
             </p>
+            <label class="checkbox-row" style="margin-top:8px;">
+              <input type="checkbox" id="chkSettingSavePromptJson" />
+              <span>Sauvegarder aussi le prompt (<code>.txt</code>) et la réponse brute (<code>.json</code>) à côté de chaque fichier voyage</span>
+            </label>
           </div>
         </fieldset>
 
@@ -1547,7 +1572,7 @@
             <span class="step-badge step-badge--coral">Étape 2</span>
             <strong id="webAiStep2Title">Copiez toute la réponse de l'IA puis collez-la ici</strong>
           </div>
-          <p class="field-meta">⏳ Patientez jusqu'à la fin complète de la réponse de l'IA (cela peut prendre plusieurs minutes) avant de la copier.</p>
+          <p class="field-meta">⏳ Patientez jusqu'à la fin complète de la réponse de l'IA (cela peut prendre plusieurs minutes) avant de cliquer sur <strong>Copier</strong>.</p>
           <textarea
             id="textareaGeminiWebResponse"
             class="json-paste-area"
@@ -1599,11 +1624,12 @@
         <div id="historyTabImportPanel" hidden>
           <div class="gemini-web-step">
             <div class="step-header-row">
-              <span class="step-badge step-badge--coral">Coller un voyage IA</span>
-              <strong>Affichez immédiatement un voyage déjà généré dans votre assistant IA</strong>
+              <span class="step-badge step-badge--coral">Coller une réponse IA</span>
+              <strong>Collez le résultat d'un prompt généré lors de la préparation d'un voyage</strong>
             </div>
             <div class="import-guide-steps">
-              <div><strong>1.</strong> Copiez toute la réponse complète fournie par votre assistant IA (Gemini, ChatGPT, Claude, Mistral, Perplexity ou Copilot).</div>
+              <div><strong>Important :</strong> cette zone attend uniquement la réponse générée par votre assistant IA (Gemini, ChatGPT, Claude, Mistral, Perplexity ou Copilot) à partir d'un <strong>prompt créé dans l'onglet 1 (« Préparer » → « Créer mon voyage »)</strong>.</div>
+              <div><strong>1.</strong> Copiez toute la réponse complète retournée par l'assistant IA après l'envoi de votre prompt.</div>
               <div><strong>2.</strong> Cliquez sur <strong>« Coller depuis le presse-papiers »</strong> ci-dessous (ou faites <strong>Ctrl+V</strong> dans la zone).</div>
               <div><strong>3.</strong> Cliquez sur <strong>« Afficher mon voyage »</strong> : vos 3 circuits, la carte et les vols apparaissent aussitôt.</div>
             </div>
@@ -1956,7 +1982,7 @@
         <!-- Rubrique 6 : Mentions légales -->
         <div class="help-tab-panel" data-help-panel="legal" hidden>
           <div class="help-callout-box">
-            <strong>Cap &amp; Escales — Version 2.3.0 • Application Bureau Windows</strong>
+            <strong>Cap &amp; Escales — Version 2.4.0 • Application Bureau Windows</strong>
             <p>Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés.</p>
           </div>
           <div class="help-guide-grid">
@@ -2206,6 +2232,29 @@
       <div class="modal-footer">
         <button type="button" id="btnFirstLaunchSkip" class="btn btn-ghost">Plus tard (Documents)</button>
         <button type="button" id="btnFirstLaunchConfirm" class="btn btn-primary">Valider ce dossier</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale confirmation Effacer cette recherche -->
+  <div id="clearSearchConfirmModal" class="modal-backdrop no-print" hidden role="dialog" aria-modal="true" aria-labelledby="clearSearchModalTitle">
+    <div class="modal-dialog modal-dialog--compact">
+      <div class="modal-header">
+        <div>
+          <h2 id="clearSearchModalTitle">Effacer cette recherche</h2>
+          <p>Les circuits affichés seront effacés pour démarrer un nouveau projet.</p>
+        </div>
+        <button type="button" class="icon-close" data-close-modal="clearSearchConfirmModal" aria-label="Fermer">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin:0;color:var(--text-primary);line-height:1.5;">
+          Voulez-vous aussi <strong>réinitialiser votre préparation</strong> (remettre tous les critères du formulaire à zéro : destination, dates, voyageurs, envies…) ?
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-close-modal="clearSearchConfirmModal">Annuler</button>
+        <button type="button" id="btnClearSearchKeepCriteria" class="btn btn-secondary">Garder mes critères</button>
+        <button type="button" id="btnClearSearchAndReset" class="btn btn-primary">Effacer et tout réinitialiser</button>
       </div>
     </div>
   </div>

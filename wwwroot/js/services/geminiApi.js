@@ -352,6 +352,10 @@ Consignes impératives :
 14. ${localGuideMeta.rule}
 15. ${hikingMeta.rule}
 16. Génère une checklist de préparation (3 catégories, 3 à 4 éléments chacune) adaptée au pays, à la saison et au mode de transport.${ecoRule}
+17. ÉVÉNEMENTS, SPECTACLES & ALERTES PERTURBATRICES (eventsAndFestivals & majorDisruptiveEvents) :
+    - Recherche sur la période EXACTEMENT demandée (${formatDateFr(criteria.startDate)} → ${formatDateFr(criteria.endDate)}) et dans les régions/étapes traversées :
+      • eventsAndFestivals : 3 à 8 événements marquants (festivals annuels récurrents comme Carnaval, Fête nationale, floraisons, spectacles/résidences/concerts célèbres, événements culturels ou fêtes locales sur les étapes) avec name, category ("festival"|"spectacle"|"concert"|"local"|"culture"), dates, location, isRecurringAnnual (true/false), description, bookingTip et url officielle (ou "").
+      • majorDisruptiveEvents : avertissements sur tout événement majeur susceptible de perturber fortement le voyage sur cette période (Coupe du Monde, Jeux Olympiques, grand sommet international, salon géant, grande fête nationale / Golden Week saturant hôtels, transports et sites) avec name, severity ("eleve"|"modere"|"info"), dates, affectedArea, impact et advice (ou tableau vide [] s'il n'y en a aucun).
 ${combinedTransportRule}
 
 Réponds uniquement en JSON valide respectant strictement le schéma fourni.`;
@@ -559,6 +563,28 @@ IMPORTANT : Réponds UNIQUEMENT avec un bloc de code JSON valide (\`\`\`json ...
     {
       "category": "Documents & Logistique",
       "items": ["Élément 1", "Élément 2", "Élément 3"]
+    }
+  ],
+  "eventsAndFestivals": [
+    {
+      "name": "Nom du festival, spectacle, concert ou fête locale",
+      "category": "festival | spectacle | concert | local | culture",
+      "dates": "Dates exactes ou période",
+      "location": "Ville / Étape",
+      "isRecurringAnnual": true,
+      "description": "Description concrète de l'événement et de son intérêt pour le voyageur.",
+      "bookingTip": "Conseil de réservation ou horaire conseillé",
+      "url": ""
+    }
+  ],
+  "majorDisruptiveEvents": [
+    {
+      "name": "Nom de l'événement majeur perturbateur (ou tableau [] si aucun)",
+      "severity": "eleve | modere | info",
+      "dates": "Période concernée",
+      "affectedArea": "Villes / Régions impactées",
+      "impact": "Forte affluence, hausse des tarifs hôteliers, routes bloquées…",
+      "advice": "Conseil concret pour limiter la gêne (réserver très tôt, contourner tel secteur…)"
     }
   ]
 }

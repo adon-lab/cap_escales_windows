@@ -53,6 +53,7 @@ export function renderSummaryTab(
     circuit,
     onTripSaved,
     onSaveTripFile = null,
+    onOpenExportFolder = null,
     onOpenRoadbookShare = null,
     onExportWordFile = null,
     onExportPdfFile = null,
@@ -189,6 +190,13 @@ export function renderSummaryTab(
             <span>Sauvegarder le voyage…</span>
           </button>
 
+          <button type="button" id="btnOpenDefaultFolder" class="btn btn-outline" title="${escapeHtml(store.getPreferredSaveDirectory() ? `Ouvrir : ${store.getPreferredSaveDirectory()}` : 'Ouvrir le dossier de sauvegarde par défaut (Réglages)')}">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+            </svg>
+            <span>Ouvrir le dossier</span>
+          </button>
+
           <button type="button" id="btnExportRoadbookHtml" class="btn btn-coral" title="Exporter pour votre téléphone (Carte Google Maps, étapes, séjour, transports, notes) — enregistrement local, e-mail ou Google Drive">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <rect x="7" y="2" width="10" height="20" rx="2" ry="2" />
@@ -218,6 +226,10 @@ export function renderSummaryTab(
             <span>${isAllExport ? `PDF ${allCircuits.length} solutions (.pdf)` : 'Exporter en PDF (.pdf)'}</span>
           </button>
         </div>
+        <label class="summary-save-sidecar-check no-print">
+          <input type="checkbox" id="chkSavePromptAndJsonSidecar" ${store.settings.savePromptAndJsonWithTrip ? 'checked' : ''} />
+          <span>Enregistrer aussi le prompt (<code>.txt</code>) et le résultat brut (<code>.json</code>) lors de la sauvegarde du voyage</span>
+        </label>
       </div>
 
       <div class="summary-grid">
@@ -797,6 +809,7 @@ export function renderSummaryTab(
       circuit,
       onTripSaved,
       onSaveTripFile,
+      onOpenExportFolder,
       onOpenRoadbookShare,
       onExportWordFile,
       onExportPdfFile,
@@ -1326,6 +1339,16 @@ export function renderSummaryTab(
     onTripSaved();
     rerender();
     onToast('Voyage sauvegardé localement dans Mes voyages.', 'success');
+  });
+
+  container.querySelector('#btnOpenDefaultFolder')?.addEventListener('click', () => {
+    if (typeof onOpenExportFolder === 'function') {
+      onOpenExportFolder();
+    }
+  });
+
+  container.querySelector('#chkSavePromptAndJsonSidecar')?.addEventListener('change', (e) => {
+    store.updateSettings({ savePromptAndJsonWithTrip: Boolean(e.target.checked) });
   });
 
   // Export Road Book Smartphone HTML (local, e-mail ou Google Drive)

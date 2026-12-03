@@ -24,8 +24,8 @@ export const WEB_AI_ASSISTANTS = [
     url: 'https://gemini.google.com/app',
     tagline: 'Gratuit ou Google AI Pro',
     generationStatusGuide: {
-      inProgress: "Étoile bleue animée qui scintille en haut à gauche de la réponse, texte qui continue d'apparaître et bouton carré Arrêter (■) visible à droite de la zone de saisie.",
-      done: "L'étoile redevient fixe, le bouton carré (■) disparaît et la barre d'icônes (Copier 📋, 👍/👎) apparaît tout en bas du message."
+      inProgress: "Texte qui s'écrit en direct (ou indicateur « Réflexion… » / « Raisonnement… ») et bouton carré Arrêter la réponse (■) visible à droite de la zone de saisie.",
+      done: "Le bouton carré (■) redevient l'icône d'envoi / micro et la barre d'icônes (👍 / 👎 / Copier 📋) apparaît tout en bas du message."
     }
   },
   {
@@ -114,7 +114,8 @@ const DEFAULT_SETTINGS = {
   defaultBaseDirectory: '',
   firstLaunchFolderPrompted: false,
   headerTopHidden: false,
-  headerTopAutoHide: false
+  headerTopAutoHide: false,
+  savePromptAndJsonWithTrip: false
 };
 
 export function normalizeTimeInput(val) {
@@ -262,7 +263,9 @@ class AppStore {
     checklistState = {},
     customChecklistItems = [],
     personalNotes = [],
-    customBookings = []
+    customBookings = [],
+    lastAiPrompt = '',
+    lastAiRawJson = ''
   }) {
     this.currentTripId = tripId;
     this.criteria = criteria;
@@ -277,6 +280,8 @@ class AppStore {
     this.customChecklistItems = [...customChecklistItems];
     this.personalNotes = Array.isArray(personalNotes) ? structuredClone(personalNotes) : [];
     this.customBookings = Array.isArray(customBookings) ? structuredClone(customBookings) : [];
+    this.lastAiPrompt = String(lastAiPrompt || '');
+    this.lastAiRawJson = String(lastAiRawJson || '');
     this.activeNoteCategoryFilter = 'all';
     this.exportScope = 'current';
     this.lastSavedFilePath = '';
@@ -307,7 +312,8 @@ class AppStore {
     this.customChecklistItems = [];
     this.personalNotes = [];
     this.customBookings = [];
-    this.customBookings = [];
+    this.lastAiPrompt = '';
+    this.lastAiRawJson = '';
     this.activeNoteCategoryFilter = 'all';
     this.exportScope = 'current';
     this.lastSavedFilePath = '';
@@ -895,7 +901,9 @@ class AppStore {
       checklistState: { ...this.checklistState },
       customChecklistItems: [...this.customChecklistItems],
       personalNotes: structuredClone(this.personalNotes),
-      customBookings: structuredClone(this.customBookings)
+      customBookings: structuredClone(this.customBookings),
+      lastAiPrompt: this.lastAiPrompt || '',
+      lastAiRawJson: this.lastAiRawJson || ''
     };
 
     const existingIdx = this.savedTrips.findIndex((t) => t.id === id);
@@ -926,7 +934,9 @@ class AppStore {
       checklistState: { ...this.checklistState },
       customChecklistItems: [...this.customChecklistItems],
       personalNotes: structuredClone(this.personalNotes),
-      customBookings: structuredClone(this.customBookings)
+      customBookings: structuredClone(this.customBookings),
+      lastAiPrompt: this.lastAiPrompt || '',
+      lastAiRawJson: this.lastAiRawJson || ''
     };
   }
 
@@ -960,7 +970,9 @@ class AppStore {
       checklistState: parsed?.checklistState && typeof parsed.checklistState === 'object' ? parsed.checklistState : {},
       customChecklistItems: Array.isArray(parsed?.customChecklistItems) ? parsed.customChecklistItems : [],
       personalNotes: Array.isArray(parsed?.personalNotes) ? parsed.personalNotes : [],
-      customBookings: Array.isArray(parsed?.customBookings) ? parsed.customBookings : []
+      customBookings: Array.isArray(parsed?.customBookings) ? parsed.customBookings : [],
+      lastAiPrompt: String(parsed?.lastAiPrompt || ''),
+      lastAiRawJson: String(parsed?.lastAiRawJson || '')
     };
   }
 

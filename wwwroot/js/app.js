@@ -7,6 +7,7 @@ import { store } from './state/store.js';
 import { validateTripCriteria } from './utils/validators.js';
 import { addDaysToIso, compressImageFileToDataUrl, escapeHtml, toIsoDate } from './utils/formatters.js';
 import { getDemoPlanForCriteria } from './data/demoData.js';
+import { buildGeminiWebPrompt } from './services/geminiApi.js';
 import { getTransportIconSvg, getTransportModeMeta, filterVerifiedOrganizedTours, buildCircuitGoogleMapsUrl } from './services/bookingLinks.js';
 import { FormController } from './ui/formController.js';
 import { MapController } from './ui/mapController.js';
@@ -16,6 +17,7 @@ import {
   renderAdvisoriesBanner,
   renderOrganizedToursComparison,
   renderCircuitsTab,
+  renderEventsAndAlertsTab,
   highlightDayCard
 } from './ui/circuitsView.js';
 import { renderFlightsTab } from './ui/flightsView.js';
@@ -71,7 +73,14 @@ class VacancesApp {
       btnMapGoogleMaps: document.getElementById('btnMapGoogleMaps'),
       flightsContent: document.getElementById('flightsContent'),
       summaryContent: document.getElementById('summaryContent'),
-      btnModifyFromForm: document.getElementById('btnModifyFromForm')
+      btnModifyFromForm: document.getElementById('btnModifyFromForm'),
+      btnResetTripForm: document.getElementById('btnResetTripForm'),
+      btnCircuitSubTabItinerary: document.getElementById('btnCircuitSubTabItinerary'),
+      btnCircuitSubTabEvents: document.getElementById('btnCircuitSubTabEvents'),
+      circuitEventsCountBadge: document.getElementById('circuitEventsCountBadge'),
+      circuitSubTabItineraryPanel: document.getElementById('circuitSubTabItineraryPanel'),
+      circuitSubTabEventsPanel: document.getElementById('circuitSubTabEventsPanel'),
+      circuitEventsContent: document.getElementById('circuitEventsContent')
     };
 
     this.mapController = new MapController('itineraryMap');
@@ -100,7 +109,9 @@ class VacancesApp {
         store.setActivePlan({
           criteria: clonedCriteria,
           plan,
-          sourceMode: 'gemini-web'
+          sourceMode: 'gemini-web',
+          lastAiPrompt: promptText || '',
+          lastAiRawJson: rawJson || ''
         });
         this.showViewState('results');
         this.switchTab('circuits');
@@ -684,6 +695,7 @@ class VacancesApp {
             msg.type === 'save_binary_file_result' ||
             msg.type === 'save_pdf_file_result' ||
             msg.type === 'pick_folder_result' ||
+            msg.type === 'open_folder_result' ||
             msg.type === 'open_user_manual_result') &&
           msg.requestId
         ) {
@@ -761,11 +773,20 @@ class VacancesApp {
       const caps = await this.ensureHostCapabilities();
 
       if (caps.fileDialogs || window.chrome?.webview?.postMessage) {
+        const includeSidecars = Boolean(store.settings.savePromptAndJsonWithTrip);
+        const promptContent = includeSidecars
+          ? (store.lastAiPrompt || (store.criteria ? buildGeminiWebPrompt(store.criteria) : ''))
+          : '';
+        const rawJsonContent = includeSidecars
+          ? (store.lastAiRawJson || JSON.stringify(store.plan, null, 2))
+          : '';
         const res = await this.requestHostFileAction({
           type: 'save_trip_file',
           suggestedFileName,
           content,
-          lastDirectory: store.getPreferredSaveDirectory()
+          lastDirectory: store.getPreferredSaveDirectory(),
+          promptContent,
+          rawJsonContent
         });
         if (res?.ok) {
           if (res.directory) {
@@ -773,7 +794,11 @@ class VacancesApp {
           }
           store.lastSavedFilePath = res.filePath || '';
           this.notifyHostTripState();
-          this.modalController.showToast(`Voyage sauvegardé dans : ${res.filePath}`, 'success');
+          const sidecarNote =
+            Array.isArray(res.sidecarFiles) && res.sidecarFiles.length > 0
+              ? ` (+ ${res.sidecarFiles.join(' & ')})`
+              : '';
+          this.modalController.showToast(`Voyage sauvegardé dans : ${res.filePath}${sidecarNote}`, 'success');
           return true;
         }
         if (res?.canceled) {
@@ -1022,7 +1047,9 @@ class VacancesApp {
         checklistState: loaded.checklistState,
         customChecklistItems: loaded.customChecklistItems,
         personalNotes: loaded.personalNotes,
-        customBookings: loaded.customBookings || []
+        customBookings: loaded.customBookings || [],
+        lastAiPrompt: loaded.lastAiPrompt || '',
+        lastAiRawJson: loaded.lastAiRawJson || ''
       });
       store.lastSavedFilePath = filePath || fileName || '';
       this.showViewState('results');
@@ -1076,7 +1103,7 @@ class VacancesApp {
   /**
    * Efface complètement la recherche active, retire le bandeau supérieur et revient à l'onglet 1.
    */
-  clearActiveSearch() {
+  clearActiveSearch(resetForm = false) {
     store.clearActivePlan();
     if (this.els.tripOverviewBanner) {
       this.els.tripOverviewBanner.innerHTML = '';
@@ -1090,12 +1117,23 @@ class VacancesApp {
     if (this.els.flightsContent) this.els.flightsContent.innerHTML = '';
     if (this.els.summaryContent) this.els.summaryContent.innerHTML = '';
     if (this.els.organizedToursSection) this.els.organizedToursSection.innerHTML = '';
+    if (this.els.circuitEventsContent) this.els.circuitEventsContent.innerHTML = '';
+    if (this.els.circuitEventsCountBadge) this.els.circuitEventsCountBadge.hidden = true;
     if (this.els.toursTabCount) this.els.toursTabCount.hidden = true;
+    this.switchCircuitSubTab('itinerary');
+    if (resetForm) {
+      this.formController.resetCriteria();
+    }
     this.syncTripTabsAvailability();
     this.applyCircuitTheme();
     this.switchTab('prepare');
     this.notifyHostTripState();
-    this.modalController.showToast('Recherche effacée — vous pouvez préparer un nouveau voyage.', 'info');
+    this.modalController.showToast(
+      resetForm
+        ? 'Recherche effacée et critères de préparation réinitialisés.'
+        : 'Recherche effacée — vous pouvez préparer un nouveau voyage.',
+      'info'
+    );
   }
 
   /**
@@ -1151,6 +1189,21 @@ class VacancesApp {
       return res.directory;
     }
     return '';
+  }
+
+  async openDefaultExportFolderAsync() {
+    if (!window.chrome?.webview?.postMessage) {
+      this.modalController.showToast('L\'ouverture directe du dossier est disponible dans l\'application Windows Cap & Escales.', 'info');
+      return;
+    }
+    const dir = store.getPreferredSaveDirectory();
+    const res = await this.requestHostFileAction({
+      type: 'open_folder',
+      directory: dir
+    });
+    if (!res?.ok && res?.error) {
+      this.modalController.showToast(`Impossible d'ouvrir le dossier : ${res.error}`, 'warning');
+    }
   }
 
   async openUserManualAsync(revealOnly = false) {
@@ -1301,6 +1354,35 @@ class VacancesApp {
     if (this.els.btnModifyFromForm) {
       this.els.btnModifyFromForm.addEventListener('click', () => {
         this.handleModifyTripFromForm();
+      });
+    }
+
+    if (this.els.btnResetTripForm) {
+      this.els.btnResetTripForm.addEventListener('click', () => {
+        this.formController.resetCriteria();
+        this.modalController.showToast('Tous les critères de préparation ont été réinitialisés.', 'info');
+      });
+    }
+
+    document.getElementById('btnClearSearchKeepCriteria')?.addEventListener('click', () => {
+      this.modalController.closeModal('clearSearchConfirmModal');
+      this.clearActiveSearch(false);
+    });
+
+    document.getElementById('btnClearSearchAndReset')?.addEventListener('click', () => {
+      this.modalController.closeModal('clearSearchConfirmModal');
+      this.clearActiveSearch(true);
+    });
+
+    if (this.els.btnCircuitSubTabItinerary) {
+      this.els.btnCircuitSubTabItinerary.addEventListener('click', () => {
+        this.switchCircuitSubTab('itinerary');
+      });
+    }
+
+    if (this.els.btnCircuitSubTabEvents) {
+      this.els.btnCircuitSubTabEvents.addEventListener('click', () => {
+        this.switchCircuitSubTab('events');
       });
     }
 
@@ -1541,7 +1623,9 @@ class VacancesApp {
       checklistState: trip.checklistState || {},
       customChecklistItems: trip.customChecklistItems || [],
       personalNotes: trip.personalNotes || [],
-      customBookings: trip.customBookings || []
+      customBookings: trip.customBookings || [],
+      lastAiPrompt: trip.lastAiPrompt || '',
+      lastAiRawJson: trip.lastAiRawJson || ''
     });
 
     this.showViewState('results');
@@ -1560,7 +1644,9 @@ class VacancesApp {
     store.setActivePlan({
       criteria,
       plan: entry.plan,
-      sourceMode: entry.sourceMode || 'gemini'
+      sourceMode: entry.sourceMode || 'gemini',
+      lastAiPrompt: entry.prompt || '',
+      lastAiRawJson: entry.rawJson || ''
     });
     this.showViewState('results');
     this.switchTab('circuits');
@@ -1598,7 +1684,9 @@ class VacancesApp {
     store.setActivePlan({
       criteria,
       plan,
-      sourceMode: 'json-import'
+      sourceMode: 'json-import',
+      lastAiPrompt: '',
+      lastAiRawJson: rawJson || ''
     });
 
     this.showViewState('results');
@@ -1880,6 +1968,29 @@ class VacancesApp {
     }
   }
 
+  switchCircuitSubTab(subTab = 'itinerary') {
+    const isEvents = subTab === 'events';
+    if (this.els.btnCircuitSubTabItinerary) {
+      this.els.btnCircuitSubTabItinerary.classList.toggle('active', !isEvents);
+      this.els.btnCircuitSubTabItinerary.setAttribute('aria-selected', String(!isEvents));
+    }
+    if (this.els.btnCircuitSubTabEvents) {
+      this.els.btnCircuitSubTabEvents.classList.toggle('active', isEvents);
+      this.els.btnCircuitSubTabEvents.setAttribute('aria-selected', String(isEvents));
+    }
+    if (this.els.circuitSubTabItineraryPanel) {
+      this.els.circuitSubTabItineraryPanel.hidden = isEvents;
+    }
+    if (this.els.circuitSubTabEventsPanel) {
+      this.els.circuitSubTabEventsPanel.hidden = !isEvents;
+    }
+    if (!isEvents) {
+      setTimeout(() => {
+        this.mapController.invalidateSize();
+      }, 60);
+    }
+  }
+
   /**
    * Met à jour le rendu complet des onglets de résultats et de la carte Leaflet pour le plan actif.
    */
@@ -1940,9 +2051,22 @@ class VacancesApp {
         store.syncCurrentTripIfSaved();
         this.renderCurrentResults();
       },
-      onClearSearch: () => this.clearActiveSearch()
+      onClearSearch: () => {
+        const modal = document.getElementById('clearSearchConfirmModal');
+        if (modal) {
+          modal.hidden = false;
+        } else {
+          this.clearActiveSearch(false);
+        }
+      }
     });
     renderAdvisoriesBanner(this.els.advisoriesBanner, { plan });
+    renderEventsAndAlertsTab(this.els.circuitEventsContent, { plan, criteria });
+    if (this.els.circuitEventsCountBadge) {
+      const evTotal = (plan.eventsAndFestivals?.length || 0) + (plan.majorDisruptiveEvents?.length || 0);
+      this.els.circuitEventsCountBadge.textContent = String(evTotal);
+      this.els.circuitEventsCountBadge.hidden = evTotal === 0;
+    }
 
     if (this.els.btnMapGoogleMaps) {
       this.els.btnMapGoogleMaps.href = buildCircuitGoogleMapsUrl(selectedCircuit, plan.destination);
@@ -2058,6 +2182,7 @@ class VacancesApp {
         this.notifyHostTripState();
       },
       onSaveTripFile: () => this.saveCurrentTripToFileAsync(),
+      onOpenExportFolder: () => this.openDefaultExportFolderAsync(),
       onOpenRoadbookShare: (payload) => this.openRoadbookShareModal(payload),
       onExportWordFile: (payload) => this.saveWordDocxToFileAsync(payload),
       onExportPdfFile: (payload) => this.exportPdfDirectToFileAsync(payload),

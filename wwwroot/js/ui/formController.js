@@ -1469,6 +1469,105 @@ export class FormController {
     this.clearErrors();
   }
 
+  /**
+   * Remet tous les critères du formulaire de préparation à leurs valeurs par défaut.
+   */
+  resetCriteria() {
+    this.setTransportMode('flight', false);
+    this.setReturnAirportMode('auto');
+    this.setFlightStopsPref('any');
+    this.setFlightCabinClass('economy');
+    if (this.els.otherTransportInput) this.els.otherTransportInput.value = '';
+    this.els.destination.value = '';
+    if (this.els.wishes) this.els.wishes.value = '';
+    if (this.els.homeCity) this.els.homeCity.value = 'Lyon';
+    if (this.els.maxAirportDistance) {
+      this.els.maxAirportDistance.value = '200';
+      this.syncRadiusChips();
+    }
+    if (this.els.organizedBudgetCheckboxes) {
+      this.els.organizedBudgetCheckboxes.querySelectorAll('input[type="checkbox"]').forEach((box) => {
+        box.checked = true;
+      });
+      if (this.els.chkCompareMultiBudgets) this.els.chkCompareMultiBudgets.checked = true;
+    }
+    this.refreshNearbyAirports(false);
+    this.els.originAirport.value = '';
+    this.syncOriginQuickChips();
+    if (this.els.carArrivalCity) this.els.carArrivalCity.value = '';
+    this.majorStops = [];
+    this.renderMajorStops();
+    this.setDateMode('duration');
+    this.initDefaultDates();
+
+    this.adults = 2;
+    this.els.adultsCount.textContent = '2';
+    this.childrenAges = [];
+    this.renderChildrenAges();
+    this.setTravelerProfile('couple', false);
+    this.setAdventureProfile('balanced');
+
+    if (this.els.transportComboCheckboxes) {
+      this.els.transportComboCheckboxes.querySelectorAll('input[type="checkbox"]').forEach((box) => {
+        box.checked = box.value === 'flight';
+      });
+      this.updateTransportComboHint();
+    }
+
+    if (this.els.accommodationChips) {
+      let matched = false;
+      this.els.accommodationChips.querySelectorAll('.choice-chip').forEach((chip) => {
+        const isDefault = chip.dataset.accom === 'Hôtel';
+        chip.classList.toggle('active', isDefault);
+        if (isDefault) matched = true;
+      });
+      if (!matched) {
+        const first = this.els.accommodationChips.querySelector('.choice-chip');
+        if (first) first.classList.add('active');
+      }
+    }
+
+    if (this.els.hotelStandingChips) {
+      this.els.hotelStandingChips.querySelectorAll('.choice-chip').forEach((chip) => {
+        chip.classList.toggle('active', chip.dataset.standing === 'Confort (3★)');
+      });
+    }
+
+    if (this.els.diningStyleChips) {
+      this.els.diningStyleChips.querySelectorAll('.choice-chip').forEach((chip) => {
+        chip.classList.toggle('active', chip.dataset.dining === 'Cuisine familiale / Bistrot');
+      });
+    }
+
+    if (this.els.tripExpectationsCheckboxes && this.els.chkMagicOpere) {
+      this.els.tripExpectationsCheckboxes.querySelectorAll('input[type="checkbox"]').forEach((box) => {
+        box.checked = false;
+      });
+      this.els.chkMagicOpere.checked = true;
+      this.updateTripExpectationsHint();
+    }
+
+    if (this.els.paceControl) {
+      this.els.paceControl.querySelectorAll('.seg-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.pace === 'balanced');
+      });
+    }
+    this.setPlanningDetailLevel(3);
+    this.setLocalGuideMode('none');
+    this.setHikingLevel('moderate');
+    if (this.els.chkEcoResponsible) this.els.chkEcoResponsible.checked = false;
+
+    if (this.els.budgetControl) {
+      this.els.budgetControl.querySelectorAll('.seg-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.budget === 'mid');
+      });
+    }
+    this.els.budgetCap.value = '';
+    this.updateDateSummary();
+    this.updateLiveSummary();
+    this.clearErrors();
+  }
+
   showErrors(errors) {
     if (!errors || errors.length === 0) {
       this.clearErrors();

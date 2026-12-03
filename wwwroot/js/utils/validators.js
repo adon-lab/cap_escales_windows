@@ -460,6 +460,35 @@ export function validateAndNormalizePlan(rawPlan) {
     },
     organizedToursComparison,
     circuits,
-    checklist: Array.isArray(rawPlan.checklist) ? rawPlan.checklist : []
+    checklist: Array.isArray(rawPlan.checklist) ? rawPlan.checklist : [],
+    eventsAndFestivals: Array.isArray(rawPlan.eventsAndFestivals)
+      ? rawPlan.eventsAndFestivals
+          .filter((e) => e && (e.name || e.title))
+          .map((e) => ({
+            name: String(e.name || e.title || '').trim(),
+            category: String(e.category || 'festival').toLowerCase(),
+            dates: String(e.dates || '').trim(),
+            location: String(e.location || '').trim(),
+            isRecurringAnnual: Boolean(e.isRecurringAnnual),
+            description: String(e.description || '').trim(),
+            bookingTip: String(e.bookingTip || '').trim(),
+            url: String(e.url || '').trim()
+          }))
+      : [],
+    majorDisruptiveEvents: Array.isArray(rawPlan.majorDisruptiveEvents)
+      ? rawPlan.majorDisruptiveEvents
+          .filter((m) => m && (m.name || m.title))
+          .map((m) => {
+            const sev = String(m.severity || 'modere').toLowerCase();
+            return {
+              name: String(m.name || m.title || '').trim(),
+              severity: sev === 'eleve' || sev === 'élevé' ? 'eleve' : sev === 'info' ? 'info' : 'modere',
+              dates: String(m.dates || '').trim(),
+              affectedArea: String(m.affectedArea || '').trim(),
+              impact: String(m.impact || '').trim(),
+              advice: String(m.advice || '').trim()
+            };
+          })
+      : []
   };
 }

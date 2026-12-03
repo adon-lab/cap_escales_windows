@@ -6775,3 +6775,309 @@ textarea.form-textarea:focus {
   gap: 8px;
   flex-wrap: wrap;
 }
+
+.summary-save-sidecar-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.summary-save-sidecar-check input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--ocean-700);
+}
+
+/* =========================================================================
+   Sous-onglets Onglet 2 (Itinéraire & Carte / Événements & Alertes majeures)
+   ========================================================================= */
+
+.circuits-subtabs-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 6px;
+  background: var(--sand-100);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  width: fit-content;
+}
+
+.circuits-subtab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.circuits-subtab-btn:hover {
+  color: var(--text-primary);
+  background: var(--white);
+}
+
+.circuits-subtab-btn.active {
+  background: var(--ocean-700);
+  color: #ffffff;
+  box-shadow: var(--shadow-sm);
+}
+
+.subtab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: var(--coral-500);
+  color: #ffffff;
+}
+
+.circuits-subtab-btn.active .subtab-badge {
+  background: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}
+
+.events-alerts-section {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.events-header-card {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 18px 20px;
+}
+
+.events-header-card h3 {
+  margin: 4px 0 6px;
+  color: var(--text-primary);
+}
+
+.events-header-card p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  max-width: 780px;
+}
+
+.events-header-counters {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pill-alert-count {
+  background: rgba(232, 106, 80, 0.16);
+  color: var(--coral-600);
+  border-color: rgba(232, 106, 80, 0.35);
+}
+
+.events-block {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.major-events-grid,
+.events-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+  gap: 14px;
+}
+
+.major-event-card,
+.event-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+}
+
+.major-event-card.major-severity--high {
+  border-left: 4px solid var(--coral-500);
+}
+
+.major-event-card.major-severity--med {
+  border-left: 4px solid var(--amber-600);
+}
+
+.major-event-card.major-severity--info {
+  border-left: 4px solid var(--ocean-500);
+}
+
+.major-event-head,
+.event-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.major-severity-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.major-severity-pill.major-severity--high {
+  background: rgba(232, 106, 80, 0.16);
+  color: var(--coral-600);
+}
+
+.major-severity-pill.major-severity--med {
+  background: rgba(245, 158, 11, 0.16);
+  color: var(--amber-600);
+}
+
+.major-severity-pill.major-severity--info {
+  background: rgba(11, 110, 153, 0.14);
+  color: var(--ocean-700);
+}
+
+[data-theme="dark"] .major-severity-pill.major-severity--high {
+  color: #ff9c87;
+}
+
+[data-theme="dark"] .major-severity-pill.major-severity--med {
+  color: #fcd34d;
+}
+
+[data-theme="dark"] .major-severity-pill.major-severity--info {
+  color: #7dd3fc;
+}
+
+.event-cat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--sand-100);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.event-recurring-pill {
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: rgba(13, 148, 136, 0.14);
+  color: var(--lagoon-600);
+}
+
+[data-theme="dark"] .event-recurring-pill {
+  color: #5eead4;
+}
+
+.major-event-card h4,
+.event-card h4 {
+  margin: 0;
+  font-size: 1.02rem;
+  color: var(--text-primary);
+}
+
+.event-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.event-dates-pill,
+.event-location-pill {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  background: var(--sand-100);
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+}
+
+.event-location {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.event-desc {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--text-primary);
+}
+
+.event-tip-box {
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: var(--sand-100);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.83rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.event-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+.events-empty-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 16px 18px;
+}
+
+.events-empty-card > span {
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.events-empty-card strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--text-primary);
+}
+
+.events-empty-card p {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+}
+
+.events-empty-card--ok {
+  border-left: 4px solid var(--lagoon-600);
+}
+
+.launchpad-reset {
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+}

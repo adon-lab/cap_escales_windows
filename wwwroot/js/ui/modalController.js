@@ -56,6 +56,7 @@ export class ModalController {
       btnClearDefaultBaseDir: document.getElementById('btnClearDefaultBaseDir'),
       chkSettingHeaderAutoHide: document.getElementById('chkSettingHeaderAutoHide'),
       chkSettingHeaderHidden: document.getElementById('chkSettingHeaderHidden'),
+      chkSettingSavePromptJson: document.getElementById('chkSettingSavePromptJson'),
       btnClearApiKeys: document.getElementById('btnClearApiKeys'),
       savedTripsModal: document.getElementById('savedTripsModal'),
       savedTripsList: document.getElementById('savedTripsList'),
@@ -94,6 +95,7 @@ export class ModalController {
       imagePreviewTitle: document.getElementById('imagePreviewTitle'),
       imagePreviewKindBadge: document.getElementById('imagePreviewKindBadge'),
       firstLaunchFolderModal: document.getElementById('firstLaunchFolderModal'),
+      clearSearchConfirmModal: document.getElementById('clearSearchConfirmModal'),
       helpModal: document.getElementById('helpModal'),
       helpManualPathLabel: document.getElementById('helpManualPathLabel'),
       btnHelpOpenFlightSettings: document.getElementById('btnHelpOpenFlightSettings'),
@@ -142,7 +144,7 @@ export class ModalController {
       });
     });
 
-    [this.els.settingsModal, this.els.savedTripsModal, this.els.geminiWebModal, this.els.historyModal, this.els.adjustTripModal, this.els.roadbookShareModal, this.els.quickDayBookingModal, this.els.imagePreviewModal, this.els.firstLaunchFolderModal, this.els.helpModal].forEach((backdrop) => {
+    [this.els.settingsModal, this.els.savedTripsModal, this.els.geminiWebModal, this.els.historyModal, this.els.adjustTripModal, this.els.roadbookShareModal, this.els.quickDayBookingModal, this.els.imagePreviewModal, this.els.firstLaunchFolderModal, this.els.clearSearchConfirmModal, this.els.helpModal].forEach((backdrop) => {
       if (!backdrop) return;
       backdrop.addEventListener('click', (e) => {
         if (e.target === backdrop) {
@@ -170,6 +172,7 @@ export class ModalController {
             store.updateSettings({ firstLaunchFolderPrompted: true });
           }
         }
+        if (this.els.clearSearchConfirmModal) this.els.clearSearchConfirmModal.hidden = true;
         this.els.helpModal.hidden = true;
       }
     });
@@ -583,7 +586,8 @@ export class ModalController {
         duffelToken: this.els.inputDuffelToken.value.trim(),
         defaultBaseDirectory: this.els.inputDefaultBaseDir?.value.trim() || '',
         headerTopAutoHide: Boolean(this.els.chkSettingHeaderAutoHide?.checked),
-        headerTopHidden: Boolean(this.els.chkSettingHeaderHidden?.checked)
+        headerTopHidden: Boolean(this.els.chkSettingHeaderHidden?.checked),
+        savePromptAndJsonWithTrip: Boolean(this.els.chkSettingSavePromptJson?.checked)
       });
 
       this.renderWebAiPickers();
@@ -637,6 +641,9 @@ export class ModalController {
     }
     if (this.els.chkSettingHeaderHidden) {
       this.els.chkSettingHeaderHidden.checked = Boolean(s.headerTopHidden);
+    }
+    if (this.els.chkSettingSavePromptJson) {
+      this.els.chkSettingSavePromptJson.checked = Boolean(s.savePromptAndJsonWithTrip);
     }
   }
 

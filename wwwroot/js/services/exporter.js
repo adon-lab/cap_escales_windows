@@ -518,6 +518,37 @@ export function buildTripDocxBytes({ criteria, plan, circuit, circuits = null, c
     )
   );
 
+  // Événements, spectacles & alertes majeures sur la période
+  const evList = Array.isArray(plan.eventsAndFestivals) ? plan.eventsAndFestivals : [];
+  const majList = Array.isArray(plan.majorDisruptiveEvents) ? plan.majorDisruptiveEvents : [];
+  if (evList.length > 0 || majList.length > 0) {
+    parts.push(wH1('Événements, spectacles & alertes majeures sur la période'));
+    majList.forEach((m) => {
+      parts.push(
+        wCallout(
+          `⚠️ Événement majeur (${m.severity || 'info'}) : ${m.name || ''}`,
+          [
+            `${m.dates || ''} ${m.affectedArea ? `• Zone : ${m.affectedArea}` : ''}`.trim(),
+            m.impact || '',
+            m.advice ? `Conseil : ${m.advice}` : ''
+          ],
+          m.severity === 'eleve' ? 'FDEEEE' : 'FEF6E6',
+          m.severity === 'eleve' ? 'C93B3B' : 'C47D17'
+        )
+      );
+    });
+    evList.forEach((ev) => {
+      const recur = ev.isRecurringAnnual ? ' [Récurrent chaque année]' : '';
+      const evUrl = sanitizeExternalUrl(ev.url);
+      const baseText = `${ev.dates ? `${ev.dates} • ` : ''}${ev.location || ''}${recur}${ev.description ? ` — ${ev.description}` : ''}${ev.bookingTip ? ` (${ev.bookingTip})` : ''}`;
+      if (evUrl) {
+        parts.push(wRichBullet(`${ev.name || 'Événement'} : `, wLink(evUrl, evUrl) + wRun(` — ${baseText}`), '0B6E99'));
+      } else {
+        parts.push(wBullet(`${ev.name || 'Événement'} : `, baseText, '0B6E99'));
+      }
+    });
+  }
+
   if (isMulti) {
     parts.push(wH1(`Comparatif des ${targetCircuits.length} solutions proposées`));
     const compRows = targetCircuits.map((c, idx) => {
@@ -985,22 +1016,30 @@ export function downloadWordFile(docxBytes, destination, circuitTitle, { allCoun
  */
 export function preparePdfPrintDom(options = null) {
   const prevTitle = document.title;
-  const isAll = options?.exportScope === 'all' && Array.isArray(options?.circuits) && options.circuits.length > 1;
-  const suggestedFileName = options?.plan
-    ? buildPdfFileName(options.plan.destination, options.circuit?.title, isAll ? options.circuits.length : 0)
+  const plan = options?.plan || null;
+  const criteria = options?.criteria || {};
+  const circuit = options?.circuit || plan?.circuits?.[0] || null;
+  const allCircuits = Array.isArray(options?.circuits) && options.circuits.length > 0
+    ? options.circuits
+    : (circuit ? [circuit] : []);
+  const isAll = options?.exportScope === 'all' && allCircuits.length > 1;
+  const targetCircuits = isAll ? allCircuits : (circuit ? [circuit] : []);
+
+  const suggestedFileName = plan
+    ? buildPdfFileName(plan.destination, circuit?.title, isAll ? allCircuits.length : 0)
     : 'Cap et Escales - Carnet de voyage.pdf';
 
-  if (options?.plan) {
+  if (plan) {
     document.title = buildExportBaseName(
-      options.plan.destination,
-      options.circuit?.title,
-      isAll ? options.circuits.length : 0
+      plan.destination,
+      circuit?.title,
+      isAll ? allCircuits.length : 0
     );
   }
 
   let container = null;
-  if (isAll) {
-    const { criteria, plan, circuits, checklistState = {}, customChecklistItems = [], personalNotes = [] } = options;
+  if (plan && targetCircuits.length > 0) {
+    const { checklistState = {}, customChecklistItems = [], personalNotes = [] } = options || {};
     const totalTravelers = Math.max(1, (criteria.adults || 2) + (criteria.childrenAges?.length || 0));
     const s = plan.seasonSummary || {};
     const r = plan.countryRisks || {};
@@ -1010,14 +1049,69 @@ export function preparePdfPrintDom(options = null) {
       allCats.push({ category: 'Ajouts personnels', items: customChecklistItems });
     }
 
-    const compRowsHtml = circuits
-      .map((c, idx) => {
-        const tot = c.budgetEstimateEur?.grandTotal || 0;
-        return `<tr><td><strong>Solution ${idx + 1}</strong></td><td>${escapeHtml(c.style || '')}</td><td>${escapeHtml(c.title || '')}</td><td>${escapeHtml(c.pace || '—')}</td><td>${c.totalDistanceKm || 0} km</td><td><strong>${formatEur(tot)}</strong></td><td>${formatEur(tot / totalTravelers)}</td></tr>`;
-      })
-      .join('');
+    const renderPdfThumbs = (atts) => {
+      const list = Array.isArray(atts)
+        ? atts.filter((a) => a && typeof a.dataUrl === 'string' && a.dataUrl.startsWith('data:image/'))
+        : [];
+      if (list.length === 0) return '';
+      return `<div class="pdf-thumbs-row">${list
+        .map(
+          (a) =>
+            `<div class="pdf-thumb-card"><img src="${escapeHtml(a.dataUrl)}" alt="${escapeHtml(a.name || '')}" /><span>${a.kind === 'plan' ? 'Plan' : 'Photo'}</span></div>`
+        )
+        .join('')}</div>`;
+    };
 
-    const solutionsHtml = circuits
+    const budgetSectionHtml = isAll
+      ? `<section class="pdf-section">
+          <h2>Comparatif des ${targetCircuits.length} solutions</h2>
+          <table class="pdf-table">
+            <thead><tr><th>Option</th><th>Style</th><th>Itinéraire</th><th>Rythme</th><th>Distance</th><th>Total groupe</th><th>Par pers.</th></tr></thead>
+            <tbody>
+              ${targetCircuits
+                .map((c, idx) => {
+                  const tot = c.budgetEstimateEur?.grandTotal || 0;
+                  return `<tr><td><strong>Solution ${idx + 1}</strong></td><td>${escapeHtml(c.style || '')}</td><td>${escapeHtml(c.title || '')}</td><td>${escapeHtml(c.pace || '—')}</td><td>${c.totalDistanceKm || 0} km</td><td><strong>${formatEur(tot)}</strong></td><td>${formatEur(tot / totalTravelers)}</td></tr>`;
+                })
+                .join('')}
+            </tbody>
+          </table>
+        </section>`
+      : (() => {
+          const b = targetCircuits[0]?.budgetEstimateEur || {};
+          const grand = Number(b.grandTotal) || 0;
+          const perPers = grand / totalTravelers;
+          const perDay = grand / Math.max(1, criteria.durationDays || targetCircuits[0]?.days?.length || 1);
+          const rows = [
+            ['Transport principal (aller-retour)', b.flightsTotal || 0],
+            ['Hébergements', b.accommodationTotal || 0],
+            ['Transport sur place', b.localTransportTotal || 0],
+            ['Activités payantes & restauration', b.activitiesAndFoodTotal || 0]
+          ];
+          return `
+            <section class="pdf-section">
+              <h2>Budget estimé</h2>
+              <div class="pdf-kpi-row">
+                <div class="pdf-kpi"><small>Total groupe (${totalTravelers} pers.)</small><strong>${formatEur(grand)}</strong></div>
+                <div class="pdf-kpi"><small>Par voyageur</small><strong>${formatEur(perPers)}</strong></div>
+                <div class="pdf-kpi"><small>Par jour</small><strong>${formatEur(perDay)}</strong></div>
+              </div>
+              <table class="pdf-table">
+                <thead><tr><th>Poste de dépense</th><th>Montant estimé</th><th>Part</th></tr></thead>
+                <tbody>
+                  ${rows
+                    .map(([lbl, val]) => {
+                      const pct = grand > 0 ? Math.round((val / grand) * 100) : 0;
+                      return `<tr><td>${escapeHtml(lbl)}</td><td><strong>${formatEur(val)}</strong></td><td>${pct} %</td></tr>`;
+                    })
+                    .join('')}
+                </tbody>
+              </table>
+            </section>
+          `;
+        })();
+
+    const solutionsHtml = targetCircuits
       .map((c, idx) => {
         const fp = c.flightPlan || {};
         const airlineEntries = (fp.airlineDetails?.length ? fp.airlineDetails : (fp.airlines || []).map((name) => ({ name, url: '' }))).map(
@@ -1028,42 +1122,79 @@ export function preparePdfPrintDom(options = null) {
             const acts = (day.activities || [])
               .map((act) => {
                 if (typeof act === 'string') return `<li>${escapeHtml(act)}</li>`;
-                if (!act.isPaid) return `<li>${escapeHtml(act.title)} (accès libre)</li>`;
+                const tBadge = act.timeLabel ? `<span class="pdf-time-badge">${escapeHtml(act.timeLabel)}</span> ` : '';
+                const thumbs = act.isUserCustom ? renderPdfThumbs(act.attachments) : '';
+                if (!act.isPaid) {
+                  return `<li>${tBadge}${escapeHtml(act.title)}${act.isScheduleMarker ? '' : ' <span class="pdf-muted">(accès libre)</span>'}${thumbs}</li>`;
+                }
                 const prov = resolveProviderUrl(act.providerName, act.title, plan.destination, act.providerUrl);
                 const price = act.estimatedPricePerPersonEur > 0 ? ` (~${formatEur(act.estimatedPricePerPersonEur)}/pers)` : '';
-                return `<li><strong>${escapeHtml(act.title)}</strong>${escapeHtml(price)} — <a href="${escapeHtml(prov.url)}">${escapeHtml(act.providerName || 'Site officiel')}</a></li>`;
+                return `<li>${tBadge}<strong>${escapeHtml(act.title)}</strong>${escapeHtml(price)} — <a href="${escapeHtml(prov.url)}">${escapeHtml(act.providerName || 'Site officiel')}</a>${thumbs}</li>`;
               })
               .join('');
-            const meals = [...(day.meals?.lunch || []).map((m) => ({ ...m, slot: 'Midi' })), ...(day.meals?.dinner || []).map((m) => ({ ...m, slot: 'Soir' }))]
+
+            const meals = [
+              ...(day.meals?.lunch || []).map((m) => ({ ...m, slot: 'Midi' })),
+              ...(day.meals?.dinner || []).map((m) => ({ ...m, slot: 'Soir' }))
+            ]
               .map((m) => {
+                const tBadge = m.timeLabel ? `<span class="pdf-time-badge">${escapeHtml(m.timeLabel)}</span> ` : '';
+                const thumbs = m.isUserCustom ? renderPdfThumbs(m.attachments) : '';
+                if (m.atAccommodation) {
+                  return `<li>${tBadge}<strong>${m.slot} (à l'hébergement) :</strong> ${escapeHtml(m.name)} (${escapeHtml(m.priceRangeEur || 'Inclus')})${thumbs}</li>`;
+                }
                 const l = resolveRestaurantUrl(m.name, day.locationName, plan.destination, m.url);
-                return `<li><strong>${m.slot} :</strong> <a href="${escapeHtml(l.url)}">${escapeHtml(m.name)}</a> (${escapeHtml(m.cuisine || '')} • ${escapeHtml(m.priceRangeEur || '')})</li>`;
+                return `<li>${tBadge}<strong>${m.slot} :</strong> <a href="${escapeHtml(l.url)}">${escapeHtml(m.name)}</a> <span class="pdf-muted">(${escapeHtml(m.cuisine || '')}${m.priceRangeEur ? ` • ${escapeHtml(m.priceRangeEur)}` : ''})</span>${thumbs}</li>`;
               })
               .join('');
+
             const accoms = (day.accommodationOptions || [])
               .filter((a) => a && (a.isUserCustom || a.estimatedNightEur > 0))
               .map((opt) => {
+                const tBadge = opt.timeLabel ? `<span class="pdf-time-badge">${escapeHtml(opt.timeLabel)}</span> ` : '';
                 const site = sanitizeExternalUrl(opt.websiteUrl);
                 const label = site ? `<a href="${escapeHtml(site)}">${escapeHtml(opt.name)}</a>` : `<strong>${escapeHtml(opt.name)}</strong>`;
-                return `<li><strong>Hébergement :</strong> ${label} (${escapeHtml(opt.type || '')}) • ~${formatEur(opt.estimatedNightEur)}/nuit</li>`;
+                const priceStr = opt.isUserCustom && !(opt.estimatedNightEur > 0) ? 'Inclus / déjà réglé' : `~${formatEur(opt.estimatedNightEur)}/nuit`;
+                const thumbs = opt.isUserCustom ? renderPdfThumbs(opt.attachments) : '';
+                return `<li>${tBadge}<strong>Hébergement :</strong> ${label} <span class="pdf-muted">(${escapeHtml(opt.type || '')}) • ${escapeHtml(priceStr)}</span>${thumbs}</li>`;
               })
               .join('');
+
+            const avoids = (day.toAvoid || [])
+              .filter((it) => it && it.name)
+              .map(
+                (it) =>
+                  `<li><strong>À éviter :</strong> ${escapeHtml(it.name)}${it.reason ? ` — ${escapeHtml(it.reason)}` : ''}${it.betterAlternative ? ` <span class="pdf-muted">(Mieux vaut : ${escapeHtml(it.betterAlternative)})</span>` : ''}${it.isUserCustom ? renderPdfThumbs(it.attachments) : ''}</li>`
+              )
+              .join('');
+
             return `
-              <div class="print-sol-day">
-                <h4>Jour ${day.dayNumber} — ${escapeHtml(day.title)} <small>(${escapeHtml(day.locationName)} • ${escapeHtml(day.travelTime || '—')})</small></h4>
-                ${acts ? `<ul>${acts}</ul>` : ''}
-                ${meals ? `<ul>${meals}</ul>` : ''}
-                ${accoms ? `<ul>${accoms}</ul>` : ''}
-              </div>
+              <article class="pdf-day-card">
+                <div class="pdf-day-head">
+                  <span class="pdf-day-badge">J${day.dayNumber}</span>
+                  <div>
+                    <h4>${escapeHtml(day.title)}</h4>
+                    <div class="pdf-day-sub">${escapeHtml(day.locationName)}${day.travelTime ? ` • ${escapeHtml(day.travelTime)}` : ''}${day.distanceKm ? ` (${day.distanceKm} km)` : ''}</div>
+                  </div>
+                </div>
+                ${acts ? `<div class="pdf-block-label">Programme &amp; visites</div><ul class="pdf-list">${acts}</ul>` : ''}
+                ${meals ? `<div class="pdf-block-label">Restauration</div><ul class="pdf-list">${meals}</ul>` : ''}
+                ${accoms ? `<div class="pdf-block-label">Hébergement</div><ul class="pdf-list">${accoms}</ul>` : ''}
+                ${avoids ? `<div class="pdf-block-label pdf-block-label--warn">Points d'attention</div><ul class="pdf-list">${avoids}</ul>` : ''}
+                ${day.logisticsTip ? `<div class="pdf-tip"><strong>Conseil :</strong> ${escapeHtml(day.logisticsTip)}</div>` : ''}
+              </article>
             `;
           })
           .join('');
+
         const b = c.budgetEstimateEur || {};
         return `
-          <section class="print-sol-break print-sol-section">
-            <h2>Solution ${idx + 1}/${circuits.length} — ${escapeHtml(c.style || '')} : ${escapeHtml(c.title || '')}</h2>
-            <p class="print-sol-meta">Rythme : ${escapeHtml(c.pace || '—')} • Distance : ${c.totalDistanceKm || 0} km • Budget total : <strong>${formatEur(b.grandTotal || 0)}</strong> (${formatEur((b.grandTotal || 0) / totalTravelers)}/pers.)</p>
-            ${airlineEntries.length > 0 ? `<p class="print-sol-meta"><strong>Compagnies :</strong> ${airlineEntries.map((a) => `<a href="${escapeHtml(a.url)}">${escapeHtml(a.name)}</a>`).join(' • ')}</p>` : ''}
+          <section class="${idx > 0 ? 'pdf-page-break ' : ''}pdf-section">
+            <div class="pdf-solution-header">
+              <h2>${isAll ? `Solution ${idx + 1}/${targetCircuits.length} — ` : ''}${escapeHtml(c.style || '')} : ${escapeHtml(c.title || '')}</h2>
+              <p class="pdf-muted">Rythme : ${escapeHtml(c.pace || '—')} • Distance : ${c.totalDistanceKm || 0} km • Budget total : <strong>${formatEur(b.grandTotal || 0)}</strong> (${formatEur((b.grandTotal || 0) / totalTravelers)}/pers.)</p>
+              ${airlineEntries.length > 0 ? `<p class="pdf-muted"><strong>Compagnies suggérées :</strong> ${airlineEntries.map((a) => `<a href="${escapeHtml(a.url)}">${escapeHtml(a.name)}</a>`).join(' • ')}</p>` : ''}
+            </div>
             ${daysHtml}
           </section>
         `;
@@ -1072,7 +1203,7 @@ export function preparePdfPrintDom(options = null) {
 
     const toursHtml =
       verifiedTours.length > 0
-        ? `<section class="print-sol-break"><h2>Comparatif circuits organisés</h2><table><thead><tr><th>Voyagiste</th><th>Circuit</th><th>Durée</th><th>Tarif / pers.</th></tr></thead><tbody>${verifiedTours
+        ? `<section class="pdf-section pdf-page-break"><h2>Comparatif circuits organisés</h2><table class="pdf-table"><thead><tr><th>Voyagiste</th><th>Circuit</th><th>Durée</th><th>Tarif / pers.</th></tr></thead><tbody>${verifiedTours
             .map((t) => {
               const l = resolveTourOperatorUrl(t.operatorName, t.tourTitle, plan.destination, t.url);
               return `<tr><td>${escapeHtml(t.operatorName)}</td><td><a href="${escapeHtml(l.url)}">${escapeHtml(t.tourTitle)}</a></td><td>${t.durationDays} j</td><td>${formatEur(t.estimatedPricePerPersonEur)}</td></tr>`;
@@ -1082,49 +1213,87 @@ export function preparePdfPrintDom(options = null) {
 
     const notesHtml =
       Array.isArray(personalNotes) && personalNotes.length > 0
-        ? `<section><h2>Mes notes personnelles</h2>${personalNotes
+        ? `<section class="pdf-section"><h2>Mes notes personnelles</h2><div class="pdf-two-col">${personalNotes
             .map((n) => {
               const cat = getPersonalNoteCategory(n.category);
-              return `<div class="print-sol-day"><strong>[${escapeHtml(cat.label)}] ${escapeHtml(n.title || 'Note')}</strong>${n.detail ? `<p>${escapeHtml(n.detail)}</p>` : ''}</div>`;
+              return `<div class="pdf-note-box"><strong>[${escapeHtml(cat.label)}] ${escapeHtml(n.title || 'Note')}</strong>${n.detail ? `<p>${escapeHtml(n.detail)}</p>` : ''}</div>`;
             })
-            .join('')}</section>`
+            .join('')}</div></section>`
         : '';
 
-    const checklistPrintHtml = `<section><h2>Checklist de préparation</h2>${allCats
+    const checklistPrintHtml = `<section class="pdf-section"><h2>Checklist de préparation</h2><div class="pdf-two-col">${allCats
       .map(
         (cat, cIdx) =>
-          `<h4>${escapeHtml(cat.category)}</h4><ul>${(cat.items || [])
+          `<div class="pdf-checklist-cat"><h4>${escapeHtml(cat.category)}</h4><ul class="pdf-list">${(cat.items || [])
             .map((item, iIdx) => {
               const checked = Boolean(checklistState[`${cIdx}:${iIdx}:${item}`]);
               return `<li>${checked ? '☑' : '☐'} ${escapeHtml(item)}</li>`;
             })
-            .join('')}</ul>`
+            .join('')}</ul></div>`
       )
-      .join('')}</section>`;
+      .join('')}</div></section>`;
+
+    const pdfEventsList = Array.isArray(plan.eventsAndFestivals) ? plan.eventsAndFestivals : [];
+    const pdfMajorList = Array.isArray(plan.majorDisruptiveEvents) ? plan.majorDisruptiveEvents : [];
+    const pdfEventsHtml =
+      pdfEventsList.length > 0 || pdfMajorList.length > 0
+        ? `<section class="pdf-section">
+            <h2>Événements, spectacles &amp; alertes majeures</h2>
+            ${pdfMajorList
+              .map(
+                (m) =>
+                  `<div class="pdf-info-card" style="border-left-color:${m.severity === 'eleve' ? '#c93b3b' : '#c47d17'};margin-bottom:8px;">
+                    <h3>⚠️ ${escapeHtml(m.name || '')} <span class="pdf-muted">(${escapeHtml(m.dates || '')}${m.affectedArea ? ` • ${escapeHtml(m.affectedArea)}` : ''})</span></h3>
+                    <p>${escapeHtml(m.impact || '')}${m.advice ? ` <strong>Conseil :</strong> ${escapeHtml(m.advice)}` : ''}</p>
+                  </div>`
+              )
+              .join('')}
+            ${pdfEventsList.length > 0 ? `<ul class="pdf-list">${pdfEventsList
+              .map(
+                (ev) =>
+                  `<li><strong>${escapeHtml(ev.name || '')}</strong>${ev.isRecurringAnnual ? ' <span class="pdf-muted">(Récurrent chaque année)</span>' : ''} — ${escapeHtml(ev.dates || '')}${ev.location ? ` • ${escapeHtml(ev.location)}` : ''}${ev.description ? ` : ${escapeHtml(ev.description)}` : ''}${ev.bookingTip ? ` <em>(${escapeHtml(ev.bookingTip)})</em>` : ''}</li>`
+              )
+              .join('')}</ul>` : ''}
+          </section>`
+        : '';
 
     container = document.createElement('div');
-    container.id = 'printAllSolutionsContainer';
+    container.id = 'printCleanPdfContainer';
     container.innerHTML = `
-      <header class="print-sol-cover">
-        <h1>${escapeHtml(plan.destination)} — Comparatif des ${circuits.length} solutions</h1>
-        <p>${escapeHtml(formatDateFr(criteria.startDate))} → ${escapeHtml(formatDateFr(criteria.endDate))} (${criteria.durationDays} jours) • ${escapeHtml(formatTravelersSummary(criteria.adults, criteria.childrenAges))}</p>
+      <header class="pdf-doc-header">
+        <div class="pdf-doc-kicker">CAP &amp; ESCALES • CARNET DE VOYAGE</div>
+        <h1>${escapeHtml(plan.destination)}${!isAll && circuit?.title ? ` — ${escapeHtml(circuit.title)}` : ` (${targetCircuits.length} solutions)`}</h1>
+        <p class="pdf-doc-meta">
+          ${escapeHtml(formatDateFr(criteria.startDate))} → ${escapeHtml(formatDateFr(criteria.endDate))} (${criteria.durationDays} jours)
+          • ${escapeHtml(formatTravelersSummary(criteria.adults, criteria.childrenAges))}
+          ${criteria.originLabel || criteria.originIata ? ` • Départ ${escapeHtml(criteria.originLabel || criteria.originIata)}` : ''}
+        </p>
       </header>
-      <section>
-        <h2>Météo &amp; Risques pays</h2>
-        <p><strong>${escapeHtml(s.weatherAlertTitle || s.periodLabel || 'Météo')} :</strong> ${escapeHtml(s.weatherAlertDetail || s.weatherSummary || '')}</p>
-        <p><strong>Risques pays :</strong> ${escapeHtml(r.summary || '')} — <a href="${escapeHtml(buildFranceDiplomatieUrl(plan.destination, r.officialAdvisoryUrl))}">Consulter France Diplomatie</a></p>
+
+      <section class="pdf-two-col pdf-section">
+        <div class="pdf-info-card">
+          <h3>Météo &amp; Saisonnalité</h3>
+          <p><strong>${escapeHtml(s.weatherAlertTitle || s.periodLabel || 'Météo')} :</strong> ${escapeHtml(s.weatherAlertDetail || s.weatherSummary || '')}</p>
+        </div>
+        <div class="pdf-info-card">
+          <h3>Sécurité &amp; Formalités</h3>
+          <p>${escapeHtml(r.summary || '')} — <a href="${escapeHtml(buildFranceDiplomatieUrl(plan.destination, r.officialAdvisoryUrl))}">Consulter France Diplomatie</a></p>
+        </div>
       </section>
-      <section>
-        <h2>Tableau comparatif des ${circuits.length} solutions</h2>
-        <table><thead><tr><th>Option</th><th>Style</th><th>Itinéraire</th><th>Rythme</th><th>Distance</th><th>Total groupe</th><th>Par pers.</th></tr></thead><tbody>${compRowsHtml}</tbody></table>
-      </section>
+
+      ${pdfEventsHtml}
+      ${budgetSectionHtml}
       ${solutionsHtml}
       ${toursHtml}
-      ${checklistPrintHtml}
       ${notesHtml}
+      ${checklistPrintHtml}
+
+      <footer class="pdf-doc-footer">
+        Cap &amp; Escales — Document préparé localement • © 2026 Arnaud Donne
+      </footer>
     `;
     document.body.appendChild(container);
-    document.body.classList.add('print-all-solutions');
+    document.body.classList.add('print-clean-pdf');
   }
 
   let cleaned = false;
@@ -1132,7 +1301,7 @@ export function preparePdfPrintDom(options = null) {
     if (cleaned) return;
     cleaned = true;
     document.title = prevTitle;
-    document.body.classList.remove('print-all-solutions');
+    document.body.classList.remove('print-clean-pdf');
     if (container && container.parentNode) {
       container.parentNode.removeChild(container);
     }
@@ -1600,7 +1769,8 @@ export function buildMobileRoadbookHtml({
         startDate: criteria.startDate || '',
         endDate: criteria.endDate || ''
       });
-      flightHtml = `<article class="card"><h3>🚆 Liaison principale</h3><p class="muted">${escapeHtml(criteria.originLabel || criteria.originIata || '—')} → ${escapeHtml(criteria.arrivalCity || plan.destination)}</p><div class="btn-row">${(mLinks || []).map((l) => `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(l.label || l.name || 'Voir')} ↗</a>`).join('')}</div></article>`;
+      const mLinksArr = Array.isArray(mLinks) ? mLinks : (mLinks?.links || []);
+      flightHtml = `<article class="card"><h3>🚆 Liaison principale</h3><p class="muted">${escapeHtml(criteria.originLabel || criteria.originIata || '—')} → ${escapeHtml(criteria.arrivalCity || plan.destination)}</p><div class="btn-row">${mLinksArr.map((l) => `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" class="mini-btn">${escapeHtml(l.label || l.name || 'Voir')} ↗</a>`).join('')}</div></article>`;
     }
 
     let carHtml = '';
@@ -1923,6 +2093,16 @@ export function buildMobileRoadbookHtml({
         )
         .join('')}
       ${customBookingsHtml}
+      ${(() => {
+        const rbEvs = Array.isArray(plan.eventsAndFestivals) ? plan.eventsAndFestivals : [];
+        const rbMaj = Array.isArray(plan.majorDisruptiveEvents) ? plan.majorDisruptiveEvents : [];
+        if (rbEvs.length === 0 && rbMaj.length === 0) return '';
+        return `<article class="card"><h3>🎉 Événements &amp; Alertes majeures</h3>${rbMaj
+          .map((m) => `<div class="sub-card" style="border-left:4px solid #c93b3b;"><strong>⚠️ ${escapeHtml(m.name || '')}</strong><div class="muted">${escapeHtml(m.dates || '')} • ${escapeHtml(m.impact || '')}</div></div>`)
+          .join('')}${rbEvs
+          .map((ev) => `<div class="sub-card"><strong>${escapeHtml(ev.name || '')}</strong><div class="muted">${escapeHtml(ev.dates || '')}${ev.location ? ` • ${escapeHtml(ev.location)}` : ''}${ev.description ? ` — ${escapeHtml(ev.description)}` : ''}</div></div>`)
+          .join('')}</article>`;
+      })()}
       <article class="card">
         <h3>☀️ Météo &amp; Risques pays</h3>
         <div class="muted"><strong>${escapeHtml(s.weatherAlertTitle || s.periodLabel || '')}</strong> (${escapeHtml(s.avgTempC || '—')}) • ${escapeHtml(adventureStr)} • ${escapeHtml(hikingLabelStr)}</div>

@@ -6,6 +6,28 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [2.4.0] — 2026-12-03
+### Ajouts & Correctifs (Événements & Alertes majeures, Réinitialisation critères, Ouverture auto Word/PDF, Correctif Road Book HTML)
+- **Sous-onglet « 🎉 Événements & Alertes majeures » dans l'onglet 2** (`index.html`, `geminiApi.js`, `validators.js`, `demoData.js`, `circuitsView.js`, `exporter.js`, `app.js`, `components.css`) :
+  - Propose les carnavals, concerts, spectacles, festivals récurrents et fêtes locales prévus sur la période et les étapes du voyage, avec liens d'information/vérification.
+  - Affiche en priorité des **alertes événements majeurs** en cas de grand événement perturbateur sur la période (Jeux Olympiques, Coupe du monde, grand sommet…) susceptible d'entraîner une forte affluence ou de compliquer les réservations.
+  - Inclus également dans les exports Word, PDF et Road Book Smartphone.
+- **Réinitialisation complète des critères de préparation** (`index.html`, `formController.js`, `modalController.js`, `app.js`) :
+  - Ajout du bouton **« 🔄 Réinitialiser tous les critères »** dans l'onglet 1 (*Préparer*).
+  - Lors d'un clic sur **« Effacer cette recherche »**, une boîte de confirmation demande si vous souhaitez également réinitialiser tous vos critères de préparation.
+- **Correctif export Road Book Smartphone (`.html`)** (`exporter.js`) :
+  - Correction de l'erreur `(mLinks || []).map is not a function` qui bloquait la génération du Road Book HTML.
+- **Ouverture automatique des exports Word (`.docx`) et PDF (`.pdf`) + marges PDF harmonisées** (`MainForm.cs`, `exporter.js`, `print.css`) :
+  - Les fichiers `.docx` et `.pdf` enregistrés s'ouvrent désormais automatiquement dans leur lecteur par défaut après sauvegarde.
+  - Mise en page PDF modernisée sur fond blanc pur (zéro bord bleu) avec marges harmonisées (~20 mm / `0.78 in`) identiques à celles du document Word.
+- **Bouton « 📂 Ouvrir le dossier » sur l'onglet 5 & Sauvegarde Prompt+JSON** (`MainForm.cs`, `store.js`, `summaryView.js`, `index.html`, `modalController.js`, `app.js`) :
+  - Ouvre directement dans l'Explorateur Windows le dossier par défaut défini dans *Réglages*.
+  - Option dans l'onglet 5 et dans *Réglages* pour enregistrer simultanément le prompt `.txt` et la réponse brute `.json` à côté de chaque fichier `.capescales`.
+- **Clarification de « Coller une réponse IA » & repères Google Gemini actualisés** (`index.html`, `store.js`, `MainForm.cs`, `modalController.js`) :
+  - Suppression de l'alerte/copie automatique du presse-papiers qui ne fonctionnait pas de façon fiable, et mise à jour des repères visuels de fin de génération (bouton Arrêter `■` puis barre `👍 / 👎 / Copier 📋`).
+
+---
+
 ## [2.3.0] — 2026-12-02
 ### Correctifs & Ergonomie (Manuel .docx réparé, Exports Word/PDF directs fiables, En-tête masquable, Transports stables & Onglet Export équilibré)
 - **Réparation OpenXML du Manuel Utilisateur `.docx` + auto-réparation au lancement** (`generate_manual_docx.ps1`, `MainForm.cs`) :

@@ -536,6 +536,46 @@ public sealed class MainForm : Form
                 return;
             }
 
+            if (msgType == "open_folder")
+            {
+                requestId = root.TryGetProperty("requestId", out var reqIdProp) ? (reqIdProp.GetString() ?? string.Empty) : string.Empty;
+                var dirPath = root.TryGetProperty("directory", out var dirProp) ? (dirProp.GetString() ?? string.Empty) : string.Empty;
+
+                if (IsDisposed || !IsHandleCreated) return;
+
+                BeginInvoke(new Action(() =>
+                {
+                    try
+                    {
+                        var targetDir = (!string.IsNullOrWhiteSpace(dirPath) && Directory.Exists(dirPath))
+                            ? dirPath
+                            : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+                        Process.Start(new ProcessStartInfo("explorer.exe", $"\"{targetDir}\"")
+                        {
+                            UseShellExecute = true
+                        });
+                        core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                        {
+                            type = "open_folder_result",
+                            requestId,
+                            ok = true,
+                            directory = targetDir
+                        }));
+                    }
+                    catch (Exception ex)
+                    {
+                        core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                        {
+                            type = "open_folder_result",
+                            requestId,
+                            ok = false,
+                            error = ex.Message
+                        }));
+                    }
+                }));
+                return;
+            }
+
             if (msgType == "save_trip_file")
             {
                 requestId = root.TryGetProperty("requestId", out var reqIdProp) ? (reqIdProp.GetString() ?? string.Empty) : string.Empty;
@@ -545,6 +585,8 @@ public sealed class MainForm : Form
                 );
                 var content = root.TryGetProperty("content", out var contentProp) ? (contentProp.GetString() ?? string.Empty) : string.Empty;
                 var lastDir = root.TryGetProperty("lastDirectory", out var dirProp) ? (dirProp.GetString() ?? string.Empty) : string.Empty;
+                var promptContent = root.TryGetProperty("promptContent", out var prProp) ? (prProp.GetString() ?? string.Empty) : string.Empty;
+                var rawJsonContent = root.TryGetProperty("rawJsonContent", out var rjProp) ? (rjProp.GetString() ?? string.Empty) : string.Empty;
 
                 if (IsDisposed || !IsHandleCreated) return;
 
@@ -567,7 +609,28 @@ public sealed class MainForm : Form
 
                         if (dialog.ShowDialog(this) == DialogResult.OK)
                         {
-                            File.WriteAllText(dialog.FileName, content, new UTF8Encoding(false));
+                            var utf8NoBom = new UTF8Encoding(false);
+                            File.WriteAllText(dialog.FileName, content, utf8NoBom);
+
+                            var sidecarFiles = new List<string>();
+                            var savedDir = Path.GetDirectoryName(dialog.FileName) ?? string.Empty;
+                            var baseName = Path.GetFileNameWithoutExtension(dialog.FileName);
+                            if (!string.IsNullOrEmpty(savedDir) && !string.IsNullOrEmpty(baseName))
+                            {
+                                if (!string.IsNullOrWhiteSpace(promptContent))
+                                {
+                                    var promptPath = Path.Combine(savedDir, $"{baseName} - Prompt IA.txt");
+                                    File.WriteAllText(promptPath, promptContent, utf8NoBom);
+                                    sidecarFiles.Add(Path.GetFileName(promptPath));
+                                }
+                                if (!string.IsNullOrWhiteSpace(rawJsonContent))
+                                {
+                                    var jsonPath = Path.Combine(savedDir, $"{baseName} - Resultat IA.json");
+                                    File.WriteAllText(jsonPath, rawJsonContent, utf8NoBom);
+                                    sidecarFiles.Add(Path.GetFileName(jsonPath));
+                                }
+                            }
+
                             core.PostWebMessageAsJson(JsonSerializer.Serialize(new
                             {
                                 type = "save_trip_file_result",
@@ -575,7 +638,8 @@ public sealed class MainForm : Form
                                 ok = true,
                                 canceled = false,
                                 filePath = dialog.FileName,
-                                directory = Path.GetDirectoryName(dialog.FileName) ?? string.Empty
+                                directory = savedDir,
+                                sidecarFiles
                             }));
                         }
                         else
@@ -905,6 +969,14 @@ public sealed class MainForm : Form
                         {
                             var bytes = Convert.FromBase64String(base64Content);
                             File.WriteAllBytes(dialog.FileName, bytes);
+                            try
+                            {
+                                Process.Start(new ProcessStartInfo(dialog.FileName) { UseShellExecute = true });
+                            }
+                            catch
+                            {
+                                // Ignore si l'application associée ne peut pas être lancée
+                            }
                             core.PostWebMessageAsJson(JsonSerializer.Serialize(new
                             {
                                 type = "save_binary_file_result",
@@ -982,12 +1054,33 @@ public sealed class MainForm : Form
                             printSettings.ScaleFactor = 1.0;
                             printSettings.PageWidth = 8.27;
                             printSettings.PageHeight = 11.69;
-                            printSettings.MarginTop = 0.45;
-                            printSettings.MarginBottom = 0.45;
-                            printSettings.MarginLeft = 0.45;
-                            printSettings.MarginRight = 0.45;
+                            printSettings.MarginTop = 0.78;
+                            printSettings.MarginBottom = 0.78;
+                            printSettings.MarginLeft = 0.78;
+                            printSettings.MarginRight = 0.78;
 
-                            var pdfOk = await core.PrintToPdfAsync(dialog.FileName, printSettings);
+                            var prevBg = _webView.DefaultBackgroundColor;
+                            bool pdfOk;
+                            try
+                            {
+                                _webView.DefaultBackgroundColor = Color.White;
+                                pdfOk = await core.PrintToPdfAsync(dialog.FileName, printSettings);
+                            }
+                            finally
+                            {
+                                _webView.DefaultBackgroundColor = prevBg;
+                            }
+                            if (pdfOk)
+                            {
+                                try
+                                {
+                                    Process.Start(new ProcessStartInfo(dialog.FileName) { UseShellExecute = true });
+                                }
+                                catch
+                                {
+                                    // Ignore si le lecteur PDF ne peut pas être lancé
+                                }
+                            }
                             core.PostWebMessageAsJson(JsonSerializer.Serialize(new
                             {
                                 type = "save_pdf_file_result",
@@ -1100,8 +1193,9 @@ public sealed class MainForm : Form
                 binarySave = true,
                 pdfExport = true,
                 folderPicker = true,
+                openFolder = true,
                 manualPath = _userManualPath,
-                version = "2.3.0"
+                version = "2.4.0"
             }));
         }
         catch

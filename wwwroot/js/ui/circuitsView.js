@@ -1344,3 +1344,140 @@ export function highlightDayCard(timelineContainer, stepNavContainer, dayNumber)
     }
   }
 }
+
+const EVENT_CATEGORY_META = {
+  festival: { emoji: '🎊', label: 'Festival / Carnaval' },
+  spectacle: { emoji: '🎭', label: 'Spectacle / Concert' },
+  local: { emoji: '📍', label: 'Événement local' },
+  sport: { emoji: '🏆', label: 'Événement sportif' },
+  culture: { emoji: '🎨', label: 'Culture & Exposition' }
+};
+
+const MAJOR_SEVERITY_META = {
+  eleve: { badge: '🔴 Impact élevé — Forte affluence', cls: 'major-severity--high' },
+  modere: { badge: '🟠 Impact modéré — Vigilance', cls: 'major-severity--med' },
+  info: { badge: 'ℹ️ À noter sur la période', cls: 'major-severity--info' }
+};
+
+/**
+ * Rendu du sous-onglet 2.2 : Événements, spectacles & alertes majeures sur la période.
+ */
+export function renderEventsAndAlertsTab(container, { plan, criteria }) {
+  if (!container) return;
+  const events = Array.isArray(plan?.eventsAndFestivals) ? plan.eventsAndFestivals : [];
+  const majors = Array.isArray(plan?.majorDisruptiveEvents) ? plan.majorDisruptiveEvents : [];
+  const destLabel = escapeHtml(plan?.destination || criteria?.destination || 'Votre destination');
+  const periodLabel =
+    criteria?.startDate && criteria?.endDate
+      ? `${formatDateFr(criteria.startDate)} → ${formatDateFr(criteria.endDate)}`
+      : escapeHtml(plan?.seasonSummary?.periodLabel || 'Période sélectionnée');
+
+  const majorCardsHtml =
+    majors.length > 0
+      ? `<div class="major-events-grid">
+          ${majors
+            .map((m) => {
+              const sev = MAJOR_SEVERITY_META[m.severity] || MAJOR_SEVERITY_META.modere;
+              return `
+                <article class="card major-event-card ${sev.cls}">
+                  <div class="major-event-head">
+                    <span class="major-severity-pill ${sev.cls}">${sev.badge}</span>
+                    ${m.dates ? `<span class="event-dates-pill">📅 ${escapeHtml(m.dates)}</span>` : ''}
+                  </div>
+                  <h4>${escapeHtml(m.name)}</h4>
+                  ${m.affectedArea ? `<p class="event-location">📍 Secteur concerné : <strong>${escapeHtml(m.affectedArea)}</strong></p>` : ''}
+                  ${m.impact ? `<p class="event-desc">${escapeHtml(m.impact)}</p>` : ''}
+                  ${
+                    m.advice
+                      ? `<div class="event-tip-box"><strong>💡 Conseil pratique :</strong> ${escapeHtml(m.advice)}</div>`
+                      : ''
+                  }
+                </article>
+              `;
+            })
+            .join('')}
+        </div>`
+      : `<div class="card events-empty-card events-empty-card--ok">
+          <span>✅</span>
+          <div>
+            <strong>Aucun événement perturbateur majeur détecté</strong>
+            <p>Aucun méga-événement mondial (JO, Coupe du monde, grand sommet international…) susceptible de saturer les hébergements ou transports n'a été signalé sur votre période. Vérifiez tout de même les jours fériés locaux avant de réserver.</p>
+          </div>
+        </div>`;
+
+  const eventCardsHtml =
+    events.length > 0
+      ? `<div class="events-grid">
+          ${events
+            .map((ev) => {
+              const cat = EVENT_CATEGORY_META[ev.category] || { emoji: '🎉', label: 'Événement' };
+              const safeUrl = sanitizeExternalUrl(ev.url);
+              const searchUrl = `https://www.google.com/search?q=${encodeURIComponent(`${ev.name} ${ev.location || plan?.destination || ''} ${ev.dates || ''}`.trim())}`;
+              return `
+                <article class="card event-card">
+                  <div class="event-card-top">
+                    <span class="event-cat-pill">${cat.emoji} ${escapeHtml(cat.label)}</span>
+                    ${ev.isRecurringAnnual ? '<span class="event-recurring-pill">🔁 Annuel</span>' : ''}
+                  </div>
+                  <h4>${escapeHtml(ev.name)}</h4>
+                  <div class="event-meta-row">
+                    ${ev.dates ? `<span class="event-dates-pill">📅 ${escapeHtml(ev.dates)}</span>` : ''}
+                    ${ev.location ? `<span class="event-location-pill">📍 ${escapeHtml(ev.location)}</span>` : ''}
+                  </div>
+                  ${ev.description ? `<p class="event-desc">${escapeHtml(ev.description)}</p>` : ''}
+                  ${
+                    ev.bookingTip
+                      ? `<div class="event-tip-box"><strong>🎟️ Astuce / Billetterie :</strong> ${escapeHtml(ev.bookingTip)}</div>`
+                      : ''
+                  }
+                  <div class="event-card-actions">
+                    ${
+                      safeUrl
+                        ? `<a class="btn btn-secondary btn-sm" href="${safeUrl}" target="_blank" rel="noopener noreferrer">Site / Infos ${EXTERNAL_LINK_SVG}</a>`
+                        : ''
+                    }
+                    <a class="btn btn-ghost btn-sm" href="${searchUrl}" target="_blank" rel="noopener noreferrer">🔍 Vérifier sur Google ${EXTERNAL_LINK_SVG}</a>
+                  </div>
+                </article>
+              `;
+            })
+            .join('')}
+        </div>`
+      : `<div class="card events-empty-card">
+          <span>🎭</span>
+          <div>
+            <strong>Aucun événement spécifique répertorié dans ce voyage</strong>
+            <p>Ce voyage a été importé ou généré sans rubrique événements détaillée, ou aucun spectacle/festival marquant n'a été identifié sur ces dates. Vous pouvez relancer une préparation pour obtenir les propositions saisonnières.</p>
+          </div>
+        </div>`;
+
+  container.innerHTML = `
+    <div class="card events-header-card">
+      <div>
+        <span class="launchpad-kicker">Agenda &amp; Vigilance — ${destLabel}</span>
+        <h3>Événements, spectacles &amp; alertes majeures (${periodLabel})</h3>
+        <p>Festivals récurrents, concerts, fêtes locales aux étapes de votre parcours et avertissements en cas de grand événement susceptible de compliquer les déplacements ou l'hébergement.</p>
+      </div>
+      <div class="events-header-counters">
+        <span class="pill-muted">🎉 ${events.length} événement${events.length > 1 ? 's' : ''}</span>
+        <span class="pill-muted ${majors.length > 0 ? 'pill-alert-count' : ''}">⚠️ ${majors.length} alerte${majors.length > 1 ? 's' : ''}</span>
+      </div>
+    </div>
+
+    <section class="events-block">
+      <div class="section-heading-row">
+        <h3>⚠️ Alertes événements majeurs &amp; risques d'affluence</h3>
+        <span class="pill-muted">${majors.length} signalement${majors.length > 1 ? 's' : ''}</span>
+      </div>
+      ${majorCardsHtml}
+    </section>
+
+    <section class="events-block">
+      <div class="section-heading-row">
+        <h3>🎉 Spectacles, festivals &amp; rendez-vous locaux sur la période</h3>
+        <span class="pill-muted">${events.length} proposition${events.length > 1 ? 's' : ''}</span>
+      </div>
+      ${eventCardsHtml}
+    </section>
+  `;
+}
