@@ -50,7 +50,9 @@ textarea {
 #btnOpenDefaultFolder,
 #btnMapOpenTab,
 .map-legend > span:last-child,
-.summary-save-sidecar-check {
+.summary-save-sidecar-check,
+#circuitsCardsGrid,
+#tripOverviewBanner .btn-clear-active-search {
   display: none !important;
 }
 
@@ -154,16 +156,45 @@ textarea {
 .android-active-trip-bar:not([hidden]) {
   display: flex !important;
   align-items: center !important;
+  justify-content: space-between !important;
   gap: 8px !important;
   width: 100% !important;
   max-width: 100vw !important;
-  padding: 6px 12px !important;
-  border: none !important;
+  padding: 5px 10px !important;
   border-top: 1px solid var(--border-subtle) !important;
   background: var(--ocean-50) !important;
   color: var(--text-primary) !important;
+}
+
+.android-active-trip-main {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  padding: 2px 0 !important;
+  border: none !important;
+  background: transparent !important;
   text-align: left !important;
   cursor: pointer !important;
+}
+
+.android-reset-all-btn {
+  flex-shrink: 0 !important;
+  padding: 4px 9px !important;
+  border-radius: var(--radius-pill) !important;
+  border: 1px solid rgba(201, 59, 59, 0.35) !important;
+  background: var(--white) !important;
+  color: #c93b3b !important;
+  font-size: 0.72rem !important;
+  font-weight: 700 !important;
+  white-space: nowrap !important;
+  cursor: pointer !important;
+}
+
+[data-theme="dark"] .android-reset-all-btn {
+  background: rgba(201, 59, 59, 0.16) !important;
+  color: #fca5a5 !important;
 }
 
 .android-active-trip-bar[data-circuit-idx="1"] {
@@ -515,39 +546,83 @@ html[data-android-tab="summary"] #headerTripStrip {
   padding: 8px !important;
 }
 
-/* Bloc de partage Android vers WhatsApp / Gmail / Drive */
-.android-share-exports-box {
-  margin-top: 10px !important;
-  padding: 10px !important;
-  border-radius: 16px !important;
-  background: var(--sand-100) !important;
+/* Verrouillage carte pour permettre le scroll vertical de la page */
+.map-frame {
+  position: relative !important;
+}
+
+.android-map-scroll-shield {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 450 !important;
+  touch-action: pan-y !important;
+  background: transparent !important;
+}
+
+.android-map-scroll-shield.is-unlocked {
+  display: none !important;
+}
+
+.android-map-lock-btn {
+  position: absolute !important;
+  right: 10px !important;
+  bottom: 10px !important;
+  z-index: 500 !important;
+  padding: 6px 12px !important;
+  min-height: 34px !important;
+  border-radius: var(--radius-pill) !important;
   border: 1px solid var(--border-subtle) !important;
-}
-
-[data-theme="dark"] .android-share-exports-box {
-  background: rgba(255, 255, 255, 0.05) !important;
-}
-
-.android-share-exports-label {
-  display: block !important;
-  font-size: 0.78rem !important;
+  background: rgba(255, 255, 255, 0.94) !important;
+  color: var(--ocean-900) !important;
+  font-size: 0.76rem !important;
   font-weight: 700 !important;
-  color: var(--text-secondary) !important;
-  margin-bottom: 8px !important;
+  box-shadow: var(--shadow-sm) !important;
+  cursor: pointer !important;
 }
 
-.android-share-exports-grid {
-  display: grid !important;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+/* Résumé + thématique intégrés au 1er pavé + swipe */
+.android-overview-summary-box {
+  margin-top: 10px !important;
+  padding-top: 10px !important;
+  border-top: 1px solid var(--border-subtle) !important;
+  display: flex !important;
+  flex-direction: column !important;
   gap: 6px !important;
 }
 
-.android-share-exports-grid .btn {
-  width: 100% !important;
-  min-height: 40px !important;
-  padding: 6px 4px !important;
-  font-size: 0.78rem !important;
-  justify-content: center !important;
+.android-overview-theme {
+  font-size: 0.84rem !important;
+  font-weight: 700 !important;
+  color: var(--ocean-800) !important;
+}
+
+[data-theme="dark"] .android-overview-theme {
+  color: #7dd3fc !important;
+}
+
+.android-overview-summary-text {
+  margin: 0 !important;
+  font-size: 0.86rem !important;
+  line-height: 1.45 !important;
+  color: var(--text-secondary) !important;
+}
+
+.android-swipe-hint {
+  font-size: 0.75rem !important;
+  font-weight: 600 !important;
+  color: var(--ocean-700) !important;
+  text-align: center !important;
+  padding-top: 2px !important;
+}
+
+/* Tiroir cliquable Visites & Activités */
+.day-detail-drawer--visits {
+  margin-bottom: 10px !important;
+}
+
+.day-detail-drawer--visits .activity-list {
+  margin: 0 !important;
+  padding: 0 !important;
 }
 
 .generate-launchpad,

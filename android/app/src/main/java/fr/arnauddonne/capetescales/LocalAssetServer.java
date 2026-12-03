@@ -35,23 +35,11 @@ public final class LocalAssetServer {
         "    }\n" +
         "  } catch (_) {}\n" +
         "  const listeners = new Set();\n" +
-        "  window.__androidNextExportShare = false;\n" +
         "  window.chrome = window.chrome || {};\n" +
         "  window.chrome.webview = {\n" +
         "    postMessage(msg) {\n" +
         "      if (window.AndroidHost && typeof window.AndroidHost.postMessage === 'function') {\n" +
-        "        let payload = msg;\n" +
-        "        if (window.__androidNextExportShare) {\n" +
-        "          try {\n" +
-        "            const obj = typeof msg === 'string' ? JSON.parse(msg) : Object.assign({}, msg);\n" +
-        "            if (obj && (obj.type === 'save_html_file' || obj.type === 'save_binary_file' || obj.type === 'save_trip_file')) {\n" +
-        "              obj.shareDirectly = true;\n" +
-        "              window.__androidNextExportShare = false;\n" +
-        "              payload = obj;\n" +
-        "            }\n" +
-        "          } catch (_) {}\n" +
-        "        }\n" +
-        "        window.AndroidHost.postMessage(typeof payload === 'string' ? payload : JSON.stringify(payload));\n" +
+        "        window.AndroidHost.postMessage(typeof msg === 'string' ? msg : JSON.stringify(msg));\n" +
         "      }\n" +
         "    },\n" +
         "    addEventListener(type, fn) {\n" +
@@ -113,39 +101,52 @@ public final class LocalAssetServer {
         "        rbWasHidden = rbModal.hidden;\n" +
         "      }).observe(rbModal, { attributes: true, attributeFilter: ['hidden'] });\n" +
         "    }\n" +
-        "    // Partage rapide Android (WhatsApp, Gmail, Drive...) sur l'onglet Synthèse\n" +
-        "    const injectAndroidShareBar = () => {\n" +
-        "      const toolbar = document.querySelector('#summaryContent .summary-toolbar-actions');\n" +
-        "      if (!toolbar || document.getElementById('androidShareExportsBox')) return;\n" +
-        "      const box = document.createElement('div');\n" +
-        "      box.id = 'androidShareExportsBox';\n" +
-        "      box.className = 'android-share-exports-box';\n" +
-        "      box.innerHTML = `\n" +
-        "        <span class=\"android-share-exports-label\">📤 Partager directement (WhatsApp, Gmail, Drive…)</span>\n" +
-        "        <div class=\"android-share-exports-grid\">\n" +
-        "          <button type=\"button\" class=\"btn btn-outline btn-sm\" id=\"btnAndroidShareWord\">📤 Word</button>\n" +
-        "          <button type=\"button\" class=\"btn btn-outline btn-sm\" id=\"btnAndroidShareHtml\">📤 HTML</button>\n" +
-        "          <button type=\"button\" class=\"btn btn-outline btn-sm\" id=\"btnAndroidShareTrip\">📤 Voyage</button>\n" +
-        "        </div>\n" +
-        "      `;\n" +
-        "      toolbar.insertAdjacentElement('afterend', box);\n" +
-        "      document.getElementById('btnAndroidShareWord')?.addEventListener('click', () => {\n" +
-        "        window.__androidNextExportShare = true;\n" +
-        "        document.getElementById('btnExportWord')?.click();\n" +
+        "    // Déplacer les recommandations météo & sécurité dans le sous-onglet Événements & Alertes\n" +
+        "    const advBanner = document.getElementById('advisoriesBanner');\n" +
+        "    const eventsPanel = document.getElementById('circuitSubTabEventsPanel');\n" +
+        "    if (advBanner && eventsPanel) {\n" +
+        "      eventsPanel.appendChild(advBanner);\n" +
+        "    }\n" +
+        "    // Verrouiller la carte par défaut pour scroller la page au doigt, avec bouton pour déplacer la carte\n" +
+        "    const mapFrame = document.querySelector('.map-frame');\n" +
+        "    if (mapFrame && !document.getElementById('androidMapScrollShield')) {\n" +
+        "      const shield = document.createElement('div');\n" +
+        "      shield.id = 'androidMapScrollShield';\n" +
+        "      shield.className = 'android-map-scroll-shield';\n" +
+        "      mapFrame.appendChild(shield);\n" +
+        "      const lockBtn = document.createElement('button');\n" +
+        "      lockBtn.type = 'button';\n" +
+        "      lockBtn.id = 'btnAndroidMapLock';\n" +
+        "      lockBtn.className = 'android-map-lock-btn';\n" +
+        "      lockBtn.textContent = '✋ Déplacer la carte';\n" +
+        "      lockBtn.addEventListener('click', () => {\n" +
+        "        const unlocked = shield.classList.toggle('is-unlocked');\n" +
+        "        lockBtn.textContent = unlocked ? '🔒 Défiler la page' : '✋ Déplacer la carte';\n" +
         "      });\n" +
-        "      document.getElementById('btnAndroidShareHtml')?.addEventListener('click', () => {\n" +
-        "        window.__androidNextExportShare = true;\n" +
-        "        document.getElementById('btnExportRoadbookHtml')?.click();\n" +
-        "      });\n" +
-        "      document.getElementById('btnAndroidShareTrip')?.addEventListener('click', () => {\n" +
-        "        window.__androidNextExportShare = true;\n" +
-        "        document.getElementById('btnSaveTrip')?.click();\n" +
+        "      mapFrame.appendChild(lockBtn);\n" +
+        "    }\n" +
+        "    // Regrouper les visites journalières dans un sous-menu cliquable (comme Restos & Hôtels)\n" +
+        "    const wrapDayActivities = () => {\n" +
+        "      document.querySelectorAll('#daysTimeline .day-card-body').forEach((body) => {\n" +
+        "        const ul = body.querySelector(':scope > ul.activity-list');\n" +
+        "        if (!ul || ul.closest('.day-detail-drawer--visits')) return;\n" +
+        "        const count = ul.querySelectorAll(':scope > li').length;\n" +
+        "        const details = document.createElement('details');\n" +
+        "        details.className = 'day-detail-drawer day-detail-drawer--visits';\n" +
+        "        const summary = document.createElement('summary');\n" +
+        "        summary.innerHTML = '<span>🧭 Visites &amp; Activités</span><span class=\"drawer-meta-pill\">' + count + ' étape' + (count > 1 ? 's' : '') + '</span>';\n" +
+        "        const drawerBody = document.createElement('div');\n" +
+        "        drawerBody.className = 'day-detail-drawer-body';\n" +
+        "        ul.parentNode.insertBefore(details, ul);\n" +
+        "        drawerBody.appendChild(ul);\n" +
+        "        details.appendChild(summary);\n" +
+        "        details.appendChild(drawerBody);\n" +
         "      });\n" +
         "    };\n" +
-        "    const sumContent = document.getElementById('summaryContent');\n" +
-        "    if (sumContent) {\n" +
-        "      new MutationObserver(injectAndroidShareBar).observe(sumContent, { childList: true, subtree: true });\n" +
-        "      injectAndroidShareBar();\n" +
+        "    const timelineEl = document.getElementById('daysTimeline');\n" +
+        "    if (timelineEl) {\n" +
+        "      new MutationObserver(wrapDayActivities).observe(timelineEl, { childList: true });\n" +
+        "      wrapDayActivities();\n" +
         "    }\n" +
         "    // Masquer le réglage de dossier par défaut sous Android\n" +
         "    const flModal = document.getElementById('firstLaunchFolderModal');\n" +
@@ -218,12 +219,11 @@ public final class LocalAssetServer {
         "      rightActions.appendChild(switchTripBtn);\n" +
         "      headerInner.appendChild(rightActions);\n" +
         "      const appHeader = document.querySelector('.app-header');\n" +
-        "      const activeTripBar = document.createElement('button');\n" +
-        "      activeTripBar.type = 'button';\n" +
+        "      const activeTripBar = document.createElement('div');\n" +
         "      activeTripBar.id = 'androidActiveTripBar';\n" +
         "      activeTripBar.className = 'android-active-trip-bar';\n" +
         "      activeTripBar.hidden = true;\n" +
-        "      activeTripBar.innerHTML = '<span class=\"android-active-trip-badge\" id=\"androidActiveTripBadge\">Voyage 1/3</span><span class=\"android-active-trip-title\" id=\"androidActiveTripTitle\"></span>';\n" +
+        "      activeTripBar.innerHTML = '<button type=\"button\" class=\"android-active-trip-main\" id=\"btnAndroidActiveTripMain\"><span class=\"android-active-trip-badge\" id=\"androidActiveTripBadge\">Voyage 1/3</span><span class=\"android-active-trip-title\" id=\"androidActiveTripTitle\"></span></button><button type=\"button\" class=\"android-reset-all-btn\" id=\"btnAndroidResetAll\">↺ Tout réinitialiser</button>';\n" +
         "      if (appHeader) appHeader.appendChild(activeTripBar);\n" +
         "      const tripModal = document.createElement('div');\n" +
         "      tripModal.id = 'androidTripSwitcherModal';\n" +
@@ -242,7 +242,10 @@ public final class LocalAssetServer {
         "      const closeTripModal = () => { tripModal.hidden = true; };\n" +
         "      const openTripModal = () => { syncAndroidTripState(); tripModal.hidden = false; };\n" +
         "      switchTripBtn.addEventListener('click', openTripModal);\n" +
-        "      activeTripBar.addEventListener('click', openTripModal);\n" +
+        "      document.getElementById('btnAndroidActiveTripMain')?.addEventListener('click', openTripModal);\n" +
+        "      document.getElementById('btnAndroidResetAll')?.addEventListener('click', () => {\n" +
+        "        document.querySelector('.js-clear-active-search')?.click();\n" +
+        "      });\n" +
         "      document.getElementById('btnCloseAndroidTripModal')?.addEventListener('click', closeTripModal);\n" +
         "      tripModal.addEventListener('click', (e) => { if (e.target === tripModal) closeTripModal(); });\n" +
         "      const syncAndroidTripState = () => {\n" +
@@ -265,6 +268,34 @@ public final class LocalAssetServer {
         "        const barTitle = document.getElementById('androidActiveTripTitle');\n" +
         "        if (barBadge) barBadge.textContent = badgeText;\n" +
         "        if (barTitle) barTitle.textContent = titleText;\n" +
+        "        // Intégrer résumé + thématique dans le 1er pavé détaillé et activer le swipe horizontal\n" +
+        "        const selectedCard = document.querySelector('#circuitsCardsGrid .circuit-card.selected');\n" +
+        "        const overviewMain = banner.querySelector('.overview-banner-main');\n" +
+        "        if (overviewMain && !overviewMain.querySelector('.android-overview-summary-box')) {\n" +
+        "          const themeStyle = (pills[activeIdx]?.textContent || '').trim();\n" +
+        "          const sumTxt = selectedCard?.querySelector('.circuit-summary')?.textContent?.trim() || '';\n" +
+        "          const box = document.createElement('div');\n" +
+        "          box.className = 'android-overview-summary-box';\n" +
+        "          if (themeStyle) {\n" +
+        "            const th = document.createElement('div');\n" +
+        "            th.className = 'android-overview-theme';\n" +
+        "            th.textContent = '✨ Thématique : ' + themeStyle;\n" +
+        "            box.appendChild(th);\n" +
+        "          }\n" +
+        "          if (sumTxt) {\n" +
+        "            const p = document.createElement('p');\n" +
+        "            p.className = 'android-overview-summary-text';\n" +
+        "            p.textContent = sumTxt;\n" +
+        "            box.appendChild(p);\n" +
+        "          }\n" +
+        "          if (total > 1) {\n" +
+        "            const hint = document.createElement('div');\n" +
+        "            hint.className = 'android-swipe-hint';\n" +
+        "            hint.textContent = '← Glissez gauche / droite ici pour changer de voyage →';\n" +
+        "            box.appendChild(hint);\n" +
+        "          }\n" +
+        "          overviewMain.appendChild(box);\n" +
+        "        }\n" +
         "        const list = document.getElementById('androidTripSwitcherList');\n" +
         "        if (list) {\n" +
         "          list.innerHTML = '';\n" +
@@ -285,6 +316,25 @@ public final class LocalAssetServer {
         "      };\n" +
         "      const ovBanner = document.getElementById('tripOverviewBanner');\n" +
         "      if (ovBanner) {\n" +
+        "        let sx = 0, sy = 0;\n" +
+        "        ovBanner.addEventListener('touchstart', (e) => {\n" +
+        "          if (e.touches && e.touches.length === 1) {\n" +
+        "            sx = e.touches[0].clientX;\n" +
+        "            sy = e.touches[0].clientY;\n" +
+        "          }\n" +
+        "        }, { passive: true });\n" +
+        "        ovBanner.addEventListener('touchend', (e) => {\n" +
+        "          if (!e.changedTouches || e.changedTouches.length === 0) return;\n" +
+        "          const dx = e.changedTouches[0].clientX - sx;\n" +
+        "          const dy = e.changedTouches[0].clientY - sy;\n" +
+        "          if (Math.abs(dx) < 55 || Math.abs(dx) < Math.abs(dy) * 1.25) return;\n" +
+        "          const pills = Array.from(ovBanner.querySelectorAll('.overview-circuit-pill'));\n" +
+        "          if (pills.length < 2) return;\n" +
+        "          let cur = pills.findIndex((p) => p.classList.contains('active'));\n" +
+        "          if (cur < 0) cur = 0;\n" +
+        "          const next = dx < 0 ? (cur + 1) % pills.length : (cur - 1 + pills.length) % pills.length;\n" +
+        "          pills[next].click();\n" +
+        "        }, { passive: true });\n" +
         "        const ovObs = new MutationObserver(() => syncAndroidTripState());\n" +
         "        ovObs.observe(ovBanner, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });\n" +
         "        syncAndroidTripState();\n" +

@@ -16,7 +16,9 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.database.Cursor;
+import android.graphics.Canvas;
 import android.graphics.Insets;
+import android.graphics.pdf.PdfDocument;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -527,16 +529,13 @@ public class MainActivity extends Activity {
                     String suggestedName = sanitizeFileName(root.optString("suggestedName", "Cap et Escales - Road Book.html"));
                     String content = root.optString("content", "");
                     String postActionUrl = root.optString("postActionUrl", "");
-                    boolean shareDirectly = root.optBoolean("shareDirectly", false);
                     File outFile = writeExportFile(suggestedName, content.getBytes(StandardCharsets.UTF_8));
                     Uri fileUri = ShareFileProvider.buildUri(outFile.getName());
 
-                    if (shareDirectly) {
-                        shareContentUri(fileUri, "text/html", outFile.getName());
-                    } else if (!postActionUrl.isEmpty()) {
+                    if (!postActionUrl.isEmpty()) {
                         openExternalUri(Uri.parse(postActionUrl));
                     } else {
-                        openExportInBrowserOrShare(fileUri, "text/html", outFile.getName());
+                        shareContentUri(fileUri, "text/html", outFile.getName());
                     }
 
                     JSONObject res = new JSONObject();
@@ -555,47 +554,40 @@ public class MainActivity extends Activity {
                     String suggestedName = sanitizeFileName(root.optString("suggestedName", "Cap et Escales - Voyage.docx"));
                     String b64 = root.optString("base64Content", "");
                     byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
-                    boolean shareDirectly = root.optBoolean("shareDirectly", false);
                     String docxMime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-                    if (shareDirectly) {
-                        File outFile = writeExportFile(suggestedName, bytes);
-                        Uri fileUri = ShareFileProvider.buildUri(outFile.getName());
-                        shareContentUri(fileUri, docxMime, outFile.getName());
-                        JSONObject res = new JSONObject();
-                        res.put("type", "save_binary_file_result");
-                        res.put("requestId", requestId);
-                        res.put("ok", true);
-                        res.put("canceled", false);
-                        res.put("filePath", outFile.getAbsolutePath());
-                        res.put("fileName", outFile.getName());
-                        deliverToWeb(res);
-                        break;
-                    }
-                    pendingBinaryRequestId = requestId;
-                    pendingBinaryBytes = bytes;
-                    pendingBinaryMime = docxMime;
+                    File outFile = writeExportFile(suggestedName, bytes);
+                    Uri fileUri = ShareFileProvider.buildUri(outFile.getName());
+                    shareContentUri(fileUri, docxMime, outFile.getName());
 
-                    Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-                    intent.addCategory(Intent.CATEGORY_OPENABLE);
-                    intent.setType(pendingBinaryMime);
-                    intent.putExtra(Intent.EXTRA_TITLE, suggestedName);
-                    Uri initialUri = getSavedFolderInitialUri();
-                    if (initialUri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI, initialUri);
-                    }
-                    startActivityForResult(intent, REQ_SAVE_BINARY);
+                    JSONObject res = new JSONObject();
+                    res.put("type", "save_binary_file_result");
+                    res.put("requestId", requestId);
+                    res.put("ok", true);
+                    res.put("canceled", false);
+                    res.put("filePath", outFile.getAbsolutePath());
+                    res.put("fileName", outFile.getName());
+                    deliverToWeb(res);
                     break;
                 }
 
                 case "save_pdf_file": {
                     String suggestedName = sanitizeFileName(root.optString("suggestedName", "Cap et Escales - Voyage.pdf"));
-                    PrintManager pm = (PrintManager) getSystemService(Context.PRINT_SERVICE);
-                    if (pm != null) {
-                        PrintAttributes attrs = new PrintAttributes.Builder()
-                            .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
-                            .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
-                            .build();
-                        pm.print(suggestedName, webView.createPrintDocumentAdapter(suggestedName), attrs);
+                    if (!suggestedName.toLowerCase(Locale.ROOT).endsWith(".pdf")) {
+                        suggestedName = suggestedName + ".pdf";
+                    }
+                    File pdfFile = exportWebViewToPdfFile(suggestedName);
+                    if (pdfFile != null) {
+                        Uri fileUri = ShareFileProvider.buildUri(pdfFile.getName());
+                        shareContentUri(fileUri, "application/pdf", pdfFile.getName());
+                    } else {
+                        PrintManager pm = (PrintManager) getSystemService(Context.PRINT_SERVICE);
+                        if (pm != null) {
+                            PrintAttributes attrs = new PrintAttributes.Builder()
+                                .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                                .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+                                .build();
+                            pm.print(suggestedName, webView.createPrintDocumentAdapter(suggestedName), attrs);
+                        }
                     }
                     JSONObject res = new JSONObject();
                     res.put("type", "save_pdf_file_result");
@@ -851,6 +843,55 @@ public class MainActivity extends Activity {
             dir.mkdirs();
         }
         return dir;
+    }
+
+    private File exportWebViewToPdfFile(String fileName) {
+        try {
+            int viewW = webView.getWidth();
+            if (viewW <= 0) return null;
+            int contentH = Math.max(webView.getHeight(), (int) (webView.getContentHeight() * webView.getScale()));
+            if (contentH <= 0) return null;
+
+            final int pageW = 595;
+            final int pageH = 842;
+            final int margin = 24;
+            final float printableW = pageW - (margin * 2);
+            final float printableH = pageH - (margin * 2);
+            final float scale = printableW / viewW;
+            final int sliceViewH = Math.max(1, (int) Math.floor(printableH / scale));
+            final int totalPages = Math.min(40, (int) Math.ceil((double) contentH / sliceViewH));
+
+            PdfDocument pdf = new PdfDocument();
+            int prevScrollX = webView.getScrollX();
+            int prevScrollY = webView.getScrollY();
+
+            for (int p = 0; p < totalPages; p++) {
+                PdfDocument.PageInfo info = new PdfDocument.PageInfo.Builder(pageW, pageH, p + 1).create();
+                PdfDocument.Page page = pdf.startPage(info);
+                Canvas canvas = page.getCanvas();
+                canvas.save();
+                canvas.translate(margin, margin);
+                canvas.scale(scale, scale);
+                int sy = p * sliceViewH;
+                canvas.translate(0, -sy);
+                canvas.clipRect(0, sy, viewW, Math.min(contentH, sy + sliceViewH));
+                webView.draw(canvas);
+                canvas.restore();
+                pdf.finishPage(page);
+            }
+            webView.scrollTo(prevScrollX, prevScrollY);
+
+            File outFile = new File(getExportsDir(), fileName);
+            try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                pdf.writeTo(fos);
+                fos.flush();
+            } finally {
+                pdf.close();
+            }
+            return outFile;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private File writeExportFile(String fileName, byte[] data) throws IOException {
