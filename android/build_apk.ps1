@@ -1,3 +1,7 @@
+param(
+    [string]$ApkName = 'CapEtEscales-v2.5.0-Standard.apk'
+)
+
 $ErrorActionPreference = 'Stop'
 
 $RootDir = Split-Path -Parent $PSScriptRoot
@@ -41,7 +45,7 @@ $ResFlatZip = Join-Path $BuildDir 'compiled_res.zip'
 $BaseApk = Join-Path $BuildDir 'base.apk'
 $AlignedApk = Join-Path $BuildDir 'aligned.apk'
 $OutDir = Join-Path $RootDir 'Android_APK'
-$FinalApk = Join-Path $OutDir 'CapEtEscales-v2.5.0.apk'
+$FinalApk = Join-Path $OutDir $ApkName
 $KeystorePath = Join-Path $AndroidDir 'capetescales-debug.keystore'
 
 New-Item -ItemType Directory -Path $AssetsDir, $WwwAssetsDir, $GenJavaDir, $ClassesDir, $DexDir, $OutDir -Force | Out-Null

@@ -47,7 +47,10 @@ textarea {
 #btnQuickDemoIceland,
 #btnQuickDemoCostaRica,
 #firstLaunchFolderModal,
-#btnOpenDefaultFolder {
+#btnOpenDefaultFolder,
+#btnMapOpenTab,
+.map-legend > span:last-child,
+.summary-save-sidecar-check {
   display: none !important;
 }
 

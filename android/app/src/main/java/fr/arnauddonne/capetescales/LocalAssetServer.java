@@ -80,9 +80,20 @@ public final class LocalAssetServer {
         "      mainShell.prepend(tripStrip);\n" +
         "    }\n" +
         "    document.querySelectorAll('#settingsModal fieldset legend').forEach((leg) => {\n" +
-        "      if ((leg.textContent || '').includes('Dossier de base')) {\n" +
+        "      const txt = leg.textContent || '';\n" +
+        "      if (txt.includes('Dossier de base') || txt.includes(\"Affichage de l'en-tête\")) {\n" +
         "        const fs = leg.closest('fieldset');\n" +
         "        if (fs) fs.style.display = 'none';\n" +
+        "      }\n" +
+        "    });\n" +
+        "    document.querySelectorAll('.splash-version-pill, #helpModal strong').forEach((el) => {\n" +
+        "      if ((el.textContent || '').includes('Application Bureau Windows')) {\n" +
+        "        el.textContent = el.textContent.replace('Application Bureau Windows', 'Application Android');\n" +
+        "      }\n" +
+        "    });\n" +
+        "    document.querySelectorAll('.saved-trips-toolbar .field-meta').forEach((el) => {\n" +
+        "      if ((el.textContent || '').includes('ordinateur')) {\n" +
+        "        el.textContent = el.textContent.replace('un dossier de votre ordinateur', 'la mémoire de votre téléphone');\n" +
         "      }\n" +
         "    });\n" +
         "    // Simplifier les textes pour petit écran\n" +
