@@ -574,13 +574,12 @@ public class MainActivity extends Activity {
                     String postActionUrl = root.optString("postActionUrl", "");
                     byte[] htmlBytes = content.getBytes(StandardCharsets.UTF_8);
                     File outFile = writeExportFile(suggestedName, htmlBytes);
-                    copyToUserDefaultFolderIfConfigured(outFile.getName(), "text/html", htmlBytes);
                     Uri fileUri = ShareFileProvider.buildUri(outFile.getName());
 
                     if (!postActionUrl.isEmpty()) {
                         openExternalUri(Uri.parse(postActionUrl));
                     } else {
-                        shareContentUri(fileUri, "text/html", outFile.getName());
+                        shareOrOpenContentUri(fileUri, "text/html", outFile.getName());
                     }
 
                     JSONObject res = new JSONObject();
@@ -601,9 +600,8 @@ public class MainActivity extends Activity {
                     byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
                     String docxMime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
                     File outFile = writeExportFile(suggestedName, bytes);
-                    copyToUserDefaultFolderIfConfigured(outFile.getName(), docxMime, bytes);
                     Uri fileUri = ShareFileProvider.buildUri(outFile.getName());
-                    shareContentUri(fileUri, docxMime, outFile.getName());
+                    shareOrOpenContentUri(fileUri, docxMime, outFile.getName());
 
                     JSONObject res = new JSONObject();
                     res.put("type", "save_binary_file_result");
@@ -623,12 +621,8 @@ public class MainActivity extends Activity {
                     }
                     File pdfFile = exportWebViewToPdfFile(suggestedName);
                     if (pdfFile != null) {
-                        try (java.io.FileInputStream fis = new java.io.FileInputStream(pdfFile)) {
-                            copyToUserDefaultFolderIfConfigured(pdfFile.getName(), "application/pdf", readAllBytes(fis));
-                        } catch (Exception ignored) {
-                        }
                         Uri fileUri = ShareFileProvider.buildUri(pdfFile.getName());
-                        shareContentUri(fileUri, "application/pdf", pdfFile.getName());
+                        shareOrOpenContentUri(fileUri, "application/pdf", pdfFile.getName());
                     } else {
                         PrintManager pm = (PrintManager) getSystemService(Context.PRINT_SERVICE);
                         if (pm != null) {
@@ -872,6 +866,26 @@ public class MainActivity extends Activity {
             viewIntent.setDataAndType(uri, mime);
             viewIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivity(viewIntent);
+        } catch (ActivityNotFoundException ignored) {
+        }
+    }
+
+    private void shareOrOpenContentUri(Uri uri, String mime, String title) {
+        try {
+            Intent viewIntent = new Intent(Intent.ACTION_VIEW);
+            viewIntent.setDataAndType(uri, mime);
+            viewIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+
+            Intent shareIntent = new Intent(Intent.ACTION_SEND);
+            shareIntent.setType(mime);
+            shareIntent.putExtra(Intent.EXTRA_STREAM, uri);
+            shareIntent.putExtra(Intent.EXTRA_SUBJECT, title);
+            shareIntent.setClipData(ClipData.newRawUri(title, uri));
+            shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+
+            Intent chooser = Intent.createChooser(shareIntent, "Ouvrir ou partager : " + title);
+            chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[] { viewIntent });
+            startActivity(chooser);
         } catch (ActivityNotFoundException ignored) {
         }
     }

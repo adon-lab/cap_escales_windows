@@ -386,7 +386,12 @@ export class ModalController {
         // ignore
       }
       this.els.patchManualWebDetails.open = true;
-      window.open(ai.url, '_blank', 'noopener,noreferrer');
+      window.dispatchEvent(new CustomEvent('cap:patch-ai-prompt-ready', {
+        detail: { prompt: promptText, providerId: ai.id }
+      }));
+      if (!document.documentElement.classList.contains('is-android-app')) {
+        window.open(ai.url, '_blank', 'noopener,noreferrer');
+      }
       setPatchStatus(`Demande copiée ! Collez-la dans ${ai.shortName} (Ctrl+V), envoyez et patientez (⏳ la réponse de l'IA peut prendre plusieurs minutes), puis collez toute la réponse à l'étape 2.`, 'info');
       this.showToast(`Demande copiée ! ${ai.shortName} ouvert (la réponse peut prendre plusieurs minutes).`, 'success');
     });
@@ -995,10 +1000,14 @@ export class ModalController {
     this.syncWebAiLabels();
     const travelers = formatTravelersSummary(criteria.adults, criteria.childrenAges);
     this.els.geminiWebCriteriaSummary.textContent = `${criteria.destination} • ${formatDateFr(criteria.startDate, true)} → ${formatDateFr(criteria.endDate, true)} (${criteria.durationDays} j) • Départ ${criteria.originIata} • ${travelers}`;
-    this.els.textareaGeminiWebPrompt.value = buildGeminiWebPrompt(criteria);
+    const promptText = buildGeminiWebPrompt(criteria);
+    this.els.textareaGeminiWebPrompt.value = promptText;
     this.els.textareaGeminiWebResponse.value = '';
     this.els.geminiWebErrorBox.hidden = true;
     this.els.geminiWebModal.hidden = false;
+    window.dispatchEvent(new CustomEvent('cap:web-ai-prompt-ready', {
+      detail: { prompt: promptText, criteria }
+    }));
   }
 
   openModal(modalId) {

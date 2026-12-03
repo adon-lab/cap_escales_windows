@@ -158,6 +158,15 @@ public final class LocalAssetServer {
         "      `;\n" +
         "      const actionsEl = launchpad.querySelector('.launchpad-actions');\n" +
         "      if (actionsEl) launchpad.insertBefore(picker, actionsEl); else launchpad.appendChild(picker);\n" +
+        "      if (!document.getElementById('androidAiHowItWorks')) {\n" +
+        "        const howBox = document.createElement('div');\n" +
+        "        howBox.id = 'androidAiHowItWorks';\n" +
+        "        howBox.className = 'android-ai-how-box';\n" +
+        "        howBox.innerHTML = '<strong>💡 Comment fonctionne l\\'IA intégrée :</strong><ol><li>Cliquez sur <strong>Créer mon voyage</strong> : votre demande est copiée et votre IA s\\'ouvre dans un onglet intégré.</li><li>Collez la demande et patientez quelques minutes (le texte en code généré est normal).</li><li>Copiez la réponse puis fermez l\\'onglet (<strong>✕</strong>) : votre voyage s\\'importe automatiquement !</li></ol>';\n" +
+        "        if (actionsEl) launchpad.insertBefore(howBox, actionsEl); else launchpad.appendChild(howBox);\n" +
+        "      }\n" +
+        "      const resetFormBtn = document.getElementById('btnResetTripForm');\n" +
+        "      if (resetFormBtn) resetFormBtn.textContent = '🔄 Tout réinitialiser';\n" +
         "      const selAi = document.getElementById('selAndroidLaunchpadAi');\n" +
         "      if (selAi) {\n" +
         "        try {\n" +
@@ -315,7 +324,7 @@ public final class LocalAssetServer {
         "      resetTopBtn.hidden = true;\n" +
         "      resetTopBtn.title = 'Tout réinitialiser';\n" +
         "      resetTopBtn.setAttribute('aria-label', 'Tout réinitialiser');\n" +
-        "      resetTopBtn.textContent = '↺';\n" +
+        "      resetTopBtn.textContent = '↺ Tout réinitialiser';\n" +
         "      resetTopBtn.addEventListener('click', () => {\n" +
         "        document.querySelector('.js-clear-active-search')?.click();\n" +
         "      });\n" +
@@ -548,19 +557,26 @@ public final class LocalAssetServer {
         "      perplexity: { name: 'Perplexity', url: 'https://www.perplexity.ai/' },\n" +
         "      copilot: { name: 'Microsoft Copilot', url: 'https://copilot.microsoft.com/' }\n" +
         "    };\n" +
-        "    const triggerAndroidAiLaunch = () => {\n" +
+        "    const triggerAndroidAiLaunch = (explicitPrompt, explicitProviderId) => {\n" +
         "      const promptEl = document.getElementById('textareaGeminiWebPrompt');\n" +
-        "      const prompt = promptEl ? (promptEl.value || '').trim() : '';\n" +
+        "      const prompt = (typeof explicitPrompt === 'string' && explicitPrompt.trim())\n" +
+        "        ? explicitPrompt.trim()\n" +
+        "        : (promptEl ? (promptEl.value || '').trim() : '');\n" +
         "      if (!prompt) return false;\n" +
-        "      let providerId = 'gemini';\n" +
-        "      const activeCard = document.querySelector('#webAiPickerGrid .ai-picker-card.active, #webAiPickerGrid [aria-checked=\"true\"]');\n" +
-        "      if (activeCard && activeCard.dataset && activeCard.dataset.aiProvider) {\n" +
-        "        providerId = activeCard.dataset.aiProvider;\n" +
-        "      } else {\n" +
-        "        try {\n" +
-        "          const s = JSON.parse(localStorage.getItem('cap_escales_settings_v1') || '{}');\n" +
-        "          if (s.preferredWebAi && aiMeta[s.preferredWebAi]) providerId = s.preferredWebAi;\n" +
-        "        } catch (_) {}\n" +
+        "      let providerId = explicitProviderId || 'gemini';\n" +
+        "      if (!explicitProviderId) {\n" +
+        "        const selLaunchAi = document.getElementById('selAndroidLaunchpadAi');\n" +
+        "        const activeCard = document.querySelector('#webAiPickerGrid .ai-picker-card.active, #webAiPickerGrid [aria-checked=\"true\"]');\n" +
+        "        if (selLaunchAi && selLaunchAi.value && aiMeta[selLaunchAi.value]) {\n" +
+        "          providerId = selLaunchAi.value;\n" +
+        "        } else if (activeCard && activeCard.dataset && activeCard.dataset.aiProvider) {\n" +
+        "          providerId = activeCard.dataset.aiProvider;\n" +
+        "        } else {\n" +
+        "          try {\n" +
+        "            const s = JSON.parse(localStorage.getItem('cap_escales_settings_v1') || '{}');\n" +
+        "            if (s.preferredWebAi && aiMeta[s.preferredWebAi]) providerId = s.preferredWebAi;\n" +
+        "          } catch (_) {}\n" +
+        "        }\n" +
         "      }\n" +
         "      const meta = aiMeta[providerId] || aiMeta.gemini;\n" +
         "      window.chrome.webview.postMessage({\n" +
@@ -572,18 +588,15 @@ public final class LocalAssetServer {
         "      });\n" +
         "      return true;\n" +
         "    };\n" +
-        "    const webModal = document.getElementById('geminiWebModal');\n" +
-        "    if (webModal) {\n" +
-        "      let wasHidden = webModal.hidden;\n" +
-        "      const obs = new MutationObserver(() => {\n" +
-        "        const nowHidden = webModal.hidden;\n" +
-        "        if (wasHidden && !nowHidden) {\n" +
-        "          setTimeout(() => { triggerAndroidAiLaunch(); }, 200);\n" +
-        "        }\n" +
-        "        wasHidden = nowHidden;\n" +
-        "      });\n" +
-        "      obs.observe(webModal, { attributes: true, attributeFilter: ['hidden'] });\n" +
-        "    }\n" +
+        "    window.addEventListener('cap:web-ai-prompt-ready', (e) => {\n" +
+        "      const p = e && e.detail ? e.detail.prompt : '';\n" +
+        "      if (p) setTimeout(() => { triggerAndroidAiLaunch(p); }, 40);\n" +
+        "    });\n" +
+        "    window.addEventListener('cap:patch-ai-prompt-ready', (e) => {\n" +
+        "      const p = e && e.detail ? e.detail.prompt : '';\n" +
+        "      const prov = e && e.detail ? e.detail.providerId : '';\n" +
+        "      if (p) setTimeout(() => { triggerAndroidAiLaunch(p, prov); }, 40);\n" +
+        "    });\n" +
         "    const btnCopyOpen = document.getElementById('btnCopyAndOpenGeminiWeb');\n" +
         "    if (btnCopyOpen) {\n" +
         "      btnCopyOpen.addEventListener('click', (e) => {\n" +

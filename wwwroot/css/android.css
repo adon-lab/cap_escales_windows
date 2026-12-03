@@ -61,6 +61,10 @@ textarea {
 #quickDestinations,
 #homeRadiusFieldGroup,
 .prep-ready-note,
+#tabCircuits .day-photos-strip,
+#tabCircuits .day-photo-card,
+#tabCircuits .day-photo-more-card,
+#tabCircuits .booking-thumbs-strip,
 #btnMapFullscreen,
 #btnMapOpenTab,
 #mapSubtitle,
@@ -194,9 +198,9 @@ textarea {
 .android-reset-all-btn:not([hidden]) {
   background: #fde8e8 !important;
   color: #b42318 !important;
-  min-width: 34px !important;
-  padding: 0 9px !important;
-  font-size: 0.92rem !important;
+  min-width: auto !important;
+  padding: 0 8px !important;
+  font-size: 0.72rem !important;
 }
 
 [data-theme="dark"] .android-unified-menu-btn {
@@ -640,7 +644,162 @@ html[data-android-tab="circuits"][data-android-voyage-view="map"] #headerTripStr
 
 .day-detail-drawer {
   border-radius: 14px !important;
-  margin-bottom: 8px !important;
+  margin-bottom: 10px !important;
+  overflow: hidden !important;
+}
+
+.day-detail-drawer > summary {
+  font-weight: 700 !important;
+  padding: 10px 12px !important;
+}
+
+.day-detail-drawer--visits {
+  background: #e6f2fb !important;
+  border: 1.5px solid #1976d2 !important;
+  border-left: 5px solid #0d47a1 !important;
+}
+.day-detail-drawer--visits > summary {
+  color: #0b3d6e !important;
+}
+.day-detail-drawer--visits .drawer-meta-pill {
+  background: #006494 !important;
+  color: #ffffff !important;
+}
+
+.day-detail-drawer--meals {
+  background: #fff4e5 !important;
+  border: 1.5px solid #ef6c00 !important;
+  border-left: 5px solid #e65100 !important;
+}
+.day-detail-drawer--meals > summary {
+  color: #8a3600 !important;
+}
+.day-detail-drawer--meals .drawer-meta-pill {
+  background: #d84315 !important;
+  color: #ffffff !important;
+}
+
+.day-detail-drawer--accom {
+  background: #e8f6ee !important;
+  border: 1.5px solid #2e7d32 !important;
+  border-left: 5px solid #1b5e20 !important;
+}
+.day-detail-drawer--accom > summary {
+  color: #14532d !important;
+}
+.day-detail-drawer--accom .drawer-meta-pill {
+  background: #1b7a46 !important;
+  color: #ffffff !important;
+}
+
+.day-detail-drawer--avoid {
+  background: #fdecec !important;
+  border: 1.5px solid #c62828 !important;
+  border-left: 5px solid #b71c1c !important;
+}
+.day-detail-drawer--avoid > summary {
+  color: #7f1d1d !important;
+}
+
+[data-theme="dark"] .day-detail-drawer--visits {
+  background: #13283c !important;
+  border-color: #2b7bba !important;
+}
+[data-theme="dark"] .day-detail-drawer--visits > summary {
+  color: #90caf9 !important;
+}
+[data-theme="dark"] .day-detail-drawer--meals {
+  background: #2f2012 !important;
+  border-color: #fb8c00 !important;
+}
+[data-theme="dark"] .day-detail-drawer--meals > summary {
+  color: #ffcc80 !important;
+}
+[data-theme="dark"] .day-detail-drawer--accom {
+  background: #122a1e !important;
+  border-color: #43a047 !important;
+}
+[data-theme="dark"] .day-detail-drawer--accom > summary {
+  color: #a5d6a7 !important;
+}
+[data-theme="dark"] .day-detail-drawer--avoid {
+  background: #2f1518 !important;
+  border-color: #e53935 !important;
+}
+[data-theme="dark"] .day-detail-drawer--avoid > summary {
+  color: #ef9a9a !important;
+}
+
+/* Couleurs distinctes par jour dans la timeline */
+#daysTimeline .day-card:nth-child(5n+1) {
+  border-left: 6px solid #006494 !important;
+}
+#daysTimeline .day-card:nth-child(5n+1) .day-card-summary-btn {
+  background: #f2f8fc !important;
+}
+#daysTimeline .day-card:nth-child(5n+1) .day-number-badge {
+  background: #006494 !important;
+  color: #ffffff !important;
+}
+
+#daysTimeline .day-card:nth-child(5n+2) {
+  border-left: 6px solid #157a62 !important;
+}
+#daysTimeline .day-card:nth-child(5n+2) .day-card-summary-btn {
+  background: #f1faf6 !important;
+}
+#daysTimeline .day-card:nth-child(5n+2) .day-number-badge {
+  background: #157a62 !important;
+  color: #ffffff !important;
+}
+
+#daysTimeline .day-card:nth-child(5n+3) {
+  border-left: 6px solid #c85239 !important;
+}
+#daysTimeline .day-card:nth-child(5n+3) .day-card-summary-btn {
+  background: #fdf4f2 !important;
+}
+#daysTimeline .day-card:nth-child(5n+3) .day-number-badge {
+  background: #c85239 !important;
+  color: #ffffff !important;
+}
+
+#daysTimeline .day-card:nth-child(5n+4) {
+  border-left: 6px solid #5c4b99 !important;
+}
+#daysTimeline .day-card:nth-child(5n+4) .day-card-summary-btn {
+  background: #f6f4fc !important;
+}
+#daysTimeline .day-card:nth-child(5n+4) .day-number-badge {
+  background: #5c4b99 !important;
+  color: #ffffff !important;
+}
+
+#daysTimeline .day-card:nth-child(5n+5) {
+  border-left: 6px solid #b86b00 !important;
+}
+#daysTimeline .day-card:nth-child(5n+5) .day-card-summary-btn {
+  background: #fef8ef !important;
+}
+#daysTimeline .day-card:nth-child(5n+5) .day-number-badge {
+  background: #b86b00 !important;
+  color: #ffffff !important;
+}
+
+[data-theme="dark"] #daysTimeline .day-card:nth-child(5n+1) .day-card-summary-btn {
+  background: #132533 !important;
+}
+[data-theme="dark"] #daysTimeline .day-card:nth-child(5n+2) .day-card-summary-btn {
+  background: #122923 !important;
+}
+[data-theme="dark"] #daysTimeline .day-card:nth-child(5n+3) .day-card-summary-btn {
+  background: #2c1b18 !important;
+}
+[data-theme="dark"] #daysTimeline .day-card:nth-child(5n+4) .day-card-summary-btn {
+  background: #201b33 !important;
+}
+[data-theme="dark"] #daysTimeline .day-card:nth-child(5n+5) .day-card-summary-btn {
+  background: #2c2112 !important;
 }
 
 .day-detail-drawer--visits .activity-list {
@@ -961,6 +1120,30 @@ html[data-android-tab="flights"] .transport-subtabs-bar,
   margin: 0 !important;
   font-size: 0.84rem !important;
   font-weight: 700 !important;
+}
+
+.android-ai-how-box {
+  padding: 10px 12px !important;
+  border-radius: 14px !important;
+  background: #f3f6fa !important;
+  border: 1px solid #dce5ef !important;
+  font-size: 0.8rem !important;
+  line-height: 1.4 !important;
+  color: var(--text-primary) !important;
+}
+
+[data-theme="dark"] .android-ai-how-box {
+  background: #1a242d !important;
+  border-color: #2b3946 !important;
+}
+
+.android-ai-how-box ol {
+  margin: 6px 0 0 18px !important;
+  padding: 0 !important;
+}
+
+.android-ai-how-box li {
+  margin-bottom: 3px !important;
 }
 
 .android-menu-folder-path {
