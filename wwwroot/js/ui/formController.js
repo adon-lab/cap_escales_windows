@@ -529,21 +529,14 @@ export class FormController {
         if (this.els.chkCompareMultiBudgets.checked) {
           boxes().forEach((b) => { b.checked = true; });
         } else {
-          // Cible uniquement la tranche alignée sur le niveau de budget principal choisi
-          const level = this.els.budgetControl.querySelector('.seg-btn.active')?.dataset.budget || 'Moyen';
-          const mapped = level.includes('Éco') ? 'eco' : level.includes('Confort') ? 'comfort' : 'mid';
-          boxes().forEach((b) => { b.checked = b.value === mapped; });
+          boxes().forEach((b) => { b.checked = false; });
         }
       });
 
-      this.els.organizedBudgetCheckboxes.addEventListener('change', (e) => {
+      this.els.organizedBudgetCheckboxes.addEventListener('change', () => {
         const list = boxes();
         const checkedCount = list.filter((b) => b.checked).length;
-        // Conserve toujours au moins une tranche cochée
-        if (checkedCount === 0 && e.target.type === 'checkbox') {
-          e.target.checked = true;
-        }
-        this.els.chkCompareMultiBudgets.checked = list.filter((b) => b.checked).length > 1;
+        this.els.chkCompareMultiBudgets.checked = checkedCount > 0;
       });
     }
 

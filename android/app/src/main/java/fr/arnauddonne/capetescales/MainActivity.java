@@ -95,6 +95,8 @@ public class MainActivity extends Activity {
     private String pendingBinaryMime;
     private String pendingPickFolderRequestId;
     private long lastBackPressMs = 0L;
+    private boolean awaitingAiClipboardImport = false;
+    private String lastPromptSentToAi = "";
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -280,6 +282,14 @@ public class MainActivity extends Activity {
                 Toast.makeText(this, "Appuyez encore une fois pour quitter", Toast.LENGTH_SHORT).show();
             }
         });
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (awaitingAiClipboardImport && webView != null) {
+            webView.postDelayed(this::tryAutoImportClipboardTrip, 350L);
+        }
     }
 
     @Override
@@ -516,7 +526,9 @@ public class MainActivity extends Activity {
                     String content = root.optString("content", "");
                     boolean shareDirectly = root.optBoolean("shareDirectly", false);
                     if (shareDirectly) {
-                        File outFile = writeExportFile(suggestedName, content.getBytes(StandardCharsets.UTF_8));
+                        byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
+                        File outFile = writeExportFile(suggestedName, bytes);
+                        copyToUserDefaultFolderIfConfigured(outFile.getName(), "application/json", bytes);
                         Uri fileUri = ShareFileProvider.buildUri(outFile.getName());
                         shareContentUri(fileUri, "application/json", outFile.getName());
                         JSONObject res = new JSONObject();
@@ -560,7 +572,9 @@ public class MainActivity extends Activity {
                     String suggestedName = sanitizeFileName(root.optString("suggestedName", "Cap et Escales - Road Book.html"));
                     String content = root.optString("content", "");
                     String postActionUrl = root.optString("postActionUrl", "");
-                    File outFile = writeExportFile(suggestedName, content.getBytes(StandardCharsets.UTF_8));
+                    byte[] htmlBytes = content.getBytes(StandardCharsets.UTF_8);
+                    File outFile = writeExportFile(suggestedName, htmlBytes);
+                    copyToUserDefaultFolderIfConfigured(outFile.getName(), "text/html", htmlBytes);
                     Uri fileUri = ShareFileProvider.buildUri(outFile.getName());
 
                     if (!postActionUrl.isEmpty()) {
@@ -587,6 +601,7 @@ public class MainActivity extends Activity {
                     byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
                     String docxMime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
                     File outFile = writeExportFile(suggestedName, bytes);
+                    copyToUserDefaultFolderIfConfigured(outFile.getName(), docxMime, bytes);
                     Uri fileUri = ShareFileProvider.buildUri(outFile.getName());
                     shareContentUri(fileUri, docxMime, outFile.getName());
 
@@ -608,6 +623,10 @@ public class MainActivity extends Activity {
                     }
                     File pdfFile = exportWebViewToPdfFile(suggestedName);
                     if (pdfFile != null) {
+                        try (java.io.FileInputStream fis = new java.io.FileInputStream(pdfFile)) {
+                            copyToUserDefaultFolderIfConfigured(pdfFile.getName(), "application/pdf", readAllBytes(fis));
+                        } catch (Exception ignored) {
+                        }
                         Uri fileUri = ShareFileProvider.buildUri(pdfFile.getName());
                         shareContentUri(fileUri, "application/pdf", pdfFile.getName());
                     } else {
@@ -783,8 +802,9 @@ public class MainActivity extends Activity {
             obj.put("openFileAction", true);
             obj.put("binarySave", true);
             obj.put("pdfExport", true);
-            obj.put("folderPicker", false);
-            obj.put("openFolder", false);
+            obj.put("folderPicker", true);
+            obj.put("openFolder", true);
+            obj.put("defaultFolder", getSavedFolderDisplayPath());
             obj.put("platform", "android");
             obj.put("version", "2.5.0");
             deliverToWeb(obj);
@@ -1252,6 +1272,64 @@ public class MainActivity extends Activity {
         return models;
     }
 
+    private void openCustomTabUri(Uri uri) {
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+            Bundle extras = new Bundle();
+            extras.putBinder("android.support.customtabs.extra.SESSION", null);
+            intent.putExtras(extras);
+            intent.putExtra("android.support.customtabs.extra.TOOLBAR_COLOR", 0xFF006494);
+            intent.putExtra("android.support.customtabs.extra.TITLE_VISIBILITY", 1);
+            startActivity(intent);
+        } catch (ActivityNotFoundException e) {
+            openExternalUri(uri);
+        }
+    }
+
+    private void tryAutoImportClipboardTrip() {
+        if (!awaitingAiClipboardImport) return;
+        try {
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm == null || !cm.hasPrimaryClip()) return;
+            ClipData clip = cm.getPrimaryClip();
+            if (clip == null || clip.getItemCount() == 0) return;
+            CharSequence rawSeq = clip.getItemAt(0).coerceToText(this);
+            if (rawSeq == null) return;
+            String text = rawSeq.toString().trim();
+            if (text.isEmpty() || text.equals(lastPromptSentToAi)) return;
+            boolean looksLikeTripJson =
+                text.contains("{") && text.contains("}") && text.contains("\"circuits\"") && text.contains("\"days\"");
+            if (!looksLikeTripJson) return;
+
+            awaitingAiClipboardImport = false;
+            JSONObject obj = new JSONObject();
+            obj.put("type", "android_clipboard_trip");
+            obj.put("text", text);
+            deliverToWeb(obj);
+            Toast.makeText(this, "✨ Réponse IA détectée ! Import du voyage en cours…", Toast.LENGTH_LONG).show();
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void copyToUserDefaultFolderIfConfigured(String fileName, String mime, byte[] data) {
+        if (fileName == null || data == null) return;
+        try {
+            String raw = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getString(KEY_DEFAULT_FOLDER_URI, null);
+            if (raw == null || raw.isEmpty()) return;
+            Uri parentDocUri = getSavedFolderInitialUri();
+            if (parentDocUri == null) return;
+            Uri created = DocumentsContract.createDocument(getContentResolver(), parentDocUri, mime, fileName);
+            if (created == null) return;
+            try (OutputStream os = getContentResolver().openOutputStream(created)) {
+                if (os != null) {
+                    os.write(data);
+                    os.flush();
+                }
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
     private String launchAiAppWithPrompt(String providerId, String providerName, String fallbackUrl, String prompt) {
         if (prompt != null && !prompt.isEmpty()) {
             ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
@@ -1259,25 +1337,21 @@ public class MainActivity extends Activity {
                 cm.setPrimaryClip(ClipData.newPlainText("Prompt Cap & Escales", prompt));
             }
         }
+        awaitingAiClipboardImport = true;
+        lastPromptSentToAi = prompt != null ? prompt.trim() : "";
+
+        if (fallbackUrl != null && !fallbackUrl.isEmpty()) {
+            openCustomTabUri(Uri.parse(fallbackUrl));
+            Toast.makeText(
+                this,
+                "Demande copiée ! Collez-la dans " + providerName + ", copiez sa réponse puis fermez l'onglet (✕).",
+                Toast.LENGTH_LONG
+            ).show();
+            return "custom_tab";
+        }
 
         String pkg = resolveAiPackage(providerId);
         PackageManager pm = getPackageManager();
-
-        if (pkg != null && prompt != null && !prompt.isEmpty()) {
-            Intent sendIntent = new Intent(Intent.ACTION_SEND);
-            sendIntent.setType("text/plain");
-            sendIntent.putExtra(Intent.EXTRA_TEXT, prompt);
-            sendIntent.setPackage(pkg);
-            ResolveInfo resolved = pm.resolveActivity(sendIntent, 0);
-            if (resolved != null) {
-                try {
-                    startActivity(sendIntent);
-                    return "send";
-                } catch (ActivityNotFoundException ignored) {
-                }
-            }
-        }
-
         if (pkg != null) {
             Intent launchIntent = pm.getLaunchIntentForPackage(pkg);
             if (launchIntent != null) {
@@ -1288,11 +1362,6 @@ public class MainActivity extends Activity {
                 } catch (ActivityNotFoundException ignored) {
                 }
             }
-        }
-
-        if (fallbackUrl != null && !fallbackUrl.isEmpty()) {
-            openExternalUri(Uri.parse(fallbackUrl));
-            Toast.makeText(this, "Demande copiée ! Collez-la dans " + providerName, Toast.LENGTH_LONG).show();
         }
         return "web";
     }

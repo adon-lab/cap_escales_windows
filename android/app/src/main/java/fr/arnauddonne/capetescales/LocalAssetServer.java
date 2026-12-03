@@ -26,14 +26,6 @@ public final class LocalAssetServer {
         "<script>\n" +
         "(function () {\n" +
         "  document.documentElement.classList.add('is-android-app');\n" +
-        "  try {\n" +
-        "    const raw = localStorage.getItem('cap_escales_settings_v1');\n" +
-        "    const parsed = raw ? JSON.parse(raw) : {};\n" +
-        "    if (!parsed.firstLaunchFolderPrompted) {\n" +
-        "      parsed.firstLaunchFolderPrompted = true;\n" +
-        "      localStorage.setItem('cap_escales_settings_v1', JSON.stringify(parsed));\n" +
-        "    }\n" +
-        "  } catch (_) {}\n" +
         "  const listeners = new Set();\n" +
         "  window.chrome = window.chrome || {};\n" +
         "  window.chrome.webview = {\n" +
@@ -113,7 +105,7 @@ public final class LocalAssetServer {
         "    if (aiDisclaimer && launchpad) {\n" +
         "      const discDiv = aiDisclaimer.querySelector('div');\n" +
         "      if (discDiv) {\n" +
-        "        discDiv.innerHTML = '<strong>Aide IA indicative :</strong> vérifiez toujours horaires, tarifs et réservations officiels.<br>⏳ La génération peut prendre <strong>plusieurs minutes</strong>. L\\'IA va produire un texte technique en code qui peut paraître illisible : <strong>c\\'est tout à fait normal</strong>, copiez-le puis collez-le ci-dessous.';\n" +
+        "        discDiv.innerHTML = '<strong>Aide IA indicative :</strong> vérifiez toujours horaires, tarifs et réservations officiels.<br>⏳ La génération peut prendre <strong>plusieurs minutes</strong>. L\\'IA va produire un texte technique en code qui peut paraître illisible : <strong>c\\'est tout à fait normal</strong> ! Copiez la réponse puis revenez ici (import automatique) ou collez-la ci-dessous.';\n" +
         "      }\n" +
         "      if (!document.getElementById('btnAndroidLaunchpadPasteAi')) {\n" +
         "        const pasteBtn = document.createElement('button');\n" +
@@ -127,6 +119,42 @@ public final class LocalAssetServer {
         "        aiDisclaimer.appendChild(pasteBtn);\n" +
         "      }\n" +
         "      launchpad.appendChild(aiDisclaimer);\n" +
+        "    }\n" +
+        "    // Sélecteur d'IA par défaut directement dans l'encart de création\n" +
+        "    if (launchpad && !document.getElementById('androidLaunchpadAiPicker')) {\n" +
+        "      const picker = document.createElement('div');\n" +
+        "      picker.id = 'androidLaunchpadAiPicker';\n" +
+        "      picker.className = 'android-launchpad-ai-picker';\n" +
+        "      picker.innerHTML = `\n" +
+        "        <label for=\"selAndroidLaunchpadAi\" class=\"field-label\">🤖 IA par défaut (onglet intégré gratuit)</label>\n" +
+        "        <select id=\"selAndroidLaunchpadAi\">\n" +
+        "          <option value=\"gemini\">Google Gemini</option>\n" +
+        "          <option value=\"chatgpt\">ChatGPT</option>\n" +
+        "          <option value=\"claude\">Claude</option>\n" +
+        "          <option value=\"mistral\">Le Chat (Mistral)</option>\n" +
+        "          <option value=\"perplexity\">Perplexity</option>\n" +
+        "          <option value=\"copilot\">Microsoft Copilot</option>\n" +
+        "        </select>\n" +
+        "      `;\n" +
+        "      const actionsEl = launchpad.querySelector('.launchpad-actions');\n" +
+        "      if (actionsEl) launchpad.insertBefore(picker, actionsEl); else launchpad.appendChild(picker);\n" +
+        "      const selAi = document.getElementById('selAndroidLaunchpadAi');\n" +
+        "      if (selAi) {\n" +
+        "        try {\n" +
+        "          const s = JSON.parse(localStorage.getItem('cap_escales_settings_v1') || '{}');\n" +
+        "          if (s.preferredWebAi) selAi.value = s.preferredWebAi;\n" +
+        "        } catch (_) {}\n" +
+        "        selAi.addEventListener('change', () => {\n" +
+        "          const val = selAi.value || 'gemini';\n" +
+        "          try {\n" +
+        "            const raw = localStorage.getItem('cap_escales_settings_v1');\n" +
+        "            const s = raw ? JSON.parse(raw) : {};\n" +
+        "            s.preferredWebAi = val;\n" +
+        "            localStorage.setItem('cap_escales_settings_v1', JSON.stringify(s));\n" +
+        "          } catch (_) {}\n" +
+        "          document.querySelector('#webAiPickerGrid [data-ai-provider=\"' + val + '\"]')?.click();\n" +
+        "        });\n" +
+        "      }\n" +
         "    }\n" +
         "    // 3 onglets fixes en bas pour l'onglet Voyage : Détail, Événements, Carte\n" +
         "    document.documentElement.setAttribute('data-android-voyage-view', 'itinerary');\n" +
@@ -193,17 +221,19 @@ public final class LocalAssetServer {
         "      new MutationObserver(wrapDayActivities).observe(timelineEl, { childList: true });\n" +
         "      wrapDayActivities();\n" +
         "    }\n" +
-        "    // Masquer le réglage de dossier par défaut sous Android\n" +
-        "    const flModal = document.getElementById('firstLaunchFolderModal');\n" +
-        "    if (flModal) flModal.remove();\n" +
         "    const tripStrip = document.getElementById('headerTripStrip');\n" +
         "    const mainShell = document.querySelector('main.app-shell');\n" +
         "    if (tripStrip && mainShell) {\n" +
         "      mainShell.prepend(tripStrip);\n" +
         "    }\n" +
+        "    document.querySelectorAll('.prepare-hero-badge, .prepare-hero h2, .prepare-hero p').forEach((el) => {\n" +
+        "      if ((el.textContent || '').includes('sur votre ordinateur')) {\n" +
+        "        el.textContent = el.textContent.replace('sur votre ordinateur', 'sur votre téléphone');\n" +
+        "      }\n" +
+        "    });\n" +
         "    document.querySelectorAll('#settingsModal fieldset legend').forEach((leg) => {\n" +
         "      const txt = leg.textContent || '';\n" +
-        "      if (txt.includes('Dossier de base') || txt.includes(\"Affichage de l'en-tête\")) {\n" +
+        "      if (txt.includes(\"Affichage de l'en-tête\")) {\n" +
         "        const fs = leg.closest('fieldset');\n" +
         "        if (fs) fs.style.display = 'none';\n" +
         "      }\n" +
@@ -232,10 +262,6 @@ public final class LocalAssetServer {
         "      const el = document.getElementById(id);\n" +
         "      if (el) el.textContent = txt;\n" +
         "    });\n" +
-        "    const disc = document.querySelector('.ai-disclaimer-banner div');\n" +
-        "    if (disc) {\n" +
-        "      disc.innerHTML = '<strong>Aide IA indicative :</strong> vérifiez toujours horaires, prix et réservations sur les sites officiels.';\n" +
-        "    }\n" +
         "    // Bouton Modifier (si actif) à gauche + bouton unique Options & Réglages à droite du titre\n" +
         "    const headerInner = document.querySelector('.app-header .header-inner');\n" +
         "    if (headerInner && !document.getElementById('btnAndroidUnifiedMenu')) {\n" +
@@ -418,6 +444,9 @@ public final class LocalAssetServer {
         "            <button type=\"button\" class=\"btn btn-secondary android-menu-item\" data-proxy-btn=\"btnLoadTripFile\">📂 Ouvrir un fichier (.capescales)</button>\n" +
         "            <button type=\"button\" class=\"btn btn-secondary android-menu-item\" data-proxy-btn=\"btnOpenHistory\">🕒 Historique des recherches</button>\n" +
         "            <button type=\"button\" class=\"btn btn-secondary android-menu-item\" data-proxy-btn=\"btnOpenSettings\">🤖 Réglages &amp; Assistant IA</button>\n" +
+        "            <button type=\"button\" class=\"btn btn-secondary android-menu-item\" id=\"btnAndroidMenuPickFolder\">📁 Choisir le dossier des exports</button>\n" +
+        "            <button type=\"button\" class=\"btn btn-secondary android-menu-item\" id=\"btnAndroidMenuOpenFolder\">📂 Voir le dossier des exports</button>\n" +
+        "            <div class=\"android-menu-folder-path\" id=\"androidMenuExportFolderLabel\">Dossier : Dossier par défaut du téléphone</div>\n" +
         "            <button type=\"button\" class=\"btn btn-ghost android-menu-item\" data-proxy-btn=\"btnOpenHelp\">❓ Aide &amp; Manuel utilisateur</button>\n" +
         "            <div class=\"android-menu-theme-row\">\n" +
         "              <span>Thème :</span>\n" +
@@ -446,6 +475,48 @@ public final class LocalAssetServer {
         "          document.querySelector('#themeSwitcher [data-theme-choice=\"' + b.dataset.androidTheme + '\"]')?.click();\n" +
         "          closeMenu();\n" +
         "        });\n" +
+        "      });\n" +
+        "      const syncFolderLbl = (pathTxt) => {\n" +
+        "        const lbl = document.getElementById('androidMenuExportFolderLabel');\n" +
+        "        if (lbl && pathTxt) lbl.textContent = 'Dossier : ' + pathTxt;\n" +
+        "      };\n" +
+        "      try {\n" +
+        "        const s = JSON.parse(localStorage.getItem('cap_escales_settings_v1') || '{}');\n" +
+        "        if (s.defaultFolder) syncFolderLbl(s.defaultFolder);\n" +
+        "      } catch (_) {}\n" +
+        "      document.getElementById('btnAndroidMenuPickFolder')?.addEventListener('click', () => {\n" +
+        "        window.chrome.webview.postMessage({ type: 'pick_folder', requestId: 'menu_pf_' + Date.now() });\n" +
+        "      });\n" +
+        "      document.getElementById('btnAndroidMenuOpenFolder')?.addEventListener('click', () => {\n" +
+        "        window.chrome.webview.postMessage({ type: 'open_folder', requestId: 'menu_of_' + Date.now() });\n" +
+        "      });\n" +
+        "      window.chrome.webview.addEventListener('message', (evt) => {\n" +
+        "        const d = evt && evt.data;\n" +
+        "        if (!d) return;\n" +
+        "        if (d.type === 'host_capabilities' && d.defaultFolder) {\n" +
+        "          syncFolderLbl(d.defaultFolder);\n" +
+        "        } else if (d.type === 'pick_folder_result' && d.ok && d.directory) {\n" +
+        "          syncFolderLbl(d.directory);\n" +
+        "          try {\n" +
+        "            const raw = localStorage.getItem('cap_escales_settings_v1');\n" +
+        "            const s = raw ? JSON.parse(raw) : {};\n" +
+        "            s.defaultFolder = d.directory;\n" +
+        "            localStorage.setItem('cap_escales_settings_v1', JSON.stringify(s));\n" +
+        "          } catch (_) {}\n" +
+        "        } else if (d.type === 'android_clipboard_trip' && d.text) {\n" +
+        "          const respEl = document.getElementById('textareaGeminiWebResponse');\n" +
+        "          const impBtn = document.getElementById('btnImportGeminiWebJson');\n" +
+        "          if (respEl && impBtn) {\n" +
+        "            respEl.value = d.text;\n" +
+        "            respEl.dispatchEvent(new Event('input', { bubbles: true }));\n" +
+        "            impBtn.click();\n" +
+        "            setTimeout(() => {\n" +
+        "              const resEl = document.getElementById('resultsContainer');\n" +
+        "              const wm = document.getElementById('geminiWebModal');\n" +
+        "              if (wm && resEl && !resEl.hidden) wm.hidden = true;\n" +
+        "            }, 250);\n" +
+        "          }\n" +
+        "        }\n" +
         "      });\n" +
         "    }\n" +
         "    // Envoi automatique du prompt vers l'application IA par défaut à l'ouverture de geminiWebModal\n" +
