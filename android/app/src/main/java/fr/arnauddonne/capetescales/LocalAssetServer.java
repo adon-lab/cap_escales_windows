@@ -136,9 +136,9 @@ public final class LocalAssetServer {
         "      vBar.className = 'android-voyage-bottom-bar no-print';\n" +
         "      vBar.setAttribute('aria-label', 'Vues du voyage');\n" +
         "      vBar.innerHTML = `\n" +
-        "        <button type=\"button\" class=\"android-voyage-tab active\" data-voyage-view=\"itinerary\"><span>📅</span><span>Détail</span></button>\n" +
-        "        <button type=\"button\" class=\"android-voyage-tab\" data-voyage-view=\"events\"><span>🎉</span><span>Événements</span><span class=\"android-voyage-badge\" id=\"androidVoyageEventsBadge\" hidden>0</span></button>\n" +
-        "        <button type=\"button\" class=\"android-voyage-tab\" data-voyage-view=\"map\"><span>🗺️</span><span>Carte</span></button>\n" +
+        "        <button type=\"button\" class=\"android-voyage-tab active\" data-voyage-view=\"itinerary\"><span class=\"android-voyage-ico\">📅</span><span class=\"android-voyage-lbl\">Programme</span></button>\n" +
+        "        <button type=\"button\" class=\"android-voyage-tab\" data-voyage-view=\"events\"><span class=\"android-voyage-ico\">🔔<span class=\"android-voyage-badge\" id=\"androidVoyageEventsBadge\" hidden>0</span></span><span class=\"android-voyage-lbl\">Infos clés</span></button>\n" +
+        "        <button type=\"button\" class=\"android-voyage-tab\" data-voyage-view=\"map\"><span class=\"android-voyage-ico\">🗺️</span><span class=\"android-voyage-lbl\">Carte</span></button>\n" +
         "      `;\n" +
         "      document.body.appendChild(vBar);\n" +
         "      const setVoyageView = (view) => {\n" +
@@ -267,7 +267,9 @@ public final class LocalAssetServer {
         "      resetTopBtn.id = 'btnAndroidResetAll';\n" +
         "      resetTopBtn.className = 'android-reset-all-btn';\n" +
         "      resetTopBtn.hidden = true;\n" +
-        "      resetTopBtn.textContent = '↺ Tout réinitialiser';\n" +
+        "      resetTopBtn.title = 'Tout réinitialiser';\n" +
+        "      resetTopBtn.setAttribute('aria-label', 'Tout réinitialiser');\n" +
+        "      resetTopBtn.textContent = '↺';\n" +
         "      resetTopBtn.addEventListener('click', () => {\n" +
         "        document.querySelector('.js-clear-active-search')?.click();\n" +
         "      });\n" +
