@@ -3,9 +3,13 @@ package fr.arnauddonne.capetescales;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.database.Cursor;
 import android.graphics.Insets;
 import android.net.Uri;
@@ -603,6 +607,21 @@ public class MainActivity extends Activity {
                     break;
                 }
 
+                case "launch_ai_app": {
+                    String providerId = root.optString("providerId", "gemini");
+                    String providerName = root.optString("providerName", "Assistant IA");
+                    String urlStr = root.optString("url", "https://gemini.google.com/app");
+                    String prompt = root.optString("prompt", "");
+                    String mode = launchAiAppWithPrompt(providerId, providerName, urlStr, prompt);
+                    JSONObject res = new JSONObject();
+                    res.put("type", "launch_ai_app_result");
+                    res.put("requestId", requestId);
+                    res.put("ok", true);
+                    res.put("mode", mode);
+                    deliverToWeb(res);
+                    break;
+                }
+
                 default:
                     break;
             }
@@ -798,6 +817,71 @@ public class MainActivity extends Activity {
             fos.flush();
         }
         return outFile;
+    }
+
+    private String launchAiAppWithPrompt(String providerId, String providerName, String fallbackUrl, String prompt) {
+        if (prompt != null && !prompt.isEmpty()) {
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) {
+                cm.setPrimaryClip(ClipData.newPlainText("Prompt Cap & Escales", prompt));
+            }
+        }
+
+        String pkg = resolveAiPackage(providerId);
+        PackageManager pm = getPackageManager();
+
+        if (pkg != null && prompt != null && !prompt.isEmpty()) {
+            Intent sendIntent = new Intent(Intent.ACTION_SEND);
+            sendIntent.setType("text/plain");
+            sendIntent.putExtra(Intent.EXTRA_TEXT, prompt);
+            sendIntent.setPackage(pkg);
+            ResolveInfo resolved = pm.resolveActivity(sendIntent, 0);
+            if (resolved != null) {
+                try {
+                    startActivity(sendIntent);
+                    return "send";
+                } catch (ActivityNotFoundException ignored) {
+                }
+            }
+        }
+
+        if (pkg != null) {
+            Intent launchIntent = pm.getLaunchIntentForPackage(pkg);
+            if (launchIntent != null) {
+                try {
+                    startActivity(launchIntent);
+                    Toast.makeText(this, "Demande copiée ! Appui long → Coller dans " + providerName, Toast.LENGTH_LONG).show();
+                    return "app";
+                } catch (ActivityNotFoundException ignored) {
+                }
+            }
+        }
+
+        if (fallbackUrl != null && !fallbackUrl.isEmpty()) {
+            openExternalUri(Uri.parse(fallbackUrl));
+            Toast.makeText(this, "Demande copiée ! Collez-la dans " + providerName, Toast.LENGTH_LONG).show();
+        }
+        return "web";
+    }
+
+    private static String resolveAiPackage(String providerId) {
+        if (providerId == null) return null;
+        switch (providerId.toLowerCase(Locale.ROOT)) {
+            case "gemini":
+                return "com.google.android.apps.bard";
+            case "chatgpt":
+                return "com.openai.chatgpt";
+            case "claude":
+                return "com.anthropic.claude";
+            case "mistral":
+                return "ai.mistral.chat";
+            case "perplexity":
+                return "ai.perplexity.app.android";
+            case "copilot":
+                return "com.microsoft.copilot";
+            default:
+                return null;
+        }
     }
 
     private Uri getSavedFolderInitialUri() {

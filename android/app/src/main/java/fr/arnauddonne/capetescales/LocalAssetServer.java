@@ -168,6 +168,60 @@ public final class LocalAssetServer {
         "        });\n" +
         "      });\n" +
         "    }\n" +
+        "    // Envoi automatique du prompt vers l'application IA par défaut à l'ouverture de geminiWebModal\n" +
+        "    const aiMeta = {\n" +
+        "      gemini: { name: 'Google Gemini', url: 'https://gemini.google.com/app' },\n" +
+        "      chatgpt: { name: 'ChatGPT', url: 'https://chatgpt.com/' },\n" +
+        "      claude: { name: 'Claude', url: 'https://claude.ai/new' },\n" +
+        "      mistral: { name: 'Le Chat (Mistral)', url: 'https://chat.mistral.ai/chat' },\n" +
+        "      perplexity: { name: 'Perplexity', url: 'https://www.perplexity.ai/' },\n" +
+        "      copilot: { name: 'Microsoft Copilot', url: 'https://copilot.microsoft.com/' }\n" +
+        "    };\n" +
+        "    const triggerAndroidAiLaunch = () => {\n" +
+        "      const promptEl = document.getElementById('textareaGeminiWebPrompt');\n" +
+        "      const prompt = promptEl ? (promptEl.value || '').trim() : '';\n" +
+        "      if (!prompt) return false;\n" +
+        "      let providerId = 'gemini';\n" +
+        "      const activeCard = document.querySelector('#webAiPickerGrid .ai-picker-card.active, #webAiPickerGrid [aria-checked=\"true\"]');\n" +
+        "      if (activeCard && activeCard.dataset && activeCard.dataset.aiProvider) {\n" +
+        "        providerId = activeCard.dataset.aiProvider;\n" +
+        "      } else {\n" +
+        "        try {\n" +
+        "          const s = JSON.parse(localStorage.getItem('cap_escales_settings_v1') || '{}');\n" +
+        "          if (s.preferredWebAi && aiMeta[s.preferredWebAi]) providerId = s.preferredWebAi;\n" +
+        "        } catch (_) {}\n" +
+        "      }\n" +
+        "      const meta = aiMeta[providerId] || aiMeta.gemini;\n" +
+        "      window.chrome.webview.postMessage({\n" +
+        "        type: 'launch_ai_app',\n" +
+        "        providerId,\n" +
+        "        providerName: meta.name,\n" +
+        "        url: meta.url,\n" +
+        "        prompt\n" +
+        "      });\n" +
+        "      return true;\n" +
+        "    };\n" +
+        "    const webModal = document.getElementById('geminiWebModal');\n" +
+        "    if (webModal) {\n" +
+        "      let wasHidden = webModal.hidden;\n" +
+        "      const obs = new MutationObserver(() => {\n" +
+        "        const nowHidden = webModal.hidden;\n" +
+        "        if (wasHidden && !nowHidden) {\n" +
+        "          setTimeout(() => { triggerAndroidAiLaunch(); }, 200);\n" +
+        "        }\n" +
+        "        wasHidden = nowHidden;\n" +
+        "      });\n" +
+        "      obs.observe(webModal, { attributes: true, attributeFilter: ['hidden'] });\n" +
+        "    }\n" +
+        "    const btnCopyOpen = document.getElementById('btnCopyAndOpenGeminiWeb');\n" +
+        "    if (btnCopyOpen) {\n" +
+        "      btnCopyOpen.addEventListener('click', (e) => {\n" +
+        "        if (triggerAndroidAiLaunch()) {\n" +
+        "          e.preventDefault();\n" +
+        "          e.stopImmediatePropagation();\n" +
+        "        }\n" +
+        "      }, true);\n" +
+        "    }\n" +
         "  });\n" +
         "})();\n" +
         "</script>\n";
