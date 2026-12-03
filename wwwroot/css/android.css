@@ -1,0 +1,129 @@
+/* ==========================================================================
+   Adaptations tactiles & mobile pour Cap & Escales Android
+   Chargée dynamiquement par LocalAssetServer.java uniquement dans l'APK.
+   ========================================================================== */
+
+:root {
+  --sticky-header-height: 0px;
+}
+
+html,
+body {
+  -webkit-tap-highlight-color: rgba(11, 110, 153, 0.18);
+  overscroll-behavior-y: contain;
+}
+
+/* Cibles tactiles confortables */
+.btn,
+.tab-btn,
+.circuits-subtab-btn,
+.transport-subtab-btn,
+.seg-btn,
+.choice-chip,
+.icon-close {
+  min-height: 44px;
+}
+
+/* En-tête plus compact sur mobile */
+.app-header {
+  position: relative !important;
+  padding: 10px 12px !important;
+}
+
+.header-inner {
+  flex-direction: column;
+  align-items: stretch !important;
+  gap: 10px !important;
+}
+
+.header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-start;
+}
+
+.header-actions .btn,
+.header-actions .theme-switcher {
+  font-size: 0.82rem;
+  padding: 6px 10px;
+}
+
+/* Barre d'onglets défilable horizontalement au doigt */
+.tabs-bar,
+.circuits-subtabs-bar,
+.transport-subtabs-bar {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  max-width: 100%;
+}
+
+.tabs-bar::-webkit-scrollbar,
+.circuits-subtabs-bar::-webkit-scrollbar,
+.transport-subtabs-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.tab-btn,
+.circuits-subtab-btn,
+.transport-subtab-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* Masquer les contrôles purement PC Windows */
+#btnOpenDefaultFolder,
+#btnHeaderAutoHide,
+#btnHeaderHideManual,
+.desktop-only {
+  display: none !important;
+}
+
+/* Grilles responsives 1 colonne sur téléphone */
+@media (max-width: 768px) {
+  .main-container,
+  .app-main {
+    padding: 10px !important;
+  }
+
+  .form-grid,
+  .circuits-grid,
+  .detail-split,
+  .summary-grid,
+  .events-grid,
+  .advance-bookings-grid,
+  .major-events-grid,
+  .organized-tours-grid,
+  .flights-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .map-frame,
+  #itineraryMap {
+    height: 340px !important;
+    min-height: 280px !important;
+  }
+
+  .modal-dialog,
+  .modal-dialog--wide,
+  .modal-dialog--compact {
+    width: calc(100vw - 16px) !important;
+    max-width: none !important;
+    max-height: 92vh !important;
+    margin: 8px auto !important;
+    border-radius: var(--radius-md) !important;
+  }
+
+  .launchpad-actions {
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .launchpad-actions .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}

@@ -1,10 +1,10 @@
 # Artifacts de build .NET
-bin/
-obj/
-App/
-Portable/
-Portable_New/
-Portable_v*/
+/bin/
+/obj/
+/App/
+/Portable/
+/Portable_New/
+/Portable_v*/
 *.user
 *.suo
 .vs/
@@ -19,3 +19,9 @@ desktop.ini
 *.tmp
 *.log
 *.lnk
+
+# Artifacts Android APK
+android/build/
+android/*.keystore
+android/*.idsig
+Android_APK/

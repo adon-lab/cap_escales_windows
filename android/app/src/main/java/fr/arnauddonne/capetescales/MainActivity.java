@@ -1,0 +1,695 @@
+package fr.arnauddonne.capetescales;
+
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Context;
+import android.content.Intent;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Message;
+import android.print.PrintAttributes;
+import android.print.PrintManager;
+import android.provider.OpenableColumns;
+import android.util.Base64;
+import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Toast;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+import javax.net.ssl.HttpsURLConnection;
+
+public class MainActivity extends Activity {
+
+    private static final int REQ_FILE_CHOOSER = 1001;
+    private static final int REQ_SAVE_TRIP = 1002;
+    private static final int REQ_LOAD_TRIP = 1003;
+    private static final int REQ_SAVE_BINARY = 1004;
+
+    private static final Set<String> ALLOWED_PROXY_HOSTS = new HashSet<>(
+        Arrays.asList("api.duffel.com", "serpapi.com")
+    );
+
+    private WebView webView;
+    private LocalAssetServer assetServer;
+    private final ExecutorService networkExecutor = Executors.newCachedThreadPool();
+
+    private ValueCallback<Uri[]> pendingFileChooserCallback;
+    private String pendingSaveTripRequestId;
+    private String pendingSaveTripContent;
+    private String pendingLoadTripRequestId;
+    private String pendingBinaryRequestId;
+    private byte[] pendingBinaryBytes;
+    private String pendingBinaryMime;
+
+    @SuppressLint("SetJavaScriptEnabled")
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        webView = new WebView(this);
+        setContentView(webView);
+
+        WebSettings settings = webView.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setDatabaseEnabled(true);
+        settings.setSupportMultipleWindows(true);
+        settings.setJavaScriptCanOpenWindowsAutomatically(true);
+        settings.setAllowFileAccess(false);
+        settings.setLoadWithOverviewMode(true);
+        settings.setUseWideViewPort(true);
+        settings.setBuiltInZoomControls(true);
+        settings.setDisplayZoomControls(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+
+        webView.addJavascriptInterface(new AndroidHostBridge(), "AndroidHost");
+
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if (uri == null) return false;
+                String host = uri.getHost();
+                if ("127.0.0.1".equals(host) || "localhost".equals(host)) {
+                    return false;
+                }
+                openExternalUri(uri);
+                return true;
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                postHostCapabilities();
+            }
+        });
+
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
+                WebView tempView = new WebView(MainActivity.this);
+                tempView.setWebViewClient(new WebViewClient() {
+                    @Override
+                    public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {
+                        if (request.getUrl() != null) {
+                            openExternalUri(request.getUrl());
+                        }
+                        v.destroy();
+                        return true;
+                    }
+                });
+                WebView.WebViewTransport transport = (WebView.WebViewTransport) resultMsg.obj;
+                transport.setWebView(tempView);
+                resultMsg.sendToTarget();
+                return true;
+            }
+
+            @Override
+            public boolean onShowFileChooser(
+                WebView webView,
+                ValueCallback<Uri[]> filePathCallback,
+                FileChooserParams fileChooserParams
+            ) {
+                if (pendingFileChooserCallback != null) {
+                    pendingFileChooserCallback.onReceiveValue(null);
+                }
+                pendingFileChooserCallback = filePathCallback;
+                try {
+                    Intent intent = fileChooserParams.createIntent();
+                    startActivityForResult(intent, REQ_FILE_CHOOSER);
+                } catch (ActivityNotFoundException e) {
+                    pendingFileChooserCallback = null;
+                    return false;
+                }
+                return true;
+            }
+        });
+
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                new OnBackInvokedCallback() {
+                    @Override
+                    public void onBackInvoked() {
+                        handleAndroidBack();
+                    }
+                }
+            );
+        }
+
+        try {
+            assetServer = new LocalAssetServer(getAssets());
+            int port = assetServer.start();
+            webView.loadUrl("http://127.0.0.1:" + port + "/index.html");
+        } catch (IOException e) {
+            Toast.makeText(this, "Impossible de démarrer le serveur local : " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override
+    public void onBackPressed() {
+        if (Build.VERSION.SDK_INT < 33) {
+            handleAndroidBack();
+        } else {
+            super.onBackPressed();
+        }
+    }
+
+    private void handleAndroidBack() {
+        webView.evaluateJavascript(
+            "(function(){ const open = Array.from(document.querySelectorAll('.modal-backdrop')).find(m => !m.hidden); if (open) { open.hidden = true; return 'closed'; } return ''; })()",
+            value -> {
+                if (value != null && value.contains("closed")) {
+                    return;
+                }
+                if (webView.canGoBack()) {
+                    webView.goBack();
+                } else {
+                    finish();
+                }
+            }
+        );
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (assetServer != null) {
+            assetServer.stop();
+        }
+        networkExecutor.shutdownNow();
+        if (webView != null) {
+            webView.destroy();
+        }
+        super.onDestroy();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+
+        if (requestCode == REQ_FILE_CHOOSER) {
+            if (pendingFileChooserCallback != null) {
+                Uri[] results = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
+                pendingFileChooserCallback.onReceiveValue(results);
+                pendingFileChooserCallback = null;
+            }
+            return;
+        }
+
+        if (requestCode == REQ_SAVE_TRIP) {
+            String reqId = pendingSaveTripRequestId;
+            String content = pendingSaveTripContent;
+            pendingSaveTripRequestId = null;
+            pendingSaveTripContent = null;
+            if (resultCode == RESULT_OK && data != null && data.getData() != null && content != null) {
+                Uri uri = data.getData();
+                try (OutputStream out = getContentResolver().openOutputStream(uri)) {
+                    if (out != null) {
+                        out.write(content.getBytes(StandardCharsets.UTF_8));
+                        out.flush();
+                    }
+                    String name = queryDisplayName(uri, "voyage.capescales");
+                    JSONObject res = new JSONObject();
+                    res.put("type", "save_trip_file_result");
+                    res.put("requestId", reqId);
+                    res.put("ok", true);
+                    res.put("canceled", false);
+                    res.put("filePath", uri.toString());
+                    res.put("fileName", name);
+                    deliverToWeb(res);
+                } catch (Exception ex) {
+                    sendErrorResult("save_trip_file_result", reqId, ex.getMessage());
+                }
+            } else {
+                sendCanceledResult("save_trip_file_result", reqId);
+            }
+            return;
+        }
+
+        if (requestCode == REQ_LOAD_TRIP) {
+            String reqId = pendingLoadTripRequestId;
+            pendingLoadTripRequestId = null;
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                Uri uri = data.getData();
+                try (InputStream in = getContentResolver().openInputStream(uri)) {
+                    byte[] bytes = readAllBytes(in);
+                    String text = new String(bytes, StandardCharsets.UTF_8);
+                    String name = queryDisplayName(uri, "voyage.capescales");
+                    JSONObject res = new JSONObject();
+                    res.put("type", "load_trip_file_result");
+                    res.put("requestId", reqId);
+                    res.put("ok", true);
+                    res.put("canceled", false);
+                    res.put("content", text);
+                    res.put("filePath", uri.toString());
+                    res.put("fileName", name);
+                    deliverToWeb(res);
+                } catch (Exception ex) {
+                    sendErrorResult("load_trip_file_result", reqId, ex.getMessage());
+                }
+            } else {
+                sendCanceledResult("load_trip_file_result", reqId);
+            }
+            return;
+        }
+
+        if (requestCode == REQ_SAVE_BINARY) {
+            String reqId = pendingBinaryRequestId;
+            byte[] bytes = pendingBinaryBytes;
+            String mime = pendingBinaryMime;
+            pendingBinaryRequestId = null;
+            pendingBinaryBytes = null;
+            pendingBinaryMime = null;
+            if (resultCode == RESULT_OK && data != null && data.getData() != null && bytes != null) {
+                Uri uri = data.getData();
+                try (OutputStream out = getContentResolver().openOutputStream(uri)) {
+                    if (out != null) {
+                        out.write(bytes);
+                        out.flush();
+                    }
+                    String name = queryDisplayName(uri, "Cap et Escales.docx");
+                    openContentUri(uri, mime != null ? mime : "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+                    JSONObject res = new JSONObject();
+                    res.put("type", "save_binary_file_result");
+                    res.put("requestId", reqId);
+                    res.put("ok", true);
+                    res.put("canceled", false);
+                    res.put("filePath", uri.toString());
+                    res.put("fileName", name);
+                    deliverToWeb(res);
+                } catch (Exception ex) {
+                    sendErrorResult("save_binary_file_result", reqId, ex.getMessage());
+                }
+            } else {
+                sendCanceledResult("save_binary_file_result", reqId);
+            }
+        }
+    }
+
+    private final class AndroidHostBridge {
+        @JavascriptInterface
+        public void postMessage(final String rawJson) {
+            if (rawJson == null || rawJson.isEmpty()) return;
+            runOnUiThread(() -> handleWebMessage(rawJson));
+        }
+    }
+
+    private void handleWebMessage(String rawJson) {
+        try {
+            JSONObject root = new JSONObject(rawJson);
+            String msgType = root.optString("type", "");
+            String requestId = root.optString("requestId", "");
+
+            switch (msgType) {
+                case "host_ping":
+                    postHostCapabilities();
+                    break;
+
+                case "context_hint":
+                case "trip_state":
+                case "close_confirmed":
+                    break;
+
+                case "save_trip_file": {
+                    String suggestedName = sanitizeFileName(root.optString("suggestedName", "Cap et Escales - Voyage.capescales"));
+                    pendingSaveTripRequestId = requestId;
+                    pendingSaveTripContent = root.optString("content", "");
+                    Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType("application/json");
+                    intent.putExtra(Intent.EXTRA_TITLE, suggestedName);
+                    startActivityForResult(intent, REQ_SAVE_TRIP);
+                    break;
+                }
+
+                case "load_trip_file": {
+                    pendingLoadTripRequestId = requestId;
+                    Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType("*/*");
+                    startActivityForResult(intent, REQ_LOAD_TRIP);
+                    break;
+                }
+
+                case "save_html_file": {
+                    String suggestedName = sanitizeFileName(root.optString("suggestedName", "Cap et Escales - Road Book.html"));
+                    String content = root.optString("content", "");
+                    String postActionUrl = root.optString("postActionUrl", "");
+                    File outFile = writeExportFile(suggestedName, content.getBytes(StandardCharsets.UTF_8));
+                    Uri fileUri = ShareFileProvider.buildUri(outFile.getName());
+
+                    if (!postActionUrl.isEmpty()) {
+                        openExternalUri(Uri.parse(postActionUrl));
+                    } else {
+                        openExportInBrowserOrShare(fileUri, "text/html", outFile.getName());
+                    }
+
+                    JSONObject res = new JSONObject();
+                    res.put("type", "save_html_file_result");
+                    res.put("requestId", requestId);
+                    res.put("ok", true);
+                    res.put("canceled", false);
+                    res.put("filePath", outFile.getAbsolutePath());
+                    res.put("fileName", outFile.getName());
+                    res.put("directory", outFile.getParent());
+                    deliverToWeb(res);
+                    break;
+                }
+
+                case "save_binary_file": {
+                    String suggestedName = sanitizeFileName(root.optString("suggestedName", "Cap et Escales - Voyage.docx"));
+                    String b64 = root.optString("base64Content", "");
+                    byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
+                    pendingBinaryRequestId = requestId;
+                    pendingBinaryBytes = bytes;
+                    pendingBinaryMime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+                    Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType(pendingBinaryMime);
+                    intent.putExtra(Intent.EXTRA_TITLE, suggestedName);
+                    startActivityForResult(intent, REQ_SAVE_BINARY);
+                    break;
+                }
+
+                case "save_pdf_file": {
+                    String suggestedName = sanitizeFileName(root.optString("suggestedName", "Cap et Escales - Voyage.pdf"));
+                    PrintManager pm = (PrintManager) getSystemService(Context.PRINT_SERVICE);
+                    if (pm != null) {
+                        PrintAttributes attrs = new PrintAttributes.Builder()
+                            .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                            .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+                            .build();
+                        pm.print(suggestedName, webView.createPrintDocumentAdapter(suggestedName), attrs);
+                    }
+                    JSONObject res = new JSONObject();
+                    res.put("type", "save_pdf_file_result");
+                    res.put("requestId", requestId);
+                    res.put("ok", true);
+                    res.put("canceled", false);
+                    res.put("fileName", suggestedName);
+                    deliverToWeb(res);
+                    break;
+                }
+
+                case "open_user_manual": {
+                    File manualFile = copyAssetToExports("Manuel_Utilisateur_Cap_et_Escales.docx");
+                    Uri uri = ShareFileProvider.buildUri(manualFile.getName());
+                    openContentUri(uri, "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+                    JSONObject res = new JSONObject();
+                    res.put("type", "open_user_manual_result");
+                    res.put("requestId", requestId);
+                    res.put("ok", true);
+                    res.put("filePath", manualFile.getAbsolutePath());
+                    deliverToWeb(res);
+                    break;
+                }
+
+                case "open_file_action": {
+                    String filePath = root.optString("filePath", "");
+                    String action = root.optString("action", "open");
+                    if (!filePath.isEmpty()) {
+                        File f = new File(filePath);
+                        if (f.exists()) {
+                            Uri uri = ShareFileProvider.buildUri(f.getName());
+                            if ("share".equals(action)) {
+                                shareContentUri(uri, "text/html", f.getName());
+                            } else {
+                                openExportInBrowserOrShare(uri, "text/html", f.getName());
+                            }
+                        }
+                    }
+                    JSONObject res = new JSONObject();
+                    res.put("type", "open_file_action_result");
+                    res.put("requestId", requestId);
+                    res.put("ok", true);
+                    deliverToWeb(res);
+                    break;
+                }
+
+                case "http_proxy": {
+                    final String proxyId = root.optString("id", "");
+                    final String urlStr = root.optString("url", "");
+                    final String method = root.optString("method", "GET").toUpperCase(Locale.ROOT);
+                    final JSONObject headers = root.optJSONObject("headers");
+                    final String body = root.has("body") && !root.isNull("body") ? root.optString("body", null) : null;
+                    executeHttpProxy(proxyId, urlStr, method, headers, body);
+                    break;
+                }
+
+                default:
+                    break;
+            }
+        } catch (Exception ex) {
+            Toast.makeText(this, "Erreur bridge Android : " + ex.getMessage(), Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void executeHttpProxy(
+        final String proxyId,
+        final String urlStr,
+        final String method,
+        final JSONObject headers,
+        final String body
+    ) {
+        networkExecutor.execute(() -> {
+            HttpsURLConnection conn = null;
+            try {
+                URL url = new URL(urlStr);
+                if (!"https".equalsIgnoreCase(url.getProtocol()) || !ALLOWED_PROXY_HOSTS.contains(url.getHost())) {
+                    postProxyResponse(proxyId, false, 403, "", "Hôte non autorisé par le bridge HTTP local.");
+                    return;
+                }
+
+                conn = (HttpsURLConnection) url.openConnection();
+                conn.setRequestMethod(method);
+                conn.setConnectTimeout(20000);
+                conn.setReadTimeout(45000);
+
+                if (headers != null) {
+                    Iterator<String> keys = headers.keys();
+                    while (keys.hasNext()) {
+                        String k = keys.next();
+                        if ("Content-Type".equalsIgnoreCase(k)) continue;
+                        conn.setRequestProperty(k, headers.optString(k, ""));
+                    }
+                }
+
+                if (body != null && ("POST".equals(method) || "PUT".equals(method) || "PATCH".equals(method))) {
+                    conn.setDoOutput(true);
+                    conn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                    try (OutputStream os = conn.getOutputStream()) {
+                        os.write(body.getBytes(StandardCharsets.UTF_8));
+                    }
+                }
+
+                int status = conn.getResponseCode();
+                InputStream stream = (status >= 200 && status < 400) ? conn.getInputStream() : conn.getErrorStream();
+                String respText = stream != null ? new String(readAllBytes(stream), StandardCharsets.UTF_8) : "";
+                postProxyResponse(proxyId, status >= 200 && status < 300, status, respText, null);
+            } catch (Exception ex) {
+                postProxyResponse(proxyId, false, 0, "", ex.getMessage());
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        });
+    }
+
+    private void postProxyResponse(String id, boolean ok, int status, String text, String error) {
+        try {
+            JSONObject obj = new JSONObject();
+            obj.put("type", "http_proxy_response");
+            obj.put("id", id);
+            obj.put("ok", ok);
+            obj.put("status", status);
+            obj.put("text", text != null ? text : "");
+            if (error != null) obj.put("error", error);
+            deliverToWeb(obj);
+        } catch (JSONException ignored) {
+        }
+    }
+
+    private void postHostCapabilities() {
+        try {
+            JSONObject obj = new JSONObject();
+            obj.put("type", "host_capabilities");
+            obj.put("fileDialogs", true);
+            obj.put("htmlSave", true);
+            obj.put("openFileAction", true);
+            obj.put("binarySave", true);
+            obj.put("pdfExport", true);
+            obj.put("folderPicker", false);
+            obj.put("openFolder", false);
+            obj.put("platform", "android");
+            obj.put("version", "2.5.0");
+            deliverToWeb(obj);
+        } catch (JSONException ignored) {
+        }
+    }
+
+    private void deliverToWeb(JSONObject obj) {
+        final String json = obj.toString();
+        runOnUiThread(() -> {
+            if (webView != null) {
+                webView.evaluateJavascript("window.__capAndroidDeliver(" + JSONObject.quote(json) + ");", null);
+            }
+        });
+    }
+
+    private void sendCanceledResult(String type, String requestId) {
+        try {
+            JSONObject res = new JSONObject();
+            res.put("type", type);
+            res.put("requestId", requestId);
+            res.put("ok", false);
+            res.put("canceled", true);
+            deliverToWeb(res);
+        } catch (JSONException ignored) {
+        }
+    }
+
+    private void sendErrorResult(String type, String requestId, String error) {
+        try {
+            JSONObject res = new JSONObject();
+            res.put("type", type);
+            res.put("requestId", requestId);
+            res.put("ok", false);
+            res.put("canceled", false);
+            res.put("error", error != null ? error : "Erreur inconnue");
+            deliverToWeb(res);
+        } catch (JSONException ignored) {
+        }
+    }
+
+    private void openExternalUri(Uri uri) {
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+            startActivity(intent);
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, "Aucune application trouvée pour ouvrir ce lien.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void openExportInBrowserOrShare(Uri uri, String mime, String title) {
+        try {
+            Intent viewIntent = new Intent(Intent.ACTION_VIEW);
+            viewIntent.setDataAndType(uri, mime);
+            viewIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(viewIntent);
+        } catch (ActivityNotFoundException e) {
+            shareContentUri(uri, mime, title);
+        }
+    }
+
+    private void openContentUri(Uri uri, String mime) {
+        try {
+            Intent viewIntent = new Intent(Intent.ACTION_VIEW);
+            viewIntent.setDataAndType(uri, mime);
+            viewIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(viewIntent);
+        } catch (ActivityNotFoundException ignored) {
+        }
+    }
+
+    private void shareContentUri(Uri uri, String mime, String title) {
+        try {
+            Intent share = new Intent(Intent.ACTION_SEND);
+            share.setType(mime);
+            share.putExtra(Intent.EXTRA_STREAM, uri);
+            share.putExtra(Intent.EXTRA_SUBJECT, title);
+            share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(share, "Ouvrir ou partager : " + title));
+        } catch (ActivityNotFoundException ignored) {
+        }
+    }
+
+    private File getExportsDir() {
+        File dir = new File(getFilesDir(), "exports");
+        if (!dir.exists()) {
+            dir.mkdirs();
+        }
+        return dir;
+    }
+
+    private File writeExportFile(String fileName, byte[] data) throws IOException {
+        File outFile = new File(getExportsDir(), fileName);
+        try (FileOutputStream fos = new FileOutputStream(outFile)) {
+            fos.write(data);
+            fos.flush();
+        }
+        return outFile;
+    }
+
+    private File copyAssetToExports(String assetName) throws IOException {
+        File outFile = new File(getExportsDir(), assetName);
+        try (InputStream in = getAssets().open(assetName);
+             FileOutputStream fos = new FileOutputStream(outFile)) {
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) != -1) {
+                fos.write(buf, 0, n);
+            }
+            fos.flush();
+        }
+        return outFile;
+    }
+
+    private String queryDisplayName(Uri uri, String fallback) {
+        try (Cursor cursor = getContentResolver().query(uri, null, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                int idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if (idx >= 0) {
+                    String name = cursor.getString(idx);
+                    if (name != null && !name.isEmpty()) return name;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return fallback;
+    }
+
+    private static String sanitizeFileName(String name) {
+        if (name == null || name.trim().isEmpty()) return "CapEtEscales.dat";
+        return name.replaceAll("[\\\\/:*?\"<>|]", "_").trim();
+    }
+
+    private static byte[] readAllBytes(InputStream in) throws IOException {
+        if (in == null) return new byte[0];
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = in.read(buf)) != -1) {
+            out.write(buf, 0, n);
+        }
+        return out.toByteArray();
+    }
+}
