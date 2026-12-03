@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Adaptations tactiles & mobile pour Cap & Escales Android
+   Cap & Escales — Interface Android 2026 (Material 3 Expressive)
    Chargée dynamiquement par LocalAssetServer.java uniquement dans l'APK.
    ========================================================================== */
 
@@ -9,87 +9,336 @@
 
 html,
 body {
-  -webkit-tap-highlight-color: rgba(11, 110, 153, 0.18);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: contain;
 }
 
-/* Cibles tactiles confortables */
-.btn,
-.tab-btn,
-.circuits-subtab-btn,
-.transport-subtab-btn,
-.seg-btn,
-.choice-chip,
-.icon-close {
-  min-height: 44px;
+input,
+select,
+textarea {
+  font-size: 16px !important;
 }
 
-/* En-tête plus compact sur mobile */
+/* Masquer les contrôles purement PC Windows */
+#btnHeaderAutoHide,
+#btnHeaderCollapseManual,
+#btnHeaderRestoreTop,
+.nav-group-divider,
+.desktop-only {
+  display: none !important;
+}
+
+/* ==========================================================================
+   1. Top App Bar Material 3 compacte + rail horizontal de Action Chips
+   ========================================================================== */
 .app-header {
   position: relative !important;
-  padding: 10px 12px !important;
+  top: auto !important;
+  background: var(--white) !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+  box-shadow: none !important;
+  padding: 10px 14px 10px !important;
+}
+
+.header-top-collapsible,
+.header-top-collapsible-inner {
+  overflow: visible !important;
+  max-height: none !important;
 }
 
 .header-inner {
-  flex-direction: column;
+  display: flex !important;
+  flex-direction: column !important;
   align-items: stretch !important;
+  gap: 10px !important;
+  padding: 0 !important;
+}
+
+.brand {
   gap: 10px !important;
 }
 
+.brand-logo {
+  width: 34px !important;
+  height: 34px !important;
+}
+
+.brand-text h1 {
+  font-size: 1.15rem !important;
+  letter-spacing: -0.01em;
+}
+
+.brand-text p {
+  display: none !important;
+}
+
 .header-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  justify-content: flex-start;
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  gap: 8px !important;
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding: 2px 0 4px !important;
+}
+
+.header-actions::-webkit-scrollbar {
+  display: none;
+}
+
+.header-actions > * {
+  flex: 0 0 auto !important;
 }
 
 .header-actions .btn,
-.header-actions .theme-switcher {
-  font-size: 0.82rem;
-  padding: 6px 10px;
+.header-actions .mode-pill,
+.theme-switcher {
+  min-height: 38px !important;
+  height: 38px !important;
+  border-radius: var(--radius-pill) !important;
+  padding: 0 12px !important;
+  font-size: 0.82rem !important;
+  white-space: nowrap !important;
 }
 
-/* Barre d'onglets défilable horizontalement au doigt */
-.tabs-bar,
-.circuits-subtabs-bar,
+.theme-switcher {
+  padding: 3px !important;
+}
+
+.theme-switcher .theme-btn {
+  min-height: 30px !important;
+  height: 30px !important;
+  padding: 0 10px !important;
+  border-radius: var(--radius-pill) !important;
+  font-size: 0.78rem !important;
+}
+
+/* Bandeau du voyage actif en flux normal (ne bloque pas l'écran) */
+.header-trip-strip {
+  position: relative !important;
+  top: auto !important;
+  background: transparent !important;
+  border: none !important;
+  padding: 8px 0 2px !important;
+}
+
+.header-trip-inner {
+  padding: 0 !important;
+}
+
+.overview-banner {
+  border-radius: 18px !important;
+  padding: 12px 14px !important;
+}
+
+/* ==========================================================================
+   2. Barre de navigation inférieure Material 3 Expressive (5 onglets)
+   ========================================================================== */
+.header-nav-strip {
+  position: fixed !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  z-index: 1200 !important;
+  background: rgba(255, 255, 255, 0.94) !important;
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  border-top: 1px solid var(--border-subtle) !important;
+  border-bottom: none !important;
+  box-shadow: 0 -6px 24px rgba(6, 40, 61, 0.08) !important;
+  padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+[data-theme="dark"] .header-nav-strip {
+  background: rgba(19, 31, 40, 0.94) !important;
+  box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.35) !important;
+}
+
+.header-nav-inner {
+  padding: 0 !important;
+  max-width: 100% !important;
+}
+
+#mainTabsBar.tabs-bar {
+  display: grid !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  gap: 2px !important;
+  width: 100% !important;
+  overflow: visible !important;
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+}
+
+#mainTabsBar .tab-btn[data-tab] {
+  position: relative !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 3px !important;
+  padding: 4px 2px !important;
+  min-height: 54px !important;
+  border: none !important;
+  border-radius: 14px !important;
+  background: transparent !important;
+  color: var(--text-secondary) !important;
+  box-shadow: none !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  line-height: 1.15 !important;
+  text-align: center !important;
+}
+
+#mainTabsBar .tab-btn[data-tab] .icon,
+#mainTabsBar .tab-btn[data-tab] .tab-icon-wrap {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 54px !important;
+  height: 28px !important;
+  border-radius: var(--radius-pill) !important;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+#mainTabsBar .tab-btn[data-tab] .icon svg,
+#mainTabsBar .tab-btn[data-tab] svg.icon {
+  width: 20px !important;
+  height: 20px !important;
+}
+
+#mainTabsBar .tab-btn[data-tab] > span:not(.tab-icon-wrap):not(.tab-count-pill) {
+  display: block !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+#mainTabsBar .tab-btn[data-tab].active {
+  color: var(--ocean-800) !important;
+  background: transparent !important;
+}
+
+#mainTabsBar .tab-btn[data-tab].active .icon,
+#mainTabsBar .tab-btn[data-tab].active .tab-icon-wrap {
+  background: var(--ocean-100) !important;
+  color: var(--ocean-800) !important;
+}
+
+[data-theme="dark"] #mainTabsBar .tab-btn[data-tab].active {
+  color: var(--ocean-900) !important;
+}
+
+[data-theme="dark"] #mainTabsBar .tab-btn[data-tab].active .icon,
+[data-theme="dark"] #mainTabsBar .tab-btn[data-tab].active .tab-icon-wrap {
+  background: rgba(70, 178, 222, 0.24) !important;
+  color: #ffffff !important;
+}
+
+#mainTabsBar .tab-count-pill {
+  position: absolute !important;
+  top: 2px !important;
+  right: 8px !important;
+  min-width: 18px !important;
+  height: 18px !important;
+  font-size: 10px !important;
+  padding: 0 5px !important;
+}
+
+/* Bouton "Modifier ce voyage" en FAB pilule flottant au-dessus de la barre bas */
+#btnAdjustTrip:not([hidden]) {
+  position: fixed !important;
+  right: 14px !important;
+  bottom: 84px !important;
+  z-index: 1150 !important;
+  min-height: 44px !important;
+  padding: 0 16px !important;
+  border-radius: var(--radius-pill) !important;
+  box-shadow: var(--shadow-lg) !important;
+}
+
+/* Espace réservé en bas pour ne jamais masquer le contenu par la nav bar */
+main.app-shell {
+  padding: 12px 12px 116px !important;
+}
+
+/* ==========================================================================
+   3. Cartes Material 3 Expressive, Boutons Pilules & Grilles Smartphone
+   ========================================================================== */
+.card,
+.prep-step-card,
+.circuit-card,
+.day-card,
+.major-event-card,
+.event-card,
+.advance-booking-card {
+  border-radius: 20px !important;
+  padding: 16px !important;
+  box-shadow: var(--shadow-xs) !important;
+}
+
+.btn {
+  min-height: 44px;
+  border-radius: var(--radius-pill) !important;
+}
+
+.btn-sm {
+  min-height: 38px !important;
+  padding: 6px 14px !important;
+}
+
+.choice-chip,
+.seg-btn {
+  min-height: 42px;
+  border-radius: var(--radius-pill) !important;
+}
+
+.circuits-subtabs-bar {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr !important;
+  width: 100% !important;
+  border-radius: var(--radius-pill) !important;
+  padding: 4px !important;
+}
+
+.circuits-subtab-btn {
+  justify-content: center !important;
+  border-radius: var(--radius-pill) !important;
+  font-size: 0.82rem !important;
+  padding: 8px 10px !important;
+  min-height: 42px !important;
+}
+
 .transport-subtabs-bar {
   display: flex !important;
   flex-wrap: nowrap !important;
   overflow-x: auto !important;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
-  max-width: 100%;
+  position: relative !important;
+  top: auto !important;
+  gap: 8px !important;
+  padding: 6px !important;
+  border-radius: 18px !important;
 }
 
-.tabs-bar::-webkit-scrollbar,
-.circuits-subtabs-bar::-webkit-scrollbar,
 .transport-subtabs-bar::-webkit-scrollbar {
   display: none;
 }
 
-.tab-btn,
-.circuits-subtab-btn,
 .transport-subtab-btn {
-  flex: 0 0 auto;
-  white-space: nowrap;
+  flex: 0 0 auto !important;
+  border-radius: 14px !important;
+  min-height: 44px !important;
 }
 
-/* Masquer les contrôles purement PC Windows */
-#btnOpenDefaultFolder,
-#btnHeaderAutoHide,
-#btnHeaderHideManual,
-.desktop-only {
-  display: none !important;
-}
-
-/* Grilles responsives 1 colonne sur téléphone */
-@media (max-width: 768px) {
-  .main-container,
-  .app-main {
-    padding: 10px !important;
-  }
-
+@media (max-width: 900px) {
   .form-grid,
+  .prep-step-grid,
   .circuits-grid,
   .detail-split,
   .summary-grid,
@@ -97,33 +346,95 @@ body {
   .advance-bookings-grid,
   .major-events-grid,
   .organized-tours-grid,
-  .flights-grid {
+  .flights-grid,
+  .prep-demos-grid {
     grid-template-columns: 1fr !important;
+    gap: 14px !important;
   }
 
   .map-frame,
   #itineraryMap {
-    height: 340px !important;
-    min-height: 280px !important;
-  }
-
-  .modal-dialog,
-  .modal-dialog--wide,
-  .modal-dialog--compact {
-    width: calc(100vw - 16px) !important;
-    max-width: none !important;
-    max-height: 92vh !important;
-    margin: 8px auto !important;
-    border-radius: var(--radius-md) !important;
+    height: 300px !important;
+    min-height: 260px !important;
+    border-radius: 18px !important;
   }
 
   .launchpad-actions {
-    flex-direction: column;
-    width: 100%;
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    gap: 10px !important;
   }
 
   .launchpad-actions .btn {
-    width: 100%;
-    justify-content: center;
+    width: 100% !important;
+    justify-content: center !important;
   }
+
+  .summary-actions-row,
+  .export-actions-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* ==========================================================================
+   4. Modales en Bottom Sheets Material 3 + Écran d'accueil compact
+   ========================================================================== */
+.modal-backdrop {
+  align-items: flex-end !important;
+  justify-content: center !important;
+  padding: 0 !important;
+}
+
+.modal-dialog,
+.modal-dialog--wide,
+.modal-dialog--compact {
+  width: 100% !important;
+  max-width: 100% !important;
+  max-height: 88vh !important;
+  margin: 0 !important;
+  border-radius: 28px 28px 0 0 !important;
+  padding-bottom: env(safe-area-inset-bottom, 8px) !important;
+  position: relative !important;
+}
+
+.modal-dialog::before {
+  content: '';
+  display: block;
+  width: 38px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border-subtle);
+  margin: 10px auto 2px;
+}
+
+.modal-header {
+  padding: 12px 18px 10px !important;
+}
+
+.modal-body {
+  padding: 12px 18px 16px !important;
+  overflow-y: auto !important;
+}
+
+.modal-footer {
+  padding: 12px 18px 16px !important;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 8px !important;
+}
+
+.modal-footer .btn {
+  flex: 1 1 auto !important;
+  justify-content: center !important;
+}
+
+.splash-overlay {
+  padding: 12px !important;
+}
+
+.splash-card {
+  border-radius: 24px !important;
+  max-height: 90vh !important;
+  padding: 18px !important;
 }

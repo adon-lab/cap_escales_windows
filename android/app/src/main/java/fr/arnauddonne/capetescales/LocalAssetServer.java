@@ -25,6 +25,7 @@ public final class LocalAssetServer {
         "<link rel=\"stylesheet\" href=\"css/android.css\" />\n" +
         "<script>\n" +
         "(function () {\n" +
+        "  document.documentElement.classList.add('is-android-app');\n" +
         "  const listeners = new Set();\n" +
         "  window.chrome = window.chrome || {};\n" +
         "  window.chrome.webview = {\n" +
@@ -48,6 +49,23 @@ public final class LocalAssetServer {
         "      try { fn(evt); } catch (e) { console.error(e); }\n" +
         "    });\n" +
         "  };\n" +
+        "  document.addEventListener('DOMContentLoaded', () => {\n" +
+        "    const shortLabels = {\n" +
+        "      prepare: 'Préparer',\n" +
+        "      circuits: 'Voyage',\n" +
+        "      tours: 'Agences',\n" +
+        "      flights: 'Transports',\n" +
+        "      summary: 'Budget'\n" +
+        "    };\n" +
+        "    document.querySelectorAll('#mainTabsBar .tab-btn[data-tab]').forEach((btn) => {\n" +
+        "      const key = btn.dataset.tab;\n" +
+        "      if (!shortLabels[key]) return;\n" +
+        "      const span = btn.querySelector('span:not(.tab-icon-wrap):not(.tab-count-pill)') || btn.querySelector('#tabTransportLabel');\n" +
+        "      if (span) span.textContent = shortLabels[key];\n" +
+        "    });\n" +
+        "    const skipBtn = document.getElementById('btnFirstLaunchSkip');\n" +
+        "    if (skipBtn) skipBtn.textContent = 'Plus tard';\n" +
+        "  });\n" +
         "})();\n" +
         "</script>\n";
 

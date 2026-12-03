@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
@@ -12,6 +13,7 @@ import android.os.Bundle;
 import android.os.Message;
 import android.print.PrintAttributes;
 import android.print.PrintManager;
+import android.provider.DocumentsContract;
 import android.provider.OpenableColumns;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
@@ -52,6 +54,10 @@ public class MainActivity extends Activity {
     private static final int REQ_SAVE_TRIP = 1002;
     private static final int REQ_LOAD_TRIP = 1003;
     private static final int REQ_SAVE_BINARY = 1004;
+    private static final int REQ_PICK_FOLDER = 1005;
+
+    private static final String PREFS_NAME = "cap_android_prefs";
+    private static final String KEY_DEFAULT_FOLDER_URI = "default_folder_tree_uri";
 
     private static final Set<String> ALLOWED_PROXY_HOSTS = new HashSet<>(
         Arrays.asList("api.duffel.com", "serpapi.com")
@@ -68,6 +74,7 @@ public class MainActivity extends Activity {
     private String pendingBinaryRequestId;
     private byte[] pendingBinaryBytes;
     private String pendingBinaryMime;
+    private String pendingPickFolderRequestId;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -282,6 +289,39 @@ public class MainActivity extends Activity {
             return;
         }
 
+        if (requestCode == REQ_PICK_FOLDER) {
+            String reqId = pendingPickFolderRequestId;
+            pendingPickFolderRequestId = null;
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                Uri treeUri = data.getData();
+                try {
+                    int takeFlags = data.getFlags()
+                        & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                    if (takeFlags == 0) {
+                        takeFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+                    }
+                    getContentResolver().takePersistableUriPermission(treeUri, takeFlags);
+                } catch (Exception ignored) {
+                }
+                SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+                prefs.edit().putString(KEY_DEFAULT_FOLDER_URI, treeUri.toString()).apply();
+                String displayPath = formatTreeDisplayPath(treeUri);
+                try {
+                    JSONObject res = new JSONObject();
+                    res.put("type", "pick_folder_result");
+                    res.put("requestId", reqId);
+                    res.put("ok", true);
+                    res.put("canceled", false);
+                    res.put("directory", displayPath);
+                    deliverToWeb(res);
+                } catch (JSONException ignored) {
+                }
+            } else {
+                sendCanceledResult("pick_folder_result", reqId);
+            }
+            return;
+        }
+
         if (requestCode == REQ_SAVE_BINARY) {
             String reqId = pendingBinaryRequestId;
             byte[] bytes = pendingBinaryBytes;
@@ -339,6 +379,63 @@ public class MainActivity extends Activity {
                 case "close_confirmed":
                     break;
 
+                case "pick_folder": {
+                    pendingPickFolderRequestId = requestId;
+                    Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+                    intent.addFlags(
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                            | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                            | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
+                    );
+                    Uri initialUri = getSavedFolderInitialUri();
+                    if (initialUri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI, initialUri);
+                    }
+                    try {
+                        startActivityForResult(intent, REQ_PICK_FOLDER);
+                    } catch (ActivityNotFoundException ex) {
+                        pendingPickFolderRequestId = null;
+                        sendErrorResult("pick_folder_result", requestId, "Sélecteur de dossier indisponible sur cet appareil.");
+                    }
+                    break;
+                }
+
+                case "open_folder": {
+                    Uri folderUri = getSavedFolderInitialUri();
+                    String displayDir = getSavedFolderDisplayPath();
+                    boolean opened = false;
+                    if (folderUri != null) {
+                        try {
+                            Intent viewDir = new Intent(Intent.ACTION_VIEW);
+                            viewDir.setDataAndType(folderUri, "vnd.android.document/directory");
+                            viewDir.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            startActivity(viewDir);
+                            opened = true;
+                        } catch (ActivityNotFoundException ignored) {
+                        }
+                    }
+                    if (!opened) {
+                        try {
+                            Intent filesIntent = new Intent(Intent.ACTION_VIEW);
+                            filesIntent.setType("resource/folder");
+                            startActivity(filesIntent);
+                            opened = true;
+                        } catch (ActivityNotFoundException ignored) {
+                        }
+                    }
+                    if (!opened) {
+                        Toast.makeText(this, "Dossier par défaut : " + displayDir, Toast.LENGTH_LONG).show();
+                    }
+                    JSONObject res = new JSONObject();
+                    res.put("type", "open_folder_result");
+                    res.put("requestId", requestId);
+                    res.put("ok", true);
+                    res.put("directory", displayDir);
+                    deliverToWeb(res);
+                    break;
+                }
+
                 case "save_trip_file": {
                     String suggestedName = sanitizeFileName(root.optString("suggestedName", "Cap et Escales - Voyage.capescales"));
                     pendingSaveTripRequestId = requestId;
@@ -347,6 +444,10 @@ public class MainActivity extends Activity {
                     intent.addCategory(Intent.CATEGORY_OPENABLE);
                     intent.setType("application/json");
                     intent.putExtra(Intent.EXTRA_TITLE, suggestedName);
+                    Uri initialUri = getSavedFolderInitialUri();
+                    if (initialUri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI, initialUri);
+                    }
                     startActivityForResult(intent, REQ_SAVE_TRIP);
                     break;
                 }
@@ -356,6 +457,10 @@ public class MainActivity extends Activity {
                     Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                     intent.addCategory(Intent.CATEGORY_OPENABLE);
                     intent.setType("*/*");
+                    Uri initialUri = getSavedFolderInitialUri();
+                    if (initialUri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI, initialUri);
+                    }
                     startActivityForResult(intent, REQ_LOAD_TRIP);
                     break;
                 }
@@ -397,6 +502,10 @@ public class MainActivity extends Activity {
                     intent.addCategory(Intent.CATEGORY_OPENABLE);
                     intent.setType(pendingBinaryMime);
                     intent.putExtra(Intent.EXTRA_TITLE, suggestedName);
+                    Uri initialUri = getSavedFolderInitialUri();
+                    if (initialUri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI, initialUri);
+                    }
                     startActivityForResult(intent, REQ_SAVE_BINARY);
                     break;
                 }
@@ -547,8 +656,8 @@ public class MainActivity extends Activity {
             obj.put("openFileAction", true);
             obj.put("binarySave", true);
             obj.put("pdfExport", true);
-            obj.put("folderPicker", false);
-            obj.put("openFolder", false);
+            obj.put("folderPicker", true);
+            obj.put("openFolder", true);
             obj.put("platform", "android");
             obj.put("version", "2.5.0");
             deliverToWeb(obj);
@@ -661,6 +770,47 @@ public class MainActivity extends Activity {
             fos.flush();
         }
         return outFile;
+    }
+
+    private Uri getSavedFolderInitialUri() {
+        try {
+            String raw = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getString(KEY_DEFAULT_FOLDER_URI, null);
+            if (raw == null || raw.isEmpty()) return null;
+            Uri treeUri = Uri.parse(raw);
+            String docId = DocumentsContract.getTreeDocumentId(treeUri);
+            return DocumentsContract.buildDocumentUriUsingTree(treeUri, docId);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private String getSavedFolderDisplayPath() {
+        try {
+            String raw = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getString(KEY_DEFAULT_FOLDER_URI, null);
+            if (raw == null || raw.isEmpty()) return "Dossier par défaut du téléphone";
+            return formatTreeDisplayPath(Uri.parse(raw));
+        } catch (Exception e) {
+            return "Dossier par défaut du téléphone";
+        }
+    }
+
+    private static String formatTreeDisplayPath(Uri treeUri) {
+        try {
+            String docId = DocumentsContract.getTreeDocumentId(treeUri);
+            if (docId == null || docId.isEmpty()) return treeUri.toString();
+            int colon = docId.indexOf(':');
+            if (colon >= 0) {
+                String root = docId.substring(0, colon);
+                String rel = docId.substring(colon + 1);
+                if ("primary".equalsIgnoreCase(root)) {
+                    return rel.isEmpty() ? "Stockage interne" : rel;
+                }
+                return rel.isEmpty() ? root : (root + "/" + rel);
+            }
+            return docId;
+        } catch (Exception e) {
+            return treeUri.toString();
+        }
     }
 
     private String queryDisplayName(Uri uri, String fallback) {
