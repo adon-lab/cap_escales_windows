@@ -35,11 +35,23 @@ public final class LocalAssetServer {
         "    }\n" +
         "  } catch (_) {}\n" +
         "  const listeners = new Set();\n" +
+        "  window.__androidNextExportShare = false;\n" +
         "  window.chrome = window.chrome || {};\n" +
         "  window.chrome.webview = {\n" +
         "    postMessage(msg) {\n" +
         "      if (window.AndroidHost && typeof window.AndroidHost.postMessage === 'function') {\n" +
-        "        window.AndroidHost.postMessage(typeof msg === 'string' ? msg : JSON.stringify(msg));\n" +
+        "        let payload = msg;\n" +
+        "        if (window.__androidNextExportShare) {\n" +
+        "          try {\n" +
+        "            const obj = typeof msg === 'string' ? JSON.parse(msg) : Object.assign({}, msg);\n" +
+        "            if (obj && (obj.type === 'save_html_file' || obj.type === 'save_binary_file' || obj.type === 'save_trip_file')) {\n" +
+        "              obj.shareDirectly = true;\n" +
+        "              window.__androidNextExportShare = false;\n" +
+        "              payload = obj;\n" +
+        "            }\n" +
+        "          } catch (_) {}\n" +
+        "        }\n" +
+        "        window.AndroidHost.postMessage(typeof payload === 'string' ? payload : JSON.stringify(payload));\n" +
         "      }\n" +
         "    },\n" +
         "    addEventListener(type, fn) {\n" +
@@ -63,14 +75,78 @@ public final class LocalAssetServer {
         "      circuits: 'Voyage',\n" +
         "      tours: 'Agences',\n" +
         "      flights: 'Transport',\n" +
-        "      summary: 'Budget'\n" +
+        "      summary: 'Synthèse'\n" +
         "    };\n" +
-        "    document.querySelectorAll('#mainTabsBar .tab-btn[data-tab]').forEach((btn) => {\n" +
-        "      const key = btn.dataset.tab;\n" +
-        "      if (!shortLabels[key]) return;\n" +
-        "      const span = btn.querySelector('span:not(.tab-icon-wrap):not(.tab-count-pill)') || btn.querySelector('#tabTransportLabel');\n" +
-        "      if (span) span.textContent = shortLabels[key];\n" +
-        "    });\n" +
+        "    const applyShortTabLabels = () => {\n" +
+        "      document.querySelectorAll('#mainTabsBar .tab-btn[data-tab]').forEach((btn) => {\n" +
+        "        const key = btn.dataset.tab;\n" +
+        "        if (!shortLabels[key]) return;\n" +
+        "        const span = btn.querySelector('span:not(.tab-icon-wrap):not(.tab-count-pill)') || btn.querySelector('#tabTransportLabel');\n" +
+        "        if (span && span.textContent !== shortLabels[key]) span.textContent = shortLabels[key];\n" +
+        "      });\n" +
+        "    };\n" +
+        "    applyShortTabLabels();\n" +
+        "    const trLbl = document.getElementById('tabTransportLabel');\n" +
+        "    if (trLbl) {\n" +
+        "      new MutationObserver(() => { if (trLbl.textContent !== 'Transport') trLbl.textContent = 'Transport'; })\n" +
+        "        .observe(trLbl, { childList: true, characterData: true, subtree: true });\n" +
+        "    }\n" +
+        "    const syncActiveTabAttr = () => {\n" +
+        "      const act = document.querySelector('#mainTabsBar .tab-btn[data-tab].active');\n" +
+        "      document.documentElement.setAttribute('data-android-tab', act ? act.dataset.tab : 'prepare');\n" +
+        "    };\n" +
+        "    syncActiveTabAttr();\n" +
+        "    const tabsBar = document.getElementById('mainTabsBar');\n" +
+        "    if (tabsBar) {\n" +
+        "      new MutationObserver(syncActiveTabAttr).observe(tabsBar, { attributes: true, subtree: true, attributeFilter: ['class'] });\n" +
+        "    }\n" +
+        "    // Export HTML : ouvrir directement dans le navigateur (ou partager) sans modale d'options\n" +
+        "    const rbModal = document.getElementById('roadbookShareModal');\n" +
+        "    if (rbModal) {\n" +
+        "      let rbWasHidden = rbModal.hidden;\n" +
+        "      new MutationObserver(() => {\n" +
+        "        const nowHidden = rbModal.hidden;\n" +
+        "        if (rbWasHidden && !nowHidden) {\n" +
+        "          rbModal.hidden = true;\n" +
+        "          setTimeout(() => { document.getElementById('btnRoadbookSaveLocal')?.click(); }, 30);\n" +
+        "        }\n" +
+        "        rbWasHidden = rbModal.hidden;\n" +
+        "      }).observe(rbModal, { attributes: true, attributeFilter: ['hidden'] });\n" +
+        "    }\n" +
+        "    // Partage rapide Android (WhatsApp, Gmail, Drive...) sur l'onglet Synthèse\n" +
+        "    const injectAndroidShareBar = () => {\n" +
+        "      const toolbar = document.querySelector('#summaryContent .summary-toolbar-actions');\n" +
+        "      if (!toolbar || document.getElementById('androidShareExportsBox')) return;\n" +
+        "      const box = document.createElement('div');\n" +
+        "      box.id = 'androidShareExportsBox';\n" +
+        "      box.className = 'android-share-exports-box';\n" +
+        "      box.innerHTML = `\n" +
+        "        <span class=\"android-share-exports-label\">📤 Partager directement (WhatsApp, Gmail, Drive…)</span>\n" +
+        "        <div class=\"android-share-exports-grid\">\n" +
+        "          <button type=\"button\" class=\"btn btn-outline btn-sm\" id=\"btnAndroidShareWord\">📤 Word</button>\n" +
+        "          <button type=\"button\" class=\"btn btn-outline btn-sm\" id=\"btnAndroidShareHtml\">📤 HTML</button>\n" +
+        "          <button type=\"button\" class=\"btn btn-outline btn-sm\" id=\"btnAndroidShareTrip\">📤 Voyage</button>\n" +
+        "        </div>\n" +
+        "      `;\n" +
+        "      toolbar.insertAdjacentElement('afterend', box);\n" +
+        "      document.getElementById('btnAndroidShareWord')?.addEventListener('click', () => {\n" +
+        "        window.__androidNextExportShare = true;\n" +
+        "        document.getElementById('btnExportWord')?.click();\n" +
+        "      });\n" +
+        "      document.getElementById('btnAndroidShareHtml')?.addEventListener('click', () => {\n" +
+        "        window.__androidNextExportShare = true;\n" +
+        "        document.getElementById('btnExportRoadbookHtml')?.click();\n" +
+        "      });\n" +
+        "      document.getElementById('btnAndroidShareTrip')?.addEventListener('click', () => {\n" +
+        "        window.__androidNextExportShare = true;\n" +
+        "        document.getElementById('btnSaveTrip')?.click();\n" +
+        "      });\n" +
+        "    };\n" +
+        "    const sumContent = document.getElementById('summaryContent');\n" +
+        "    if (sumContent) {\n" +
+        "      new MutationObserver(injectAndroidShareBar).observe(sumContent, { childList: true, subtree: true });\n" +
+        "      injectAndroidShareBar();\n" +
+        "    }\n" +
         "    // Masquer le réglage de dossier par défaut sous Android\n" +
         "    const flModal = document.getElementById('firstLaunchFolderModal');\n" +
         "    if (flModal) flModal.remove();\n" +

@@ -281,23 +281,26 @@ textarea {
 }
 
 #mainTabsBar .tab-btn[data-tab].active {
-  color: var(--ocean-800) !important;
-  background: transparent !important;
+  color: #ffffff !important;
+  background: var(--ocean-700) !important;
+  border-radius: 14px !important;
+  box-shadow: var(--shadow-sm) !important;
 }
 
 #mainTabsBar .tab-btn[data-tab].active .icon,
 #mainTabsBar .tab-btn[data-tab].active .tab-icon-wrap {
-  background: var(--ocean-100) !important;
-  color: var(--ocean-800) !important;
+  background: transparent !important;
+  color: #ffffff !important;
 }
 
 [data-theme="dark"] #mainTabsBar .tab-btn[data-tab].active {
-  color: var(--ocean-900) !important;
+  background: var(--ocean-600) !important;
+  color: #ffffff !important;
 }
 
 [data-theme="dark"] #mainTabsBar .tab-btn[data-tab].active .icon,
 [data-theme="dark"] #mainTabsBar .tab-btn[data-tab].active .tab-icon-wrap {
-  background: rgba(70, 178, 222, 0.24) !important;
+  background: transparent !important;
   color: #ffffff !important;
 }
 
@@ -436,12 +439,17 @@ main.app-shell {
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   position: relative !important;
   top: auto !important;
+  margin: 0 0 12px 0 !important;
   gap: 6px !important;
   padding: 5px !important;
   border-radius: 16px !important;
   width: 100% !important;
   max-width: 100% !important;
   overflow: hidden !important;
+}
+
+.transport-subtabs-bar::before {
+  display: none !important;
 }
 
 .transport-subtabs-bar::-webkit-scrollbar {
@@ -464,10 +472,83 @@ main.app-shell {
   line-height: 1.25 !important;
 }
 
+.transport-subtab-btn strong,
 .transport-subtab-btn small,
 .transport-subtab-btn span {
   max-width: 100% !important;
+  white-space: normal !important;
+  text-align: center !important;
   overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  font-size: 0.72rem !important;
+}
+
+.transport-subtab-btn strong {
+  font-size: 0.8rem !important;
+}
+
+/* Masquer le grand encart du voyage sur les onglets Agences, Transport et Synthèse */
+html[data-android-tab="tours"] #headerTripStrip,
+html[data-android-tab="flights"] #headerTripStrip,
+html[data-android-tab="summary"] #headerTripStrip {
+  display: none !important;
+}
+
+/* Boutons de choix 1 voyage / 3 voyages de même taille dans Synthèse */
+.export-scope-switch {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  width: 100% !important;
+  gap: 6px !important;
+}
+
+.export-scope-btn {
+  width: 100% !important;
+  min-height: 50px !important;
+  height: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+  white-space: normal !important;
+  line-height: 1.25 !important;
+  padding: 8px !important;
+}
+
+/* Bloc de partage Android vers WhatsApp / Gmail / Drive */
+.android-share-exports-box {
+  margin-top: 10px !important;
+  padding: 10px !important;
+  border-radius: 16px !important;
+  background: var(--sand-100) !important;
+  border: 1px solid var(--border-subtle) !important;
+}
+
+[data-theme="dark"] .android-share-exports-box {
+  background: rgba(255, 255, 255, 0.05) !important;
+}
+
+.android-share-exports-label {
+  display: block !important;
+  font-size: 0.78rem !important;
+  font-weight: 700 !important;
+  color: var(--text-secondary) !important;
+  margin-bottom: 8px !important;
+}
+
+.android-share-exports-grid {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+}
+
+.android-share-exports-grid .btn {
+  width: 100% !important;
+  min-height: 40px !important;
+  padding: 6px 4px !important;
+  font-size: 0.78rem !important;
+  justify-content: center !important;
+}
   text-overflow: ellipsis !important;
   font-size: 0.72rem !important;
 }

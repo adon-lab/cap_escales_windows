@@ -480,8 +480,24 @@ public class MainActivity extends Activity {
 
                 case "save_trip_file": {
                     String suggestedName = sanitizeFileName(root.optString("suggestedName", "Cap et Escales - Voyage.capescales"));
+                    String content = root.optString("content", "");
+                    boolean shareDirectly = root.optBoolean("shareDirectly", false);
+                    if (shareDirectly) {
+                        File outFile = writeExportFile(suggestedName, content.getBytes(StandardCharsets.UTF_8));
+                        Uri fileUri = ShareFileProvider.buildUri(outFile.getName());
+                        shareContentUri(fileUri, "application/json", outFile.getName());
+                        JSONObject res = new JSONObject();
+                        res.put("type", "save_trip_file_result");
+                        res.put("requestId", requestId);
+                        res.put("ok", true);
+                        res.put("canceled", false);
+                        res.put("filePath", outFile.getAbsolutePath());
+                        res.put("fileName", outFile.getName());
+                        deliverToWeb(res);
+                        break;
+                    }
                     pendingSaveTripRequestId = requestId;
-                    pendingSaveTripContent = root.optString("content", "");
+                    pendingSaveTripContent = content;
                     Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
                     intent.addCategory(Intent.CATEGORY_OPENABLE);
                     intent.setType("application/json");
@@ -511,10 +527,13 @@ public class MainActivity extends Activity {
                     String suggestedName = sanitizeFileName(root.optString("suggestedName", "Cap et Escales - Road Book.html"));
                     String content = root.optString("content", "");
                     String postActionUrl = root.optString("postActionUrl", "");
+                    boolean shareDirectly = root.optBoolean("shareDirectly", false);
                     File outFile = writeExportFile(suggestedName, content.getBytes(StandardCharsets.UTF_8));
                     Uri fileUri = ShareFileProvider.buildUri(outFile.getName());
 
-                    if (!postActionUrl.isEmpty()) {
+                    if (shareDirectly) {
+                        shareContentUri(fileUri, "text/html", outFile.getName());
+                    } else if (!postActionUrl.isEmpty()) {
                         openExternalUri(Uri.parse(postActionUrl));
                     } else {
                         openExportInBrowserOrShare(fileUri, "text/html", outFile.getName());
@@ -536,9 +555,25 @@ public class MainActivity extends Activity {
                     String suggestedName = sanitizeFileName(root.optString("suggestedName", "Cap et Escales - Voyage.docx"));
                     String b64 = root.optString("base64Content", "");
                     byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
+                    boolean shareDirectly = root.optBoolean("shareDirectly", false);
+                    String docxMime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+                    if (shareDirectly) {
+                        File outFile = writeExportFile(suggestedName, bytes);
+                        Uri fileUri = ShareFileProvider.buildUri(outFile.getName());
+                        shareContentUri(fileUri, docxMime, outFile.getName());
+                        JSONObject res = new JSONObject();
+                        res.put("type", "save_binary_file_result");
+                        res.put("requestId", requestId);
+                        res.put("ok", true);
+                        res.put("canceled", false);
+                        res.put("filePath", outFile.getAbsolutePath());
+                        res.put("fileName", outFile.getName());
+                        deliverToWeb(res);
+                        break;
+                    }
                     pendingBinaryRequestId = requestId;
                     pendingBinaryBytes = bytes;
-                    pendingBinaryMime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+                    pendingBinaryMime = docxMime;
 
                     Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
                     intent.addCategory(Intent.CATEGORY_OPENABLE);
