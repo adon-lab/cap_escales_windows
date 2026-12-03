@@ -93,6 +93,27 @@ public final class LocalAssetServer {
         "        rbWasHidden = rbModal.hidden;\n" +
         "      }).observe(rbModal, { attributes: true, attributeFilter: ['hidden'] });\n" +
         "    }\n" +
+        "    // Retirer la liste déroulante par défaut sur la destination\n" +
+        "    const destInput = document.getElementById('inputDestination');\n" +
+        "    if (destInput) destInput.removeAttribute('list');\n" +
+        "    document.getElementById('destinationsList')?.remove();\n" +
+        "    // Réorganiser les 5 étapes de préparation dans un ordre plus logique\n" +
+        "    const tripForm = document.getElementById('tripForm');\n" +
+        "    const formErr = document.getElementById('formErrorBox');\n" +
+        "    const stepOrder = ['prepStepDestination', 'prepStepOptions', 'prepStepTrajet', 'prepStepHebergement', 'prepStepVisites'];\n" +
+        "    if (tripForm && formErr) {\n" +
+        "      stepOrder.forEach((id, idx) => {\n" +
+        "        const sec = document.getElementById(id);\n" +
+        "        if (sec) {\n" +
+        "          const badge = sec.querySelector('.prep-step-badge');\n" +
+        "          if (badge) badge.textContent = '0' + (idx + 1);\n" +
+        "          tripForm.insertBefore(sec, formErr);\n" +
+        "        }\n" +
+        "      });\n" +
+        "      const wishesBox = document.querySelector('#prepStepDestination .wishes-spotlight-box');\n" +
+        "      const visitesSec = document.getElementById('prepStepVisites');\n" +
+        "      if (wishesBox && visitesSec) visitesSec.appendChild(wishesBox);\n" +
+        "    }\n" +
         "    // Déplacer les recommandations météo & sécurité dans le sous-onglet Événements & Alertes\n" +
         "    const advBanner = document.getElementById('advisoriesBanner');\n" +
         "    const eventsPanel = document.getElementById('circuitSubTabEventsPanel');\n" +
@@ -553,216 +574,12 @@ public final class LocalAssetServer {
         "      return true;\n" +
         "    };\n" +
         "    const webModal = document.getElementById('geminiWebModal');\n" +
-        "    // --- IA Directe intégrée (clé API personnelle + notification Android) ---\n" +
-        "    const DIRECT_AI_KEY = 'cap_android_direct_ai_v1';\n" +
-        "    const readDirectAiCfg = () => {\n" +
-        "      try {\n" +
-        "        const raw = localStorage.getItem(DIRECT_AI_KEY);\n" +
-        "        const parsed = raw ? JSON.parse(raw) : {};\n" +
-        "        return { provider: parsed.provider || 'gemini', model: parsed.model || 'auto', apiKey: (parsed.apiKey || '').trim() };\n" +
-        "      } catch (_) {\n" +
-        "        return { provider: 'gemini', model: 'auto', apiKey: '' };\n" +
-        "      }\n" +
-        "    };\n" +
-        "    const saveDirectAiCfg = (cfg) => {\n" +
-        "      try { localStorage.setItem(DIRECT_AI_KEY, JSON.stringify(cfg)); } catch (_) {}\n" +
-        "    };\n" +
-        "    const settingsForm = document.querySelector('#settingsModal form');\n" +
-        "    if (settingsForm && !document.getElementById('androidDirectAiFieldset')) {\n" +
-        "      const fs = document.createElement('fieldset');\n" +
-        "      fs.id = 'androidDirectAiFieldset';\n" +
-        "      fs.className = 'settings-section android-direct-ai-section';\n" +
-        "      fs.innerHTML = `\n" +
-        "        <legend>✨ IA Directe intégrée (sans copier-coller)</legend>\n" +
-        "        <div class=\"field-group\">\n" +
-        "          <p class=\"field-meta\" style=\"margin-top:0;\">Renseignez une clé API personnelle (ex. clé gratuite Google AI Studio) pour générer le voyage directement dans l'application avec notification dès qu'il est prêt. Sans clé, l'appli ouvrira votre assistant IA habituel.</p>\n" +
-        "          <label for=\"selAndroidDirectProvider\" class=\"field-label\">Fournisseur IA</label>\n" +
-        "          <select id=\"selAndroidDirectProvider\">\n" +
-        "            <option value=\"gemini\">Google Gemini (gratuit — AI Studio)</option>\n" +
-        "            <option value=\"groq\">Groq Llama 3.3 70B (gratuit &amp; très rapide)</option>\n" +
-        "            <option value=\"mistral\">Mistral AI (européen)</option>\n" +
-        "            <option value=\"openrouter\">OpenRouter (multi-modèles)</option>\n" +
-        "            <option value=\"openai\">OpenAI (ChatGPT API)</option>\n" +
-        "          </select>\n" +
-        "          <div id=\"androidDirectModelWrap\">\n" +
-        "            <label for=\"selAndroidDirectModel\" class=\"field-label\" style=\"margin-top:8px;\">Modèle Gemini</label>\n" +
-        "            <select id=\"selAndroidDirectModel\">\n" +
-        "              <option value=\"auto\">Auto (détection + bascule auto si 503)</option>\n" +
-        "              <option value=\"gemini-2.0-flash\">Gemini 2.0 Flash</option>\n" +
-        "              <option value=\"gemini-2.5-flash\">Gemini 2.5 Flash</option>\n" +
-        "              <option value=\"gemini-2.5-pro\">Gemini 2.5 Pro</option>\n" +
-        "              <option value=\"gemini-1.5-flash\">Gemini 1.5 Flash</option>\n" +
-        "            </select>\n" +
-        "          </div>\n" +
-        "          <label for=\"inpAndroidDirectKey\" class=\"field-label\" style=\"margin-top:8px;\">Clé API personnelle</label>\n" +
-        "          <div class=\"password-row\">\n" +
-        "            <input type=\"password\" id=\"inpAndroidDirectKey\" placeholder=\"Collez votre clé API ici\" autocomplete=\"off\" spellcheck=\"false\" />\n" +
-        "            <button type=\"button\" class=\"btn btn-ghost btn-sm\" id=\"btnToggleAndroidDirectKey\">Afficher</button>\n" +
-        "          </div>\n" +
-        "          <p class=\"field-meta\" style=\"margin-bottom:0;\"><a id=\"lnkAndroidDirectKeyHelp\" href=\"https://aistudio.google.com/apikey\" target=\"_blank\" rel=\"noopener noreferrer\">🔑 Obtenir une clé gratuite sur Google AI Studio ↗</a></p>\n" +
-        "        </div>\n" +
-        "      `;\n" +
-        "      settingsForm.prepend(fs);\n" +
-        "      const selProv = document.getElementById('selAndroidDirectProvider');\n" +
-        "      const selMod = document.getElementById('selAndroidDirectModel');\n" +
-        "      const modWrap = document.getElementById('androidDirectModelWrap');\n" +
-        "      const lnkHelp = document.getElementById('lnkAndroidDirectKeyHelp');\n" +
-        "      const inpKey = document.getElementById('inpAndroidDirectKey');\n" +
-        "      const btnTog = document.getElementById('btnToggleAndroidDirectKey');\n" +
-        "      const provLinks = {\n" +
-        "        gemini: { url: 'https://aistudio.google.com/apikey', txt: '🔑 Obtenir une clé gratuite sur Google AI Studio ↗' },\n" +
-        "        groq: { url: 'https://console.groq.com/keys', txt: '🔑 Obtenir une clé gratuite sur Groq Console ↗' },\n" +
-        "        mistral: { url: 'https://console.mistral.ai/api-keys/', txt: '🔑 Obtenir une clé sur Mistral Console ↗' },\n" +
-        "        openrouter: { url: 'https://openrouter.ai/keys', txt: '🔑 Obtenir une clé sur OpenRouter ↗' },\n" +
-        "        openai: { url: 'https://platform.openai.com/api-keys', txt: '🔑 Obtenir une clé sur OpenAI Platform ↗' }\n" +
-        "      };\n" +
-        "      const syncProvUi = () => {\n" +
-        "        const p = selProv ? selProv.value : 'gemini';\n" +
-        "        if (modWrap) modWrap.style.display = p === 'gemini' ? '' : 'none';\n" +
-        "        const info = provLinks[p] || provLinks.gemini;\n" +
-        "        if (lnkHelp) { lnkHelp.href = info.url; lnkHelp.textContent = info.txt; }\n" +
-        "      };\n" +
-        "      const cfgInit = readDirectAiCfg();\n" +
-        "      if (selProv) selProv.value = cfgInit.provider;\n" +
-        "      if (selMod) selMod.value = cfgInit.model || 'auto';\n" +
-        "      if (inpKey) inpKey.value = cfgInit.apiKey;\n" +
-        "      syncProvUi();\n" +
-        "      const persistDirect = () => {\n" +
-        "        syncProvUi();\n" +
-        "        saveDirectAiCfg({\n" +
-        "          provider: selProv ? selProv.value : 'gemini',\n" +
-        "          model: selMod ? selMod.value : 'auto',\n" +
-        "          apiKey: inpKey ? inpKey.value.trim() : ''\n" +
-        "        });\n" +
-        "      };\n" +
-        "      selProv?.addEventListener('change', persistDirect);\n" +
-        "      selMod?.addEventListener('change', persistDirect);\n" +
-        "      inpKey?.addEventListener('input', persistDirect);\n" +
-        "      settingsForm.addEventListener('submit', persistDirect);\n" +
-        "      btnTog?.addEventListener('click', () => {\n" +
-        "        if (!inpKey) return;\n" +
-        "        const show = inpKey.type === 'password';\n" +
-        "        inpKey.type = show ? 'text' : 'password';\n" +
-        "        btnTog.textContent = show ? 'Masquer' : 'Afficher';\n" +
-        "      });\n" +
-        "    }\n" +
-        "    const loadingOverlay = document.createElement('div');\n" +
-        "    loadingOverlay.id = 'androidDirectAiLoading';\n" +
-        "    loadingOverlay.className = 'android-direct-loading';\n" +
-        "    loadingOverlay.hidden = true;\n" +
-        "    loadingOverlay.innerHTML = `\n" +
-        "      <div class=\"card android-direct-loading-card\">\n" +
-        "        <div class=\"android-direct-spinner\" aria-hidden=\"true\"></div>\n" +
-        "        <h3>✨ Création de votre voyage en cours…</h3>\n" +
-        "        <p>La génération complète (3 circuits, hôtels, restos, événements) peut prendre <strong>2 à 6 minutes</strong> (délai étendu jusqu'à 10 min).</p>\n" +
-        "        <p class=\"android-direct-notif-tip\">🔔 Vous pouvez quitter ou mettre l'appli en arrière-plan : une <strong>notification Android</strong> vous préviendra dès que votre voyage est prêt.</p>\n" +
-        "        <div class=\"android-direct-timer\" id=\"androidDirectAiTimer\">Temps écoulé : 00:00</div>\n" +
-        "        <button type=\"button\" class=\"btn btn-outline\" id=\"btnCancelAndroidDirectAi\">Annuler</button>\n" +
-        "      </div>\n" +
-        "    `;\n" +
-        "    document.body.appendChild(loadingOverlay);\n" +
-        "    let activeDirectReqId = null;\n" +
-        "    let directTimerId = null;\n" +
-        "    const stopDirectLoading = () => {\n" +
-        "      if (directTimerId) { clearInterval(directTimerId); directTimerId = null; }\n" +
-        "      loadingOverlay.hidden = true;\n" +
-        "    };\n" +
-        "    document.getElementById('btnCancelAndroidDirectAi')?.addEventListener('click', () => {\n" +
-        "      activeDirectReqId = null;\n" +
-        "      stopDirectLoading();\n" +
-        "    });\n" +
-        "    window.chrome.webview.addEventListener('message', (evt) => {\n" +
-        "      const d = evt && evt.data;\n" +
-        "      if (!d || d.type !== 'direct_ai_result') return;\n" +
-        "      if (!activeDirectReqId || d.requestId !== activeDirectReqId) return;\n" +
-        "      activeDirectReqId = null;\n" +
-        "      stopDirectLoading();\n" +
-        "      if (d.ok && d.text) {\n" +
-        "        const respEl = document.getElementById('textareaGeminiWebResponse');\n" +
-        "        const impBtn = document.getElementById('btnImportGeminiWebJson');\n" +
-        "        if (respEl && impBtn) {\n" +
-        "          respEl.value = d.text;\n" +
-        "          impBtn.click();\n" +
-        "        }\n" +
-        "      } else {\n" +
-        "        if (webModal) webModal.hidden = false;\n" +
-        "        const errBox = document.getElementById('geminiWebErrorBox');\n" +
-        "        if (errBox) {\n" +
-        "          errBox.textContent = d.error || 'Erreur lors de la génération IA directe.';\n" +
-        "          errBox.hidden = false;\n" +
-        "        }\n" +
-        "      }\n" +
-        "    });\n" +
-        "    const startDirectAiIfConfigured = () => {\n" +
-        "      const cfg = readDirectAiCfg();\n" +
-        "      if (!cfg.apiKey) return false;\n" +
-        "      const promptEl = document.getElementById('textareaGeminiWebPrompt');\n" +
-        "      const prompt = promptEl ? (promptEl.value || '').trim() : '';\n" +
-        "      if (!prompt) return false;\n" +
-        "      const destEl = document.getElementById('destination');\n" +
-        "      const destination = destEl ? (destEl.value || '').trim() : '';\n" +
-        "      if (webModal) webModal.hidden = true;\n" +
-        "      activeDirectReqId = 'dai_' + Date.now();\n" +
-        "      const startedAt = Date.now();\n" +
-        "      const timerEl = document.getElementById('androidDirectAiTimer');\n" +
-        "      if (timerEl) timerEl.textContent = 'Temps écoulé : 00:00';\n" +
-        "      loadingOverlay.hidden = false;\n" +
-        "      if (directTimerId) clearInterval(directTimerId);\n" +
-        "      directTimerId = setInterval(() => {\n" +
-        "        const sec = Math.floor((Date.now() - startedAt) / 1000);\n" +
-        "        const mm = String(Math.floor(sec / 60)).padStart(2, '0');\n" +
-        "        const ss = String(sec % 60).padStart(2, '0');\n" +
-        "        if (timerEl) timerEl.textContent = 'Temps écoulé : ' + mm + ':' + ss;\n" +
-        "      }, 1000);\n" +
-        "      window.chrome.webview.postMessage({\n" +
-        "        type: 'direct_ai_generate',\n" +
-        "        requestId: activeDirectReqId,\n" +
-        "        provider: cfg.provider,\n" +
-        "        model: cfg.model || 'auto',\n" +
-        "        apiKey: cfg.apiKey,\n" +
-        "        prompt,\n" +
-        "        destination\n" +
-        "      });\n" +
-        "      return true;\n" +
-        "    };\n" +
-        "    // Deux boutons explicites : IA intégrée vs IA externe (copier-coller)\n" +
-        "    let pendingLaunchMode = 'direct';\n" +
-        "    const btnGen = document.getElementById('btnGenerate');\n" +
-        "    const btnGenLbl = document.getElementById('btnGenerateLabel');\n" +
-        "    if (btnGenLbl) btnGenLbl.textContent = 'Créer via l\\'IA intégrée';\n" +
-        "    if (btnGen) {\n" +
-        "      btnGen.addEventListener('click', () => { pendingLaunchMode = 'direct'; });\n" +
-        "      if (!document.getElementById('btnGenerateExternalAi')) {\n" +
-        "        const extBtn = document.createElement('button');\n" +
-        "        extBtn.type = 'button';\n" +
-        "        extBtn.id = 'btnGenerateExternalAi';\n" +
-        "        extBtn.className = 'btn btn-secondary btn-lg launchpad-cta';\n" +
-        "        extBtn.textContent = '📋 Créer via IA externe (copier-coller)';\n" +
-        "        extBtn.addEventListener('click', () => {\n" +
-        "          pendingLaunchMode = 'external';\n" +
-        "          const form = document.getElementById('tripForm');\n" +
-        "          if (form) form.requestSubmit();\n" +
-        "        });\n" +
-        "        btnGen.insertAdjacentElement('afterend', extBtn);\n" +
-        "      }\n" +
-        "    }\n" +
         "    if (webModal) {\n" +
         "      let wasHidden = webModal.hidden;\n" +
         "      const obs = new MutationObserver(() => {\n" +
         "        const nowHidden = webModal.hidden;\n" +
         "        if (wasHidden && !nowHidden) {\n" +
-        "          setTimeout(() => {\n" +
-        "            if (pendingLaunchMode === 'external') {\n" +
-        "              triggerAndroidAiLaunch();\n" +
-        "            } else if (!startDirectAiIfConfigured()) {\n" +
-        "              webModal.hidden = true;\n" +
-        "              document.getElementById('btnOpenSettings')?.click();\n" +
-        "              setTimeout(() => {\n" +
-        "                document.getElementById('androidDirectAiFieldset')?.scrollIntoView({ behavior: 'smooth', block: 'start' });\n" +
-        "                alert('Renseignez votre clé API dans \"IA Directe intégrée\" (ou utilisez \"Créer via IA externe\").');\n" +
-        "              }, 120);\n" +
-        "            }\n" +
-        "          }, 180);\n" +
+        "          setTimeout(() => { triggerAndroidAiLaunch(); }, 200);\n" +
         "        }\n" +
         "        wasHidden = nowHidden;\n" +
         "      });\n" +
