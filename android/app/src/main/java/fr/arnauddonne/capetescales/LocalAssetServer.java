@@ -26,6 +26,14 @@ public final class LocalAssetServer {
         "<script>\n" +
         "(function () {\n" +
         "  document.documentElement.classList.add('is-android-app');\n" +
+        "  try {\n" +
+        "    const raw = localStorage.getItem('cap_escales_settings_v1');\n" +
+        "    const parsed = raw ? JSON.parse(raw) : {};\n" +
+        "    if (!parsed.firstLaunchFolderPrompted) {\n" +
+        "      parsed.firstLaunchFolderPrompted = true;\n" +
+        "      localStorage.setItem('cap_escales_settings_v1', JSON.stringify(parsed));\n" +
+        "    }\n" +
+        "  } catch (_) {}\n" +
         "  const listeners = new Set();\n" +
         "  window.chrome = window.chrome || {};\n" +
         "  window.chrome.webview = {\n" +
@@ -54,7 +62,7 @@ public final class LocalAssetServer {
         "      prepare: 'Préparer',\n" +
         "      circuits: 'Voyage',\n" +
         "      tours: 'Agences',\n" +
-        "      flights: 'Transports',\n" +
+        "      flights: 'Transport',\n" +
         "      summary: 'Budget'\n" +
         "    };\n" +
         "    document.querySelectorAll('#mainTabsBar .tab-btn[data-tab]').forEach((btn) => {\n" +
@@ -63,8 +71,94 @@ public final class LocalAssetServer {
         "      const span = btn.querySelector('span:not(.tab-icon-wrap):not(.tab-count-pill)') || btn.querySelector('#tabTransportLabel');\n" +
         "      if (span) span.textContent = shortLabels[key];\n" +
         "    });\n" +
-        "    const skipBtn = document.getElementById('btnFirstLaunchSkip');\n" +
-        "    if (skipBtn) skipBtn.textContent = 'Plus tard';\n" +
+        "    // Masquer le réglage de dossier par défaut sous Android\n" +
+        "    const flModal = document.getElementById('firstLaunchFolderModal');\n" +
+        "    if (flModal) flModal.remove();\n" +
+        "    const tripStrip = document.getElementById('headerTripStrip');\n" +
+        "    const mainShell = document.querySelector('main.app-shell');\n" +
+        "    if (tripStrip && mainShell) {\n" +
+        "      mainShell.prepend(tripStrip);\n" +
+        "    }\n" +
+        "    document.querySelectorAll('#settingsModal fieldset legend').forEach((leg) => {\n" +
+        "      if ((leg.textContent || '').includes('Dossier de base')) {\n" +
+        "        const fs = leg.closest('fieldset');\n" +
+        "        if (fs) fs.style.display = 'none';\n" +
+        "      }\n" +
+        "    });\n" +
+        "    // Simplifier les textes pour petit écran\n" +
+        "    const textMap = {\n" +
+        "      geminiWebModalTitle: 'Assistant IA',\n" +
+        "      webAiStep1Title: '1. Copiez et ouvrez votre IA',\n" +
+        "      webAiStep2Title: '2. Collez la réponse ici',\n" +
+        "      btnCopyAndOpenGeminiWeb: '1. Copier & Ouvrir l\\'IA',\n" +
+        "      btnCopyGeminiWebOnly: 'Copier',\n" +
+        "      btnPasteGeminiWeb: 'Coller',\n" +
+        "      btnImportGeminiWebJson: '2. Afficher le voyage'\n" +
+        "    };\n" +
+        "    Object.entries(textMap).forEach(([id, txt]) => {\n" +
+        "      const el = document.getElementById(id);\n" +
+        "      if (el) el.textContent = txt;\n" +
+        "    });\n" +
+        "    const disc = document.querySelector('.ai-disclaimer-banner div');\n" +
+        "    if (disc) {\n" +
+        "      disc.innerHTML = '<strong>Aide IA indicative :</strong> vérifiez toujours horaires, prix et réservations sur les sites officiels.';\n" +
+        "    }\n" +
+        "    // Bouton unique Options & Réglages à droite du titre\n" +
+        "    const headerInner = document.querySelector('.app-header .header-inner');\n" +
+        "    if (headerInner && !document.getElementById('btnAndroidUnifiedMenu')) {\n" +
+        "      const menuBtn = document.createElement('button');\n" +
+        "      menuBtn.type = 'button';\n" +
+        "      menuBtn.id = 'btnAndroidUnifiedMenu';\n" +
+        "      menuBtn.className = 'android-unified-menu-btn';\n" +
+        "      menuBtn.setAttribute('aria-label', 'Menu et réglages');\n" +
+        "      menuBtn.innerHTML = '⚙️ <span>Options</span>';\n" +
+        "      headerInner.appendChild(menuBtn);\n" +
+        "      const menuModal = document.createElement('div');\n" +
+        "      menuModal.id = 'androidUnifiedMenuModal';\n" +
+        "      menuModal.className = 'modal-backdrop no-print';\n" +
+        "      menuModal.hidden = true;\n" +
+        "      menuModal.innerHTML = `\n" +
+        "        <div class=\"modal-dialog modal-dialog--compact\">\n" +
+        "          <div class=\"modal-header\">\n" +
+        "            <div><h2>Options &amp; Réglages</h2></div>\n" +
+        "            <button type=\"button\" class=\"icon-close\" id=\"btnCloseAndroidMenu\" aria-label=\"Fermer\">&times;</button>\n" +
+        "          </div>\n" +
+        "          <div class=\"modal-body android-menu-list\">\n" +
+        "            <button type=\"button\" class=\"btn btn-primary android-menu-item\" data-proxy-btn=\"btnHeaderPasteAiTrip\">📋 Coller une réponse IA</button>\n" +
+        "            <button type=\"button\" class=\"btn btn-secondary android-menu-item\" data-proxy-btn=\"btnSavedTrips\">🔖 Mes voyages sauvegardés</button>\n" +
+        "            <button type=\"button\" class=\"btn btn-secondary android-menu-item\" data-proxy-btn=\"btnLoadTripFile\">📂 Ouvrir un fichier (.capescales)</button>\n" +
+        "            <button type=\"button\" class=\"btn btn-secondary android-menu-item\" data-proxy-btn=\"btnOpenHistory\">🕒 Historique des recherches</button>\n" +
+        "            <button type=\"button\" class=\"btn btn-secondary android-menu-item\" data-proxy-btn=\"btnOpenSettings\">🤖 Réglages &amp; Assistant IA</button>\n" +
+        "            <button type=\"button\" class=\"btn btn-ghost android-menu-item\" data-proxy-btn=\"btnOpenHelp\">❓ Aide &amp; Manuel utilisateur</button>\n" +
+        "            <div class=\"android-menu-theme-row\">\n" +
+        "              <span>Thème :</span>\n" +
+        "              <div class=\"android-menu-theme-btns\">\n" +
+        "                <button type=\"button\" class=\"btn btn-sm btn-outline\" data-android-theme=\"light\">☀️ Clair</button>\n" +
+        "                <button type=\"button\" class=\"btn btn-sm btn-outline\" data-android-theme=\"system\">Auto</button>\n" +
+        "                <button type=\"button\" class=\"btn btn-sm btn-outline\" data-android-theme=\"dark\">🌙 Sombre</button>\n" +
+        "              </div>\n" +
+        "            </div>\n" +
+        "          </div>\n" +
+        "        </div>\n" +
+        "      `;\n" +
+        "      document.body.appendChild(menuModal);\n" +
+        "      const closeMenu = () => { menuModal.hidden = true; };\n" +
+        "      menuBtn.addEventListener('click', () => { menuModal.hidden = false; });\n" +
+        "      document.getElementById('btnCloseAndroidMenu')?.addEventListener('click', closeMenu);\n" +
+        "      menuModal.addEventListener('click', (e) => { if (e.target === menuModal) closeMenu(); });\n" +
+        "      menuModal.querySelectorAll('[data-proxy-btn]').forEach((b) => {\n" +
+        "        b.addEventListener('click', () => {\n" +
+        "          closeMenu();\n" +
+        "          document.getElementById(b.dataset.proxyBtn)?.click();\n" +
+        "        });\n" +
+        "      });\n" +
+        "      menuModal.querySelectorAll('[data-android-theme]').forEach((b) => {\n" +
+        "        b.addEventListener('click', () => {\n" +
+        "          document.querySelector('#themeSwitcher [data-theme-choice=\"' + b.dataset.androidTheme + '\"]')?.click();\n" +
+        "          closeMenu();\n" +
+        "        });\n" +
+        "      });\n" +
+        "    }\n" +
         "  });\n" +
         "})();\n" +
         "</script>\n";

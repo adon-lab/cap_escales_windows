@@ -1,16 +1,28 @@
 /* ==========================================================================
    Cap & Escales — Interface Android 2026 (Material 3 Expressive)
-   Chargée dynamiquement par LocalAssetServer.java uniquement dans l'APK.
+   - Zéro défilement horizontal / swipe latéral
+   - Barre supérieure compacte (titre + bouton unique ⚙️) + onglets toujours visibles
+   - Sans exemples démo ni choix de dossier par défaut
+   - Modale prompt & toutes les modales 100 % adaptées aux écrans étroits
    ========================================================================== */
 
 :root {
-  --sticky-header-height: 0px;
+  --sticky-header-height: 104px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
 html,
 body {
+  width: 100% !important;
+  max-width: 100vw !important;
+  overflow-x: clip !important;
   font-size: 15px;
-  line-height: 1.5;
+  line-height: 1.48;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: contain;
 }
@@ -19,27 +31,46 @@ input,
 select,
 textarea {
   font-size: 16px !important;
+  max-width: 100% !important;
 }
 
-/* Masquer les contrôles purement PC Windows */
+/* Masquer les contrôles PC, la barre d'actions droite, les 2 exemples et le dossier par défaut */
+.header-actions,
 #btnHeaderAutoHide,
 #btnHeaderCollapseManual,
 #btnHeaderRestoreTop,
 .nav-group-divider,
-.desktop-only {
+.desktop-only,
+.prepare-hero-actions,
+.prepare-hero-demos,
+.prep-demos-strip,
+#btnQuickDemoIceland,
+#btnQuickDemoCostaRica,
+#firstLaunchFolderModal,
+#btnOpenDefaultFolder {
   display: none !important;
 }
 
 /* ==========================================================================
-   1. Top App Bar Material 3 compacte + rail horizontal de Action Chips
+   1. En-tête sticky : Ligne titre + bouton ⚙️ unique, puis barre d'onglets
    ========================================================================== */
 .app-header {
-  position: relative !important;
-  top: auto !important;
+  position: sticky !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  width: 100% !important;
+  max-width: 100vw !important;
+  z-index: 1200 !important;
   background: var(--white) !important;
   border-bottom: 1px solid var(--border-subtle) !important;
-  box-shadow: none !important;
-  padding: 10px 14px 10px !important;
+  box-shadow: var(--shadow-sm) !important;
+  padding: 0 !important;
+  overflow: visible !important;
+}
+
+[data-theme="dark"] .app-header {
+  background: #131f28 !important;
 }
 
 .header-top-collapsible,
@@ -50,111 +81,65 @@ textarea {
 
 .header-inner {
   display: flex !important;
-  flex-direction: column !important;
-  align-items: stretch !important;
-  gap: 10px !important;
-  padding: 0 !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  padding: 8px 12px 6px !important;
+  width: 100% !important;
 }
 
 .brand {
-  gap: 10px !important;
+  gap: 8px !important;
+  min-width: 0 !important;
 }
 
 .brand-logo {
-  width: 34px !important;
-  height: 34px !important;
+  width: 30px !important;
+  height: 30px !important;
+  flex-shrink: 0 !important;
 }
 
 .brand-text h1 {
-  font-size: 1.15rem !important;
-  letter-spacing: -0.01em;
+  font-size: 1.08rem !important;
+  margin: 0 !important;
+  white-space: nowrap !important;
 }
 
 .brand-text p {
   display: none !important;
 }
 
-.header-actions {
-  display: flex !important;
-  flex-wrap: nowrap !important;
+/* Bouton unique Options & Réglages */
+.android-unified-menu-btn {
+  display: inline-flex !important;
   align-items: center !important;
-  gap: 8px !important;
-  overflow-x: auto !important;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
-  padding: 2px 0 4px !important;
-}
-
-.header-actions::-webkit-scrollbar {
-  display: none;
-}
-
-.header-actions > * {
-  flex: 0 0 auto !important;
-}
-
-.header-actions .btn,
-.header-actions .mode-pill,
-.theme-switcher {
-  min-height: 38px !important;
-  height: 38px !important;
-  border-radius: var(--radius-pill) !important;
+  gap: 6px !important;
+  min-height: 36px !important;
   padding: 0 12px !important;
-  font-size: 0.82rem !important;
-  white-space: nowrap !important;
-}
-
-.theme-switcher {
-  padding: 3px !important;
-}
-
-.theme-switcher .theme-btn {
-  min-height: 30px !important;
-  height: 30px !important;
-  padding: 0 10px !important;
   border-radius: var(--radius-pill) !important;
-  font-size: 0.78rem !important;
+  border: 1px solid var(--border-subtle) !important;
+  background: var(--sand-100) !important;
+  color: var(--text-primary) !important;
+  font-size: 0.84rem !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  flex-shrink: 0 !important;
 }
 
-/* Bandeau du voyage actif en flux normal (ne bloque pas l'écran) */
-.header-trip-strip {
-  position: relative !important;
-  top: auto !important;
-  background: transparent !important;
-  border: none !important;
-  padding: 8px 0 2px !important;
+[data-theme="dark"] .android-unified-menu-btn {
+  background: rgba(255, 255, 255, 0.08) !important;
 }
 
-.header-trip-inner {
-  padding: 0 !important;
-}
-
-.overview-banner {
-  border-radius: 18px !important;
-  padding: 12px 14px !important;
-}
-
-/* ==========================================================================
-   2. Barre de navigation inférieure Material 3 Expressive (5 onglets)
-   ========================================================================== */
+/* Barre des 5 onglets toujours visible sous la barre titre */
 .header-nav-strip {
-  position: fixed !important;
-  left: 0 !important;
-  right: 0 !important;
-  bottom: 0 !important;
-  z-index: 1200 !important;
-  background: rgba(255, 255, 255, 0.94) !important;
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
+  position: relative !important;
+  width: 100% !important;
+  max-width: 100vw !important;
+  background: transparent !important;
   border-top: 1px solid var(--border-subtle) !important;
   border-bottom: none !important;
-  box-shadow: 0 -6px 24px rgba(6, 40, 61, 0.08) !important;
-  padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)) !important;
-}
-
-[data-theme="dark"] .header-nav-strip {
-  background: rgba(19, 31, 40, 0.94) !important;
-  box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.35) !important;
+  padding: 4px 6px 6px !important;
 }
 
 .header-nav-inner {
@@ -179,11 +164,11 @@ textarea {
   flex-direction: column !important;
   align-items: center !important;
   justify-content: center !important;
-  gap: 3px !important;
+  gap: 2px !important;
   padding: 4px 2px !important;
-  min-height: 54px !important;
+  min-height: 48px !important;
   border: none !important;
-  border-radius: 14px !important;
+  border-radius: 12px !important;
   background: transparent !important;
   color: var(--text-secondary) !important;
   box-shadow: none !important;
@@ -191,6 +176,7 @@ textarea {
   font-weight: 600 !important;
   line-height: 1.15 !important;
   text-align: center !important;
+  min-width: 0 !important;
 }
 
 #mainTabsBar .tab-btn[data-tab] .icon,
@@ -198,16 +184,15 @@ textarea {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  width: 54px !important;
-  height: 28px !important;
+  width: 44px !important;
+  height: 24px !important;
   border-radius: var(--radius-pill) !important;
-  transition: background 0.18s ease, color 0.18s ease;
 }
 
 #mainTabsBar .tab-btn[data-tab] .icon svg,
 #mainTabsBar .tab-btn[data-tab] svg.icon {
-  width: 20px !important;
-  height: 20px !important;
+  width: 18px !important;
+  height: 18px !important;
 }
 
 #mainTabsBar .tab-btn[data-tab] > span:not(.tab-icon-wrap):not(.tab-count-pill) {
@@ -241,19 +226,19 @@ textarea {
 
 #mainTabsBar .tab-count-pill {
   position: absolute !important;
-  top: 2px !important;
-  right: 8px !important;
-  min-width: 18px !important;
-  height: 18px !important;
-  font-size: 10px !important;
-  padding: 0 5px !important;
+  top: 1px !important;
+  right: 4px !important;
+  min-width: 16px !important;
+  height: 16px !important;
+  font-size: 9px !important;
+  padding: 0 4px !important;
 }
 
-/* Bouton "Modifier ce voyage" en FAB pilule flottant au-dessus de la barre bas */
+/* Bouton "Modifier ce voyage" en pilule flottante bas droite */
 #btnAdjustTrip:not([hidden]) {
   position: fixed !important;
-  right: 14px !important;
-  bottom: 84px !important;
+  right: 12px !important;
+  bottom: 16px !important;
   z-index: 1150 !important;
   min-height: 44px !important;
   padding: 0 16px !important;
@@ -261,14 +246,62 @@ textarea {
   box-shadow: var(--shadow-lg) !important;
 }
 
-/* Espace réservé en bas pour ne jamais masquer le contenu par la nav bar */
+/* ==========================================================================
+   2. Contenu principal, simplification textes & anti-débordement
+   ========================================================================== */
 main.app-shell {
-  padding: 12px 12px 116px !important;
+  width: 100% !important;
+  max-width: 100vw !important;
+  overflow-x: clip !important;
+  padding: 12px 12px 84px !important;
 }
 
-/* ==========================================================================
-   3. Cartes Material 3 Expressive, Boutons Pilules & Grilles Smartphone
-   ========================================================================== */
+.tab-panel {
+  width: 100% !important;
+  max-width: 100% !important;
+  overflow-x: clip !important;
+}
+
+.header-trip-strip {
+  position: relative !important;
+  top: auto !important;
+  background: transparent !important;
+  border: none !important;
+  padding: 0 0 12px !important;
+}
+
+.header-trip-inner {
+  padding: 0 !important;
+}
+
+.overview-banner {
+  border-radius: 18px !important;
+  padding: 12px 14px !important;
+}
+
+/* Simplifier les textes verbeux pour petit écran */
+.prepare-hero {
+  padding: 14px !important;
+  border-radius: 18px !important;
+  margin-bottom: 12px !important;
+}
+
+.prepare-hero h2 {
+  font-size: 1.12rem !important;
+  margin-bottom: 4px !important;
+}
+
+.prepare-hero-lead,
+.prepare-hero-steps {
+  display: none !important;
+}
+
+.ai-disclaimer-banner {
+  padding: 10px 12px !important;
+  font-size: 0.82rem !important;
+  border-radius: 14px !important;
+}
+
 .card,
 .prep-step-card,
 .circuit-card,
@@ -276,9 +309,9 @@ main.app-shell {
 .major-event-card,
 .event-card,
 .advance-booking-card {
-  border-radius: 20px !important;
-  padding: 16px !important;
-  box-shadow: var(--shadow-xs) !important;
+  border-radius: 18px !important;
+  padding: 14px !important;
+  max-width: 100% !important;
 }
 
 .btn {
@@ -287,13 +320,13 @@ main.app-shell {
 }
 
 .btn-sm {
-  min-height: 38px !important;
-  padding: 6px 14px !important;
+  min-height: 36px !important;
+  padding: 6px 12px !important;
 }
 
 .choice-chip,
 .seg-btn {
-  min-height: 42px;
+  min-height: 40px;
   border-radius: var(--radius-pill) !important;
 }
 
@@ -308,9 +341,9 @@ main.app-shell {
 .circuits-subtab-btn {
   justify-content: center !important;
   border-radius: var(--radius-pill) !important;
-  font-size: 0.82rem !important;
-  padding: 8px 10px !important;
-  min-height: 42px !important;
+  font-size: 0.8rem !important;
+  padding: 8px 8px !important;
+  min-height: 40px !important;
 }
 
 .transport-subtabs-bar {
@@ -323,7 +356,8 @@ main.app-shell {
   top: auto !important;
   gap: 8px !important;
   padding: 6px !important;
-  border-radius: 18px !important;
+  border-radius: 16px !important;
+  max-width: 100% !important;
 }
 
 .transport-subtabs-bar::-webkit-scrollbar {
@@ -332,8 +366,8 @@ main.app-shell {
 
 .transport-subtab-btn {
   flex: 0 0 auto !important;
-  border-radius: 14px !important;
-  min-height: 44px !important;
+  border-radius: 12px !important;
+  min-height: 42px !important;
 }
 
 @media (max-width: 900px) {
@@ -346,24 +380,23 @@ main.app-shell {
   .advance-bookings-grid,
   .major-events-grid,
   .organized-tours-grid,
-  .flights-grid,
-  .prep-demos-grid {
+  .flights-grid {
     grid-template-columns: 1fr !important;
-    gap: 14px !important;
+    gap: 12px !important;
   }
 
   .map-frame,
   #itineraryMap {
-    height: 300px !important;
-    min-height: 260px !important;
-    border-radius: 18px !important;
+    height: 290px !important;
+    min-height: 240px !important;
+    border-radius: 16px !important;
   }
 
   .launchpad-actions {
     display: flex !important;
     flex-direction: column !important;
     width: 100% !important;
-    gap: 10px !important;
+    gap: 8px !important;
   }
 
   .launchpad-actions .btn {
@@ -378,47 +411,143 @@ main.app-shell {
 }
 
 /* ==========================================================================
-   4. Modales en Bottom Sheets Material 3 + Écran d'accueil compact
+   3. Modales (Prompt, Menu Options, Réglages...) 100 % contenues dans l'écran
    ========================================================================== */
 .modal-backdrop {
   align-items: flex-end !important;
   justify-content: center !important;
   padding: 0 !important;
+  width: 100vw !important;
+  max-width: 100vw !important;
+  overflow-x: hidden !important;
 }
 
 .modal-dialog,
 .modal-dialog--wide,
 .modal-dialog--compact {
-  width: 100% !important;
-  max-width: 100% !important;
+  width: 100vw !important;
+  max-width: 100vw !important;
+  min-width: 0 !important;
   max-height: 88vh !important;
   margin: 0 !important;
-  border-radius: 28px 28px 0 0 !important;
+  border-radius: 24px 24px 0 0 !important;
   padding-bottom: env(safe-area-inset-bottom, 8px) !important;
-  position: relative !important;
+  overflow-x: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
 }
 
 .modal-dialog::before {
   content: '';
   display: block;
-  width: 38px;
+  width: 36px;
   height: 4px;
   border-radius: 999px;
   background: var(--border-subtle);
-  margin: 10px auto 2px;
+  margin: 8px auto 2px;
+  flex-shrink: 0;
 }
 
 .modal-header {
-  padding: 12px 18px 10px !important;
+  padding: 10px 14px 8px !important;
+}
+
+.modal-header h2 {
+  font-size: 1.06rem !important;
+}
+
+.modal-header p {
+  display: none !important;
 }
 
 .modal-body {
-  padding: 12px 18px 16px !important;
+  padding: 10px 14px 16px !important;
   overflow-y: auto !important;
+  overflow-x: hidden !important;
+  width: 100% !important;
+}
+
+.modal-body * {
+  max-width: 100% !important;
+  min-width: 0 !important;
+}
+
+/* Correction spécifique de la fenêtre Copier/Coller Prompt (#geminiWebModal) */
+.ai-picker-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+}
+
+.ai-picker-card,
+.ai-provider-btn {
+  width: 100% !important;
+  padding: 8px !important;
+  font-size: 0.82rem !important;
+}
+
+.ai-wait-notice {
+  padding: 10px 12px !important;
+  gap: 8px !important;
+}
+
+.ai-wait-notice p {
+  display: none !important;
+}
+
+.field-label-row,
+.step-header-row,
+.step-actions-row {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 8px !important;
+  width: 100% !important;
+}
+
+.step-actions-row .btn {
+  width: 100% !important;
+  justify-content: center !important;
+}
+
+textarea.prompt-preview,
+textarea.json-paste-area {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  font-size: 13px !important;
+}
+
+/* Menu Options unifié */
+.android-menu-list {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+}
+
+.android-menu-item {
+  width: 100% !important;
+  justify-content: flex-start !important;
+  min-height: 46px !important;
+  padding: 0 16px !important;
+}
+
+.android-menu-theme-row {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  padding-top: 6px !important;
+  border-top: 1px solid var(--border-subtle) !important;
+}
+
+.android-menu-theme-btns {
+  display: flex !important;
+  gap: 6px !important;
 }
 
 .modal-footer {
-  padding: 12px 18px 16px !important;
+  padding: 10px 14px 14px !important;
   display: flex !important;
   flex-wrap: wrap !important;
   gap: 8px !important;
@@ -434,7 +563,7 @@ main.app-shell {
 }
 
 .splash-card {
-  border-radius: 24px !important;
+  border-radius: 22px !important;
   max-height: 90vh !important;
-  padding: 18px !important;
+  padding: 16px !important;
 }
