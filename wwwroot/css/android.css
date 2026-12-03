@@ -234,16 +234,24 @@ textarea {
   padding: 0 4px !important;
 }
 
-/* Bouton "Modifier ce voyage" en pilule flottante bas droite */
+/* Conteneur droite du titre : Modifier + Options */
+.android-header-right-actions {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  flex-shrink: 0 !important;
+}
+
 #btnAdjustTrip:not([hidden]) {
-  position: fixed !important;
-  right: 12px !important;
-  bottom: 16px !important;
-  z-index: 1150 !important;
-  min-height: 44px !important;
-  padding: 0 16px !important;
+  position: static !important;
+  min-height: 36px !important;
+  height: 36px !important;
+  padding: 0 11px !important;
   border-radius: var(--radius-pill) !important;
-  box-shadow: var(--shadow-lg) !important;
+  font-size: 0.8rem !important;
+  white-space: nowrap !important;
+  box-shadow: none !important;
+  margin: 0 !important;
 }
 
 /* ==========================================================================

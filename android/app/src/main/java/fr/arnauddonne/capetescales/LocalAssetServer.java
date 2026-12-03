@@ -103,16 +103,25 @@ public final class LocalAssetServer {
         "    if (disc) {\n" +
         "      disc.innerHTML = '<strong>Aide IA indicative :</strong> vérifiez toujours horaires, prix et réservations sur les sites officiels.';\n" +
         "    }\n" +
-        "    // Bouton unique Options & Réglages à droite du titre\n" +
+        "    // Bouton Modifier (si actif) à gauche + bouton unique Options & Réglages à droite du titre\n" +
         "    const headerInner = document.querySelector('.app-header .header-inner');\n" +
         "    if (headerInner && !document.getElementById('btnAndroidUnifiedMenu')) {\n" +
+        "      const rightActions = document.createElement('div');\n" +
+        "      rightActions.className = 'android-header-right-actions';\n" +
+        "      const adjustBtn = document.getElementById('btnAdjustTrip');\n" +
+        "      if (adjustBtn) {\n" +
+        "        const adjLabel = adjustBtn.querySelector('span');\n" +
+        "        if (adjLabel) adjLabel.textContent = 'Modifier';\n" +
+        "        rightActions.appendChild(adjustBtn);\n" +
+        "      }\n" +
         "      const menuBtn = document.createElement('button');\n" +
         "      menuBtn.type = 'button';\n" +
         "      menuBtn.id = 'btnAndroidUnifiedMenu';\n" +
         "      menuBtn.className = 'android-unified-menu-btn';\n" +
         "      menuBtn.setAttribute('aria-label', 'Menu et réglages');\n" +
         "      menuBtn.innerHTML = '⚙️ <span>Options</span>';\n" +
-        "      headerInner.appendChild(menuBtn);\n" +
+        "      rightActions.appendChild(menuBtn);\n" +
+        "      headerInner.appendChild(rightActions);\n" +
         "      const menuModal = document.createElement('div');\n" +
         "      menuModal.id = 'androidUnifiedMenuModal';\n" +
         "      menuModal.className = 'modal-backdrop no-print';\n" +
