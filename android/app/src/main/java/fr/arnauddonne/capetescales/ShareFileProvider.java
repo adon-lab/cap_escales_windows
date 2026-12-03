@@ -18,7 +18,7 @@ import java.util.Locale;
  * sans dépendance AndroidX externe.
  */
 public final class ShareFileProvider extends ContentProvider {
-    public static final String AUTHORITY = "fr.arnauddonne.capetescales.files";
+    public static final String AUTHORITY = "fr.arnauddonne.capetescales.directai.files";
 
     public static Uri buildUri(String fileName) {
         return new Uri.Builder()

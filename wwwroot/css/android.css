@@ -669,3 +669,76 @@ textarea.json-paste-area {
   max-height: 90vh !important;
   padding: 16px !important;
 }
+
+/* ==========================================================================
+   4. Overlay génération IA directe intégrée
+   ========================================================================== */
+.android-direct-loading:not([hidden]) {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 2000 !important;
+  background: rgba(10, 22, 32, 0.72) !important;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 18px !important;
+}
+
+.android-direct-loading-card {
+  width: 100% !important;
+  max-width: 380px !important;
+  text-align: center !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 12px !important;
+  padding: 22px 18px !important;
+  border-radius: 24px !important;
+}
+
+.android-direct-loading-card h3 {
+  margin: 0 !important;
+  font-size: 1.08rem !important;
+}
+
+.android-direct-loading-card p {
+  margin: 0 !important;
+  font-size: 0.9rem !important;
+  color: var(--text-secondary) !important;
+}
+
+.android-direct-notif-tip {
+  background: var(--ocean-50) !important;
+  border: 1px solid var(--ocean-200) !important;
+  border-radius: 14px !important;
+  padding: 10px 12px !important;
+  color: var(--text-primary) !important;
+}
+
+[data-theme="dark"] .android-direct-notif-tip {
+  background: rgba(11, 110, 153, 0.2) !important;
+  border-color: rgba(70, 178, 222, 0.35) !important;
+}
+
+.android-direct-timer {
+  font-weight: 700 !important;
+  font-size: 0.95rem !important;
+  color: var(--ocean-700) !important;
+}
+
+.android-direct-spinner {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 4px solid var(--ocean-100);
+  border-top-color: var(--ocean-700);
+  animation: androidSpin 0.9s linear infinite;
+}
+
+@keyframes androidSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}

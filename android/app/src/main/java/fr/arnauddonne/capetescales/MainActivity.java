@@ -1,7 +1,12 @@
 package fr.arnauddonne.capetescales;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -35,6 +40,7 @@ import android.widget.Toast;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -66,6 +72,9 @@ public class MainActivity extends Activity {
 
     private static final String PREFS_NAME = "cap_android_prefs";
     private static final String KEY_DEFAULT_FOLDER_URI = "default_folder_tree_uri";
+    private static final String AI_NOTIF_CHANNEL_ID = "cap_ai_ready";
+    private static final int AI_NOTIF_ID = 2501;
+    private static final int REQ_POST_NOTIFICATIONS = 1006;
 
     private static final Set<String> ALLOWED_PROXY_HOSTS = new HashSet<>(
         Arrays.asList("api.duffel.com", "serpapi.com")
@@ -205,6 +214,7 @@ public class MainActivity extends Activity {
         }
 
         try {
+            createNotificationChannel();
             assetServer = new LocalAssetServer(getAssets());
             int port = assetServer.start();
             webView.loadUrl("http://127.0.0.1:" + port + "/index.html");
@@ -622,6 +632,18 @@ public class MainActivity extends Activity {
                     break;
                 }
 
+                case "direct_ai_generate": {
+                    ensureNotificationPermission();
+                    final String reqId = requestId;
+                    final String provider = root.optString("provider", "gemini");
+                    final String apiKey = root.optString("apiKey", "");
+                    final String model = root.optString("model", "");
+                    final String prompt = root.optString("prompt", "");
+                    final String destination = root.optString("destination", "votre voyage");
+                    executeDirectAiGenerate(reqId, provider, apiKey, model, prompt, destination);
+                    break;
+                }
+
                 default:
                     break;
             }
@@ -817,6 +839,181 @@ public class MainActivity extends Activity {
             fos.flush();
         }
         return outFile;
+    }
+
+    private void createNotificationChannel() {
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        NotificationChannel ch = new NotificationChannel(
+            AI_NOTIF_CHANNEL_ID,
+            "Génération de voyage IA",
+            NotificationManager.IMPORTANCE_HIGH
+        );
+        ch.setDescription("Notifie dès que votre voyage généré par IA est prêt");
+        nm.createNotificationChannel(ch);
+    }
+
+    private void ensureNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, REQ_POST_NOTIFICATIONS);
+            }
+        }
+    }
+
+    private void showAiReadyNotification(String title, String body) {
+        try {
+            if (Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                return;
+            }
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            Intent tapIntent = new Intent(this, MainActivity.class);
+            tapIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
+            PendingIntent pi = PendingIntent.getActivity(this, 0, tapIntent, flags);
+
+            Notification notif = new Notification.Builder(this, AI_NOTIF_CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setStyle(new Notification.BigTextStyle().bigText(body))
+                .setAutoCancel(true)
+                .setContentIntent(pi)
+                .build();
+            nm.notify(AI_NOTIF_ID, notif);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void executeDirectAiGenerate(
+        final String requestId,
+        final String provider,
+        final String apiKey,
+        final String model,
+        final String prompt,
+        final String destination
+    ) {
+        networkExecutor.execute(() -> {
+            HttpsURLConnection conn = null;
+            try {
+                if (apiKey == null || apiKey.trim().isEmpty()) {
+                    throw new IllegalArgumentException("Clé API manquante. Renseignez-la dans Réglages.");
+                }
+                String prov = (provider != null ? provider.trim().toLowerCase(Locale.ROOT) : "gemini");
+                String key = apiKey.trim();
+                String endpoint;
+                String payloadStr;
+                boolean bearerAuth = false;
+
+                if ("mistral".equals(prov)) {
+                    String m = (model != null && !model.trim().isEmpty()) ? model.trim() : "mistral-large-latest";
+                    endpoint = "https://api.mistral.ai/v1/chat/completions";
+                    bearerAuth = true;
+                    JSONObject body = new JSONObject();
+                    body.put("model", m);
+                    body.put("temperature", 0.4);
+                    body.put("response_format", new JSONObject().put("type", "json_object"));
+                    JSONArray msgs = new JSONArray();
+                    msgs.put(new JSONObject().put("role", "user").put("content", prompt));
+                    body.put("messages", msgs);
+                    payloadStr = body.toString();
+                } else if ("openai".equals(prov)) {
+                    String m = (model != null && !model.trim().isEmpty()) ? model.trim() : "gpt-4o-mini";
+                    endpoint = "https://api.openai.com/v1/chat/completions";
+                    bearerAuth = true;
+                    JSONObject body = new JSONObject();
+                    body.put("model", m);
+                    body.put("temperature", 0.4);
+                    body.put("response_format", new JSONObject().put("type", "json_object"));
+                    JSONArray msgs = new JSONArray();
+                    msgs.put(new JSONObject().put("role", "user").put("content", prompt));
+                    body.put("messages", msgs);
+                    payloadStr = body.toString();
+                } else {
+                    String m = (model != null && !model.trim().isEmpty()) ? model.trim() : "gemini-2.5-flash";
+                    endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent?key=" + Uri.encode(key);
+                    JSONObject part = new JSONObject().put("text", prompt);
+                    JSONObject contentObj = new JSONObject().put("parts", new JSONArray().put(part));
+                    JSONObject genCfg = new JSONObject()
+                        .put("temperature", 0.4)
+                        .put("responseMimeType", "application/json");
+                    JSONObject body = new JSONObject()
+                        .put("contents", new JSONArray().put(contentObj))
+                        .put("generationConfig", genCfg);
+                    payloadStr = body.toString();
+                }
+
+                URL url = new URL(endpoint);
+                conn = (HttpsURLConnection) url.openConnection();
+                conn.setRequestMethod("POST");
+                conn.setConnectTimeout(25000);
+                conn.setReadTimeout(180000);
+                conn.setDoOutput(true);
+                conn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                if (bearerAuth) {
+                    conn.setRequestProperty("Authorization", "Bearer " + key);
+                }
+
+                try (OutputStream os = conn.getOutputStream()) {
+                    os.write(payloadStr.getBytes(StandardCharsets.UTF_8));
+                }
+
+                int status = conn.getResponseCode();
+                InputStream stream = (status >= 200 && status < 400) ? conn.getInputStream() : conn.getErrorStream();
+                String respText = stream != null ? new String(readAllBytes(stream), StandardCharsets.UTF_8) : "";
+
+                if (status < 200 || status >= 300) {
+                    throw new IOException("Erreur API (" + status + ") : " + respText);
+                }
+
+                String extractedText;
+                JSONObject jsonResp = new JSONObject(respText);
+                if ("mistral".equals(prov) || "openai".equals(prov)) {
+                    extractedText = jsonResp.getJSONArray("choices")
+                        .getJSONObject(0)
+                        .getJSONObject("message")
+                        .getString("content");
+                } else {
+                    extractedText = jsonResp.getJSONArray("candidates")
+                        .getJSONObject(0)
+                        .getJSONObject("content")
+                        .getJSONArray("parts")
+                        .getJSONObject(0)
+                        .getString("text");
+                }
+
+                JSONObject okRes = new JSONObject();
+                okRes.put("type", "direct_ai_result");
+                okRes.put("requestId", requestId);
+                okRes.put("ok", true);
+                okRes.put("text", extractedText);
+                deliverToWeb(okRes);
+
+                String dest = (destination != null && !destination.trim().isEmpty()) ? destination.trim() : "votre voyage";
+                showAiReadyNotification(
+                    "✈️ Votre voyage est prêt !",
+                    "Vos 3 circuits pour " + dest + " ont été générés. Touchez pour afficher."
+                );
+            } catch (Exception ex) {
+                JSONObject errRes = new JSONObject();
+                try {
+                    errRes.put("type", "direct_ai_result");
+                    errRes.put("requestId", requestId);
+                    errRes.put("ok", false);
+                    errRes.put("error", ex.getMessage() != null ? ex.getMessage() : "Erreur inconnue");
+                    deliverToWeb(errRes);
+                } catch (JSONException ignored) {
+                }
+                showAiReadyNotification(
+                    "⚠️ Génération IA interrompue",
+                    ex.getMessage() != null ? ex.getMessage() : "Vérifiez votre clé API et votre connexion."
+                );
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        });
     }
 
     private String launchAiAppWithPrompt(String providerId, String providerName, String fallbackUrl, String prompt) {
