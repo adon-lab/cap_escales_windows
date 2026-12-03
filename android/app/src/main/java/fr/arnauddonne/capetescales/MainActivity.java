@@ -906,13 +906,17 @@ public class MainActivity extends Activity {
                 String extractedText = null;
                 String modelUsed = "";
 
-                if ("mistral".equals(prov) || "openai".equals(prov)) {
+                if ("mistral".equals(prov) || "openai".equals(prov) || "groq".equals(prov) || "openrouter".equals(prov)) {
+                    String defaultModel = "mistral".equals(prov) ? "mistral-large-latest"
+                        : ("groq".equals(prov) ? "llama-3.3-70b-versatile"
+                        : ("openrouter".equals(prov) ? "google/gemini-2.0-flash-exp:free" : "gpt-4o-mini"));
                     String m = (model != null && !model.trim().isEmpty() && !"auto".equalsIgnoreCase(model.trim()))
                         ? model.trim()
-                        : ("mistral".equals(prov) ? "mistral-large-latest" : "gpt-4o-mini");
-                    String endpoint = "mistral".equals(prov)
-                        ? "https://api.mistral.ai/v1/chat/completions"
-                        : "https://api.openai.com/v1/chat/completions";
+                        : defaultModel;
+                    String endpoint = "mistral".equals(prov) ? "https://api.mistral.ai/v1/chat/completions"
+                        : ("groq".equals(prov) ? "https://api.groq.com/openai/v1/chat/completions"
+                        : ("openrouter".equals(prov) ? "https://openrouter.ai/api/v1/chat/completions"
+                        : "https://api.openai.com/v1/chat/completions"));
                     JSONObject body = new JSONObject();
                     body.put("model", m);
                     body.put("temperature", 0.4);
@@ -921,79 +925,100 @@ public class MainActivity extends Activity {
                     msgs.put(new JSONObject().put("role", "user").put("content", prompt));
                     body.put("messages", msgs);
 
-                    URL url = new URL(endpoint);
-                    conn = (HttpsURLConnection) url.openConnection();
-                    conn.setRequestMethod("POST");
-                    conn.setConnectTimeout(30000);
-                    conn.setReadTimeout(600000);
-                    conn.setDoOutput(true);
-                    conn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
-                    conn.setRequestProperty("Authorization", "Bearer " + key);
-                    try (OutputStream os = conn.getOutputStream()) {
-                        os.write(body.toString().getBytes(StandardCharsets.UTF_8));
-                    }
+                    for (int attempt = 0; attempt < 2; attempt++) {
+                        if (conn != null) {
+                            conn.disconnect();
+                            conn = null;
+                        }
+                        URL url = new URL(endpoint);
+                        conn = (HttpsURLConnection) url.openConnection();
+                        conn.setRequestMethod("POST");
+                        conn.setConnectTimeout(30000);
+                        conn.setReadTimeout(600000);
+                        conn.setDoOutput(true);
+                        conn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                        conn.setRequestProperty("Authorization", "Bearer " + key);
+                        try (OutputStream os = conn.getOutputStream()) {
+                            os.write(body.toString().getBytes(StandardCharsets.UTF_8));
+                        }
 
-                    int status = conn.getResponseCode();
-                    InputStream stream = (status >= 200 && status < 400) ? conn.getInputStream() : conn.getErrorStream();
-                    String respText = stream != null ? new String(readAllBytes(stream), StandardCharsets.UTF_8) : "";
-                    if (status < 200 || status >= 300) {
+                        int status = conn.getResponseCode();
+                        InputStream stream = (status >= 200 && status < 400) ? conn.getInputStream() : conn.getErrorStream();
+                        String respText = stream != null ? new String(readAllBytes(stream), StandardCharsets.UTF_8) : "";
+                        if (status >= 200 && status < 300) {
+                            JSONObject jsonResp = new JSONObject(respText);
+                            extractedText = jsonResp.getJSONArray("choices")
+                                .getJSONObject(0)
+                                .getJSONObject("message")
+                                .getString("content");
+                            modelUsed = m;
+                            break;
+                        }
+                        if ((status == 503 || status == 502 || status == 504 || status == 429) && attempt == 0) {
+                            try { Thread.sleep(3000); } catch (InterruptedException ignored) {}
+                            continue;
+                        }
                         throw new IOException("Erreur API (" + status + ") : " + respText);
                     }
-                    JSONObject jsonResp = new JSONObject(respText);
-                    extractedText = jsonResp.getJSONArray("choices")
-                        .getJSONObject(0)
-                        .getJSONObject("message")
-                        .getString("content");
-                    modelUsed = m;
                 } else {
                     java.util.List<String> candidates = buildGeminiCandidateModels(key, model);
                     String lastError = "Aucun modèle Gemini disponible.";
                     for (String candidateModel : candidates) {
-                        HttpsURLConnection gConn = null;
-                        try {
-                            String endpoint = "https://generativelanguage.googleapis.com/v1beta/models/"
-                                + Uri.encode(candidateModel) + ":generateContent?key=" + Uri.encode(key);
-                            JSONObject part = new JSONObject().put("text", prompt);
-                            JSONObject contentObj = new JSONObject().put("parts", new JSONArray().put(part));
-                            JSONObject genCfg = new JSONObject()
-                                .put("temperature", 0.4)
-                                .put("responseMimeType", "application/json");
-                            JSONObject body = new JSONObject()
-                                .put("contents", new JSONArray().put(contentObj))
-                                .put("generationConfig", genCfg);
+                        for (int attempt = 0; attempt < 2; attempt++) {
+                            HttpsURLConnection gConn = null;
+                            try {
+                                String endpoint = "https://generativelanguage.googleapis.com/v1beta/models/"
+                                    + Uri.encode(candidateModel) + ":generateContent?key=" + Uri.encode(key);
+                                JSONObject part = new JSONObject().put("text", prompt);
+                                JSONObject contentObj = new JSONObject().put("parts", new JSONArray().put(part));
+                                JSONObject genCfg = new JSONObject()
+                                    .put("temperature", 0.4)
+                                    .put("responseMimeType", "application/json");
+                                JSONObject body = new JSONObject()
+                                    .put("contents", new JSONArray().put(contentObj))
+                                    .put("generationConfig", genCfg);
 
-                            gConn = (HttpsURLConnection) new URL(endpoint).openConnection();
-                            gConn.setRequestMethod("POST");
-                            gConn.setConnectTimeout(30000);
-                            gConn.setReadTimeout(600000);
-                            gConn.setDoOutput(true);
-                            gConn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
-                            try (OutputStream os = gConn.getOutputStream()) {
-                                os.write(body.toString().getBytes(StandardCharsets.UTF_8));
-                            }
+                                gConn = (HttpsURLConnection) new URL(endpoint).openConnection();
+                                gConn.setRequestMethod("POST");
+                                gConn.setConnectTimeout(30000);
+                                gConn.setReadTimeout(600000);
+                                gConn.setDoOutput(true);
+                                gConn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                                try (OutputStream os = gConn.getOutputStream()) {
+                                    os.write(body.toString().getBytes(StandardCharsets.UTF_8));
+                                }
 
-                            int status = gConn.getResponseCode();
-                            InputStream stream = (status >= 200 && status < 400) ? gConn.getInputStream() : gConn.getErrorStream();
-                            String respText = stream != null ? new String(readAllBytes(stream), StandardCharsets.UTF_8) : "";
+                                int status = gConn.getResponseCode();
+                                InputStream stream = (status >= 200 && status < 400) ? gConn.getInputStream() : gConn.getErrorStream();
+                                String respText = stream != null ? new String(readAllBytes(stream), StandardCharsets.UTF_8) : "";
 
-                            if (status >= 200 && status < 300) {
-                                JSONObject jsonResp = new JSONObject(respText);
-                                extractedText = jsonResp.getJSONArray("candidates")
-                                    .getJSONObject(0)
-                                    .getJSONObject("content")
-                                    .getJSONArray("parts")
-                                    .getJSONObject(0)
-                                    .getString("text");
-                                modelUsed = candidateModel;
+                                if (status >= 200 && status < 300) {
+                                    JSONObject jsonResp = new JSONObject(respText);
+                                    extractedText = jsonResp.getJSONArray("candidates")
+                                        .getJSONObject(0)
+                                        .getJSONObject("content")
+                                        .getJSONArray("parts")
+                                        .getJSONObject(0)
+                                        .getString("text");
+                                    modelUsed = candidateModel;
+                                    break;
+                                }
+
+                                lastError = "Erreur Gemini (" + candidateModel + ", HTTP " + status + ") : " + respText;
+                                if ((status == 503 || status == 429) && attempt == 0) {
+                                    try { Thread.sleep(2500); } catch (InterruptedException ignored) {}
+                                    continue;
+                                }
+                                if (status == 401 || status == 403) {
+                                    throw new IOException(lastError);
+                                }
                                 break;
+                            } finally {
+                                if (gConn != null) gConn.disconnect();
                             }
-
-                            lastError = "Erreur Gemini (" + candidateModel + ", HTTP " + status + ") : " + respText;
-                            if (status != 404 && status != 400 && status != 429) {
-                                throw new IOException(lastError);
-                            }
-                        } finally {
-                            if (gConn != null) gConn.disconnect();
+                        }
+                        if (extractedText != null) {
+                            break;
                         }
                     }
                     if (extractedText == null) {

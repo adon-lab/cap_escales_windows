@@ -318,40 +318,63 @@ public final class LocalAssetServer {
         "          <p class=\"field-meta\" style=\"margin-top:0;\">Renseignez une clé API personnelle (ex. clé gratuite Google AI Studio) pour générer le voyage directement dans l'application avec notification dès qu'il est prêt. Sans clé, l'appli ouvrira votre assistant IA habituel.</p>\n" +
         "          <label for=\"selAndroidDirectProvider\" class=\"field-label\">Fournisseur IA</label>\n" +
         "          <select id=\"selAndroidDirectProvider\">\n" +
-        "            <option value=\"gemini\">Google Gemini (gratuit via AI Studio)</option>\n" +
-        "            <option value=\"mistral\">Mistral AI</option>\n" +
+        "            <option value=\"gemini\">Google Gemini (gratuit — AI Studio)</option>\n" +
+        "            <option value=\"groq\">Groq Llama 3.3 70B (gratuit &amp; très rapide)</option>\n" +
+        "            <option value=\"mistral\">Mistral AI (européen)</option>\n" +
+        "            <option value=\"openrouter\">OpenRouter (multi-modèles)</option>\n" +
         "            <option value=\"openai\">OpenAI (ChatGPT API)</option>\n" +
         "          </select>\n" +
-        "          <label for=\"selAndroidDirectModel\" class=\"field-label\" style=\"margin-top:8px;\">Modèle IA</label>\n" +
-        "          <select id=\"selAndroidDirectModel\">\n" +
-        "            <option value=\"auto\">Auto (détection automatique du meilleur modèle)</option>\n" +
-        "            <option value=\"gemini-2.0-flash\">Gemini 2.0 Flash</option>\n" +
-        "            <option value=\"gemini-2.5-flash\">Gemini 2.5 Flash</option>\n" +
-        "            <option value=\"gemini-2.5-pro\">Gemini 2.5 Pro</option>\n" +
-        "            <option value=\"gemini-1.5-flash\">Gemini 1.5 Flash</option>\n" +
-        "          </select>\n" +
+        "          <div id=\"androidDirectModelWrap\">\n" +
+        "            <label for=\"selAndroidDirectModel\" class=\"field-label\" style=\"margin-top:8px;\">Modèle Gemini</label>\n" +
+        "            <select id=\"selAndroidDirectModel\">\n" +
+        "              <option value=\"auto\">Auto (détection + bascule auto si 503)</option>\n" +
+        "              <option value=\"gemini-2.0-flash\">Gemini 2.0 Flash</option>\n" +
+        "              <option value=\"gemini-2.5-flash\">Gemini 2.5 Flash</option>\n" +
+        "              <option value=\"gemini-2.5-pro\">Gemini 2.5 Pro</option>\n" +
+        "              <option value=\"gemini-1.5-flash\">Gemini 1.5 Flash</option>\n" +
+        "            </select>\n" +
+        "          </div>\n" +
         "          <label for=\"inpAndroidDirectKey\" class=\"field-label\" style=\"margin-top:8px;\">Clé API personnelle</label>\n" +
         "          <div class=\"password-row\">\n" +
-        "            <input type=\"password\" id=\"inpAndroidDirectKey\" placeholder=\"AIza... ou clé API\" autocomplete=\"off\" spellcheck=\"false\" />\n" +
+        "            <input type=\"password\" id=\"inpAndroidDirectKey\" placeholder=\"Collez votre clé API ici\" autocomplete=\"off\" spellcheck=\"false\" />\n" +
         "            <button type=\"button\" class=\"btn btn-ghost btn-sm\" id=\"btnToggleAndroidDirectKey\">Afficher</button>\n" +
         "          </div>\n" +
-        "          <p class=\"field-meta\" style=\"margin-bottom:0;\"><a href=\"https://aistudio.google.com/apikey\" target=\"_blank\" rel=\"noopener noreferrer\">🔑 Obtenir une clé Gemini gratuite sur Google AI Studio ↗</a></p>\n" +
+        "          <p class=\"field-meta\" style=\"margin-bottom:0;\"><a id=\"lnkAndroidDirectKeyHelp\" href=\"https://aistudio.google.com/apikey\" target=\"_blank\" rel=\"noopener noreferrer\">🔑 Obtenir une clé gratuite sur Google AI Studio ↗</a></p>\n" +
         "        </div>\n" +
         "      `;\n" +
         "      settingsForm.prepend(fs);\n" +
         "      const selProv = document.getElementById('selAndroidDirectProvider');\n" +
         "      const selMod = document.getElementById('selAndroidDirectModel');\n" +
+        "      const modWrap = document.getElementById('androidDirectModelWrap');\n" +
+        "      const lnkHelp = document.getElementById('lnkAndroidDirectKeyHelp');\n" +
         "      const inpKey = document.getElementById('inpAndroidDirectKey');\n" +
         "      const btnTog = document.getElementById('btnToggleAndroidDirectKey');\n" +
+        "      const provLinks = {\n" +
+        "        gemini: { url: 'https://aistudio.google.com/apikey', txt: '🔑 Obtenir une clé gratuite sur Google AI Studio ↗' },\n" +
+        "        groq: { url: 'https://console.groq.com/keys', txt: '🔑 Obtenir une clé gratuite sur Groq Console ↗' },\n" +
+        "        mistral: { url: 'https://console.mistral.ai/api-keys/', txt: '🔑 Obtenir une clé sur Mistral Console ↗' },\n" +
+        "        openrouter: { url: 'https://openrouter.ai/keys', txt: '🔑 Obtenir une clé sur OpenRouter ↗' },\n" +
+        "        openai: { url: 'https://platform.openai.com/api-keys', txt: '🔑 Obtenir une clé sur OpenAI Platform ↗' }\n" +
+        "      };\n" +
+        "      const syncProvUi = () => {\n" +
+        "        const p = selProv ? selProv.value : 'gemini';\n" +
+        "        if (modWrap) modWrap.style.display = p === 'gemini' ? '' : 'none';\n" +
+        "        const info = provLinks[p] || provLinks.gemini;\n" +
+        "        if (lnkHelp) { lnkHelp.href = info.url; lnkHelp.textContent = info.txt; }\n" +
+        "      };\n" +
         "      const cfgInit = readDirectAiCfg();\n" +
         "      if (selProv) selProv.value = cfgInit.provider;\n" +
         "      if (selMod) selMod.value = cfgInit.model || 'auto';\n" +
         "      if (inpKey) inpKey.value = cfgInit.apiKey;\n" +
-        "      const persistDirect = () => saveDirectAiCfg({\n" +
-        "        provider: selProv ? selProv.value : 'gemini',\n" +
-        "        model: selMod ? selMod.value : 'auto',\n" +
-        "        apiKey: inpKey ? inpKey.value.trim() : ''\n" +
-        "      });\n" +
+        "      syncProvUi();\n" +
+        "      const persistDirect = () => {\n" +
+        "        syncProvUi();\n" +
+        "        saveDirectAiCfg({\n" +
+        "          provider: selProv ? selProv.value : 'gemini',\n" +
+        "          model: selMod ? selMod.value : 'auto',\n" +
+        "          apiKey: inpKey ? inpKey.value.trim() : ''\n" +
+        "        });\n" +
+        "      };\n" +
         "      selProv?.addEventListener('change', persistDirect);\n" +
         "      selMod?.addEventListener('change', persistDirect);\n" +
         "      inpKey?.addEventListener('input', persistDirect);\n" +
@@ -442,14 +465,42 @@ public final class LocalAssetServer {
         "      });\n" +
         "      return true;\n" +
         "    };\n" +
+        "    // Deux boutons explicites : IA intégrée vs IA externe (copier-coller)\n" +
+        "    let pendingLaunchMode = 'direct';\n" +
+        "    const btnGen = document.getElementById('btnGenerate');\n" +
+        "    const btnGenLbl = document.getElementById('btnGenerateLabel');\n" +
+        "    if (btnGenLbl) btnGenLbl.textContent = 'Créer via l\\'IA intégrée';\n" +
+        "    if (btnGen) {\n" +
+        "      btnGen.addEventListener('click', () => { pendingLaunchMode = 'direct'; });\n" +
+        "      if (!document.getElementById('btnGenerateExternalAi')) {\n" +
+        "        const extBtn = document.createElement('button');\n" +
+        "        extBtn.type = 'button';\n" +
+        "        extBtn.id = 'btnGenerateExternalAi';\n" +
+        "        extBtn.className = 'btn btn-secondary btn-lg launchpad-cta';\n" +
+        "        extBtn.textContent = '📋 Créer via IA externe (copier-coller)';\n" +
+        "        extBtn.addEventListener('click', () => {\n" +
+        "          pendingLaunchMode = 'external';\n" +
+        "          const form = document.getElementById('tripForm');\n" +
+        "          if (form) form.requestSubmit();\n" +
+        "        });\n" +
+        "        btnGen.insertAdjacentElement('afterend', extBtn);\n" +
+        "      }\n" +
+        "    }\n" +
         "    if (webModal) {\n" +
         "      let wasHidden = webModal.hidden;\n" +
         "      const obs = new MutationObserver(() => {\n" +
         "        const nowHidden = webModal.hidden;\n" +
         "        if (wasHidden && !nowHidden) {\n" +
         "          setTimeout(() => {\n" +
-        "            if (!startDirectAiIfConfigured()) {\n" +
+        "            if (pendingLaunchMode === 'external') {\n" +
         "              triggerAndroidAiLaunch();\n" +
+        "            } else if (!startDirectAiIfConfigured()) {\n" +
+        "              webModal.hidden = true;\n" +
+        "              document.getElementById('btnOpenSettings')?.click();\n" +
+        "              setTimeout(() => {\n" +
+        "                document.getElementById('androidDirectAiFieldset')?.scrollIntoView({ behavior: 'smooth', block: 'start' });\n" +
+        "                alert('Renseignez votre clé API dans \"IA Directe intégrée\" (ou utilisez \"Créer via IA externe\").');\n" +
+        "              }, 120);\n" +
         "            }\n" +
         "          }, 180);\n" +
         "        }\n" +
