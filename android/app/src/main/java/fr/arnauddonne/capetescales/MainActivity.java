@@ -822,7 +822,7 @@ public class MainActivity extends Activity {
             obj.put("openFolder", true);
             obj.put("defaultFolder", getSavedFolderDisplayPath());
             obj.put("platform", "android");
-            obj.put("version", "2.7.2");
+            obj.put("version", "2.7.3");
             deliverToWeb(obj);
         } catch (JSONException ignored) {
         }

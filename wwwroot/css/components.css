@@ -2622,9 +2622,14 @@ textarea.form-textarea:focus {
 }
 
 .summary-toolbar-actions {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
   gap: 10px;
-  flex-wrap: wrap;
+  width: 100%;
+}
+
+.summary-toolbar-actions .btn {
+  justify-content: center;
 }
 
 .export-scope-switch {
@@ -6800,30 +6805,43 @@ textarea.form-textarea:focus {
    ========================================================================= */
 
 .circuits-subtabs-bar {
-  display: flex;
-  flex-wrap: wrap;
+  position: sticky;
+  bottom: 10px;
+  z-index: 95;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
-  margin-bottom: 14px;
-  padding: 6px;
-  background: var(--sand-100);
-  border: 1px solid var(--border-subtle);
+  width: 100%;
+  margin-top: 16px;
+  margin-bottom: 0;
+  padding: 8px 10px;
   border-radius: var(--radius-lg);
-  width: fit-content;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+  backdrop-filter: blur(10px);
+}
+
+[data-theme="dark"] .circuits-subtabs-bar {
+  background: rgba(23, 31, 38, 0.96);
+  border-color: #2c3a46;
 }
 
 .circuits-subtab-btn {
-  display: inline-flex;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 8px 16px;
-  border-radius: var(--radius-md);
+  justify-content: center;
+  gap: 3px;
+  padding: 8px 6px;
   border: 1px solid transparent;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--text-secondary);
+  font-size: 0.84rem;
   font-weight: 600;
-  font-size: 0.9rem;
   cursor: pointer;
-  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+  transition: background 0.16s ease, color 0.16s ease;
 }
 
 .circuits-subtab-btn:hover {
@@ -6834,7 +6852,6 @@ textarea.form-textarea:focus {
 .circuits-subtab-btn.active {
   background: var(--ocean-700);
   color: #ffffff;
-  box-shadow: var(--shadow-sm);
 }
 
 .subtab-badge {

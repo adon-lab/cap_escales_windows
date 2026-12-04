@@ -2217,9 +2217,9 @@ class VacancesApp {
         circuit: selectedCircuit,
         prefillBookingDay: prefillDay,
         onSelectCircuit: (circuitId) => {
-          if (store.selectCircuit(circuitId)) {
-            this.renderCurrentResults();
-          }
+          store.selectCircuit(circuitId);
+          store.syncCurrentTripIfSaved();
+          this.renderCurrentResults();
         },
         onBookingsChanged: () => {
           this.renderCurrentResults();

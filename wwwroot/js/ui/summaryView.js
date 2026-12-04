@@ -256,16 +256,6 @@ export function renderSummaryTab(
             </svg>
             <span>${isAllExport ? `Word ${allCircuits.length} solutions (.docx)` : 'Exporter en Word (.docx)'}</span>
           </button>
-
-          <button type="button" id="btnExportPdf" class="btn btn-primary" title="Générer directement votre carnet de voyage au format PDF et choisir le dossier d'enregistrement">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-              <polyline points="14 2 14 8 20 8" />
-              <path d="M9 15h6" />
-              <path d="M12 12v6" />
-            </svg>
-            <span>${isAllExport ? `PDF ${allCircuits.length} solutions (.pdf)` : 'Exporter en PDF (.pdf)'}</span>
-          </button>
         </div>
         <label class="summary-save-sidecar-check no-print">
           <input type="checkbox" id="chkSavePromptAndJsonSidecar" ${store.settings.savePromptAndJsonWithTrip ? 'checked' : ''} />
@@ -978,29 +968,6 @@ export function renderSummaryTab(
       );
     } catch (err) {
       onToast(`Erreur lors de l'export Word : ${err.message}`, 'error');
-    }
-  });
-
-  // Génération directe du PDF (.pdf) avec choix du dossier d'enregistrement
-  container.querySelector('#btnExportPdf').addEventListener('click', async () => {
-    const pdfOptions = {
-      criteria,
-      plan,
-      circuit,
-      circuits: allCircuits,
-      exportScope,
-      checklistState: store.checklistState,
-      customChecklistItems: store.customChecklistItems,
-      personalNotes: store.personalNotes
-    };
-    try {
-      if (typeof onExportPdfFile === 'function') {
-        await onExportPdfFile(pdfOptions);
-        return;
-      }
-      triggerPdfPrint(pdfOptions);
-    } catch (err) {
-      onToast(`Erreur lors de l'export PDF : ${err.message}`, 'error');
     }
   });
 }

@@ -47,7 +47,7 @@
           </svg>
         </div>
         <div class="splash-titles">
-          <span class="splash-version-pill">Version 2.7.2 • Application Bureau Windows</span>
+          <span class="splash-version-pill">Version 2.7.3 • Application Bureau Windows</span>
           <h1 id="splashTitle">Cap &amp; Escales</h1>
           <p class="splash-tagline">Assistant de planification de vacances, circuits IA &amp; recherche de transports</p>
           <p class="splash-author">Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés</p>
@@ -1219,19 +1219,8 @@
           <div id="customizeContent"></div>
         </section>
 
-        <!-- Onglet 3 : Voyage obtenu, Disclaimer IA, Météo/Risques, 3 circuits, Carte Leaflet & Étapes jour par jour -->
+        <!-- Onglet 2 : Voyage obtenu, Disclaimer IA, Météo/Risques, 3 circuits, Carte Leaflet & Étapes jour par jour -->
         <section id="tabCircuits" class="tab-panel active" role="tabpanel">
-          <!-- Sous-onglets de l'onglet 2 : Itinéraire & Carte / Événements & Alertes majeures -->
-          <div class="circuits-subtabs-bar no-print" role="tablist" aria-label="Vues de l'itinéraire">
-            <button type="button" id="btnCircuitSubTabItinerary" class="circuits-subtab-btn active" role="tab" aria-selected="true">
-              🗺️ Itinéraire &amp; Carte
-            </button>
-            <button type="button" id="btnCircuitSubTabEvents" class="circuits-subtab-btn" role="tab" aria-selected="false">
-              🎉 Événements, Réservations &amp; Alertes
-              <span id="circuitEventsCountBadge" class="subtab-badge" hidden>0</span>
-            </button>
-          </div>
-
           <div id="circuitSubTabItineraryPanel">
           <!-- Disclaimer IA : aide à la préparation sans garantie (onglet 2 uniquement) -->
           <div class="ai-disclaimer-banner" role="note">
@@ -1297,6 +1286,18 @@
           <!-- Sous-onglet 2.2 : Événements, Spectacles & Alertes majeures -->
           <div id="circuitSubTabEventsPanel" hidden>
             <div id="circuitEventsContent" class="events-alerts-section"></div>
+          </div>
+
+          <!-- Barre inférieure des sous-onglets de l'onglet Voyage -->
+          <div class="circuits-subtabs-bar no-print" role="tablist" aria-label="Vues de l'itinéraire">
+            <button type="button" id="btnCircuitSubTabItinerary" class="circuits-subtab-btn active" role="tab" aria-selected="true">
+              <span>🗺️</span>
+              <span>Itinéraire &amp; Carte</span>
+            </button>
+            <button type="button" id="btnCircuitSubTabEvents" class="circuits-subtab-btn" role="tab" aria-selected="false">
+              <span>🎉</span>
+              <span>Événements, Réservations &amp; Alertes <span id="circuitEventsCountBadge" class="subtab-badge" hidden>0</span></span>
+            </button>
           </div>
         </section>
 
@@ -1975,7 +1976,7 @@
         <!-- Rubrique 6 : Mentions légales -->
         <div class="help-tab-panel" data-help-panel="legal" hidden>
           <div class="help-callout-box">
-            <strong>Cap &amp; Escales — Version 2.7.2 • Application Bureau Windows</strong>
+            <strong>Cap &amp; Escales — Version 2.7.3 • Application Bureau Windows</strong>
             <p>Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés.</p>
           </div>
           <div class="help-guide-grid">

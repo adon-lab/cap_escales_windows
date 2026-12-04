@@ -236,6 +236,10 @@ export function renderFlightsTab(container, { criteria, circuit, onOpenSettings,
     forceRoundTrip
   });
   const parkingHtml = renderAirportParkingSection(parkingInfo);
+  const rawFlightTip = String(fp?.bookingTip || '').trim();
+  const isVehicleTip = /\b(véhicule|voiture|4x4|suv|2wd|4wd|pistes?\s*f|gravillons|location\s+de\s+voiture|citadin|campervan|camping-car|berline|break|monospace|minibus)\b/i.test(rawFlightTip);
+  const airBookingTip = isVehicleTip ? '' : rawFlightTip;
+  const vehicleBookingTip = isVehicleTip ? rawFlightTip : '';
   const arrivalCarRentalHtml = renderArrivalCarRentalSection(
     buildArrivalCarRentalInfo({
       arrivalIata: fp.arrivalAirport.iata,
@@ -247,7 +251,8 @@ export function renderFlightsTab(container, { criteria, circuit, onOpenSettings,
       endDate: criteria.endDate,
       adults: criteria.adults,
       childrenCount: criteria.childrenAges?.length || 0
-    })
+    }),
+    vehicleBookingTip
   );
   const mixedExtrasHtml = mode === 'mixed' ? renderMixedComplementaryLinks(criteria, circuit) : '';
   const combinedTransportHtml = renderCombinedTransportDetailsSection({ criteria, circuit, fp });
@@ -387,7 +392,7 @@ export function renderFlightsTab(container, { criteria, circuit, onOpenSettings,
           cabinClass
         })}
 
-        ${fp.bookingTip ? `<div class="day-tip" style="margin-bottom:0;"><strong>Conseil aérien :</strong> ${escapeHtml(fp.bookingTip)}</div>` : ''}
+        ${airBookingTip ? `<div class="day-tip" style="margin-bottom:0;"><strong>Conseil aérien :</strong> ${escapeHtml(airBookingTip)}</div>` : ''}
       </section>
 
       <!-- 2. Vols intérieurs inclus dans le circuit (si présents) -->
@@ -982,7 +987,7 @@ function renderAirportParkingSection(parkingInfo) {
 /**
  * Bloc Location de voiture à l'aéroport d'arrivée (et restitution open-jaw si différente).
  */
-function renderArrivalCarRentalSection(rentalInfo) {
+function renderArrivalCarRentalSection(rentalInfo, vehicleTip = '') {
   if (!rentalInfo || !rentalInfo.arrivalIata) return '';
 
   const pickupText = rentalInfo.isOneWay
@@ -1064,6 +1069,8 @@ function renderArrivalCarRentalSection(rentalInfo) {
             .join('')}
         </div>
       </div>
+
+      ${vehicleTip ? `<div class="day-tip" style="margin-bottom:8px;"><strong>Conseil véhicule pour cet itinéraire :</strong> ${escapeHtml(vehicleTip)}</div>` : ''}
 
       <div class="day-tip" style="margin-bottom:0;">
         <strong>Conseil location aéroport :</strong> vérifiez que votre carte bancaire porte bien la mention <strong>CRÉDIT</strong> (pour la caution loueur)${rentalInfo.isOneWay ? ' et comparez les frais d\'abandon (« one-way fee ») entre les agences.' : '.'}
@@ -1213,6 +1220,8 @@ function renderDetailedCarItinerarySection(plan) {
           })
           .join('')}
       </div>
+
+      ${vehicleTip ? `<div class="day-tip" style="margin-bottom:8px;"><strong>Conseil véhicule pour cet itinéraire :</strong> ${escapeHtml(vehicleTip)}</div>` : ''}
 
       <div class="day-tip" style="margin-bottom:0;">
         <strong>Astuce ViaMichelin :</strong> ViaMichelin ne permet plus le pré-remplissage automatique via lien URL (jusqu'à 15 étapes possibles sur le site). Cliquez sur <strong>« Ouvrir ViaMichelin »</strong> puis utilisez les boutons <strong>« Copier »</strong> sur chaque étape ci-dessus pour calculer vos péages et votre carburant en quelques secondes.

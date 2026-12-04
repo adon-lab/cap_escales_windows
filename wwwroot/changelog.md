@@ -6,6 +6,19 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [2.7.3] — 2026-12-04
+### Améliorations & Correctifs (Sous-onglets Voyage en bas, Boutons Personnaliser, Retrait Export PDF & Conseil véhicule)
+- **Sous-onglets de l'onglet Voyage en bas sur Windows** (`index.html`, `components.css`) :
+  - Déplacement de la barre *Itinéraire & Carte / Événements, Réservations & Alertes* en bas de l'onglet avec exactement le même style et la même forme que la barre inférieure de l'onglet *Personnaliser mon voyage*.
+- **Sélection des voyages fonctionnelle dans *Personnaliser mon voyage*** (`app.js`) :
+  - Correction du clic sur les boutons *Voyage 1 / 2 / 3* dans l'onglet *Personnaliser mon voyage* pour rafraîchir immédiatement le voyage affiché.
+- **Retrait complet de l'export PDF dans *Synthèse*** (`summaryView.js`, `components.css`) :
+  - Suppression du bouton et du gestionnaire d'export PDF ; les 4 boutons restants (*Sauvegarder le voyage…*, *Ouvrir le dossier*, *Road Book Smartphone (.html)*, *Exporter en Word (.docx)*) sont répartis uniformément sur toute la largeur.
+- **Conseils véhicules déplacés vers la location de voiture** (`flightsView.js`, `geminiApi.js`) :
+  - Les conseils concernant le type de véhicule (4x4, SUV, citadin, pistes…) ne s'affichent plus dans *Conseil aérien* mais dans la section **Location de voiture à l'arrivée**, et l'IA est invitée à réserver `bookingTip` uniquement aux vols.
+
+---
+
 ## [2.7.2] — 2026-12-04
 ### Correctifs Android (Accordéon & scroll auto Programme/Infos clés, Barre swipe voyage, Onglet Adapter & Export PDF)
 - **Accordéon exclusif et positionnement automatique en haut** (`circuitsView.js`, `LocalAssetServer.java`) :

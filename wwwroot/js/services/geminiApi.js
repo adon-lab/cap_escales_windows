@@ -459,7 +459,7 @@ IMPORTANT : Réponds UNIQUEMENT avec un bloc de code JSON valide (\`\`\`json ...
         "typicalStops": "Direct ou 1 escale",
         "avgFlightDuration": "3h30 - 5h00",
         "estimatedPricePerPersonEur": { "min": 250, "max": 450 },
-        "bookingTip": "Conseil court sur les vols."
+        "bookingTip": "Conseil court UNIQUEMENT sur les vols et billets d'avion (ne jamais parler de voiture ou véhicule ici)."
       },
       "budgetEstimateEur": {
         "flightsTotal": 700,
