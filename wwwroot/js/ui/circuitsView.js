@@ -222,14 +222,14 @@ export function renderAdvisoriesBanner(container, { plan }) {
     <!-- Alerte Météo dédiée (dépliable, repliée par défaut) -->
     <details class="card infos-category-drawer infos-category-drawer--weather ${weatherStyle.cls}" role="status">
       <summary class="infos-category-summary">
-        <div class="infos-category-summary-main">
+        <div class="infos-category-top-row">
           <span class="infos-category-badge infos-category-badge--weather">${weatherStyle.badge}</span>
-          <strong class="infos-category-title">${weatherStyle.icon} ${escapeHtml(s.weatherAlertTitle || s.periodLabel || 'Météo & saisonnalité')}</strong>
+          <div class="infos-category-summary-right">
+            ${s.avgTempC ? `<span class="infos-category-count">${escapeHtml(s.avgTempC)}</span>` : ''}
+            <span class="infos-category-chevron" aria-hidden="true">▾</span>
+          </div>
         </div>
-        <div class="infos-category-summary-right">
-          ${s.avgTempC ? `<span class="infos-category-count">${escapeHtml(s.avgTempC)}</span>` : ''}
-          <span class="infos-category-chevron" aria-hidden="true">▾</span>
-        </div>
+        <strong class="infos-category-title">${weatherStyle.icon} ${escapeHtml(s.weatherAlertTitle || s.periodLabel || 'Météo & saisonnalité')}</strong>
       </summary>
       <div class="infos-category-body">
         <div class="advisory-weather-top" style="margin-bottom:8px;">
@@ -253,13 +253,13 @@ export function renderAdvisoriesBanner(container, { plan }) {
     <!-- Risques inhérents au pays / à la zone (dépliable, replié par défaut) -->
     <details class="card risks-panel infos-category-drawer infos-category-drawer--risks">
       <summary class="infos-category-summary">
-        <div class="infos-category-summary-main">
+        <div class="infos-category-top-row">
           <span class="tag ${riskMeta.tagClass}">${escapeHtml(riskMeta.label)}</span>
-          <strong class="infos-category-title">🛡️ Risques inhérents au pays &amp; conseils de vigilance — ${escapeHtml(plan.destination)}</strong>
+          <div class="infos-category-summary-right">
+            <span class="infos-category-chevron" aria-hidden="true">▾</span>
+          </div>
         </div>
-        <div class="infos-category-summary-right">
-          <span class="infos-category-chevron" aria-hidden="true">▾</span>
-        </div>
+        <strong class="infos-category-title">🛡️ Risques inhérents au pays &amp; conseils de vigilance — ${escapeHtml(plan.destination)}</strong>
       </summary>
 
       <div class="infos-category-body risks-body">
@@ -1522,14 +1522,14 @@ export function renderEventsAndAlertsTab(container, { plan, criteria }) {
 
     <details class="card infos-category-drawer infos-category-drawer--events">
       <summary class="infos-category-summary">
-        <div class="infos-category-summary-main">
+        <div class="infos-category-top-row">
           <span class="infos-category-badge infos-category-badge--events">🎉 Événements &amp; Spectacles</span>
-          <strong class="infos-category-title">Événements, spectacles &amp; rendez-vous locaux sur la période</strong>
+          <div class="infos-category-summary-right">
+            <span class="infos-category-count">${events.length} suggestion${events.length > 1 ? 's' : ''}</span>
+            <span class="infos-category-chevron" aria-hidden="true">▾</span>
+          </div>
         </div>
-        <div class="infos-category-summary-right">
-          <span class="infos-category-count">${events.length} suggestion${events.length > 1 ? 's' : ''}</span>
-          <span class="infos-category-chevron" aria-hidden="true">▾</span>
-        </div>
+        <strong class="infos-category-title">Événements, spectacles &amp; rendez-vous locaux sur la période</strong>
       </summary>
       <div class="infos-category-body">
         ${eventCardsHtml}
@@ -1538,14 +1538,14 @@ export function renderEventsAndAlertsTab(container, { plan, criteria }) {
 
     <details class="card infos-category-drawer infos-category-drawer--advance">
       <summary class="infos-category-summary">
-        <div class="infos-category-summary-main">
+        <div class="infos-category-top-row">
           <span class="infos-category-badge infos-category-badge--advance">⏳ Réservations anticipées</span>
-          <strong class="infos-category-title">Visites, musées &amp; sites à réserver très longtemps à l'avance</strong>
+          <div class="infos-category-summary-right">
+            <span class="infos-category-count">${advanceBookings.length} site${advanceBookings.length > 1 ? 's' : ''}</span>
+            <span class="infos-category-chevron" aria-hidden="true">▾</span>
+          </div>
         </div>
-        <div class="infos-category-summary-right">
-          <span class="infos-category-count">${advanceBookings.length} site${advanceBookings.length > 1 ? 's' : ''}</span>
-          <span class="infos-category-chevron" aria-hidden="true">▾</span>
-        </div>
+        <strong class="infos-category-title">Visites, musées &amp; sites à réserver très longtemps à l'avance</strong>
       </summary>
       <div class="infos-category-body">
         ${advanceCardsHtml}
@@ -1554,14 +1554,14 @@ export function renderEventsAndAlertsTab(container, { plan, criteria }) {
 
     <details class="card infos-category-drawer infos-category-drawer--alerts">
       <summary class="infos-category-summary">
-        <div class="infos-category-summary-main">
+        <div class="infos-category-top-row">
           <span class="infos-category-badge infos-category-badge--alerts">⚠️ Alertes majeures</span>
-          <strong class="infos-category-title">Avertissements — Événements majeurs &amp; risques d'affluence</strong>
+          <div class="infos-category-summary-right">
+            <span class="infos-category-count">${majors.length} signalement${majors.length > 1 ? 's' : ''}</span>
+            <span class="infos-category-chevron" aria-hidden="true">▾</span>
+          </div>
         </div>
-        <div class="infos-category-summary-right">
-          <span class="infos-category-count">${majors.length} signalement${majors.length > 1 ? 's' : ''}</span>
-          <span class="infos-category-chevron" aria-hidden="true">▾</span>
-        </div>
+        <strong class="infos-category-title">Avertissements — Événements majeurs &amp; risques d'affluence</strong>
       </summary>
       <div class="infos-category-body">
         ${majorCardsHtml}

@@ -328,8 +328,9 @@
   body.print-clean-pdf #printCleanPdfContainer {
     display: block !important;
     background: #ffffff !important;
-    color: #1e293b !important;
-    font-size: 9.4pt !important;
+    color: #1e2f3b !important;
+    font-family: 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif !important;
+    font-size: 9.8pt !important;
     line-height: 1.45 !important;
   }
 
@@ -580,6 +581,10 @@
 /* ==========================================================================
    Style Word-identique pour #printCleanPdfContainer (@media print & Android)
    ========================================================================== */
+#printCleanPdfContainer {
+  display: none;
+}
+
 body.print-clean-pdf-screen {
   background: #ffffff !important;
   color: #1e2f3b !important;
@@ -597,8 +602,7 @@ body.print-clean-pdf-screen #customizeSubTabsBar {
   display: none !important;
 }
 
-body.print-clean-pdf-screen #printCleanPdfContainer,
-body.print-clean-pdf #printCleanPdfContainer {
+body.print-clean-pdf-screen #printCleanPdfContainer {
   display: block !important;
   background: #ffffff !important;
   color: #1e2f3b !important;

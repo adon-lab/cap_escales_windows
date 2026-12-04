@@ -2998,6 +2998,8 @@ textarea.form-textarea:focus {
 
 .budget-filter-bar {
   display: flex;
+  align-items: center;
+  justify-content: center;
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 10px;
@@ -5606,6 +5608,7 @@ textarea.form-textarea:focus {
 .personal-notes-filter-bar {
   display: flex;
   align-items: center;
+  justify-content: center;
   flex-wrap: wrap;
   gap: 6px;
   padding: 8px 10px;
@@ -6882,6 +6885,8 @@ textarea.form-textarea:focus {
 
 .events-header-counters {
   display: flex;
+  align-items: center;
+  justify-content: center;
   gap: 8px;
   flex-wrap: wrap;
 }
@@ -7159,16 +7164,25 @@ textarea.form-textarea:focus {
   list-style: none;
   cursor: pointer;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 13px 16px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 14px 16px;
   user-select: none;
   transition: background 160ms ease;
 }
 
 .infos-category-drawer > summary.infos-category-summary::-webkit-details-marker {
   display: none;
+}
+
+.infos-category-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: nowrap;
+  min-width: 0;
 }
 
 .infos-category-summary-main {
@@ -7184,7 +7198,7 @@ textarea.form-textarea:focus {
   font-size: 0.96rem;
   font-weight: 700;
   color: var(--text-primary);
-  line-height: 1.3;
+  line-height: 1.35;
 }
 
 .infos-category-summary-right {
@@ -7194,10 +7208,26 @@ textarea.form-textarea:focus {
   flex-shrink: 0;
 }
 
-.infos-category-badge {
+.infos-category-badge,
+.infos-category-count,
+.pill-muted,
+.tag,
+.drawer-meta-pill,
+.event-cat-pill,
+.personal-note-cat-badge,
+.overview-meta-pill {
   display: inline-flex;
   align-items: center;
-  padding: 3px 10px;
+  justify-content: center;
+  gap: 5px;
+  line-height: 1.2;
+  white-space: nowrap;
+  min-height: 26px;
+  vertical-align: middle;
+}
+
+.infos-category-badge {
+  padding: 4px 11px;
   border-radius: var(--radius-pill);
   font-size: 0.74rem;
   font-weight: 800;
@@ -7205,9 +7235,7 @@ textarea.form-textarea:focus {
 }
 
 .infos-category-count {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 10px;
+  padding: 4px 11px;
   border-radius: var(--radius-pill);
   font-size: 0.76rem;
   font-weight: 700;
@@ -7219,12 +7247,13 @@ textarea.form-textarea:focus {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   background: rgba(15, 23, 42, 0.07);
   color: var(--text-primary);
   font-size: 0.9rem;
+  line-height: 1;
   transition: transform 180ms ease;
 }
 
@@ -7575,14 +7604,113 @@ textarea.form-textarea:focus {
 /* ==========================================================================
    Onglet Personnalisation — En-tête, Sous-onglets & Remanier le planning
    ========================================================================== */
+.customize-intro-card,
+.customize-planning-card {
+  padding: 18px 22px;
+}
+
 .customize-intro-card {
   background: linear-gradient(135deg, #eef6fb 0%, #f8fbfd 100%);
   border: 1px solid var(--ocean-200);
 }
 
+.customize-intro-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.customize-intro-inner h3 {
+  margin: 0;
+}
+
+.customize-intro-list {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.customize-intro-list li {
+  margin-bottom: 3px;
+}
+
 [data-theme="dark"] .customize-intro-card {
   background: linear-gradient(135deg, rgba(11, 110, 153, 0.2) 0%, #171f26 100%);
   border-color: #2b4254;
+}
+
+.customize-circuit-switcher {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border-subtle);
+}
+
+.customize-circuit-switcher-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.customize-circuit-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+
+.customize-circuit-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.customize-circuit-pill:hover {
+  border-color: var(--ocean-400);
+  background: var(--ocean-50);
+  color: var(--ocean-700);
+}
+
+.customize-circuit-pill.active {
+  background: linear-gradient(135deg, var(--ocean-500), var(--ocean-700));
+  border-color: transparent;
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(11, 110, 153, 0.25);
+}
+
+[data-theme="dark"] .customize-circuit-pill {
+  background: #17212a;
+  border-color: #2f4252;
+  color: #dbe8f3;
+}
+
+[data-theme="dark"] .customize-circuit-pill:hover {
+  background: #1e2d39;
+  border-color: var(--ocean-400);
+}
+
+[data-theme="dark"] .customize-circuit-pill.active {
+  background: linear-gradient(135deg, var(--ocean-500), var(--ocean-700));
+  border-color: transparent;
+  color: #ffffff;
 }
 
 .customize-subtabs-bar {

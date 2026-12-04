@@ -809,7 +809,7 @@ html[data-android-tab="circuits"][data-android-voyage-view="map"] #headerTripStr
 
 .day-quick-edit-bar {
   display: grid !important;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  grid-template-columns: 1fr !important;
   gap: 8px !important;
   margin-top: 10px !important;
   padding-top: 10px !important;
@@ -1484,6 +1484,15 @@ textarea.json-paste-area {
 
 .infos-category-drawer > summary.infos-category-summary {
   padding: 12px 14px !important;
+}
+
+.infos-category-top-row {
+  gap: 8px !important;
+}
+
+.infos-category-badge {
+  font-size: 0.72rem !important;
+  padding: 3px 10px !important;
 }
 
 .infos-category-title {

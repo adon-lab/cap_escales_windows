@@ -1019,6 +1019,7 @@ export function renderCustomizeTab(
     circuit,
     prefillBookingDay = null,
     editingBookingId = null,
+    onSelectCircuit = null,
     onBookingsChanged = null,
     onAdaptTripWithBookings = null,
     onPreviewAttachment = null,
@@ -1031,6 +1032,7 @@ export function renderCustomizeTab(
 ) {
   if (!container || !circuit || !plan) return;
   const totalTravelers = Math.max(1, (criteria?.adults || 2) + (criteria?.childrenAges?.length || 0));
+  const allCircuits = Array.isArray(plan?.circuits) ? plan.circuits : [];
   const bookings = Array.isArray(store.customBookings) ? store.customBookings : [];
   const circuitDays = Array.isArray(circuit?.days) ? circuit.days : [];
   const defaultBookingDay = prefillBookingDay || circuitDays[0]?.dayNumber || 1;
@@ -1044,6 +1046,7 @@ export function renderCustomizeTab(
       plan,
       circuit,
       prefillBookingDay,
+      onSelectCircuit,
       onBookingsChanged,
       onAdaptTripWithBookings,
       onPreviewAttachment,
@@ -1057,16 +1060,35 @@ export function renderCustomizeTab(
 
   container.innerHTML = `
     <div class="customize-workspace" style="display:flex;flex-direction:column;gap:16px;">
-      <!-- En-tête explicatif -->
+      <!-- En-tête explicatif + Sélecteur de voyage -->
       <section class="card customize-intro-card no-print">
-        <div>
-          <span class="launchpad-kicker">Personnalisation du circuit — ${escapeHtml(circuit.title)}</span>
-          <h3>Adaptez votre voyage à vos envies et réservations</h3>
-          <p class="field-meta" style="margin-top:4px;line-height:1.5;">
-            Utilisez les deux sous-onglets ci-dessous pour personnaliser votre séjour :
-            <strong>1. Mes choix</strong> permet d'ajouter vos propres hôtels, restaurants, sorties ou points à éviter (si vous cochez le remplacement, <strong>vos choix remplacent les suggestions automatiques</strong> sur le jour concerné et mettent à jour le budget).
-            <strong>2. Remanier le planning</strong> permet d'ajouter une nuit sur une étape, de retirer une journée (avec un bouton <strong>Revenir en arrière</strong> pour annuler) ou de demander à l'IA d'adapter une journée précise.
-          </p>
+        <div class="customize-intro-inner">
+          <span class="launchpad-kicker">Personnaliser mon voyage — ${escapeHtml(circuit.title)}</span>
+          <h3>Adaptez votre voyage à vos envies</h3>
+          <ul class="customize-intro-list">
+            <li><strong>Mes choix :</strong> ajoutez vos hôtels, restaurants, sorties ou points à éviter (vos choix remplacent les suggestions automatiques et recalculent le budget).</li>
+            <li><strong>Remanier le planning :</strong> ajoutez une nuit, retirez un jour (avec bouton <em>Revenir en arrière</em>) ou adaptez une journée avec l'IA.</li>
+          </ul>
+          ${
+            allCircuits.length > 1
+              ? `<div class="customize-circuit-switcher">
+                  <span class="customize-circuit-switcher-label">Voyage à personnaliser :</span>
+                  <div class="customize-circuit-pills" role="group" aria-label="Choisir le voyage à personnaliser">
+                    ${allCircuits
+                      .map(
+                        (c, idx) => `
+                        <button type="button"
+                          class="customize-circuit-pill js-customize-select-circuit ${c.id === circuit.id ? 'active' : ''}"
+                          data-customize-circuit-id="${escapeHtml(c.id)}"
+                          aria-pressed="${c.id === circuit.id ? 'true' : 'false'}">
+                          Voyage ${idx + 1} — ${escapeHtml(c.style || c.title)}
+                        </button>`
+                      )
+                      .join('')}
+                  </div>
+                </div>`
+              : ''
+          }
         </div>
       </section>
 
@@ -1460,6 +1482,16 @@ export function renderCustomizeTab(
       </nav>
     </div>
   `;
+
+  // Changement de circuit depuis l'onglet Personnaliser mon voyage
+  container.querySelectorAll('.js-customize-select-circuit').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.customizeCircuitId;
+      if (id && typeof onSelectCircuit === 'function') {
+        onSelectCircuit(id);
+      }
+    });
+  });
 
   // Navigation entre Mes choix / Remanier le planning
   container.querySelectorAll('#customizeSubTabsBar [data-customize-view]').forEach((btn) => {

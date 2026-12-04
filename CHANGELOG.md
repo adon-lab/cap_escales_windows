@@ -6,6 +6,22 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [2.7.1] — 2026-12-04
+### Correctifs & Améliorations (Export PDF, Homogénéité visuelle, Personnaliser mon voyage & Ordre des onglets)
+- **Correctif d'affichage lors de l'export PDF sur Windows** (`print.css`) :
+  - Masquage strict de `#printCleanPdfContainer` à l'écran en mode normal (`@media print` uniquement sur Windows, `body.print-clean-pdf-screen` uniquement pour la capture Android), afin que l'aperçu PDF n'apparaisse plus en bas de la fenêtre pendant la boîte de dialogue d'enregistrement.
+- **Nouvel ordre et libellé clarifié des onglets principaux** (`index.html`, `app.js`, `LocalAssetServer.java`) :
+  - L'onglet de personnalisation est désormais nommé **« 3. Personnaliser mon voyage »** (*Mon voyage* sur Android) et placé **entre Voyage (`2. Itinéraire & Carte`) et Transports (`4. Transports`)**.
+  - L'onglet **« 6. Voyagistes »** est déplacé **après Synthèse (`5. Budget & Exports`)**.
+- **Sélecteur des 3 voyages dans « Personnaliser mon voyage »** (`summaryView.js`, `app.js`, `components.css`) :
+  - Ajout d'un menu de sélection permettant de basculer directement entre les 3 circuits proposés depuis l'en-tête de personnalisation.
+- **Homogénéisation visuelle, alignement & centrage** (`circuitsView.js`, `summaryView.js`, `components.css`, `android.css`) :
+  - Raccourcissement et mise en page aérée du texte d'en-tête dans *Personnaliser mon voyage* (carte avec marges internes et liste synthétique).
+  - Réorganisation des en-têtes *Infos clés* sur deux lignes propres (badge sur une seule ligne à gauche, compteur et chevron centré à droite, titre pleine largeur en dessous).
+  - Uniformisation des badges, pilules, compteurs et barres de filtres, ainsi que passage en colonne unique de `.day-quick-edit-bar` sur Android.
+
+---
+
 ## [2.7.0] — 2026-12-04
 ### Ajouts & Correctifs (Onglet Personnalisation, Croix de fermeture Android, Export PDF identique au Word)
 - **Nouvel onglet « Personnalisation » entre Préparation et Voyage** (`index.html`, `store.js`, `summaryView.js`, `circuitsView.js`, `app.js`, `components.css`, `android.css`, `LocalAssetServer.java`, `MainActivity.java`) :

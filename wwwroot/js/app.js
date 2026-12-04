@@ -2052,14 +2052,14 @@ class VacancesApp {
     const tabTransportIcon = document.getElementById('tabTransportIcon');
     if (tabTransportLabel) {
       if (mode === 'other') {
-        tabTransportLabel.textContent = getTransportModeMeta('other').tabLabel;
+        tabTransportLabel.textContent = getTransportModeMeta('other').tabLabel.replace(/^[45]\./, '4.');
       } else if (comboModes.length > 1) {
         tabTransportLabel.textContent =
           comboModes.length <= 3
-            ? `5. ${comboModes.map((m) => comboTabNames[m] || m).join(' + ')}`
-            : `5. Transports (${comboModes.length} modes)`;
+            ? `4. ${comboModes.map((m) => comboTabNames[m] || m).join(' + ')}`
+            : `4. Transports (${comboModes.length} modes)`;
       } else {
-        tabTransportLabel.textContent = getTransportModeMeta(mode).tabLabel.replace(/^4\./, '5.');
+        tabTransportLabel.textContent = getTransportModeMeta(mode).tabLabel.replace(/^[45]\./, '4.');
       }
     }
     if (tabTransportIcon) {
@@ -2216,6 +2216,11 @@ class VacancesApp {
         plan,
         circuit: selectedCircuit,
         prefillBookingDay: prefillDay,
+        onSelectCircuit: (circuitId) => {
+          if (store.selectCircuit(circuitId)) {
+            this.renderCurrentResults();
+          }
+        },
         onBookingsChanged: () => {
           this.renderCurrentResults();
         },

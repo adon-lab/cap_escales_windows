@@ -52,11 +52,11 @@ public final class LocalAssetServer {
         "  document.addEventListener('DOMContentLoaded', () => {\n" +
         "    const shortLabels = {\n" +
         "      prepare: 'Préparer',\n" +
-        "      customize: 'Perso',\n" +
         "      circuits: 'Voyage',\n" +
-        "      tours: 'Agences',\n" +
+        "      customize: 'Mon voyage',\n" +
         "      flights: 'Transport',\n" +
-        "      summary: 'Synthèse'\n" +
+        "      summary: 'Synthèse',\n" +
+        "      tours: 'Agences'\n" +
         "    };\n" +
         "    const applyShortTabLabels = () => {\n" +
         "      document.querySelectorAll('#mainTabsBar .tab-btn[data-tab]').forEach((btn) => {\n" +
