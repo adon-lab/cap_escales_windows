@@ -6,6 +6,18 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [2.7.2] — 2026-12-04
+### Correctifs Android (Accordéon & scroll auto Programme/Infos clés, Barre swipe voyage, Onglet Adapter & Export PDF)
+- **Accordéon exclusif et positionnement automatique en haut** (`circuitsView.js`, `LocalAssetServer.java`) :
+  - Sur Android, ouvrir une journée dans *Programme*, un tiroir interne (*Visites & Activités*, *À éviter*, *Restauration*, *Hébergement*) ou une catégorie dans *Infos clés* replie automatiquement les autres sections ouvertes et positionne l'élément juste sous l'en-tête pour éviter d'avoir à remonter manuellement.
+- **Personnalisation Android épurée & changement de voyage par glissement** (`LocalAssetServer.java`, `android.css`) :
+  - L'onglet de personnalisation est renommé **« Adapter »** sur Android pour un affichage net dans la barre d'onglets.
+  - Suppression de l'en-tête détaillé et du sélecteur redondant (`.customize-intro-card`) sur Android : seule la petite barre colorée du voyage actif reste affichée en haut et permet de **glisser de droite à gauche / gauche à droite** pour passer d'un voyage à l'autre.
+- **Retrait de l'export PDF sur Android** (`android.css`) :
+  - Masquage complet du bouton d'export PDF (`#btnExportPdf`) sur la version Android (l'export Word `.docx` et le Road Book Smartphone `.html` restent disponibles).
+
+---
+
 ## [2.7.1] — 2026-12-04
 ### Correctifs & Améliorations (Export PDF, Homogénéité visuelle, Personnaliser mon voyage & Ordre des onglets)
 - **Correctif d'affichage lors de l'export PDF sur Windows** (`print.css`) :

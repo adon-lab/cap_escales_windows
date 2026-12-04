@@ -1557,6 +1557,11 @@ html[data-android-tab="customize"] main.app-shell {
   padding-bottom: 84px !important;
 }
 
+.customize-intro-card,
+#btnExportPdf {
+  display: none !important;
+}
+
 .customize-subtabs-bar {
   position: fixed !important;
   left: 0 !important;

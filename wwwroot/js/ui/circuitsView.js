@@ -1232,6 +1232,7 @@ export function renderCircuitsTab({
       btn.addEventListener('click', () => {
         const clickedDay = Number(btn.dataset.dayNumber);
         const wasExpanded = store.expandAllDays || store.expandedDays.has(clickedDay);
+        const isAndroid = document.documentElement.classList.contains('is-android-app');
 
         if (wasExpanded) {
           // Réduire cette journée (même si "Tout déplier" était actif)
@@ -1243,11 +1244,27 @@ export function renderCircuitsTab({
           }
           renderStepsAndNavigator(false);
         } else {
-          // Agrandir cette journée et centrer la carte dessus
-          store.expandedDays.add(clickedDay);
+          // Agrandir cette journée (accordéon exclusif sur Android) et centrer la carte dessus
+          if (isAndroid) {
+            store.expandAllDays = false;
+            store.expandedDays = new Set([clickedDay]);
+          } else {
+            store.expandedDays.add(clickedDay);
+          }
           store.activeDayNumber = clickedDay;
           renderStepsAndNavigator(false);
           onFocusDay(clickedDay);
+          if (isAndroid) {
+            const scrollDayIntoView = () => {
+              const card = timelineContainer.querySelector(`.day-card[data-day-number="${clickedDay}"]`);
+              if (!card) return;
+              const hdrH = document.querySelector('.app-header')?.getBoundingClientRect().height || 0;
+              const y = card.getBoundingClientRect().top + window.scrollY - hdrH - 8;
+              window.scrollTo({ top: Math.max(0, y), behavior: 'auto' });
+            };
+            requestAnimationFrame(scrollDayIntoView);
+            setTimeout(scrollDayIntoView, 60);
+          }
         }
       });
     });

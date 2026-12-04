@@ -53,7 +53,7 @@ public final class LocalAssetServer {
         "    const shortLabels = {\n" +
         "      prepare: 'Préparer',\n" +
         "      circuits: 'Voyage',\n" +
-        "      customize: 'Mon voyage',\n" +
+        "      customize: 'Adapter',\n" +
         "      flights: 'Transport',\n" +
         "      summary: 'Synthèse',\n" +
         "      tours: 'Agences'\n" +
@@ -256,6 +256,29 @@ public final class LocalAssetServer {
         "      new MutationObserver(wrapDayActivities).observe(timelineEl, { childList: true });\n" +
         "      wrapDayActivities();\n" +
         "    }\n" +
+        "    const scrollBelowAndroidHeader = (el) => {\n" +
+        "      if (!el) return;\n" +
+        "      const hdrH = document.querySelector('.app-header')?.getBoundingClientRect().height || 0;\n" +
+        "      const y = el.getBoundingClientRect().top + window.scrollY - hdrH - 8;\n" +
+        "      window.scrollTo({ top: Math.max(0, y), behavior: 'auto' });\n" +
+        "    };\n" +
+        "    document.addEventListener('toggle', (e) => {\n" +
+        "      const el = e.target;\n" +
+        "      if (!(el instanceof HTMLDetailsElement) || !el.open) return;\n" +
+        "      if (el.classList.contains('day-detail-drawer')) {\n" +
+        "        document.querySelectorAll('#daysTimeline details.day-detail-drawer[open]').forEach((other) => {\n" +
+        "          if (other !== el) other.open = false;\n" +
+        "        });\n" +
+        "        requestAnimationFrame(() => scrollBelowAndroidHeader(el));\n" +
+        "        setTimeout(() => scrollBelowAndroidHeader(el), 50);\n" +
+        "      } else if (el.classList.contains('infos-category-drawer')) {\n" +
+        "        document.querySelectorAll('#circuitSubTabEventsPanel details.infos-category-drawer[open]').forEach((other) => {\n" +
+        "          if (other !== el) other.open = false;\n" +
+        "        });\n" +
+        "        requestAnimationFrame(() => scrollBelowAndroidHeader(el));\n" +
+        "        setTimeout(() => scrollBelowAndroidHeader(el), 50);\n" +
+        "      }\n" +
+        "    }, true);\n" +
         "    const tripStrip = document.getElementById('headerTripStrip');\n" +
         "    const mainShell = document.querySelector('main.app-shell');\n" +
         "    if (tripStrip && mainShell) {\n" +
@@ -360,7 +383,32 @@ public final class LocalAssetServer {
         "      const closeTripModal = () => { tripModal.hidden = true; };\n" +
         "      const openTripModal = () => { syncAndroidTripState(); tripModal.hidden = false; };\n" +
         "      switchTripBtn.addEventListener('click', openTripModal);\n" +
-        "      document.getElementById('btnAndroidActiveTripMain')?.addEventListener('click', openTripModal);\n" +
+        "      let activeBarTouchX = 0, activeBarTouchY = 0, activeBarJustSwiped = false;\n" +
+        "      activeTripBar.addEventListener('touchstart', (e) => {\n" +
+        "        if (e.touches && e.touches.length === 1) {\n" +
+        "          activeBarTouchX = e.touches[0].clientX;\n" +
+        "          activeBarTouchY = e.touches[0].clientY;\n" +
+        "        }\n" +
+        "      }, { passive: true });\n" +
+        "      activeTripBar.addEventListener('touchend', (e) => {\n" +
+        "        if (!e.changedTouches || e.changedTouches.length === 0) return;\n" +
+        "        const dx = e.changedTouches[0].clientX - activeBarTouchX;\n" +
+        "        const dy = e.changedTouches[0].clientY - activeBarTouchY;\n" +
+        "        if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.2) return;\n" +
+        "        const banner = document.getElementById('tripOverviewBanner');\n" +
+        "        const pills = banner ? Array.from(banner.querySelectorAll('.overview-circuit-pill')) : [];\n" +
+        "        if (pills.length < 2) return;\n" +
+        "        activeBarJustSwiped = true;\n" +
+        "        setTimeout(() => { activeBarJustSwiped = false; }, 350);\n" +
+        "        let cur = pills.findIndex((p) => p.classList.contains('active'));\n" +
+        "        if (cur < 0) cur = 0;\n" +
+        "        const next = dx < 0 ? (cur + 1) % pills.length : (cur - 1 + pills.length) % pills.length;\n" +
+        "        pills[next].click();\n" +
+        "      }, { passive: true });\n" +
+        "      document.getElementById('btnAndroidActiveTripMain')?.addEventListener('click', () => {\n" +
+        "        if (activeBarJustSwiped) return;\n" +
+        "        openTripModal();\n" +
+        "      });\n" +
         "      document.getElementById('btnCloseAndroidTripModal')?.addEventListener('click', closeTripModal);\n" +
         "      tripModal.addEventListener('click', (e) => { if (e.target === tripModal) closeTripModal(); });\n" +
         "      const syncAndroidTripState = () => {\n" +
