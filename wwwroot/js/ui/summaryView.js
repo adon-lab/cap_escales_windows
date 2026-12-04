@@ -150,11 +150,52 @@ export function renderSummaryTab(
   });
 
   const checklistPct = totalItems > 0 ? Math.round((checkedItems / totalItems) * 100) : 0;
+  const activeSummaryView = ['exports', 'budget', 'checklist', 'notes'].includes(store.activeSummaryView)
+    ? store.activeSummaryView
+    : 'exports';
+
+  // Calcul détaillé des postes budgétaires (nuits, activités payantes, transports, restauration)
+  const fp = circuit.flightPlan || {};
+  const domFlights = Array.isArray(fp.domesticFlights) ? fp.domesticFlights : [];
+  const transportBreakdown = Array.isArray(fp.transportBreakdown) ? fp.transportBreakdown : [];
+  const nightRows = [];
+  const paidActivityRows = [];
+
+  circuitDays.forEach((d) => {
+    const firstAccom = Array.isArray(d.accommodationOptions) && d.accommodationOptions.length > 0 ? d.accommodationOptions[0] : null;
+    const nightEur = Number(firstAccom?.estimatedNightEur || 0);
+    if (nightEur > 0) {
+      nightRows.push({
+        dayNumber: d.dayNumber,
+        locationName: d.locationName || `Jour ${d.dayNumber}`,
+        hotelName: firstAccom?.name || 'Hébergement',
+        priceEur: nightEur
+      });
+    }
+    (d.activities || []).forEach((act) => {
+      if (act && typeof act === 'object' && act.isPaid) {
+        const perPers = Number(act.estimatedPricePerPersonEur || 0);
+        const groupEur = Math.round(perPers * totalTravelers);
+        paidActivityRows.push({
+          dayNumber: d.dayNumber,
+          title: act.title || 'Activité payante',
+          perPers,
+          groupEur
+        });
+      }
+    });
+  });
+
+  const nightsCount = Math.max(1, nightRows.length || Math.max(1, criteria.durationDays - 1));
+  const avgNightEur = b.accommodationTotal > 0 ? b.accommodationTotal / nightsCount : 0;
+  const paidActivitiesGroupTotal = paidActivityRows.reduce((acc, a) => acc + a.groupEur, 0);
+  const foodAndMiscTotal = Math.max(0, (b.activitiesAndFoodTotal || 0) - paidActivitiesGroupTotal);
+  const foodPerPersPerDay = foodAndMiscTotal / Math.max(1, totalTravelers * Math.max(1, criteria.durationDays));
 
   container.innerHTML = `
-    <div style="display:flex;flex-direction:column;gap:18px;">
-      <!-- Barre d'actions sauvegarde & exports -->
-      <div class="card summary-toolbar no-print">
+    <div class="summary-workspace" style="display:flex;flex-direction:column;gap:18px;">
+      <!-- 1. Barre d'actions sauvegarde & exports -->
+      <div class="card summary-toolbar no-print" data-summary-section="exports" ${activeSummaryView !== 'exports' ? 'hidden' : ''}>
         <div>
           <h3>Récapitulatif — ${escapeHtml(isAllExport ? `${plan.destination} (${allCircuits.length} solutions)` : circuit.title)}</h3>
           <p class="field-meta">
@@ -232,23 +273,31 @@ export function renderSummaryTab(
         </label>
       </div>
 
-      <div class="summary-grid">
-        <!-- Colonne gauche : Budget global estimé + Notes personnelles -->
-        <div class="summary-col-stack">
+      <div class="summary-grid summary-grid--single">
+        <!-- 2. Budget global détaillé -->
+        <div class="summary-col-stack" data-summary-section="budget" ${activeSummaryView !== 'budget' ? 'hidden' : ''}>
         <section class="card budget-card">
           <div>
-            <h3>Budget global estimé</h3>
+            <h3>Budget global détaillé — ${escapeHtml(circuit.title)}</h3>
             <p class="field-meta">Base ${totalTravelers} voyageur${totalTravelers > 1 ? 's' : ''} • ${criteria.durationDays} jours • Gamme ${escapeHtml(criteria.budgetLevel)}</p>
           </div>
 
-          <div class="budget-total-box">
-            <div>
-              <small style="display:block;font-size:0.78rem;color:var(--text-secondary);font-weight:600;">TOTAL GROUPE ESTIMÉ</small>
-              <span class="budget-grand-total">${formatEur(b.grandTotal)}</span>
+          <div class="budget-kpi-grid">
+            <div class="budget-kpi-box budget-kpi-box--primary">
+              <small>TOTAL GROUPE ESTIMÉ</small>
+              <strong class="budget-grand-total">${formatEur(b.grandTotal)}</strong>
             </div>
-            <div style="text-align:right;font-size:0.84rem;color:var(--text-secondary);">
-              <div><strong>${formatEur(perPerson)}</strong> / voyageur</div>
-              <div><strong>${formatEur(perDay)}</strong> / jour</div>
+            <div class="budget-kpi-box">
+              <small>PAR VOYAGEUR</small>
+              <strong>${formatEur(perPerson)}</strong>
+            </div>
+            <div class="budget-kpi-box">
+              <small>PAR JOUR (GROUPE)</small>
+              <strong>${formatEur(perDay)}</strong>
+            </div>
+            <div class="budget-kpi-box">
+              <small>MOYENNE / NUITÉE</small>
+              <strong>${formatEur(avgNightEur)}</strong>
             </div>
           </div>
 
@@ -258,11 +307,12 @@ export function renderSummaryTab(
             ${budgetRows
               .map((row) => {
                 const pct = b.grandTotal > 0 ? Math.round((row.value / b.grandTotal) * 100) : 0;
+                const rowPerPers = row.value / totalTravelers;
                 return `
                   <div>
                     <div class="budget-row-top">
                       <span>${escapeHtml(row.label)}</span>
-                      <strong>${formatEur(row.value)} <small style="color:var(--text-muted);font-weight:500;">(${pct}%)</small></strong>
+                      <strong>${formatEur(row.value)} <small style="color:var(--text-muted);font-weight:500;">(${pct}% • ${formatEur(rowPerPers)}/pers.)</small></strong>
                     </div>
                     <div class="progress-track">
                       <div class="progress-fill ${row.barClass}" style="width:${pct}%;"></div>
@@ -273,8 +323,147 @@ export function renderSummaryTab(
               .join('')}
           </div>
 
+          <!-- Ventilation détaillée par poste -->
+          <div class="budget-details-stack">
+            <details class="budget-detail-drawer" open>
+              <summary class="budget-detail-summary">
+                <span>🚆✈️ Transports principal &amp; sur place</span>
+                <strong>${formatEur((b.flightsTotal || 0) + (b.localTransportTotal || 0))}</strong>
+              </summary>
+              <div class="budget-detail-body">
+                <table class="budget-detail-table">
+                  <tbody>
+                    <tr>
+                      <td>${escapeHtml(mainTransportLabel)}</td>
+                      <td>${formatEur(b.flightsTotal || 0)}</td>
+                    </tr>
+                    <tr>
+                      <td>Transport sur place (véhicule, carburant, transferts)</td>
+                      <td>${formatEur(b.localTransportTotal || 0)}</td>
+                    </tr>
+                    ${domFlights
+                      .map(
+                        (df) => `
+                        <tr>
+                          <td>Vol intérieur J${df.dayNumber} : ${escapeHtml(df.fromCity || df.fromIata)} → ${escapeHtml(df.toCity || df.toIata)}</td>
+                          <td>~${formatEur((df.estimatedPricePerPersonEur || 0) * totalTravelers)} (${formatEur(df.estimatedPricePerPersonEur || 0)}/pers.)</td>
+                        </tr>
+                      `
+                      )
+                      .join('')}
+                    ${transportBreakdown
+                      .map(
+                        (tb) => `
+                        <tr>
+                          <td>${escapeHtml(tb.label || tb.mode)}${tb.role ? ` — ${escapeHtml(tb.role)}` : ''}</td>
+                          <td>${tb.estimatedBudgetEur > 0 ? formatEur(tb.estimatedBudgetEur) : 'Inclus'}</td>
+                        </tr>
+                      `
+                      )
+                      .join('')}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+
+            <details class="budget-detail-drawer">
+              <summary class="budget-detail-summary">
+                <span>🏨 Hébergements nuit par nuit (${nightRows.length} nuit${nightRows.length > 1 ? 's' : ''})</span>
+                <strong>${formatEur(b.accommodationTotal || 0)}</strong>
+              </summary>
+              <div class="budget-detail-body">
+                ${
+                  nightRows.length > 0
+                    ? `<table class="budget-detail-table">
+                        <tbody>
+                          ${nightRows
+                            .map(
+                              (nr) => `
+                              <tr>
+                                <td>J${nr.dayNumber} — ${escapeHtml(nr.locationName)} (${escapeHtml(nr.hotelName)})</td>
+                                <td>${formatEur(nr.priceEur)}</td>
+                              </tr>
+                            `
+                            )
+                            .join('')}
+                        </tbody>
+                      </table>`
+                    : `<p class="field-meta">Total hébergements estimé : ${formatEur(b.accommodationTotal || 0)} (~${formatEur(avgNightEur)}/nuit).</p>`
+                }
+              </div>
+            </details>
+
+            <details class="budget-detail-drawer">
+              <summary class="budget-detail-summary">
+                <span>🎟️ Activités &amp; visites payantes (${paidActivityRows.length})</span>
+                <strong>${formatEur(paidActivitiesGroupTotal)}</strong>
+              </summary>
+              <div class="budget-detail-body">
+                ${
+                  paidActivityRows.length > 0
+                    ? `<table class="budget-detail-table">
+                        <tbody>
+                          ${paidActivityRows
+                            .map(
+                              (ar) => `
+                              <tr>
+                                <td>J${ar.dayNumber} — ${escapeHtml(ar.title)}</td>
+                                <td>${ar.groupEur > 0 ? `${formatEur(ar.groupEur)} (${formatEur(ar.perPers)}/pers.)` : 'Sur place'}</td>
+                              </tr>
+                            `
+                            )
+                            .join('')}
+                        </tbody>
+                      </table>`
+                    : `<p class="field-meta">Aucune activité payante chiffrée individuellement dans l'itinéraire.</p>`
+                }
+              </div>
+            </details>
+
+            <details class="budget-detail-drawer">
+              <summary class="budget-detail-summary">
+                <span>🍽️ Restauration &amp; dépenses courantes</span>
+                <strong>${formatEur(foodAndMiscTotal)}</strong>
+              </summary>
+              <div class="budget-detail-body">
+                <p class="field-meta">
+                  Part estimée pour les repas midi &amp; soir et dépenses courantes : <strong>${formatEur(foodAndMiscTotal)}</strong> pour le groupe, soit environ <strong>${formatEur(foodPerPersPerDay)} / personne / jour</strong>.
+                </p>
+              </div>
+            </details>
+
+            ${
+              hasMultipleSolutions
+                ? `<details class="budget-detail-drawer">
+                    <summary class="budget-detail-summary">
+                      <span>⚖️ Comparatif des ${allCircuits.length} solutions proposées</span>
+                      <strong>${formatEur(Math.min(...allCircuits.map((c) => c.budgetEstimateEur?.grandTotal || b.grandTotal)))} – ${formatEur(Math.max(...allCircuits.map((c) => c.budgetEstimateEur?.grandTotal || b.grandTotal)))}</strong>
+                    </summary>
+                    <div class="budget-detail-body">
+                      <table class="budget-detail-table">
+                        <tbody>
+                          ${allCircuits
+                            .map((c) => {
+                              const tot = c.budgetEstimateEur?.grandTotal || 0;
+                              const isSel = c.id === circuit.id;
+                              return `
+                                <tr class="${isSel ? 'is-selected-row' : ''}">
+                                  <td>${isSel ? '✓ ' : ''}<strong>${escapeHtml(c.style || c.title)}</strong></td>
+                                  <td>${formatEur(tot)} (${formatEur(tot / totalTravelers)}/pers.)</td>
+                                </tr>
+                              `;
+                            })
+                            .join('')}
+                        </tbody>
+                      </table>
+                    </div>
+                  </details>`
+                : ''
+            }
+          </div>
+
           <p class="field-meta">
-            Les montants sont des estimations saisonnières indicatives. Vérifiez les tarifs réels des vols via l'onglet <em>Vols &amp; Liaison aérienne</em>.
+            Les montants sont des estimations saisonnières indicatives. Vérifiez les tarifs réels des vols via l'onglet <em>4. Transports</em>.
           </p>
           ${
             bookingStats
@@ -285,8 +474,10 @@ export function renderSummaryTab(
               : ''
           }
         </section>
+        </div>
 
-        <!-- Notes personnelles multiples (nom + catégorie + détail) -->
+        <!-- 3. Notes personnelles multiples (nom + catégorie + détail) -->
+        <div class="summary-col-stack" data-summary-section="notes" ${activeSummaryView !== 'notes' ? 'hidden' : ''}>
         <section class="card personal-notes-card">
           <div class="personal-notes-header">
             <div>
@@ -414,8 +605,8 @@ export function renderSummaryTab(
         </section>
         </div>
 
-        <!-- Colonne droite : Checklist interactive -->
-        <div class="summary-col-stack">
+        <!-- 4. Checklist interactive -->
+        <div class="summary-col-stack" data-summary-section="checklist" ${activeSummaryView !== 'checklist' ? 'hidden' : ''}>
         <section class="card checklist-card">
           <div>
             <h3>Checklist de préparation — ${escapeHtml(plan.destination)}</h3>
@@ -481,8 +672,8 @@ export function renderSummaryTab(
         </div>
       </div>
 
-      <!-- Mes hébergements, restaurants & sorties personnels -->
-      <section id="customBookingsSection" class="card custom-bookings-card">
+      <!-- Mes hébergements, restaurants & sorties personnels (affiché dans Budget) -->
+      <section id="customBookingsSection" class="card custom-bookings-card" data-summary-section="budget" ${activeSummaryView !== 'budget' ? 'hidden' : ''}>
         <div class="custom-bookings-header">
           <div>
             <h3>✨ Mes hébergements, restaurants &amp; sorties choisis</h3>
@@ -799,8 +990,45 @@ export function renderSummaryTab(
           </div>
         </form>
       </section>
+
+      <!-- Barre de navigation inférieure de l'onglet Synthèse -->
+      <nav id="summaryBottomBar" class="summary-bottom-bar no-print" aria-label="Sections de l'onglet Synthèse">
+        <button type="button" class="summary-bottom-tab ${activeSummaryView === 'exports' ? 'active' : ''}" data-summary-view="exports">
+          <span class="summary-bottom-ico">📤</span>
+          <span class="summary-bottom-lbl">Exports</span>
+        </button>
+        <button type="button" class="summary-bottom-tab ${activeSummaryView === 'budget' ? 'active' : ''}" data-summary-view="budget">
+          <span class="summary-bottom-ico">💶</span>
+          <span class="summary-bottom-lbl">Budget</span>
+        </button>
+        <button type="button" class="summary-bottom-tab ${activeSummaryView === 'checklist' ? 'active' : ''}" data-summary-view="checklist">
+          <span class="summary-bottom-ico">✅<span class="summary-bottom-badge">${checkedItems}/${totalItems}</span></span>
+          <span class="summary-bottom-lbl">Checklist</span>
+        </button>
+        <button type="button" class="summary-bottom-tab ${activeSummaryView === 'notes' ? 'active' : ''}" data-summary-view="notes">
+          <span class="summary-bottom-ico">📝${notes.length > 0 ? `<span class="summary-bottom-badge">${notes.length}</span>` : ''}</span>
+          <span class="summary-bottom-lbl">Notes</span>
+        </button>
+      </nav>
     </div>
   `;
+
+  // Navigation entre Exports / Budget / Checklist / Notes depuis la barre inférieure
+  container.querySelectorAll('#summaryBottomBar [data-summary-view]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const targetView = btn.dataset.summaryView || 'exports';
+      store.activeSummaryView = targetView;
+      container.querySelectorAll('[data-summary-section]').forEach((sec) => {
+        sec.hidden = sec.dataset.summarySection !== targetView;
+      });
+      container.querySelectorAll('#summaryBottomBar [data-summary-view]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.summaryView === targetView);
+      });
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    });
+  });
 
   const rerender = (opts = {}) =>
     renderSummaryTab(container, {
@@ -1365,7 +1593,8 @@ export function renderSummaryTab(
       const suggestedFileName = buildRoadbookFileName(
         plan.destination,
         circuit.title,
-        isAllExport ? allCircuits.length : 0
+        isAllExport ? allCircuits.length : 0,
+        criteria?.startDate
       );
       if (typeof onOpenRoadbookShare === 'function') {
         onOpenRoadbookShare({
@@ -1382,7 +1611,8 @@ export function renderSummaryTab(
         return;
       }
       downloadMobileRoadbookHtml(htmlStr, plan.destination, circuit.title, {
-        allCount: isAllExport ? allCircuits.length : 0
+        allCount: isAllExport ? allCircuits.length : 0,
+        startDate: criteria?.startDate
       });
       onToast(
         isAllExport
@@ -1412,12 +1642,14 @@ export function renderSummaryTab(
           docxBytes,
           destination: plan.destination,
           circuitTitle: circuit.title,
-          allCount: isAllExport ? allCircuits.length : 0
+          allCount: isAllExport ? allCircuits.length : 0,
+          startDate: criteria?.startDate
         });
         return;
       }
       downloadWordFile(docxBytes, plan.destination, circuit.title, {
-        allCount: isAllExport ? allCircuits.length : 0
+        allCount: isAllExport ? allCircuits.length : 0,
+        startDate: criteria?.startDate
       });
       onToast(
         isAllExport

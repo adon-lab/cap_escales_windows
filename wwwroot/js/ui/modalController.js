@@ -1136,7 +1136,7 @@ export class ModalController {
         ['Départ / Arrivée', `${c.originLabel || c.originIata || c.homeCity || '—'}${c.arrivalCity ? ` → ${c.arrivalCity}` : ''}`],
         ['Voyageurs', `${formatTravelersSummary(c.adults || 2, c.childrenAges || [])}${c.travelerProfile ? ` (${c.travelerProfile})` : ''}`],
         ['Rythme & Budget', `${c.pace || 'Équilibré'} • ${c.budgetLevel || 'Moyen'}${c.budgetCapEur ? ` (plafond ${c.budgetCapEur} €)` : ''}`],
-        ['Hébergements', `${(c.accommodations || []).join(', ') || '—'}${Array.isArray(c.hotelStandings) && c.hotelStandings.length ? ` • ${c.hotelStandings.join(', ')}` : ''}`],
+        ['Hébergements', `${(c.accommodations || []).join(', ') || '—'}${Array.isArray(c.hotelStandings) && c.hotelStandings.length ? ` • ${c.hotelStandings.join(', ')}` : ''}${Array.isArray(c.accommodationOptions) && c.accommodationOptions.length ? ` (${c.accommodationOptions.join(', ')})` : ''}`],
         ['Restauration', Array.isArray(c.diningStyles) && c.diningStyles.length ? c.diningStyles.join(', ') : '—'],
         ['Étapes imposées', stopsText],
         ['Envies & options', `${c.wishes || (c.magicOpere !== false ? 'Laisse la magie opérer' : 'Personnalisé')}${c.ecoResponsible ? ' • Éco-responsable' : ''}`]

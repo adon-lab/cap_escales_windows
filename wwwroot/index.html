@@ -47,7 +47,7 @@
           </svg>
         </div>
         <div class="splash-titles">
-          <span class="splash-version-pill">Version 2.5.0 • Application Bureau Windows</span>
+          <span class="splash-version-pill">Version 2.6.0 • Application Bureau Windows</span>
           <h1 id="splashTitle">Cap &amp; Escales</h1>
           <p class="splash-tagline">Assistant de planification de vacances, circuits IA &amp; recherche de transports</p>
           <p class="splash-author">Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés</p>
@@ -460,15 +460,13 @@
                 </div>
               </div>
 
-              <!-- Profil des voyageurs (Couple, Famille, Backpacker H/F, Solo, Amis) -->
+              <!-- Profil des voyageurs (En couple, En famille, Solo, Entre amis) -->
               <div class="field-group">
                 <span class="field-label">Profil des voyageurs</span>
                 <div class="profile-chips-grid" id="travelerProfileControl" role="radiogroup" aria-label="Profil des voyageurs">
-                  <button type="button" class="choice-chip active" data-profile="couple">💑 Couple</button>
-                  <button type="button" class="choice-chip" data-profile="family">👨‍👩‍👧‍👦 Couple avec enfants</button>
-                  <button type="button" class="choice-chip" data-profile="backpacker_m">🎒 Backpacker (H)</button>
-                  <button type="button" class="choice-chip" data-profile="backpacker_f">🎒 Backpacker (F)</button>
-                  <button type="button" class="choice-chip" data-profile="solo">🧭 Solo classique</button>
+                  <button type="button" class="choice-chip active" data-profile="couple">💑 En couple</button>
+                  <button type="button" class="choice-chip" data-profile="family">👨‍👩‍👧‍👦 En famille</button>
+                  <button type="button" class="choice-chip" data-profile="solo">🧭 Solo</button>
                   <button type="button" class="choice-chip" data-profile="friends">👥 Entre amis</button>
                 </div>
                 <p class="field-meta" id="travelerProfileHint">
@@ -510,11 +508,7 @@
               <div>
                 <label for="inputTravelWishes" class="field-label wishes-spotlight-label">
                   <span>✍️ Vos envies, coups de cœur &amp; ce que vous NE voulez PAS faire</span>
-                  <span class="tag tag-ocean">Prioritaire • Champ libre</span>
                 </label>
-                <p class="wishes-spotlight-desc">
-                  Décrivez ici avec vos mots <strong>tout ce que vous aimeriez vivre</strong> ET <strong>tout ce que vous voulez éviter</strong> — l'assistant respectera impérativement vos envies comme vos refus.
-                </p>
               </div>
             </div>
             <div class="wishes-spotlight-hints">
@@ -526,7 +520,6 @@
               name="wishes"
               class="form-textarea wishes-spotlight-textarea"
               rows="4"
-              placeholder="Ex : Nous voulons absolument voir le Serengeti, le Ngorongoro et finir 3 jours à Zanzibar. À ÉVITER : pas de trajet de plus de 4h d'affilée, pas de musées fermés l'après-midi, pas de sortie en quad ni d'attractions trop touristiques."
             ></textarea>
           </div>
         </section>
@@ -790,11 +783,9 @@
                   <button type="button" class="choice-chip active" data-accom="Hôtel">Hôtel</button>
                   <button type="button" class="choice-chip" data-accom="Gîte / Appartement">Gîte / Appart</button>
                   <button type="button" class="choice-chip" data-accom="Chambre d'hôtes">Chambre d'hôtes</button>
-                  <button type="button" class="choice-chip" data-accom="Lodge / Écolodge">Lodge / Écolodge</button>
                   <button type="button" class="choice-chip" data-accom="Camping / Van">Camping / Van</button>
-                  <button type="button" class="choice-chip" data-accom="Auberge / Guesthouse">Auberge</button>
+                  <button type="button" class="choice-chip" data-accom="Mobil-home">Mobil-home</button>
                   <button type="button" class="choice-chip" data-accom="Resort / Club">Resort / Club</button>
-                  <button type="button" class="choice-chip" data-accom="Mixte">Mixte</button>
                 </div>
               </div>
             </div>
@@ -802,20 +793,29 @@
             <div class="prep-col">
               <div class="field-group">
                 <span class="field-label">
-                  Gamme d'hôtel &amp; standing
+                  Gamme (étoiles)
                   <span class="optional-tag">choix multiple</span>
                 </span>
-                <div class="chips-grid chips-grid--wide" id="hotelStandingChips" role="group" aria-label="Gamme et standing d'hôtels">
+                <div class="chips-grid chips-grid--wide" id="hotelStandingChips" role="group" aria-label="Gamme d'hôtels">
                   <button type="button" class="choice-chip" data-standing="Basique / Éco (1–2★)">Basique (1–2★)</button>
                   <button type="button" class="choice-chip active" data-standing="Confort (3★)">Confort (3★)</button>
-                  <button type="button" class="choice-chip" data-standing="Charme / Supérieur (4★)">Charme / 4★</button>
+                  <button type="button" class="choice-chip" data-standing="Charme / Supérieur (4★)">Supérieur (4★)</button>
                   <button type="button" class="choice-chip" data-standing="Luxe / Palace (5★)">Luxe (5★)</button>
-                  <button type="button" class="choice-chip" data-standing="Écologique / Labellisé">🌿 Écologique</button>
-                  <button type="button" class="choice-chip" data-standing="Boutique / Design">Boutique / Design</button>
-                  <button type="button" class="choice-chip" data-standing="Insolite / Nature">Insolite</button>
-                  <button type="button" class="choice-chip" data-standing="Tout-inclus / Spa">Tout-inclus / Spa</button>
                 </div>
                 <p class="field-meta">Sélectionnez une ou plusieurs gammes pour orienter les adresses proposées chaque soir.</p>
+              </div>
+
+              <div class="field-group">
+                <span class="field-label">
+                  Options d'hébergement
+                  <span class="optional-tag">optionnel • choix multiple</span>
+                </span>
+                <div class="chips-grid chips-grid--wide" id="accommodationOptionsChips" role="group" aria-label="Options d'hébergement">
+                  <button type="button" class="choice-chip" data-accom-opt="Insolite">🏕️ Insolite</button>
+                  <button type="button" class="choice-chip" data-accom-opt="Écologique">🌿 Écologique</button>
+                  <button type="button" class="choice-chip" data-accom-opt="Piscine">🏊 Piscine</button>
+                  <button type="button" class="choice-chip" data-accom-opt="Spa">💆 Spa</button>
+                </div>
               </div>
             </div>
           </div>
@@ -989,13 +989,13 @@
           </div>
         </section>
 
-        <!-- ÉTAPE 5 : Budget, Comparatifs & Options -->
+        <!-- ÉTAPE 5 : Budget & Options -->
         <section id="prepStepOptions" class="card prep-step-card">
           <div class="prep-step-header">
             <div class="prep-step-badge">05</div>
             <div>
-              <h3>Budget, comparatifs &amp; options</h3>
-              <p>Définissez votre budget indicatif, les gammes de voyagistes à comparer et vos engagements.</p>
+              <h3>Budget &amp; options</h3>
+              <p>Définissez votre budget indicatif et vos engagements (le comparatif tour-opérateurs est calculé automatiquement).</p>
             </div>
           </div>
 
@@ -1011,33 +1011,6 @@
                 <div class="budget-cap-row">
                   <label for="inputBudgetCap">Plafond souhaité (€ total, facultatif)</label>
                   <input type="number" id="inputBudgetCap" min="300" step="100" placeholder="Ex : 4500" />
-                </div>
-              </div>
-
-              <div class="field-group">
-                <div class="organized-budget-box">
-                  <label class="checkbox-row checkbox-row--strong">
-                    <input type="checkbox" id="chkCompareMultiBudgets" checked />
-                    <span>Comparer les tour-opérateurs sur différents budgets (6+ circuits)</span>
-                  </label>
-                  <div class="budget-checkboxes-grid" id="organizedBudgetCheckboxes" role="group" aria-label="Tranches de budget des circuits organisés">
-                    <label class="mini-check-pill">
-                      <input type="checkbox" value="eco" checked />
-                      <span>Éco (&lt; 2 000 €)</span>
-                    </label>
-                    <label class="mini-check-pill">
-                      <input type="checkbox" value="mid" checked />
-                      <span>Moyen (2 000–3 500 €)</span>
-                    </label>
-                    <label class="mini-check-pill">
-                      <input type="checkbox" value="comfort" checked />
-                      <span>Confort (3 500–5 000 €)</span>
-                    </label>
-                    <label class="mini-check-pill">
-                      <input type="checkbox" value="luxury" checked />
-                      <span>Luxe (&gt; 5 000 €)</span>
-                    </label>
-                  </div>
                 </div>
               </div>
             </div>
@@ -1982,7 +1955,7 @@
         <!-- Rubrique 6 : Mentions légales -->
         <div class="help-tab-panel" data-help-panel="legal" hidden>
           <div class="help-callout-box">
-            <strong>Cap &amp; Escales — Version 2.5.0 • Application Bureau Windows</strong>
+            <strong>Cap &amp; Escales — Version 2.6.0 • Application Bureau Windows</strong>
             <p>Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés.</p>
           </div>
           <div class="help-guide-grid">

@@ -1209,7 +1209,7 @@ public sealed class MainForm : Form
                 folderPicker = true,
                 openFolder = true,
                 manualPath = _userManualPath,
-                version = "2.5.0"
+                version = "2.6.0"
             }));
         }
         catch

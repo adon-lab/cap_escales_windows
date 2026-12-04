@@ -6,6 +6,26 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [2.6.0] — 2026-12-04
+### Ajouts & Améliorations (Préparation simplifiée, Infos clés dépliables, Synthèse & Budget détaillé, Exports datés, Partage & IA Android)
+- **Onglet 1 — Préparation simplifiée et plus cohérente** (`index.html`, `formController.js`, `geminiApi.js`, `exporter.js`, `circuitsView.js`, `app.js`) :
+  - **Profil des voyageurs simplifié** : 4 choix clairs (*En couple*, *En famille*, *Solo*, *Entre amis*).
+  - **Transports principal ↔ secondaire synchronisés** : changer de transport principal (ex. de *Croisière* vers *Voiture*) décoche automatiquement l'ancien mode dans les transports secondaires.
+  - **Hébergements & Gamme clarifiés** : suppression de *Lodge*, *Auberge* et *Mixte* avec ajout de *Mobil-home* ; la gamme garde uniquement les étoiles (*1–2★* à *5★*) et les options (*Insolite*, *Écologique*, *Piscine*, *Spa*) sont regroupées dans un menu dédié.
+  - **Champ « Vos envies » allégé** : suppression du badge *Prioritaire*, du texte explicatif et de l'exemple dans le champ ; le comparatif tour-opérateurs est désormais calculé automatiquement par défaut.
+- **Noms des exports et sauvegardes avec destination & date du voyage** (`exporter.js`, `summaryView.js`, `app.js`, `MainActivity.java`) :
+  - Tous les exports (`.html`, `.docx`, `.pdf`) et sauvegardes (`.capescales`) incluent désormais le nom de la destination/du voyage et la date de départ après le préfixe `Cap et Escales - `.
+- **Onglet Infos clés : catégories dépliables à fort contraste** (`circuitsView.js`, `components.css`, `android.css`) :
+  - Chaque catégorie (*Météo*, *Risques pays*, *Événements*, *Réservations anticipées*, *Alertes majeures*) est présentée sous forme de tiroir dépliable replié par défaut avec des couleurs contrastées distinctes.
+- **Onglet Synthèse : barre de navigation inférieure & Budget détaillé** (`summaryView.js`, `store.js`, `components.css`, `android.css`, `MainActivity.java`) :
+  - Ajout d'une barre de navigation en bas (*Exports*, *Budget*, *Checklist*, *Notes*) et enrichissement du Budget avec indicateurs clés, ventilation par poste (transports, nuitées, activités payantes, restauration) et comparatif des solutions.
+- **Retour automatique en haut de page** (`app.js`, `flightsView.js`, `LocalAssetServer.java`) :
+  - Retour en haut de page automatique à la fin de la génération d'un voyage et lors de la navigation entre les onglets.
+- **Android — Lancement IA & partage épuré** (`MainActivity.java`, `LocalAssetServer.java`) :
+  - Envoi direct de la demande vers l'application IA installée (`ACTION_SEND`) pour pré-remplir la zone de saisie (avec repli presse-papiers + onglet intégré), et boîte de dialogue *Ouvrir / Partager* sans icône générique « Système ».
+
+---
+
 ## [2.5.0] — 2026-12-03
 ### Ajouts & Améliorations (Ouverture auto Road Book HTML, Événements avec billetterie en priorité & Visites à réserver très longtemps à l'avance)
 - **Ouverture automatique du Road Book Smartphone (`.html`) dans le navigateur web** (`MainForm.cs`) :

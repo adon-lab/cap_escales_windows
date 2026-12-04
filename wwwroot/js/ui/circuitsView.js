@@ -58,10 +58,10 @@ export function renderOverviewBanner(
     ? criteria.transportModes.map((m) => comboMap[m] || m).join(' + ')
     : '';
   const travelerProfileLabels = {
-    couple: '💑 Couple',
-    family: '👨‍👩‍👧‍👦 Couple avec enfants',
-    backpacker_m: '🎒 Backpacker (H)',
-    backpacker_f: '🎒 Backpacker (F)',
+    couple: '💑 En couple',
+    family: '👨‍👩‍👧‍👦 En famille',
+    backpacker_m: '🧭 Solo',
+    backpacker_f: '🧭 Solo',
     solo: '🧭 Solo',
     friends: '👥 Entre amis'
   };
@@ -198,7 +198,6 @@ export function renderAdvisoriesBanner(container, { plan }) {
           : { tagClass: 'tag-lagoon', label: 'Risque sécuritaire faible' };
 
   const diplomatieUrl = buildFranceDiplomatieUrl(plan.destination, r.officialAdvisoryUrl);
-  const openRisksByDefault = riskLevel === 'eleve' || riskLevel === 'deconseille';
 
   const renderRiskCategory = (title, icon, items) => {
     if (!items || items.length === 0) return '';
@@ -220,38 +219,50 @@ export function renderAdvisoriesBanner(container, { plan }) {
     0;
 
   container.innerHTML = `
-    <!-- Alerte Météo dédiée -->
-    <div class="advisory-weather ${weatherStyle.cls}" role="status">
-      <div class="advisory-weather-top">
-        <span class="advisory-badge">${weatherStyle.badge}</span>
-        ${
-          s.bestPeriodRecommendation
-            ? `<span class="advisory-best-period">Meilleure période : <strong>${escapeHtml(s.bestPeriodRecommendation)}</strong></span>`
-            : ''
-        }
-      </div>
-      <div class="advisory-weather-body">
-        <strong>${weatherStyle.icon} ${escapeHtml(s.weatherAlertTitle || s.periodLabel)}</strong>
-        <p>${escapeHtml(s.weatherAlertDetail || s.weatherSummary)}</p>
-        <div class="advisory-weather-metrics">
-          ${s.avgTempC ? `<span class="advisory-metric-chip">🌡️ <strong>Météo moyenne :</strong> ${escapeHtml(s.avgTempC)}</span>` : ''}
-          ${s.periodLabel ? `<span class="advisory-metric-chip">📅 <strong>Saison :</strong> ${escapeHtml(s.periodLabel)}</span>` : ''}
-          ${s.crowdLevel ? `<span class="advisory-metric-chip">👥 <strong>Affluence :</strong> ${escapeHtml(s.crowdLevel)}</span>` : ''}
+    <!-- Alerte Météo dédiée (dépliable, repliée par défaut) -->
+    <details class="card infos-category-drawer infos-category-drawer--weather ${weatherStyle.cls}" role="status">
+      <summary class="infos-category-summary">
+        <div class="infos-category-summary-main">
+          <span class="infos-category-badge infos-category-badge--weather">${weatherStyle.badge}</span>
+          <strong class="infos-category-title">${weatherStyle.icon} ${escapeHtml(s.weatherAlertTitle || s.periodLabel || 'Météo & saisonnalité')}</strong>
+        </div>
+        <div class="infos-category-summary-right">
+          ${s.avgTempC ? `<span class="infos-category-count">${escapeHtml(s.avgTempC)}</span>` : ''}
+          <span class="infos-category-chevron" aria-hidden="true">▾</span>
+        </div>
+      </summary>
+      <div class="infos-category-body">
+        <div class="advisory-weather-top" style="margin-bottom:8px;">
+          ${
+            s.bestPeriodRecommendation
+              ? `<span class="advisory-best-period">Meilleure période : <strong>${escapeHtml(s.bestPeriodRecommendation)}</strong></span>`
+              : ''
+          }
+        </div>
+        <div class="advisory-weather-body">
+          <p>${escapeHtml(s.weatherAlertDetail || s.weatherSummary)}</p>
+          <div class="advisory-weather-metrics">
+            ${s.avgTempC ? `<span class="advisory-metric-chip">🌡️ <strong>Météo moyenne :</strong> ${escapeHtml(s.avgTempC)}</span>` : ''}
+            ${s.periodLabel ? `<span class="advisory-metric-chip">📅 <strong>Saison :</strong> ${escapeHtml(s.periodLabel)}</span>` : ''}
+            ${s.crowdLevel ? `<span class="advisory-metric-chip">👥 <strong>Affluence :</strong> ${escapeHtml(s.crowdLevel)}</span>` : ''}
+          </div>
         </div>
       </div>
-    </div>
+    </details>
 
-    <!-- Risques inhérents au pays / à la zone -->
-    <details class="card risks-panel" ${openRisksByDefault ? 'open' : ''}>
-      <summary class="risks-summary">
-        <div class="risks-summary-left">
+    <!-- Risques inhérents au pays / à la zone (dépliable, replié par défaut) -->
+    <details class="card risks-panel infos-category-drawer infos-category-drawer--risks">
+      <summary class="infos-category-summary">
+        <div class="infos-category-summary-main">
           <span class="tag ${riskMeta.tagClass}">${escapeHtml(riskMeta.label)}</span>
-          <strong>Risques inhérents au pays &amp; conseils de vigilance — ${escapeHtml(plan.destination)}</strong>
+          <strong class="infos-category-title">🛡️ Risques inhérents au pays &amp; conseils de vigilance — ${escapeHtml(plan.destination)}</strong>
         </div>
-        <span class="risks-toggle-hint no-print">Afficher / masquer les détails</span>
+        <div class="infos-category-summary-right">
+          <span class="infos-category-chevron" aria-hidden="true">▾</span>
+        </div>
       </summary>
 
-      <div class="risks-body">
+      <div class="infos-category-body risks-body">
         <div class="risks-intro-row">
           <p>${escapeHtml(r.summary || '')}</p>
           <a href="${escapeHtml(diplomatieUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm no-print">
@@ -1520,28 +1531,52 @@ export function renderEventsAndAlertsTab(container, { plan, criteria }) {
       </div>
     </div>
 
-    <section class="events-block">
-      <div class="section-heading-row">
-        <h3>🎉 Événements, spectacles &amp; rendez-vous locaux sur la période</h3>
-        <span class="pill-muted">${events.length} suggestion${events.length > 1 ? 's' : ''}</span>
+    <details class="card infos-category-drawer infos-category-drawer--events">
+      <summary class="infos-category-summary">
+        <div class="infos-category-summary-main">
+          <span class="infos-category-badge infos-category-badge--events">🎉 Événements &amp; Spectacles</span>
+          <strong class="infos-category-title">Événements, spectacles &amp; rendez-vous locaux sur la période</strong>
+        </div>
+        <div class="infos-category-summary-right">
+          <span class="infos-category-count">${events.length} suggestion${events.length > 1 ? 's' : ''}</span>
+          <span class="infos-category-chevron" aria-hidden="true">▾</span>
+        </div>
+      </summary>
+      <div class="infos-category-body">
+        ${eventCardsHtml}
       </div>
-      ${eventCardsHtml}
-    </section>
+    </details>
 
-    <section class="events-block">
-      <div class="section-heading-row">
-        <h3>⏳ Visites, musées &amp; sites à réserver très longtemps à l'avance</h3>
-        <span class="pill-muted">${advanceBookings.length} site${advanceBookings.length > 1 ? 's' : ''}</span>
+    <details class="card infos-category-drawer infos-category-drawer--advance">
+      <summary class="infos-category-summary">
+        <div class="infos-category-summary-main">
+          <span class="infos-category-badge infos-category-badge--advance">⏳ Réservations anticipées</span>
+          <strong class="infos-category-title">Visites, musées &amp; sites à réserver très longtemps à l'avance</strong>
+        </div>
+        <div class="infos-category-summary-right">
+          <span class="infos-category-count">${advanceBookings.length} site${advanceBookings.length > 1 ? 's' : ''}</span>
+          <span class="infos-category-chevron" aria-hidden="true">▾</span>
+        </div>
+      </summary>
+      <div class="infos-category-body">
+        ${advanceCardsHtml}
       </div>
-      ${advanceCardsHtml}
-    </section>
+    </details>
 
-    <section class="events-block">
-      <div class="section-heading-row">
-        <h3>⚠️ Avertissements — Événements majeurs &amp; risques d'affluence</h3>
-        <span class="pill-muted">${majors.length} signalement${majors.length > 1 ? 's' : ''}</span>
+    <details class="card infos-category-drawer infos-category-drawer--alerts">
+      <summary class="infos-category-summary">
+        <div class="infos-category-summary-main">
+          <span class="infos-category-badge infos-category-badge--alerts">⚠️ Alertes majeures</span>
+          <strong class="infos-category-title">Avertissements — Événements majeurs &amp; risques d'affluence</strong>
+        </div>
+        <div class="infos-category-summary-right">
+          <span class="infos-category-count">${majors.length} signalement${majors.length > 1 ? 's' : ''}</span>
+          <span class="infos-category-chevron" aria-hidden="true">▾</span>
+        </div>
+      </summary>
+      <div class="infos-category-body">
+        ${majorCardsHtml}
       </div>
-      ${majorCardsHtml}
-    </section>
+    </details>
   `;
 }

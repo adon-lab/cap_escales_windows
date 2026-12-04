@@ -29,11 +29,11 @@ import {
 } from './bookingLinks.js';
 
 const PROFILE_LABELS = {
-  couple: 'Couple',
-  family: 'Couple avec enfants',
-  backpacker_m: 'Backpacker (Homme)',
-  backpacker_f: 'Backpacker (Femme)',
-  solo: 'Solo classique',
+  couple: 'En couple',
+  family: 'En famille',
+  backpacker_m: 'Solo',
+  backpacker_f: 'Solo',
+  solo: 'Solo',
   friends: 'Entre amis'
 };
 
@@ -323,10 +323,17 @@ function wTable(headers, rows, colWidths) {
   `;
 }
 
+function formatFileDate(isoDate) {
+  const m = String(isoDate || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return '';
+  return `${m[3]}-${m[2]}-${m[1]}`;
+}
+
 /**
- * Construit un nom de fichier lisible et compatible Windows préfixé par "Cap et Escales - ".
+ * Construit un nom de fichier lisible et compatible Windows préfixé par "Cap et Escales - "
+ * avec le nom de la destination et la date du voyage.
  */
-export function buildExportBaseName(destination, circuitTitle, allCount = 0) {
+export function buildExportBaseName(destination, circuitTitle, allCount = 0, startDate = '') {
   const cleanPart = (val) =>
     String(val ?? '')
       .replace(/[<>:"/\\|?*\x00-\x1F]/g, ' ')
@@ -335,14 +342,25 @@ export function buildExportBaseName(destination, circuitTitle, allCount = 0) {
 
   const dest = cleanPart(destination);
   const title = cleanPart(circuitTitle);
+  const datePart = formatFileDate(startDate);
 
   let coreName = '';
-  if (allCount > 1) {
-    coreName = `${dest || 'Voyage'} - ${allCount} solutions`;
-  } else if (dest && title) {
-    coreName = title.toLowerCase().startsWith(dest.toLowerCase()) ? title : `${dest} - ${title}`;
+  if (dest) {
+    coreName = dest;
+  } else if (title) {
+    coreName = title;
   } else {
-    coreName = title || dest || 'Voyage';
+    coreName = 'Voyage';
+  }
+
+  if (datePart) {
+    coreName = `${coreName} - ${datePart}`;
+  } else if (title && dest && !title.toLowerCase().startsWith(dest.toLowerCase())) {
+    coreName = `${dest} - ${title}`;
+  }
+
+  if (allCount > 1) {
+    coreName = `${coreName} - ${allCount} solutions`;
   }
 
   const withPrefix = /^cap\s*(et|&)\s*escales?/i.test(coreName)
@@ -353,8 +371,8 @@ export function buildExportBaseName(destination, circuitTitle, allCount = 0) {
 }
 
 /**
- * Construit le nom de fichier global pour la sauvegarde du voyage complet (les 3 propositions),
- * en utilisant le nom global du voyage (destination + durée + nombre de voyages) et non un circuit isolé.
+ * Construit le nom de fichier global pour la sauvegarde du voyage complet,
+ * en incluant le nom du voyage (destination + durée/solutions) et la date du voyage.
  */
 export function buildGlobalTripSaveFileName(plan, criteria) {
   const cleanPart = (val) =>
@@ -364,6 +382,7 @@ export function buildGlobalTripSaveFileName(plan, criteria) {
       .trim();
 
   const dest = cleanPart(plan?.destination || criteria?.destination || 'Voyage');
+  const datePart = formatFileDate(criteria?.startDate);
   const days = Number(criteria?.durationDays) || plan?.circuits?.[0]?.days?.length || 0;
   const count = Array.isArray(plan?.circuits) ? plan.circuits.length : 1;
 
@@ -372,7 +391,8 @@ export function buildGlobalTripSaveFileName(plan, criteria) {
   if (count > 1) detailsParts.push(`${count} voyages`);
   const details = detailsParts.join(' - ');
 
-  const raw = `Cap et Escales - ${dest}${details ? ` (${details})` : ''}`;
+  const nameWithDate = datePart ? `${dest} - ${datePart}` : dest;
+  const raw = `Cap et Escales - ${nameWithDate}${details ? ` (${details})` : ''}`;
   const cleanBase = raw.slice(0, 120).replace(/[\s.]+$/, '') || 'Cap et Escales - Voyage';
   return `${cleanBase}.capescales`;
 }
@@ -447,7 +467,11 @@ export function buildTripDocxBytes({ criteria, plan, circuit, circuits = null, c
 
   const hotelStandingsStr =
     Array.isArray(criteria.hotelStandings) && criteria.hotelStandings.length > 0
-      ? ` • Gamme hôtels : ${criteria.hotelStandings.join(', ')}`
+      ? ` • Gamme : ${criteria.hotelStandings.join(', ')}`
+      : '';
+  const accomOptionsStr =
+    Array.isArray(criteria.accommodationOptions) && criteria.accommodationOptions.length > 0
+      ? ` • Options : ${criteria.accommodationOptions.join(', ')}`
       : '';
   const expectationsList = Array.isArray(criteria.tripExpectations) ? criteria.tripExpectations.filter(Boolean) : [];
   const magicText =
@@ -467,7 +491,7 @@ export function buildTripDocxBytes({ criteria, plan, circuit, circuits = null, c
   const summaryLines = [
     `Transports : ${comboModesList} • Départ : ${criteria.originLabel || criteria.originIata}${criteria.transportMode === 'car' && criteria.arrivalCity ? ` → Arrivée : ${criteria.arrivalCity}` : ''}`,
     `Voyageurs : ${travelers}${profileStr ? ` (${profileStr})` : ''} • Tempérament : ${adventureStr} • Randonnées : ${hikingStr}${!isMulti && primaryCircuit ? ` • Rythme : ${primaryCircuit.pace} • Distance : ${primaryCircuit.totalDistanceKm} km` : ''}`,
-    `Hébergement : ${(criteria.accommodations || []).join(', ')}${hotelStandingsStr}${diningStr}`,
+    `Hébergement : ${(criteria.accommodations || []).join(', ')}${hotelStandingsStr}${accomOptionsStr}${diningStr}`,
     `Planning : ${detailLabels[Number(criteria.planningDetailLevel) || 3]} • Guide : ${guideLabels[criteria.localGuideMode || 'none']}${criteria.ecoResponsible ? ' • Option : Voyage éco-responsable' : ''}`,
     `Attentes parcours : ${magicText}`
   ];
@@ -995,19 +1019,19 @@ ${hyperlinkRelsXml}
 /**
  * Déclenche le téléchargement local du carnet de voyage au format Microsoft Word (.docx).
  */
-export function buildWordFileName(destination, circuitTitle, allCount = 0) {
-  return `${buildExportBaseName(destination, circuitTitle, allCount)}.docx`;
+export function buildWordFileName(destination, circuitTitle, allCount = 0, startDate = '') {
+  return `${buildExportBaseName(destination, circuitTitle, allCount, startDate)}.docx`;
 }
 
-export function buildPdfFileName(destination, circuitTitle, allCount = 0) {
-  return `${buildExportBaseName(destination, circuitTitle, allCount)}.pdf`;
+export function buildPdfFileName(destination, circuitTitle, allCount = 0, startDate = '') {
+  return `${buildExportBaseName(destination, circuitTitle, allCount, startDate)}.pdf`;
 }
 
 /**
  * Déclenche le téléchargement local du document Word (.docx).
  */
-export function downloadWordFile(docxBytes, destination, circuitTitle, { allCount = 0 } = {}) {
-  const fileName = buildWordFileName(destination, circuitTitle, allCount);
+export function downloadWordFile(docxBytes, destination, circuitTitle, { allCount = 0, startDate = '' } = {}) {
+  const fileName = buildWordFileName(destination, circuitTitle, allCount, startDate);
 
   const blob = new Blob([docxBytes], {
     type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
@@ -1037,14 +1061,15 @@ export function preparePdfPrintDom(options = null) {
   const targetCircuits = isAll ? allCircuits : (circuit ? [circuit] : []);
 
   const suggestedFileName = plan
-    ? buildPdfFileName(plan.destination, circuit?.title, isAll ? allCircuits.length : 0)
+    ? buildPdfFileName(plan.destination, circuit?.title, isAll ? allCircuits.length : 0, criteria?.startDate)
     : 'Cap et Escales - Carnet de voyage.pdf';
 
   if (plan) {
     document.title = buildExportBaseName(
       plan.destination,
       circuit?.title,
-      isAll ? allCircuits.length : 0
+      isAll ? allCircuits.length : 0,
+      criteria?.startDate
     );
   }
 
@@ -1349,8 +1374,8 @@ export function triggerPdfPrint(options = null) {
 /**
  * Construit le nom de fichier standardisé pour le Road Book Smartphone.
  */
-export function buildRoadbookFileName(destination, circuitTitle, allCount = 0) {
-  const fileBase = buildExportBaseName(destination, circuitTitle, allCount);
+export function buildRoadbookFileName(destination, circuitTitle, allCount = 0, startDate = '') {
+  const fileBase = buildExportBaseName(destination, circuitTitle, allCount, startDate);
   return `${fileBase} - Road Book.html`;
 }
 
@@ -2536,8 +2561,8 @@ export function buildMobileRoadbookHtml({
 /**
  * Déclenche le téléchargement local du Road Book Smartphone (.html).
  */
-export function downloadMobileRoadbookHtml(htmlString, destination, circuitTitle, { allCount = 0 } = {}) {
-  const fileName = buildRoadbookFileName(destination, circuitTitle, allCount);
+export function downloadMobileRoadbookHtml(htmlString, destination, circuitTitle, { allCount = 0, startDate = '' } = {}) {
+  const fileName = buildRoadbookFileName(destination, circuitTitle, allCount, startDate);
   const blob = new Blob([htmlString], { type: 'text/html;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');

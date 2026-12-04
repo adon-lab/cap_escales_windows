@@ -116,6 +116,7 @@ class VacancesApp {
         this.showViewState('results');
         this.switchTab('circuits');
         this.renderCurrentResults();
+        this.scrollToPageTop();
         this.modalController.showToast(
           `${plan.circuits.length} circuits importés pour ${plan.destination} !`,
           'success'
@@ -961,8 +962,8 @@ class VacancesApp {
     return btoa(binary);
   }
 
-  async saveWordDocxToFileAsync({ docxBytes, destination, circuitTitle, allCount = 0 }) {
-    const suggestedFileName = buildWordFileName(destination, circuitTitle, allCount);
+  async saveWordDocxToFileAsync({ docxBytes, destination, circuitTitle, allCount = 0, startDate = '' }) {
+    const suggestedFileName = buildWordFileName(destination, circuitTitle, allCount, startDate);
     const caps = await this.ensureHostCapabilities();
     if (caps.binarySave || window.chrome?.webview?.postMessage) {
       const res = await this.requestHostFileAction({
@@ -989,7 +990,7 @@ class VacancesApp {
       return;
     }
 
-    downloadWordFile(docxBytes, destination, circuitTitle, { allCount });
+    downloadWordFile(docxBytes, destination, circuitTitle, { allCount, startDate });
     this.modalController.showToast(
       allCount > 1
         ? `Carnet de voyage Word (${allCount} solutions) téléchargé !`
@@ -1559,7 +1560,7 @@ class VacancesApp {
             durationDays: 12,
             adults: 2,
             childrenAges: [8, 12],
-            accommodations: ['Lodge / Écolodge', 'Hôtel confort / charme'],
+            accommodations: ['Hôtel', 'Gîte / Appartement'],
             pace: 'Équilibré',
             budgetLevel: 'Moyen',
             budgetCapEur: null
@@ -1590,6 +1591,7 @@ class VacancesApp {
     this.showViewState('results');
     this.switchTab('circuits');
     this.renderCurrentResults();
+    this.scrollToPageTop();
     this.modalController.showToast(`Exemple "${demoResult.plan.destination}" chargé en Mode Démo.`, 'success');
   }
 
@@ -1631,6 +1633,7 @@ class VacancesApp {
     this.showViewState('results');
     this.switchTab('circuits');
     this.renderCurrentResults();
+    this.scrollToPageTop();
     const displayTitle = store.buildGlobalTripTitle(trip.plan, trip.criteria);
     this.modalController.showToast(`Voyage "${displayTitle}" rechargé.`, 'success');
   }
@@ -1651,6 +1654,7 @@ class VacancesApp {
     this.showViewState('results');
     this.switchTab('circuits');
     this.renderCurrentResults();
+    this.scrollToPageTop();
     this.modalController.showToast(`Recherche "${entry.destination}" rouverte depuis l'historique.`, 'success');
   }
 
@@ -1692,6 +1696,7 @@ class VacancesApp {
     this.showViewState('results');
     this.switchTab('circuits');
     this.renderCurrentResults();
+    this.scrollToPageTop();
     this.modalController.showToast(`JSON importé avec succès pour ${plan.destination} !`, 'success');
   }
 
@@ -1792,8 +1797,8 @@ class VacancesApp {
     if ((prev.budgetLevel || '') !== (next.budgetLevel || '') || Number(prev.budgetCapEur || 0) !== Number(next.budgetCapEur || 0)) {
       changes.push(`Budget : ${next.budgetLevel}${next.budgetCapEur ? ` (plafond ${next.budgetCapEur} €)` : ''}`);
     }
-    if (!sameJson(prev.accommodations || [], next.accommodations || []) || !sameJson(prev.hotelStandings || [], next.hotelStandings || [])) {
-      changes.push(`Hébergements : ${(next.accommodations || []).join(', ')}${next.hotelStandings?.length ? ` (${next.hotelStandings.join(', ')})` : ''}`);
+    if (!sameJson(prev.accommodations || [], next.accommodations || []) || !sameJson(prev.hotelStandings || [], next.hotelStandings || []) || !sameJson(prev.accommodationOptions || [], next.accommodationOptions || [])) {
+      changes.push(`Hébergements : ${(next.accommodations || []).join(', ')}${next.hotelStandings?.length ? ` (${next.hotelStandings.join(', ')})` : ''}${next.accommodationOptions?.length ? ` [${next.accommodationOptions.join(', ')}]` : ''}`);
     }
     if (!sameJson(prev.diningStyles || [], next.diningStyles || [])) changes.push(`Restauration : ${(next.diningStyles || []).join(', ')}`);
     if ((prev.hikingLevel || '') !== (next.hikingLevel || '')) changes.push(`Randonnées : ${next.hikingLevel}`);
@@ -1820,6 +1825,7 @@ class VacancesApp {
       Number(prev.budgetCapEur || 0) === Number(next.budgetCapEur || 0) &&
       sameJson(prev.accommodations || [], next.accommodations || []) &&
       sameJson(prev.hotelStandings || [], next.hotelStandings || []) &&
+      sameJson(prev.accommodationOptions || [], next.accommodationOptions || []) &&
       sameJson(prev.diningStyles || [], next.diningStyles || []) &&
       (prev.hikingLevel || '') === (next.hikingLevel || '') &&
       !sameJson(prev.majorStops || [], next.majorStops || []) === false &&
@@ -1889,6 +1895,17 @@ class VacancesApp {
     }
   }
 
+  scrollToPageTop() {
+    const doScroll = () => {
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    };
+    doScroll();
+    requestAnimationFrame(doScroll);
+    setTimeout(doScroll, 60);
+  }
+
   /**
    * Change l'onglet actif (prepare / circuits / tours / flights / summary) et recalcule la carte si besoin.
    */
@@ -1929,7 +1946,7 @@ class VacancesApp {
     }
 
     if (scrollTop) {
-      window.scrollTo({ top: 0, behavior: 'auto' });
+      this.scrollToPageTop();
     }
   }
 
@@ -1989,6 +2006,7 @@ class VacancesApp {
         this.mapController.invalidateSize();
       }, 60);
     }
+    this.scrollToPageTop();
   }
 
   /**
@@ -2050,6 +2068,7 @@ class VacancesApp {
         store.selectCircuit(circuitId);
         store.syncCurrentTripIfSaved();
         this.renderCurrentResults();
+        this.scrollToPageTop();
       },
       onClearSearch: () => {
         const modal = document.getElementById('clearSearchConfirmModal');
@@ -2090,6 +2109,7 @@ class VacancesApp {
         store.selectCircuit(circuitId);
         store.syncCurrentTripIfSaved();
         this.renderCurrentResults();
+        this.scrollToPageTop();
       },
       onFocusDay: (dayNumber) => {
         this.mapController.focusDay(dayNumber);

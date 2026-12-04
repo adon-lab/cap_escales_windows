@@ -3,6 +3,7 @@ package fr.arnauddonne.capetescales;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -257,6 +258,13 @@ public class MainActivity extends Activity {
             "    const vView = document.documentElement.getAttribute('data-android-voyage-view') || 'itinerary';" +
             "    if (vView !== 'itinerary') {" +
             "      document.querySelector('#androidVoyageBottomBar [data-voyage-view=\"itinerary\"]')?.click();" +
+            "      return 'handled';" +
+            "    }" +
+            "  }" +
+            "  if (actTab === 'summary') {" +
+            "    const sAct = document.querySelector('#summaryBottomBar .summary-bottom-tab.active')?.dataset?.summaryView || 'exports';" +
+            "    if (sAct !== 'exports') {" +
+            "      document.querySelector('#summaryBottomBar [data-summary-view=\"exports\"]')?.click();" +
             "      return 'handled';" +
             "    }" +
             "  }" +
@@ -522,7 +530,7 @@ public class MainActivity extends Activity {
                 }
 
                 case "save_trip_file": {
-                    String suggestedName = sanitizeFileName(root.optString("suggestedName", "Cap et Escales - Voyage.capescales"));
+                    String suggestedName = sanitizeFileName(root.optString("suggestedFileName", root.optString("suggestedName", "Cap et Escales - Voyage.capescales")));
                     String content = root.optString("content", "");
                     boolean shareDirectly = root.optBoolean("shareDirectly", false);
                     if (shareDirectly) {
@@ -569,11 +577,12 @@ public class MainActivity extends Activity {
                 }
 
                 case "save_html_file": {
-                    String suggestedName = sanitizeFileName(root.optString("suggestedName", "Cap et Escales - Road Book.html"));
+                    String suggestedName = sanitizeFileName(root.optString("suggestedFileName", root.optString("suggestedName", "Cap et Escales - Road Book.html")));
                     String content = root.optString("content", "");
                     String postActionUrl = root.optString("postActionUrl", "");
                     byte[] htmlBytes = content.getBytes(StandardCharsets.UTF_8);
                     File outFile = writeExportFile(suggestedName, htmlBytes);
+                    copyToUserDefaultFolderIfConfigured(outFile.getName(), "text/html", htmlBytes);
                     Uri fileUri = ShareFileProvider.buildUri(outFile.getName());
 
                     if (!postActionUrl.isEmpty()) {
@@ -595,11 +604,12 @@ public class MainActivity extends Activity {
                 }
 
                 case "save_binary_file": {
-                    String suggestedName = sanitizeFileName(root.optString("suggestedName", "Cap et Escales - Voyage.docx"));
+                    String suggestedName = sanitizeFileName(root.optString("suggestedFileName", root.optString("suggestedName", "Cap et Escales - Voyage.docx")));
                     String b64 = root.optString("base64Content", "");
                     byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
                     String docxMime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
                     File outFile = writeExportFile(suggestedName, bytes);
+                    copyToUserDefaultFolderIfConfigured(outFile.getName(), docxMime, bytes);
                     Uri fileUri = ShareFileProvider.buildUri(outFile.getName());
                     shareOrOpenContentUri(fileUri, docxMime, outFile.getName());
 
@@ -615,12 +625,16 @@ public class MainActivity extends Activity {
                 }
 
                 case "save_pdf_file": {
-                    String suggestedName = sanitizeFileName(root.optString("suggestedName", "Cap et Escales - Voyage.pdf"));
+                    String suggestedName = sanitizeFileName(root.optString("suggestedFileName", root.optString("suggestedName", "Cap et Escales - Voyage.pdf")));
                     if (!suggestedName.toLowerCase(Locale.ROOT).endsWith(".pdf")) {
                         suggestedName = suggestedName + ".pdf";
                     }
                     File pdfFile = exportWebViewToPdfFile(suggestedName);
                     if (pdfFile != null) {
+                        try (java.io.FileInputStream fis = new java.io.FileInputStream(pdfFile)) {
+                            copyToUserDefaultFolderIfConfigured(pdfFile.getName(), "application/pdf", readAllBytes(fis));
+                        } catch (Exception ignored) {
+                        }
                         Uri fileUri = ShareFileProvider.buildUri(pdfFile.getName());
                         shareOrOpenContentUri(fileUri, "application/pdf", pdfFile.getName());
                     } else {
@@ -800,7 +814,7 @@ public class MainActivity extends Activity {
             obj.put("openFolder", true);
             obj.put("defaultFolder", getSavedFolderDisplayPath());
             obj.put("platform", "android");
-            obj.put("version", "2.5.0");
+            obj.put("version", "2.6.0");
             deliverToWeb(obj);
         } catch (JSONException ignored) {
         }
@@ -872,21 +886,15 @@ public class MainActivity extends Activity {
 
     private void shareOrOpenContentUri(Uri uri, String mime, String title) {
         try {
-            Intent viewIntent = new Intent(Intent.ACTION_VIEW);
-            viewIntent.setDataAndType(uri, mime);
-            viewIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-
-            Intent shareIntent = new Intent(Intent.ACTION_SEND);
-            shareIntent.setType(mime);
-            shareIntent.putExtra(Intent.EXTRA_STREAM, uri);
-            shareIntent.putExtra(Intent.EXTRA_SUBJECT, title);
-            shareIntent.setClipData(ClipData.newRawUri(title, uri));
-            shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-
-            Intent chooser = Intent.createChooser(shareIntent, "Ouvrir ou partager : " + title);
-            chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[] { viewIntent });
-            startActivity(chooser);
-        } catch (ActivityNotFoundException ignored) {
+            new AlertDialog.Builder(this)
+                .setTitle("Export prêt")
+                .setMessage(title)
+                .setPositiveButton("Ouvrir", (d, w) -> openContentUri(uri, mime))
+                .setNeutralButton("Partager", (d, w) -> shareContentUri(uri, mime, title))
+                .setNegativeButton("Fermer", null)
+                .show();
+        } catch (Exception ignored) {
+            shareContentUri(uri, mime, title);
         }
     }
 
@@ -896,8 +904,9 @@ public class MainActivity extends Activity {
             share.setType(mime);
             share.putExtra(Intent.EXTRA_STREAM, uri);
             share.putExtra(Intent.EXTRA_SUBJECT, title);
+            share.setClipData(ClipData.newRawUri(title, uri));
             share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            startActivity(Intent.createChooser(share, "Ouvrir ou partager : " + title));
+            startActivity(Intent.createChooser(share, "Partager : " + title));
         } catch (ActivityNotFoundException ignored) {
         }
     }
@@ -1354,18 +1363,39 @@ public class MainActivity extends Activity {
         awaitingAiClipboardImport = true;
         lastPromptSentToAi = prompt != null ? prompt.trim() : "";
 
+        // 1. Préférer l'envoi direct via ACTION_SEND vers l'application IA installée (pré-remplit la zone de texte)
+        String pkg = resolveAiPackage(providerId);
+        PackageManager pm = getPackageManager();
+        if (pkg != null && prompt != null && !prompt.isEmpty()) {
+            Intent sendIntent = new Intent(Intent.ACTION_SEND);
+            sendIntent.setType("text/plain");
+            sendIntent.putExtra(Intent.EXTRA_TEXT, prompt);
+            sendIntent.setPackage(pkg);
+            if (pm.resolveActivity(sendIntent, 0) != null) {
+                try {
+                    startActivity(sendIntent);
+                    Toast.makeText(
+                        this,
+                        "Demande envoyée dans " + providerName + " ! Appuyez sur Envoyer, puis copiez la réponse.",
+                        Toast.LENGTH_LONG
+                    ).show();
+                    return "app_send";
+                } catch (ActivityNotFoundException ignored) {
+                }
+            }
+        }
+
+        // 2. Repli : onglet Chrome Custom Tab avec demande copiée dans le presse-papiers
         if (fallbackUrl != null && !fallbackUrl.isEmpty()) {
             openCustomTabUri(Uri.parse(fallbackUrl));
             Toast.makeText(
                 this,
-                "Demande copiée ! Collez-la dans " + providerName + ", copiez sa réponse puis fermez l'onglet (✕).",
+                "Demande copiée ! Collez-la dans " + providerName + ", envoyez, puis copiez la réponse et fermez l'onglet (✕).",
                 Toast.LENGTH_LONG
             ).show();
             return "custom_tab";
         }
 
-        String pkg = resolveAiPackage(providerId);
-        PackageManager pm = getPackageManager();
         if (pkg != null) {
             Intent launchIntent = pm.getLaunchIntentForPackage(pkg);
             if (launchIntent != null) {

@@ -225,6 +225,7 @@ class AppStore {
     this.expandAllDays = false;
     this.itineraryViewMode = 'simple'; // 'simple' | 'detailed'
     this.activeTransportSubTab = 'primary'; // 'primary' | 'secondary'
+    this.activeSummaryView = 'exports'; // 'exports' | 'budget' | 'checklist' | 'notes'
     this.checklistState = {};
     this.customChecklistItems = [];
     this.personalNotes = [];

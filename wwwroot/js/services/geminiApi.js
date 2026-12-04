@@ -169,6 +169,8 @@ Pour flightPlan : renseigne dans arrivalAirport / departureAirport les villes/é
       ? criteria.hotelStandings
       : ['Confort (3★)'];
   const hotelStandingsText = hotelStandingsList.join(', ');
+  const accomOptionsList = Array.isArray(criteria.accommodationOptions) ? criteria.accommodationOptions.filter(Boolean) : [];
+  const accomOptionsText = accomOptionsList.length > 0 ? ` (options souhaitées : ${accomOptionsList.join(', ')})` : '';
 
   const selectedExpectations = Array.isArray(criteria.tripExpectations) ? criteria.tripExpectations.filter(Boolean) : [];
   const useMagic = criteria.magicOpere !== false && selectedExpectations.length === 0;
@@ -190,31 +192,26 @@ Pour flightPlan : renseigne dans arrivalAirport / departureAirport les villes/é
 
   const travelerProfileMap = {
     couple: {
-      label: 'Couple',
-      rule: 'PROFIL VOYAGEURS — COUPLE : privilégie les adresses de charme ou intimistes, les panoramas romantiques, les bonnes tables et un équilibre harmonieux entre découvertes et moments à deux.'
+      label: 'En couple',
+      rule: 'PROFIL VOYAGEURS — EN COUPLE : privilégie les adresses de charme ou intimistes, les panoramas romantiques, les bonnes tables et un équilibre harmonieux entre découvertes et moments à deux.'
     },
     family: {
-      label: 'Couple avec enfants',
-      rule: `PROFIL VOYAGEURS — COUPLE AVEC ENFANTS (${criteria.childrenAges.length > 0 ? criteria.childrenAges.map((a) => `${a} ans`).join(', ') : 'avec enfants'}) : adapte IMPÉRATIVEMENT chaque journée, activité, durée de trajet et hébergement à chaque tranche d'âge présente (0–2 ans : rythme très doux, trajets < 1h30, poussette ; 3–6 ans : activités ludiques/animaux, pauses fréquentes ; 7–11 ans : découvertes interactives, nature, musées vivants ; 12–17 ans : activités sportives/culturelles stimulantes pour ados) et propose des chambres familiales/communicantes ou gîtes adaptés.`
-    },
-    backpacker_m: {
-      label: 'Backpacker (Homme)',
-      rule: 'PROFIL VOYAGEURS — BACKPACKER (HOMME) : esprit sac à dos authentique ! Privilégie auberges de jeunesse conviviales / guesthouses économiques, transports locaux (train, bus, ferry), street-food ou marchés locaux, bons plans budget et conseils pratiques sac à dos / sécurité terrain.'
-    },
-    backpacker_f: {
-      label: 'Backpacker (Femme)',
-      rule: 'PROFIL VOYAGEURS — BACKPACKER (FEMME) : esprit sac à dos avec une attention particulière au confort sûr et serein ! Propose des auberges très bien notées (dortoirs féminins ou chambres privées abordables) situées dans des quartiers sûrs et centraux, des trajets fiables de jour, et ajoute dans logisticsTip et countryRisks.practicalRules des conseils concrets et bienveillants (sécurité locale, us & coutumes, transports fiables en soirée).'
+      label: 'En famille',
+      rule: `PROFIL VOYAGEURS — EN FAMILLE (${criteria.childrenAges.length > 0 ? criteria.childrenAges.map((a) => `${a} ans`).join(', ') : 'avec enfants'}) : adapte IMPÉRATIVEMENT chaque journée, activité, durée de trajet et hébergement à chaque tranche d'âge présente (0–2 ans : rythme très doux, trajets < 1h30, poussette ; 3–6 ans : activités ludiques/animaux, pauses fréquentes ; 7–11 ans : découvertes interactives, nature, musées vivants ; 12–17 ans : activités sportives/culturelles stimulantes pour ados) et propose des chambres familiales/communicantes ou gîtes adaptés.`
     },
     solo: {
-      label: 'Voyageur solo classique',
-      rule: 'PROFIL VOYAGEURS — SOLO CLASSIQUE : hébergements confortables et bien situés (chambres individuelles bien notées), étapes accessibles facilement, visites guidées ou points d\'intérêt propices aux rencontres.'
+      label: 'Solo',
+      rule: 'PROFIL VOYAGEURS — SOLO : hébergements confortables et bien situés (chambres individuelles bien notées), étapes accessibles facilement, visites guidées ou points d\'intérêt propices aux rencontres.'
     },
     friends: {
-      label: 'Groupe d\'amis',
+      label: 'Entre amis',
       rule: 'PROFIL VOYAGEURS — ENTRE AMIS : privilégie les activités conviviales, expériences partagées, quartiers animés le soir et grands appartements/gîtes ou chambres multiples.'
     }
   };
-  const travelerProfileMeta = travelerProfileMap[criteria.travelerProfile || (criteria.childrenAges?.length > 0 ? 'family' : 'couple')] || travelerProfileMap.couple;
+  const resolvedProfileKey = (criteria.travelerProfile === 'backpacker_m' || criteria.travelerProfile === 'backpacker_f')
+    ? 'solo'
+    : (criteria.travelerProfile || (criteria.childrenAges?.length > 0 ? 'family' : 'couple'));
+  const travelerProfileMeta = travelerProfileMap[resolvedProfileKey] || travelerProfileMap.couple;
 
   const adventureMap = {
     serenity: {
@@ -304,7 +301,7 @@ ${transportMode === 'other' ? '' : `- Point de départ : ${originDisplay}${arriv
 - Profil des voyageurs : ${travelerProfileMeta.label}
 - Tempérament & appétence aventure : ${adventureMeta.label}
 - Types d'hébergement souhaités : ${criteria.accommodations.join(', ')}
-- Gamme / standing d'hôtels souhaité : ${hotelStandingsText}
+- Gamme (étoiles) : ${hotelStandingsText}${accomOptionsText}
 - Types de restauration souhaités : ${diningStylesText}
 - Longueur des randonnées à pied souhaitée : ${hikingMeta.label}
 - Rythme souhaité : ${criteria.pace}
@@ -331,7 +328,7 @@ Consignes impératives :
    - Si tu ne peux pas vérifier en ligne de fiches exactes avec leur URL directe, renvoie IMPÉRATIVEMENT "organizedToursComparison": [] (mieux vaut 0 circuit qu'un lien faux ou approximatif).
 5. Chaque circuit sur mesure comporte exactement ${criteria.durationDays} jours (dayNumber de 1 à ${criteria.durationDays}), avec de vraies coordonnées GPS (lat, lng).
 6. TRANSPORT : ${transportInstructionsByMode[transportMode] || transportInstructionsByMode.flight}
-7. HÉBERGEMENTS RÉELS (accommodationOptions) : sur chaque nuitée (sauf le dernier jour retour où estimatedNightEur = 0 ; en croisière indique le navire/catégorie de cabine ou l'hôtel d'étape), propose 3 à 4 VRAIS établissements existants et réputés dans la ville/zone d'étape correspondant aux types souhaités (${criteria.accommodations.join(', ')}) ET à la gamme/standing demandée (${hotelStandingsText} — varie les adresses pour refléter ces gammes ; si "Écologique / Labellisé" est choisi, cible des établissements éco-engagés/écolabellisés), avec roomConfig adaptée au groupe, estimatedNightEur réaliste, websiteUrl officielle si connue (sinon ""), rating basé UNIQUEMENT sur des avis de voyageurs validés comptant PLUS DE 50 avis (TripAdvisor / Booking, ex: "4.6/5 (340 avis)") et reviewSnippet (court résumé d'avis vérifiés de voyageurs).
+7. HÉBERGEMENTS RÉELS (accommodationOptions) : sur chaque nuitée (sauf le dernier jour retour où estimatedNightEur = 0 ; en croisière indique le navire/catégorie de cabine ou l'hôtel d'étape), propose 3 à 4 VRAIS établissements existants et réputés dans la ville/zone d'étape correspondant aux types souhaités (${criteria.accommodations.join(', ')}) ET à la gamme demandée (${hotelStandingsText}${accomOptionsText} — varie les adresses pour refléter ces gammes ; privilégie les options cochées comme Insolite, Écologique, Piscine ou Spa lorsqu'elles sont demandées), avec roomConfig adaptée au groupe, estimatedNightEur réaliste, websiteUrl officielle si connue (sinon ""), rating basé UNIQUEMENT sur des avis de voyageurs validés comptant PLUS DE 50 avis (TripAdvisor / Booking, ex: "4.6/5 (340 avis)") et reviewSnippet (court résumé d'avis vérifiés de voyageurs).
 8. ACTIVITÉS & PRESTATAIRES MULTIPLES (activities) : pour CHAQUE visite ou activité payante (musées, parcs nationaux, bains, excursions croisière, ferries, ET frais importants comme vol en hélicoptère, survol en avion, train panoramique payant, excursion guidée...), renseigne obligatoirement :
    - isPaid: true, estimatedPricePerPersonEur (prix réel estimé en € / personne),
    - isMajorExpense: true si le coût est important (>= 80 €/pers ou transport aérien/hélico/excursion majeure),

@@ -181,7 +181,7 @@ public final class LocalAssetServer {
         "            s.preferredWebAi = val;\n" +
         "            localStorage.setItem('cap_escales_settings_v1', JSON.stringify(s));\n" +
         "          } catch (_) {}\n" +
-        "          document.querySelector('#webAiPickerGrid [data-ai-provider=\"' + val + '\"]')?.click();\n" +
+        "          document.querySelector('#webAiPickerGrid [data-web-ai-id=\"' + val + '\"]')?.click();\n" +
         "        });\n" +
         "      }\n" +
         "    }\n" +
@@ -214,7 +214,12 @@ public final class LocalAssetServer {
         "        }\n" +
         "      };\n" +
         "      vBar.querySelectorAll('.android-voyage-tab').forEach((b) => {\n" +
-        "        b.addEventListener('click', () => setVoyageView(b.dataset.voyageView));\n" +
+        "        b.addEventListener('click', () => {\n" +
+        "          setVoyageView(b.dataset.voyageView);\n" +
+        "          window.scrollTo({ top: 0, left: 0, behavior: 'auto' });\n" +
+        "          document.documentElement.scrollTop = 0;\n" +
+        "          document.body.scrollTop = 0;\n" +
+        "        });\n" +
         "      });\n" +
         "      const evBadgeSrc = document.getElementById('circuitEventsCountBadge');\n" +
         "      const evBadgeDst = document.getElementById('androidVoyageEventsBadge');\n" +
@@ -542,7 +547,12 @@ public final class LocalAssetServer {
         "            setTimeout(() => {\n" +
         "              const resEl = document.getElementById('resultsContainer');\n" +
         "              const wm = document.getElementById('geminiWebModal');\n" +
-        "              if (wm && resEl && !resEl.hidden) wm.hidden = true;\n" +
+        "              if (wm && resEl && !resEl.hidden) {\n" +
+        "                wm.hidden = true;\n" +
+        "                window.scrollTo({ top: 0, left: 0, behavior: 'auto' });\n" +
+        "                document.documentElement.scrollTop = 0;\n" +
+        "                document.body.scrollTop = 0;\n" +
+        "              }\n" +
         "            }, 250);\n" +
         "          }\n" +
         "        }\n" +
@@ -566,11 +576,11 @@ public final class LocalAssetServer {
         "      let providerId = explicitProviderId || 'gemini';\n" +
         "      if (!explicitProviderId) {\n" +
         "        const selLaunchAi = document.getElementById('selAndroidLaunchpadAi');\n" +
-        "        const activeCard = document.querySelector('#webAiPickerGrid .ai-picker-card.active, #webAiPickerGrid [aria-checked=\"true\"]');\n" +
+        "        const activeCard = document.querySelector('#webAiPickerGrid .ai-choice-pill.active, #webAiPickerGrid [aria-checked=\"true\"]');\n" +
         "        if (selLaunchAi && selLaunchAi.value && aiMeta[selLaunchAi.value]) {\n" +
         "          providerId = selLaunchAi.value;\n" +
-        "        } else if (activeCard && activeCard.dataset && activeCard.dataset.aiProvider) {\n" +
-        "          providerId = activeCard.dataset.aiProvider;\n" +
+        "        } else if (activeCard && activeCard.dataset && activeCard.dataset.webAiId) {\n" +
+        "          providerId = activeCard.dataset.webAiId;\n" +
         "        } else {\n" +
         "          try {\n" +
         "            const s = JSON.parse(localStorage.getItem('cap_escales_settings_v1') || '{}');\n" +

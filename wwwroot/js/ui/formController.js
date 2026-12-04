@@ -81,23 +81,15 @@ const TRANSPORT_PRESETS = {
 
 const TRAVELER_PROFILE_META = {
   couple: {
-    label: 'Couple',
+    label: 'En couple',
     hint: 'Itinéraire et hébergements pensés pour un voyage en couple (adresses de charme, rythme harmonieux).'
   },
   family: {
-    label: 'Couple avec enfants',
+    label: 'En famille',
     hint: 'Activités, temps de trajet et chambres familiales adaptés précisément à l\'âge de chaque enfant.'
   },
-  backpacker_m: {
-    label: 'Backpacker (Homme)',
-    hint: 'Esprit sac à dos : auberges conviviales, transports locaux économiques, étapes authentiques.'
-  },
-  backpacker_f: {
-    label: 'Backpacker (Femme)',
-    hint: 'Esprit sac à dos avec hébergements sûrs et bien notés, transports fiables et conseils sécurité adaptés.'
-  },
   solo: {
-    label: 'Solo classique',
+    label: 'Solo',
     hint: 'Voyage individuel confortable, étapes bien desservies et adresses accueillantes.'
   },
   friends: {
@@ -231,6 +223,7 @@ export class FormController {
       otherTransportInput: document.getElementById('inputOtherTransport'),
       accommodationChips: document.getElementById('accommodationChips'),
       hotelStandingChips: document.getElementById('hotelStandingChips'),
+      accommodationOptionsChips: document.getElementById('accommodationOptionsChips'),
       diningStyleChips: document.getElementById('diningStyleChips'),
       paceControl: document.getElementById('paceControl'),
       planningDetailSlider: document.getElementById('inputPlanningDetail'),
@@ -246,8 +239,6 @@ export class FormController {
       tripExpectationsHint: document.getElementById('tripExpectationsHint'),
       budgetControl: document.getElementById('budgetControl'),
       budgetCap: document.getElementById('inputBudgetCap'),
-      chkCompareMultiBudgets: document.getElementById('chkCompareMultiBudgets'),
-      organizedBudgetCheckboxes: document.getElementById('organizedBudgetCheckboxes'),
       formErrorBox: document.getElementById('formErrorBox'),
       prepLiveSummary: document.getElementById('prepLiveSummary'),
       btnGenerate: document.getElementById('btnGenerate'),
@@ -485,6 +476,15 @@ export class FormController {
       });
     }
 
+    // Multi-sélection options d'hébergement (optionnel : 0 ou plusieurs)
+    if (this.els.accommodationOptionsChips) {
+      this.els.accommodationOptionsChips.addEventListener('click', (e) => {
+        const chip = e.target.closest('.choice-chip');
+        if (!chip) return;
+        chip.classList.toggle('active');
+      });
+    }
+
     // Multi-sélection type de restauration
     if (this.els.diningStyleChips) {
       this.els.diningStyleChips.addEventListener('click', (e) => {
@@ -522,25 +522,6 @@ export class FormController {
     // Contrôles segmentés Rythme & Budget
     this.bindSegmentedControl(this.els.paceControl);
     this.bindSegmentedControl(this.els.budgetControl);
-
-    // Cases à cocher multi-budgets pour le comparatif tour-opérateurs
-    if (this.els.chkCompareMultiBudgets && this.els.organizedBudgetCheckboxes) {
-      const boxes = () => Array.from(this.els.organizedBudgetCheckboxes.querySelectorAll('input[type="checkbox"]'));
-
-      this.els.chkCompareMultiBudgets.addEventListener('change', () => {
-        if (this.els.chkCompareMultiBudgets.checked) {
-          boxes().forEach((b) => { b.checked = true; });
-        } else {
-          boxes().forEach((b) => { b.checked = false; });
-        }
-      });
-
-      this.els.organizedBudgetCheckboxes.addEventListener('change', () => {
-        const list = boxes();
-        const checkedCount = list.filter((b) => b.checked).length;
-        this.els.chkCompareMultiBudgets.checked = checkedCount > 0;
-      });
-    }
 
     if (this.els.returnAirportModeControl) {
       this.els.returnAirportModeControl.addEventListener('click', (e) => {
@@ -614,7 +595,8 @@ export class FormController {
   }
 
   setTravelerProfile(profile = 'couple', syncTravelers = true) {
-    const valid = profile in TRAVELER_PROFILE_META ? profile : 'couple';
+    const normalized = profile === 'backpacker_m' || profile === 'backpacker_f' ? 'solo' : profile;
+    const valid = normalized in TRAVELER_PROFILE_META ? normalized : 'couple';
     if (this.els.travelerProfileControl) {
       this.els.travelerProfileControl.querySelectorAll('[data-profile]').forEach((btn) => {
         btn.classList.toggle('active', btn.dataset.profile === valid);
@@ -640,7 +622,7 @@ export class FormController {
       this.els.adultsCount.textContent = '2';
       this.childrenAges = [];
       this.renderChildrenAges();
-    } else if (valid === 'backpacker_m' || valid === 'backpacker_f' || valid === 'solo') {
+    } else if (valid === 'solo') {
       this.adults = 1;
       this.els.adultsCount.textContent = '1';
       this.childrenAges = [];
@@ -724,11 +706,12 @@ export class FormController {
       : '';
     const travelers = `${c.adults} adulte${c.adults > 1 ? 's' : ''}${c.childrenAges.length > 0 ? ` + ${c.childrenAges.length} enfant${c.childrenAges.length > 1 ? 's' : ''}` : ''}`;
     const standing = c.hotelStandings?.[0] ? ` • ${c.hotelStandings.slice(0, 2).join(', ')}` : '';
+    const accomOpts = c.accommodationOptions?.length ? ` (${c.accommodationOptions.join(', ')})` : '';
     const dining = c.diningStyles?.[0] ? ` • ${c.diningStyles[0]}` : '';
     const hiking = c.hikingLevel && c.hikingLevel !== 'moderate' ? ` • ${HIKING_LEVEL_META[c.hikingLevel]?.shortLabel || ''}` : '';
     const magic = c.magicOpere ? ' • ✨ Magie IA' : ` • ${c.tripExpectations.length} priorité${c.tripExpectations.length > 1 ? 's' : ''}`;
     const eco = c.ecoResponsible ? ' • 🌿 Éco' : '';
-    this.els.prepLiveSummary.textContent = `${dest} • ${c.durationDays} jours • ${profileLabel} (${travelers}) • ${modeText}${advLabel}${standing}${dining}${hiking}${magic}${eco}`;
+    this.els.prepLiveSummary.textContent = `${dest} • ${c.durationDays} jours • ${profileLabel} (${travelers}) • ${modeText}${advLabel}${standing}${accomOpts}${dining}${hiking}${magic}${eco}`;
   }
 
   updateTripExpectationsHint() {
@@ -826,6 +809,7 @@ export class FormController {
   }
 
   setTransportMode(mode, resetOriginToDefault = false) {
+    const prevMapped = this.transportMode === 'cruise' ? 'ferry' : this.transportMode;
     const normalizedMode = mode === 'mixed' ? 'other' : mode;
     const preset = TRANSPORT_PRESETS[normalizedMode] || TRANSPORT_PRESETS.flight;
     this.transportMode = normalizedMode in TRANSPORT_PRESETS ? normalizedMode : 'flight';
@@ -890,11 +874,15 @@ export class FormController {
 
     if (this.els.transportComboCheckboxes) {
       const boxes = Array.from(this.els.transportComboCheckboxes.querySelectorAll('input[type="checkbox"]'));
+      const mappedVal = this.transportMode === 'cruise' ? 'ferry' : this.transportMode;
+      if (prevMapped && prevMapped !== mappedVal) {
+        const prevBox = boxes.find((b) => b.value === prevMapped);
+        if (prevBox) prevBox.checked = false;
+      }
       if (this.transportMode !== 'flight' && this.transportMode !== 'mixed') {
         const flightBox = boxes.find((b) => b.value === 'flight');
         if (flightBox) flightBox.checked = false;
       }
-      const mappedVal = this.transportMode === 'cruise' ? 'ferry' : this.transportMode;
       const targetBox = boxes.find((b) => b.value === mappedVal);
       if (targetBox) targetBox.checked = true;
       this.updateTransportComboHint();
@@ -1195,6 +1183,10 @@ export class FormController {
       ? Array.from(this.els.hotelStandingChips.querySelectorAll('.choice-chip.active')).map((btn) => btn.dataset.standing)
       : ['Confort (3★)'];
 
+    const accommodationOptions = this.els.accommodationOptionsChips
+      ? Array.from(this.els.accommodationOptionsChips.querySelectorAll('.choice-chip.active')).map((btn) => btn.dataset.accomOpt)
+      : [];
+
     const diningStyles = this.els.diningStyleChips
       ? Array.from(this.els.diningStyleChips.querySelectorAll('.choice-chip.active')).map((btn) => btn.dataset.dining)
       : ['Cuisine familiale / Bistrot'];
@@ -1229,10 +1221,6 @@ export class FormController {
             : findAirportsWithinRadius(homeCity, maxAirportDistanceKm)
           ).slice(0, 8)
         : [];
-
-    const organizedBudgetScales = this.els.organizedBudgetCheckboxes
-      ? Array.from(this.els.organizedBudgetCheckboxes.querySelectorAll('input[type="checkbox"]:checked')).map((b) => b.value)
-      : ['eco', 'mid', 'comfort', 'luxury'];
 
     const returnAirportMode =
       this.els.returnAirportModeControl?.querySelector('[data-return-mode].active')?.dataset.returnMode || 'auto';
@@ -1275,6 +1263,7 @@ export class FormController {
       adventureProfile: this.getAdventureProfile(),
       accommodations,
       hotelStandings: hotelStandings.length > 0 ? hotelStandings : ['Confort (3★)'],
+      accommodationOptions,
       diningStyles: diningStyles.length > 0 ? diningStyles : ['Cuisine familiale / Bistrot'],
       hikingLevel: this.getHikingLevel(),
       magicOpere,
@@ -1282,8 +1271,8 @@ export class FormController {
       pace,
       budgetLevel,
       budgetCapEur: rawCap ? Number(rawCap) : null,
-      compareMultiBudgets: Boolean(this.els.chkCompareMultiBudgets?.checked),
-      organizedBudgetScales: organizedBudgetScales.length > 0 ? organizedBudgetScales : ['eco', 'mid', 'comfort', 'luxury']
+      compareMultiBudgets: true,
+      organizedBudgetScales: ['eco', 'mid', 'comfort', 'luxury']
     };
   }
 
@@ -1311,19 +1300,6 @@ export class FormController {
     if (this.els.maxAirportDistance) {
       this.els.maxAirportDistance.value = String(criteria.maxAirportDistanceKm || 200);
       this.syncRadiusChips();
-    }
-    if (this.els.organizedBudgetCheckboxes) {
-      const scales =
-        Array.isArray(criteria.organizedBudgetScales) && criteria.organizedBudgetScales.length > 0
-          ? criteria.organizedBudgetScales
-          : ['eco', 'mid', 'comfort', 'luxury'];
-      this.els.organizedBudgetCheckboxes.querySelectorAll('input[type="checkbox"]').forEach((box) => {
-        box.checked = scales.includes(box.value);
-      });
-      if (this.els.chkCompareMultiBudgets) {
-        this.els.chkCompareMultiBudgets.checked =
-          typeof criteria.compareMultiBudgets === 'boolean' ? criteria.compareMultiBudgets : scales.length > 1;
-      }
     }
     this.refreshNearbyAirports(false);
     if (criteria.originLabel) {
@@ -1416,6 +1392,17 @@ export class FormController {
       }
     }
 
+    if (this.els.accommodationOptionsChips) {
+      const opts = new Set(Array.isArray(criteria.accommodationOptions) ? criteria.accommodationOptions : []);
+      const legacyStandings = Array.isArray(criteria.hotelStandings) ? criteria.hotelStandings : [];
+      if (legacyStandings.includes('Écologique / Labellisé')) opts.add('Écologique');
+      if (legacyStandings.includes('Insolite / Nature')) opts.add('Insolite');
+      if (legacyStandings.includes('Tout-inclus / Spa')) opts.add('Spa');
+      this.els.accommodationOptionsChips.querySelectorAll('.choice-chip').forEach((chip) => {
+        chip.classList.toggle('active', opts.has(chip.dataset.accomOpt));
+      });
+    }
+
     if (this.els.diningStyleChips) {
       const dinings =
         Array.isArray(criteria.diningStyles) && criteria.diningStyles.length > 0
@@ -1484,12 +1471,6 @@ export class FormController {
       this.els.maxAirportDistance.value = '200';
       this.syncRadiusChips();
     }
-    if (this.els.organizedBudgetCheckboxes) {
-      this.els.organizedBudgetCheckboxes.querySelectorAll('input[type="checkbox"]').forEach((box) => {
-        box.checked = true;
-      });
-      if (this.els.chkCompareMultiBudgets) this.els.chkCompareMultiBudgets.checked = true;
-    }
     this.refreshNearbyAirports(false);
     this.els.originAirport.value = '';
     this.syncOriginQuickChips();
@@ -1529,6 +1510,12 @@ export class FormController {
     if (this.els.hotelStandingChips) {
       this.els.hotelStandingChips.querySelectorAll('.choice-chip').forEach((chip) => {
         chip.classList.toggle('active', chip.dataset.standing === 'Confort (3★)');
+      });
+    }
+
+    if (this.els.accommodationOptionsChips) {
+      this.els.accommodationOptionsChips.querySelectorAll('.choice-chip').forEach((chip) => {
+        chip.classList.remove('active');
       });
     }
 

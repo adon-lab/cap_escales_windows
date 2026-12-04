@@ -1473,3 +1473,71 @@ textarea.json-paste-area {
     transform: rotate(360deg);
   }
 }
+
+
+/* Infos clés — Catégories dépliables à fort contraste sur Android */
+.infos-category-drawer {
+  padding: 0 !important;
+  border-radius: 18px !important;
+  margin-bottom: 10px !important;
+}
+
+.infos-category-drawer > summary.infos-category-summary {
+  padding: 12px 14px !important;
+}
+
+.infos-category-title {
+  font-size: 0.9rem !important;
+}
+
+.infos-category-body {
+  padding: 12px 14px 14px !important;
+}
+
+
+/* Onglet Synthèse — Barre inférieure fixe Material 3 sur Android */
+html[data-android-tab="summary"] main.app-shell {
+  padding-bottom: 84px !important;
+}
+
+.summary-bottom-bar {
+  position: fixed !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  z-index: 1210 !important;
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 4px !important;
+  padding: 5px 8px 7px !important;
+  border-radius: 0 !important;
+  background: #f3f6fa !important;
+  border-top: 1px solid #dce3ea !important;
+  border-left: none !important;
+  border-right: none !important;
+  border-bottom: none !important;
+  box-shadow: 0 -4px 14px rgba(15, 23, 42, 0.08) !important;
+}
+
+[data-theme="dark"] .summary-bottom-bar {
+  background: #171f26 !important;
+  border-top-color: #2a3640 !important;
+}
+
+.summary-bottom-tab {
+  min-height: 44px !important;
+  padding: 4px 2px !important;
+  border-radius: 14px !important;
+  font-size: 0.72rem !important;
+}
+
+.summary-bottom-tab.active {
+  background: #d6e9f5 !important;
+  color: #004e75 !important;
+  border-color: transparent !important;
+}
+
+[data-theme="dark"] .summary-bottom-tab.active {
+  background: #193f54 !important;
+  color: #e2e7ed !important;
+}
