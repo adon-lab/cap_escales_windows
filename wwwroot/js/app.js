@@ -21,7 +21,7 @@ import {
   highlightDayCard
 } from './ui/circuitsView.js';
 import { renderFlightsTab } from './ui/flightsView.js';
-import { renderSummaryTab } from './ui/summaryView.js';
+import { renderCustomizeTab, renderSummaryTab } from './ui/summaryView.js';
 import {
   buildGlobalTripSaveFileName,
   buildWordFileName,
@@ -54,10 +54,12 @@ class VacancesApp {
       advisoriesBanner: document.getElementById('advisoriesBanner'),
       organizedToursSection: document.getElementById('organizedToursSection'),
       tabButtons: document.querySelectorAll('.tab-btn'),
+      tabCustomize: document.getElementById('tabCustomize'),
       tabCircuits: document.getElementById('tabCircuits'),
       tabFlights: document.getElementById('tabFlights'),
       tabTours: document.getElementById('tabTours'),
       tabSummary: document.getElementById('tabSummary'),
+      customizeContent: document.getElementById('customizeContent'),
       toursTabCount: document.getElementById('toursTabCount'),
       circuitsCardsGrid: document.getElementById('circuitsCardsGrid'),
       selectedCircuitHeader: document.getElementById('selectedCircuitHeader'),
@@ -1003,11 +1005,22 @@ class VacancesApp {
     const caps = await this.ensureHostCapabilities();
     if (caps.pdfExport || window.chrome?.webview?.postMessage) {
       const { cleanup, suggestedFileName } = preparePdfPrintDom(pdfOptions);
+      const isAndroid = document.documentElement.classList.contains('is-android-app');
       try {
+        if (isAndroid) {
+          document.body.classList.add('print-clean-pdf-screen');
+          window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+        }
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        if (isAndroid) {
+          await new Promise((resolve) => setTimeout(resolve, 160));
+        }
+        const pdfEl = document.getElementById('printCleanPdfContainer');
+        const contentHeightPx = pdfEl ? Math.ceil(pdfEl.scrollHeight) : 0;
         const res = await this.requestHostFileAction({
           type: 'save_pdf_file',
           suggestedFileName,
+          contentHeightPx,
           lastDirectory: store.getPreferredSaveDirectory(),
           dialogTitle: 'Enregistrer le carnet de voyage en PDF — Cap & Escales'
         });
@@ -1117,6 +1130,7 @@ class VacancesApp {
     if (this.els.daysTimeline) this.els.daysTimeline.innerHTML = '';
     if (this.els.flightsContent) this.els.flightsContent.innerHTML = '';
     if (this.els.summaryContent) this.els.summaryContent.innerHTML = '';
+    if (this.els.customizeContent) this.els.customizeContent.innerHTML = '';
     if (this.els.organizedToursSection) this.els.organizedToursSection.innerHTML = '';
     if (this.els.circuitEventsContent) this.els.circuitEventsContent.innerHTML = '';
     if (this.els.circuitEventsCountBadge) this.els.circuitEventsCountBadge.hidden = true;
@@ -1932,6 +1946,7 @@ class VacancesApp {
       } else {
         this.showViewState('results');
         this.applyCircuitTheme();
+        if (this.els.tabCustomize) this.els.tabCustomize.hidden = tabName !== 'customize';
         this.els.tabCircuits.hidden = tabName !== 'circuits';
         this.els.tabTours.hidden = tabName !== 'tours';
         this.els.tabFlights.hidden = tabName !== 'flights';
@@ -2041,10 +2056,10 @@ class VacancesApp {
       } else if (comboModes.length > 1) {
         tabTransportLabel.textContent =
           comboModes.length <= 3
-            ? `4. ${comboModes.map((m) => comboTabNames[m] || m).join(' + ')}`
-            : `4. Transports (${comboModes.length} modes)`;
+            ? `5. ${comboModes.map((m) => comboTabNames[m] || m).join(' + ')}`
+            : `5. Transports (${comboModes.length} modes)`;
       } else {
-        tabTransportLabel.textContent = getTransportModeMeta(mode).tabLabel;
+        tabTransportLabel.textContent = getTransportModeMeta(mode).tabLabel.replace(/^4\./, '5.');
       }
     }
     if (tabTransportIcon) {
@@ -2192,9 +2207,67 @@ class VacancesApp {
       onToast: (msg, variant) => this.modalController.showToast(msg, variant)
     });
 
-    // Onglet 3 : Récapitulatif, Budget, Checklist & Exports
+    // Onglet Personnalisation (Mes choix & Remanier le planning)
     const prefillDay = this.pendingBookingDay;
     this.pendingBookingDay = null;
+    if (this.els.customizeContent) {
+      renderCustomizeTab(this.els.customizeContent, {
+        criteria,
+        plan,
+        circuit: selectedCircuit,
+        prefillBookingDay: prefillDay,
+        onBookingsChanged: () => {
+          this.renderCurrentResults();
+        },
+        onPreviewAttachment: (att) => {
+          this.modalController.openImagePreviewModal(att);
+        },
+        onAdaptTripWithBookings: () => {
+          const listLines = (store.customBookings || []).map((bk) => {
+            if (bk.type === 'accommodation') {
+              return `J${bk.dayNumber} (${bk.nights || 1} nuit${(bk.nights || 1) > 1 ? 's' : ''}) — Hébergement imposé : ${bk.name}${bk.addressOrNote ? ` (${bk.addressOrNote})` : ''}`;
+            }
+            if (bk.type === 'restaurant') {
+              return `J${bk.dayNumber} (${bk.mealSlot === 'lunch' ? 'Midi' : 'Soir'}) — Restaurant imposé : ${bk.name}${bk.addressOrNote ? ` (${bk.addressOrNote})` : ''}`;
+            }
+            return `J${bk.dayNumber} — Sortie / Visite imposée : ${bk.name}${bk.addressOrNote ? ` (${bk.addressOrNote})` : ''}`;
+          });
+          const instruction = `Intègre mes hébergements, restaurants et sorties choisis personnellement et adapte les trajets et visites des journées concernées autour de ces emplacements :\n- ${listLines.join('\n- ')}`;
+          this.modalController.openAdjustTripModal('ai', instruction);
+        },
+        onDuplicateDay: (dayNumber) => {
+          if (store.duplicateDayOnPlace(dayNumber)) {
+            this.formController.applyCriteria(store.criteria);
+            this.renderCurrentResults();
+            this.modalController.showToast(`+1 nuit ajoutée après le Jour ${dayNumber} (dates, liens et budgets mis à jour).`, 'success');
+          }
+        },
+        onRemoveDay: (dayNumber) => {
+          if (store.removeDayFromCircuit(dayNumber)) {
+            this.formController.applyCriteria(store.criteria);
+            this.renderCurrentResults();
+            this.modalController.showToast(`Jour ${dayNumber} retiré et itinéraire renuméroté.`, 'warning');
+          }
+        },
+        onUndoPlanning: () => {
+          const undone = store.undoLastPlanningChange();
+          if (undone) {
+            this.formController.applyCriteria(store.criteria);
+            this.renderCurrentResults();
+            this.modalController.showToast(`Annulé : ${undone}`, 'info');
+          }
+        },
+        onPatchDay: (dayNumber, locationName) => {
+          this.modalController.openAdjustTripModal(
+            'ai',
+            `Modifie uniquement le Jour ${dayNumber}${locationName ? ` (${locationName})` : ''} : `
+          );
+        },
+        onToast: (msg, variant) => this.modalController.showToast(msg, variant)
+      });
+    }
+
+    // Onglet Récapitulatif, Budget, Checklist & Exports
     renderSummaryTab(this.els.summaryContent, {
       criteria,
       plan,

@@ -7570,3 +7570,130 @@ textarea.form-textarea:focus {
   color: #7dd3fc;
   background: rgba(11, 110, 153, 0.22);
 }
+
+
+/* ==========================================================================
+   Onglet Personnalisation — En-tête, Sous-onglets & Remanier le planning
+   ========================================================================== */
+.customize-intro-card {
+  background: linear-gradient(135deg, #eef6fb 0%, #f8fbfd 100%);
+  border: 1px solid var(--ocean-200);
+}
+
+[data-theme="dark"] .customize-intro-card {
+  background: linear-gradient(135deg, rgba(11, 110, 153, 0.2) 0%, #171f26 100%);
+  border-color: #2b4254;
+}
+
+.customize-subtabs-bar {
+  position: sticky;
+  bottom: 10px;
+  z-index: 95;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-lg);
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+  backdrop-filter: blur(10px);
+}
+
+[data-theme="dark"] .customize-subtabs-bar {
+  background: rgba(23, 31, 38, 0.96);
+  border-color: #2c3a46;
+}
+
+.customize-subtab-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 8px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.customize-subtab-btn.active {
+  background: var(--ocean-700);
+  color: #ffffff;
+}
+
+.customize-subtab-badge {
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--coral-500);
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.customize-subtab-btn.active .customize-subtab-badge {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.planning-undo-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  border-radius: var(--radius-md);
+  background: #fef3c7;
+  border: 1px solid #f59e0b;
+  color: #78350f;
+}
+
+[data-theme="dark"] .planning-undo-bar {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #fde68a;
+}
+
+.planning-days-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.planning-day-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--sand-50);
+  border: 1px solid var(--border-subtle);
+}
+
+[data-theme="dark"] .planning-day-row {
+  background: #1b242c;
+  border-color: #2c3a46;
+}
+
+.planning-day-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.planning-day-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}

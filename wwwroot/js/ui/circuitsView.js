@@ -1188,17 +1188,6 @@ export function renderCircuitsTab({
               </ul>
               ${detailedDrawersHtml}
               <div class="day-quick-edit-bar no-print">
-                <button type="button" class="btn btn-outline btn-xs js-duplicate-day" data-day-number="${day.dayNumber}" title="Ajoute une journée supplémentaire sur cette même étape sans regénérer">
-                  + 1 nuit ici
-                </button>
-                ${
-                  days.length > 2
-                    ? `<button type="button" class="btn btn-ghost btn-xs btn-danger-text js-remove-day" data-day-number="${day.dayNumber}" title="Retire cette journée et décale automatiquement le reste">Retirer ce jour</button>`
-                    : ''
-                }
-                <button type="button" class="btn btn-secondary btn-xs js-patch-specific-day" data-day-number="${day.dayNumber}" data-day-location="${escapeHtml(day.locationName)}" title="Demander à l'assistant d'adapter cette journée uniquement">
-                  Adapter cette journée…
-                </button>
                 <button type="button" class="btn btn-outline btn-xs js-add-custom-booking-day" data-day-number="${day.dayNumber}" title="Ajouter directement sur cette journée : hébergement, restaurant, idée de visite, sortie ou chose à éviter">
                   + Ajouter sur ce jour (Hôtel, Resto, Visite, À éviter)
                 </button>

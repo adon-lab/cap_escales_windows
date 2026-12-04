@@ -576,3 +576,194 @@
     color: #64748b !important;
   }
 }
+
+/* ==========================================================================
+   Style Word-identique pour #printCleanPdfContainer (@media print & Android)
+   ========================================================================== */
+body.print-clean-pdf-screen {
+  background: #ffffff !important;
+  color: #1e2f3b !important;
+  margin: 0 !important;
+  padding: 16px !important;
+}
+
+body.print-clean-pdf-screen .app-header,
+body.print-clean-pdf-screen .app-shell,
+body.print-clean-pdf-screen .modal-backdrop,
+body.print-clean-pdf-screen .toast-container,
+body.print-clean-pdf-screen #androidVoyageBottomBar,
+body.print-clean-pdf-screen #summaryBottomBar,
+body.print-clean-pdf-screen #customizeSubTabsBar {
+  display: none !important;
+}
+
+body.print-clean-pdf-screen #printCleanPdfContainer,
+body.print-clean-pdf #printCleanPdfContainer {
+  display: block !important;
+  background: #ffffff !important;
+  color: #1e2f3b !important;
+  font-family: 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif !important;
+  font-size: 9.8pt !important;
+  line-height: 1.45 !important;
+}
+
+#printCleanPdfContainer .pdf-doc-header {
+  padding: 0 0 10px 0 !important;
+  margin-bottom: 14px !important;
+  border-bottom: 2.5px solid #e86a50 !important;
+}
+
+#printCleanPdfContainer h1 {
+  font-size: 20pt !important;
+  color: #064e70 !important;
+  margin: 0 0 4px !important;
+  font-weight: 700 !important;
+}
+
+#printCleanPdfContainer .pdf-doc-meta {
+  margin: 0 !important;
+  font-size: 10pt !important;
+  color: #4a5e6d !important;
+}
+
+#printCleanPdfContainer h2 {
+  font-size: 13.5pt !important;
+  color: #064e70 !important;
+  border-bottom: 1.5px solid #0b6e99 !important;
+  padding-bottom: 4px !important;
+  margin: 16px 0 8px !important;
+  font-weight: 700 !important;
+}
+
+#printCleanPdfContainer h3 {
+  font-size: 11pt !important;
+  color: #0b6e99 !important;
+  margin: 10px 0 4px !important;
+  font-weight: 700 !important;
+}
+
+#printCleanPdfContainer .pdf-callout {
+  padding: 9px 12px !important;
+  margin: 8px 0 12px !important;
+  border: 1px solid #0b6e99 !important;
+  border-left: 5px solid #0b6e99 !important;
+  border-radius: 4px !important;
+  background: #e5f3f9 !important;
+  color: #1e2f3b !important;
+  break-inside: avoid !important;
+}
+
+#printCleanPdfContainer .pdf-callout > strong {
+  display: block !important;
+  color: #064e70 !important;
+  font-size: 10pt !important;
+  margin-bottom: 4px !important;
+}
+
+#printCleanPdfContainer .pdf-callout p {
+  margin: 2px 0 !important;
+  font-size: 9.2pt !important;
+}
+
+#printCleanPdfContainer .pdf-callout--ocean {
+  background: #e5f3f9 !important;
+  border-color: #0b6e99 !important;
+}
+
+#printCleanPdfContainer .pdf-callout--green {
+  background: #e7f6f2 !important;
+  border-color: #1f8a70 !important;
+}
+
+#printCleanPdfContainer .pdf-callout--amber {
+  background: #fef6e6 !important;
+  border-color: #c47d17 !important;
+}
+
+#printCleanPdfContainer .pdf-callout--danger {
+  background: #fdeeee !important;
+  border-color: #c93b3b !important;
+}
+
+#printCleanPdfContainer .pdf-callout--coral {
+  background: #fdf0ec !important;
+  border-color: #e86a50 !important;
+}
+
+#printCleanPdfContainer .pdf-table {
+  width: 100% !important;
+  border-collapse: collapse !important;
+  margin: 6px 0 12px !important;
+  font-size: 9pt !important;
+}
+
+#printCleanPdfContainer .pdf-table th {
+  background: #064e70 !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  padding: 6px 8px !important;
+  text-align: left !important;
+  border: 1px solid #064e70 !important;
+}
+
+#printCleanPdfContainer .pdf-table td {
+  padding: 6px 8px !important;
+  border-top: 1px solid #e2d9cb !important;
+  border-bottom: 1px solid #e2d9cb !important;
+  color: #1e2f3b !important;
+  vertical-align: top !important;
+}
+
+#printCleanPdfContainer .pdf-table tbody tr:nth-child(even) td {
+  background: #f8f5f0 !important;
+}
+
+#printCleanPdfContainer .pdf-table tr.pdf-table-total td {
+  background: #e5f3f9 !important;
+  color: #064e70 !important;
+  border-top: 1.5px solid #064e70 !important;
+  border-bottom: 1.5px solid #064e70 !important;
+}
+
+#printCleanPdfContainer .pdf-day-card {
+  margin-bottom: 10px !important;
+  padding: 6px 0 8px !important;
+  border-bottom: 1px solid #e2d9cb !important;
+  break-inside: avoid !important;
+}
+
+#printCleanPdfContainer .pdf-day-sub {
+  margin: 0 0 4px !important;
+  font-size: 9.2pt !important;
+  color: #1e2f3b !important;
+}
+
+#printCleanPdfContainer .pdf-list {
+  margin: 3px 0 5px !important;
+  padding-left: 18px !important;
+  font-size: 9.2pt !important;
+}
+
+#printCleanPdfContainer .pdf-list li {
+  margin-bottom: 2px !important;
+}
+
+#printCleanPdfContainer .pdf-tip {
+  margin: 4px 0 !important;
+  font-size: 9pt !important;
+  color: #4a5e6d !important;
+}
+
+#printCleanPdfContainer a {
+  color: #0b6e99 !important;
+  text-decoration: underline !important;
+}
+
+#printCleanPdfContainer .pdf-doc-footer {
+  margin-top: 16px !important;
+  padding-top: 6px !important;
+  border-top: 1px solid #e2d9cb !important;
+  text-align: center !important;
+  font-size: 8.5pt !important;
+  color: #4a5e6d !important;
+}

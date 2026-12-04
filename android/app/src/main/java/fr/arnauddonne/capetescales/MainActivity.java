@@ -254,6 +254,13 @@ public class MainActivity extends Activity {
             "  const splash = document.getElementById('splashOverlay');" +
             "  if (splash && !splash.hidden) { document.getElementById('btnDismissSplash')?.click(); return 'handled'; }" +
             "  const actTab = document.querySelector('#mainTabsBar .tab-btn[data-tab].active')?.dataset?.tab || 'prepare';" +
+            "  if (actTab === 'customize') {" +
+            "    const cAct = document.querySelector('#customizeSubTabsBar .customize-subtab-btn.active')?.dataset?.customizeView || 'bookings';" +
+            "    if (cAct !== 'bookings') {" +
+            "      document.querySelector('#customizeSubTabsBar [data-customize-view=\"bookings\"]')?.click();" +
+            "      return 'handled';" +
+            "    }" +
+            "  }" +
             "  if (actTab === 'circuits') {" +
             "    const vView = document.documentElement.getAttribute('data-android-voyage-view') || 'itinerary';" +
             "    if (vView !== 'itinerary') {" +
@@ -629,7 +636,8 @@ public class MainActivity extends Activity {
                     if (!suggestedName.toLowerCase(Locale.ROOT).endsWith(".pdf")) {
                         suggestedName = suggestedName + ".pdf";
                     }
-                    File pdfFile = exportWebViewToPdfFile(suggestedName);
+                    int contentHeightPx = root.optInt("contentHeightPx", 0);
+                    File pdfFile = exportWebViewToPdfFile(suggestedName, contentHeightPx);
                     if (pdfFile != null) {
                         try (java.io.FileInputStream fis = new java.io.FileInputStream(pdfFile)) {
                             copyToUserDefaultFolderIfConfigured(pdfFile.getName(), "application/pdf", readAllBytes(fis));
@@ -814,7 +822,7 @@ public class MainActivity extends Activity {
             obj.put("openFolder", true);
             obj.put("defaultFolder", getSavedFolderDisplayPath());
             obj.put("platform", "android");
-            obj.put("version", "2.6.0");
+            obj.put("version", "2.7.0");
             deliverToWeb(obj);
         } catch (JSONException ignored) {
         }
@@ -919,12 +927,19 @@ public class MainActivity extends Activity {
         return dir;
     }
 
-    private File exportWebViewToPdfFile(String fileName) {
+    private File exportWebViewToPdfFile(String fileName, int contentHeightPx) {
+        int prevLayerType = webView.getLayerType();
         try {
             int viewW = webView.getWidth();
             if (viewW <= 0) return null;
-            int contentH = Math.max(webView.getHeight(), (int) (webView.getContentHeight() * webView.getScale()));
+            float density = getResources().getDisplayMetrics().density;
+            int domH = contentHeightPx > 0 ? (int) Math.ceil(contentHeightPx * density) : 0;
+            int webH = (int) Math.ceil(webView.getContentHeight() * webView.getScale());
+            int contentH = Math.max(domH, Math.max(webView.getHeight(), webH));
             if (contentH <= 0) return null;
+
+            webView.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+            webView.scrollTo(0, 0);
 
             final int pageW = 595;
             final int pageH = 842;
@@ -933,7 +948,7 @@ public class MainActivity extends Activity {
             final float printableH = pageH - (margin * 2);
             final float scale = printableW / viewW;
             final int sliceViewH = Math.max(1, (int) Math.floor(printableH / scale));
-            final int totalPages = Math.min(40, (int) Math.ceil((double) contentH / sliceViewH));
+            final int totalPages = Math.min(80, Math.max(1, (int) Math.ceil((double) contentH / sliceViewH)));
 
             PdfDocument pdf = new PdfDocument();
             int prevScrollX = webView.getScrollX();
@@ -943,6 +958,7 @@ public class MainActivity extends Activity {
                 PdfDocument.PageInfo info = new PdfDocument.PageInfo.Builder(pageW, pageH, p + 1).create();
                 PdfDocument.Page page = pdf.startPage(info);
                 Canvas canvas = page.getCanvas();
+                canvas.drawColor(android.graphics.Color.WHITE);
                 canvas.save();
                 canvas.translate(margin, margin);
                 canvas.scale(scale, scale);
@@ -965,6 +981,8 @@ public class MainActivity extends Activity {
             return outFile;
         } catch (Exception e) {
             return null;
+        } finally {
+            webView.setLayerType(prevLayerType, null);
         }
     }
 

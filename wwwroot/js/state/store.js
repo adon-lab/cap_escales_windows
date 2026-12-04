@@ -222,10 +222,14 @@ class AppStore {
     this.activeTab = 'circuits'; // 'circuits' | 'flights' | 'tours' | 'summary'
     this.activeDayNumber = 1;
     this.expandedDays = new Set([1]);
+    this.planningUndoStack = [];
     this.expandAllDays = false;
     this.itineraryViewMode = 'simple'; // 'simple' | 'detailed'
-    this.activeTransportSubTab = 'primary'; // 'primary' | 'secondary'
+    this.activeTransportSubTab = 'primary';
+    this.planningUndoStack = []; // 'primary' | 'secondary'
     this.activeSummaryView = 'exports'; // 'exports' | 'budget' | 'checklist' | 'notes'
+    this.activeCustomizeSubTab = 'bookings'; // 'bookings' | 'planning'
+    this.planningUndoStack = [];
     this.checklistState = {};
     this.customChecklistItems = [];
     this.personalNotes = [];
@@ -275,8 +279,10 @@ class AppStore {
     this.selectedCircuitId = selectedCircuitId || plan?.circuits?.[0]?.id || null;
     this.activeDayNumber = 1;
     this.expandedDays = new Set([1]);
+    this.planningUndoStack = [];
     this.expandAllDays = false;
     this.activeTransportSubTab = 'primary';
+    this.planningUndoStack = [];
     this.checklistState = { ...checklistState };
     this.customChecklistItems = [...customChecklistItems];
     this.personalNotes = Array.isArray(personalNotes) ? structuredClone(personalNotes) : [];
@@ -307,8 +313,10 @@ class AppStore {
     this.activeTab = 'prepare';
     this.activeDayNumber = 1;
     this.expandedDays = new Set([1]);
+    this.planningUndoStack = [];
     this.expandAllDays = false;
     this.activeTransportSubTab = 'primary';
+    this.planningUndoStack = [];
     this.checklistState = {};
     this.customChecklistItems = [];
     this.personalNotes = [];
@@ -340,6 +348,7 @@ class AppStore {
     this.selectedCircuitId = circuitId;
     this.activeDayNumber = 1;
     this.expandedDays = new Set([1]);
+    this.planningUndoStack = [];
     this.forceRoundTripPreview = this.criteria?.returnAirportMode === 'same';
     this.syncCustomBookingsToActiveCircuit();
   }
@@ -1122,11 +1131,50 @@ class AppStore {
   /**
    * Ajoute localement +1 nuit sur l'étape du jour sélectionné (circuit actif).
    */
+  pushPlanningSnapshot(actionLabel = 'Modification du planning') {
+    const circuit = this.getSelectedCircuit();
+    if (!circuit || !this.criteria) return;
+    this.planningUndoStack.push({
+      label: actionLabel,
+      circuitId: circuit.id,
+      days: structuredClone(circuit.days || []),
+      budgetEstimateEur: circuit.budgetEstimateEur ? structuredClone(circuit.budgetEstimateEur) : null,
+      baseBudgetEstimateEur: circuit._baseBudgetEstimateEur ? structuredClone(circuit._baseBudgetEstimateEur) : null,
+      durationDays: this.criteria.durationDays,
+      startDate: this.criteria.startDate,
+      endDate: this.criteria.endDate,
+      activeDayNumber: this.activeDayNumber
+    });
+    if (this.planningUndoStack.length > 15) {
+      this.planningUndoStack.shift();
+    }
+  }
+
+  undoLastPlanningChange() {
+    if (!Array.isArray(this.planningUndoStack) || this.planningUndoStack.length === 0) return null;
+    const snap = this.planningUndoStack.pop();
+    const circuit = this.plan?.circuits?.find((c) => c.id === snap.circuitId) || this.getSelectedCircuit();
+    if (!circuit || !this.criteria) return null;
+    circuit.days = snap.days;
+    if (snap.budgetEstimateEur) circuit.budgetEstimateEur = snap.budgetEstimateEur;
+    if (snap.baseBudgetEstimateEur) circuit._baseBudgetEstimateEur = snap.baseBudgetEstimateEur;
+    this.criteria.durationDays = snap.durationDays;
+    this.criteria.startDate = snap.startDate;
+    this.criteria.endDate = snap.endDate;
+    this.activeDayNumber = snap.activeDayNumber || 1;
+    this.liveFlightsCache = {};
+    this.syncCustomBookingsToActiveCircuit();
+    this.syncCurrentTripIfSaved();
+    return snap.label;
+  }
+
   duplicateDayOnPlace(dayNumber) {
     const circuit = this.getSelectedCircuit();
     if (!circuit || !Array.isArray(circuit.days) || !this.criteria) return false;
     const idx = circuit.days.findIndex((d) => d.dayNumber === dayNumber);
     if (idx < 0) return false;
+    this.pushPlanningSnapshot(`Suppression du Jour ${dayNumber}`);
+    this.pushPlanningSnapshot(`+1 nuit après le Jour ${dayNumber}`);
 
     const base = circuit.days[idx];
     const newDay = {
@@ -1188,6 +1236,7 @@ class AppStore {
     if (!circuit || !Array.isArray(circuit.days) || circuit.days.length <= 2 || !this.criteria) return false;
     const idx = circuit.days.findIndex((d) => d.dayNumber === dayNumber);
     if (idx < 0) return false;
+    this.pushPlanningSnapshot(`Suppression du Jour ${dayNumber}`);
 
     const prevDuration = Math.max(2, Number(this.criteria.durationDays) || circuit.days.length);
     circuit.days.splice(idx, 1);

@@ -14,7 +14,7 @@ import {
   downloadWordFile,
   triggerPdfPrint
 } from '../services/exporter.js';
-import { compressImageFileToDataUrl, escapeHtml, formatEur } from '../utils/formatters.js';
+import { addDaysToIso, compressImageFileToDataUrl, escapeHtml, formatDateFr, formatEur } from '../utils/formatters.js';
 
 function renderSummaryBookingThumbs(attachments) {
   const list = Array.isArray(attachments)
@@ -672,12 +672,410 @@ export function renderSummaryTab(
         </div>
       </div>
 
-      <!-- Mes hébergements, restaurants & sorties personnels (affiché dans Budget) -->
-      <section id="customBookingsSection" class="card custom-bookings-card" data-summary-section="budget" ${activeSummaryView !== 'budget' ? 'hidden' : ''}>
+      <!-- Barre de navigation inférieure de l'onglet Synthèse -->
+      <nav id="summaryBottomBar" class="summary-bottom-bar no-print" aria-label="Sections de l'onglet Synthèse">
+        <button type="button" class="summary-bottom-tab ${activeSummaryView === 'exports' ? 'active' : ''}" data-summary-view="exports">
+          <span class="summary-bottom-ico">📤</span>
+          <span class="summary-bottom-lbl">Exports</span>
+        </button>
+        <button type="button" class="summary-bottom-tab ${activeSummaryView === 'budget' ? 'active' : ''}" data-summary-view="budget">
+          <span class="summary-bottom-ico">💶</span>
+          <span class="summary-bottom-lbl">Budget</span>
+        </button>
+        <button type="button" class="summary-bottom-tab ${activeSummaryView === 'checklist' ? 'active' : ''}" data-summary-view="checklist">
+          <span class="summary-bottom-ico">✅<span class="summary-bottom-badge">${checkedItems}/${totalItems}</span></span>
+          <span class="summary-bottom-lbl">Checklist</span>
+        </button>
+        <button type="button" class="summary-bottom-tab ${activeSummaryView === 'notes' ? 'active' : ''}" data-summary-view="notes">
+          <span class="summary-bottom-ico">📝${notes.length > 0 ? `<span class="summary-bottom-badge">${notes.length}</span>` : ''}</span>
+          <span class="summary-bottom-lbl">Notes</span>
+        </button>
+      </nav>
+    </div>
+  `;
+
+  // Navigation entre Exports / Budget / Checklist / Notes depuis la barre inférieure
+  container.querySelectorAll('#summaryBottomBar [data-summary-view]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const targetView = btn.dataset.summaryView || 'exports';
+      store.activeSummaryView = targetView;
+      container.querySelectorAll('[data-summary-section]').forEach((sec) => {
+        sec.hidden = sec.dataset.summarySection !== targetView;
+      });
+      container.querySelectorAll('#summaryBottomBar [data-summary-view]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.summaryView === targetView);
+      });
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    });
+  });
+
+  const rerender = (opts = {}) =>
+    renderSummaryTab(container, {
+      criteria,
+      plan,
+      circuit,
+      onTripSaved,
+      onSaveTripFile,
+      onOpenExportFolder,
+      onOpenRoadbookShare,
+      onExportWordFile,
+      onExportPdfFile,
+      onBookingsChanged,
+      onAdaptTripWithBookings,
+      onPreviewAttachment,
+      prefillBookingDay,
+      onToast,
+      ...opts
+    });
+
+  // Événements checklist
+  container.querySelectorAll('.js-checklist-box').forEach((box) => {
+    box.addEventListener('change', () => {
+      store.toggleChecklistItem(box.dataset.key);
+      rerender();
+    });
+  });
+
+  container.querySelectorAll('.js-edit-custom-item').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      rerender({ editingChecklistIdx: Number(btn.dataset.customIndex) });
+      const inp = container.querySelector('.js-edit-checklist-input');
+      if (inp) {
+        inp.focus();
+        inp.select();
+      }
+    });
+  });
+
+  container.querySelectorAll('.js-delete-custom-item').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.customIndex);
+      if (store.removeCustomChecklistItem(idx)) {
+        rerender();
+        onToast('Élément retiré de la checklist.', 'info');
+      }
+    });
+  });
+
+  const saveEditBtn = container.querySelector('.js-save-checklist-edit');
+  if (saveEditBtn) {
+    const commitEdit = () => {
+      const inp = container.querySelector('.js-edit-checklist-input');
+      const idx = Number(saveEditBtn.dataset.customIndex);
+      if (inp && store.updateCustomChecklistItem(idx, inp.value)) {
+        rerender();
+        onToast('Élément de checklist modifié.', 'success');
+      }
+    };
+    saveEditBtn.addEventListener('click', commitEdit);
+    const editInp = container.querySelector('.js-edit-checklist-input');
+    if (editInp) {
+      editInp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          commitEdit();
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          rerender();
+        }
+      });
+    }
+  }
+
+  const cancelEditBtn = container.querySelector('.js-cancel-checklist-edit');
+  if (cancelEditBtn) {
+    cancelEditBtn.addEventListener('click', () => rerender());
+  }
+
+  const addForm = container.querySelector('#addChecklistForm');
+  addForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const input = container.querySelector('#inputNewChecklistItem');
+    if (store.addCustomChecklistItem(input.value)) {
+      rerender();
+    }
+  });
+
+  // Événements notes personnelles (filtres, ajout, modification, suppression)
+  container.querySelectorAll('.js-note-filter-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      store.activeNoteCategoryFilter = btn.dataset.noteFilter || 'all';
+      rerender();
+    });
+  });
+
+  const resetNoteFilterBtn = container.querySelector('.js-reset-note-filter');
+  if (resetNoteFilterBtn) {
+    resetNoteFilterBtn.addEventListener('click', () => {
+      store.activeNoteCategoryFilter = 'all';
+      rerender();
+    });
+  }
+
+  const addNoteForm = container.querySelector('#addPersonalNoteForm');
+  if (addNoteForm) {
+    addNoteForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const titleInp = container.querySelector('#inputNewNoteTitle');
+      const detailInp = container.querySelector('#inputNewNoteDetail');
+      const categorySel = container.querySelector('#selectNewNoteCategory');
+      const added = store.addPersonalNote(titleInp?.value, detailInp?.value, categorySel?.value);
+      if (added) {
+        if (store.activeNoteCategoryFilter !== 'all' && store.activeNoteCategoryFilter !== added.category) {
+          store.activeNoteCategoryFilter = added.category;
+        }
+        rerender();
+        onToast('Note personnelle ajoutée.', 'success');
+      }
+    });
+  }
+
+  container.querySelectorAll('.js-edit-note').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      rerender({ editingNoteId: btn.dataset.noteId });
+      const inp = container.querySelector('.js-edit-note-title');
+      if (inp) inp.focus();
+    });
+  });
+
+  container.querySelectorAll('.js-delete-note').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (store.removePersonalNote(btn.dataset.noteId)) {
+        rerender();
+        onToast('Note personnelle supprimée.', 'info');
+      }
+    });
+  });
+
+  const editNoteForm = container.querySelector('.personal-note-edit-form');
+  if (editNoteForm) {
+    editNoteForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const titleInp = editNoteForm.querySelector('.js-edit-note-title');
+      const detailInp = editNoteForm.querySelector('.js-edit-note-detail');
+      const catSel = editNoteForm.querySelector('.js-edit-note-category');
+      if (store.updatePersonalNote(editNoteForm.dataset.noteId, titleInp?.value, detailInp?.value, catSel?.value)) {
+        rerender();
+        onToast('Note personnelle mise à jour.', 'success');
+      }
+    });
+    const cancelNoteBtn = editNoteForm.querySelector('.js-cancel-note-edit');
+    if (cancelNoteBtn) {
+      cancelNoteBtn.addEventListener('click', () => rerender());
+    }
+  }
+
+  // Sélecteur de périmètre d'export (1 voyage ou les 3 solutions)
+  container.querySelectorAll('.js-export-scope-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      store.exportScope = btn.dataset.exportScope === 'all' ? 'all' : 'current';
+      rerender();
+    });
+  });
+
+  // Sauvegarde dans un emplacement choisi + sauvegarde locale Mes voyages
+  container.querySelector('#btnSaveTrip').addEventListener('click', async () => {
+    if (typeof onSaveTripFile === 'function') {
+      await onSaveTripFile();
+      rerender();
+      return;
+    }
+    store.saveCurrentTrip();
+    onTripSaved();
+    rerender();
+    onToast('Voyage sauvegardé localement dans Mes voyages.', 'success');
+  });
+
+  container.querySelector('#btnOpenDefaultFolder')?.addEventListener('click', () => {
+    if (typeof onOpenExportFolder === 'function') {
+      onOpenExportFolder();
+    }
+  });
+
+  container.querySelector('#chkSavePromptAndJsonSidecar')?.addEventListener('change', (e) => {
+    store.updateSettings({ savePromptAndJsonWithTrip: Boolean(e.target.checked) });
+  });
+
+  // Export Road Book Smartphone HTML (local, e-mail ou Google Drive)
+  container.querySelector('#btnExportRoadbookHtml').addEventListener('click', () => {
+    try {
+      const htmlStr = buildMobileRoadbookHtml({
+        criteria,
+        plan,
+        circuit,
+        circuits: isAllExport ? allCircuits : null,
+        personalNotes: store.personalNotes,
+        customBookings: store.customBookings
+      });
+      const suggestedFileName = buildRoadbookFileName(
+        plan.destination,
+        circuit.title,
+        isAllExport ? allCircuits.length : 0,
+        criteria?.startDate
+      );
+      if (typeof onOpenRoadbookShare === 'function') {
+        onOpenRoadbookShare({
+          htmlStr,
+          suggestedFileName,
+          destination: plan.destination,
+          tripTitle: isAllExport
+            ? `${plan.destination} (${allCircuits.length} solutions)`
+            : `${plan.destination} — ${circuit.title}`,
+          periodLabel: plan.seasonSummary?.periodLabel || '',
+          isAllExport,
+          solutionsCount: isAllExport ? allCircuits.length : 1
+        });
+        return;
+      }
+      downloadMobileRoadbookHtml(htmlStr, plan.destination, circuit.title, {
+        allCount: isAllExport ? allCircuits.length : 0,
+        startDate: criteria?.startDate
+      });
+      onToast(
+        isAllExport
+          ? `Road Book Smartphone (${allCircuits.length} solutions) téléchargé !`
+          : 'Road Book Smartphone (.html) téléchargé — à ouvrir sur votre téléphone !',
+        'success'
+      );
+    } catch (err) {
+      onToast(`Erreur lors de l'export HTML : ${err.message}`, 'error');
+    }
+  });
+
+  // Export Microsoft Word (.docx) avec choix du dossier d'enregistrement
+  container.querySelector('#btnExportWord').addEventListener('click', async () => {
+    try {
+      const docxBytes = buildTripDocxBytes({
+        criteria,
+        plan,
+        circuit,
+        circuits: isAllExport ? allCircuits : null,
+        checklistState: store.checklistState,
+        customChecklistItems: store.customChecklistItems,
+        personalNotes: store.personalNotes
+      });
+      if (typeof onExportWordFile === 'function') {
+        await onExportWordFile({
+          docxBytes,
+          destination: plan.destination,
+          circuitTitle: circuit.title,
+          allCount: isAllExport ? allCircuits.length : 0,
+          startDate: criteria?.startDate
+        });
+        return;
+      }
+      downloadWordFile(docxBytes, plan.destination, circuit.title, {
+        allCount: isAllExport ? allCircuits.length : 0,
+        startDate: criteria?.startDate
+      });
+      onToast(
+        isAllExport
+          ? `Carnet de voyage Word (${allCircuits.length} solutions) téléchargé !`
+          : 'Carnet de voyage Word (.docx) téléchargé !',
+        'success'
+      );
+    } catch (err) {
+      onToast(`Erreur lors de l'export Word : ${err.message}`, 'error');
+    }
+  });
+
+  // Génération directe du PDF (.pdf) avec choix du dossier d'enregistrement
+  container.querySelector('#btnExportPdf').addEventListener('click', async () => {
+    const pdfOptions = {
+      criteria,
+      plan,
+      circuit,
+      circuits: allCircuits,
+      exportScope,
+      checklistState: store.checklistState,
+      customChecklistItems: store.customChecklistItems,
+      personalNotes: store.personalNotes
+    };
+    try {
+      if (typeof onExportPdfFile === 'function') {
+        await onExportPdfFile(pdfOptions);
+        return;
+      }
+      triggerPdfPrint(pdfOptions);
+    } catch (err) {
+      onToast(`Erreur lors de l'export PDF : ${err.message}`, 'error');
+    }
+  });
+}
+
+
+/**
+ * Rendu de l'Onglet 2 : Personnalisation (entre Préparation et Voyage)
+ *  - Sous-onglet 1 : Mes hébergements, restaurants & sorties choisis
+ *  - Sous-onglet 2 : Remanier le planning (+1 nuit ici, Retirer ce jour avec Annuler, Adapter cette journée)
+ */
+export function renderCustomizeTab(
+  container,
+  {
+    criteria,
+    plan,
+    circuit,
+    prefillBookingDay = null,
+    editingBookingId = null,
+    onBookingsChanged = null,
+    onAdaptTripWithBookings = null,
+    onPreviewAttachment = null,
+    onDuplicateDay = null,
+    onRemoveDay = null,
+    onUndoPlanning = null,
+    onPatchDay = null,
+    onToast = () => {}
+  }
+) {
+  if (!container || !circuit || !plan) return;
+  const totalTravelers = Math.max(1, (criteria?.adults || 2) + (criteria?.childrenAges?.length || 0));
+  const bookings = Array.isArray(store.customBookings) ? store.customBookings : [];
+  const circuitDays = Array.isArray(circuit?.days) ? circuit.days : [];
+  const defaultBookingDay = prefillBookingDay || circuitDays[0]?.dayNumber || 1;
+  const activeView = store.activeCustomizeSubTab === 'planning' ? 'planning' : 'bookings';
+  const undoStack = Array.isArray(store.planningUndoStack) ? store.planningUndoStack : [];
+  const lastUndo = undoStack.length > 0 ? undoStack[undoStack.length - 1] : null;
+
+  const rerender = (opts = {}) =>
+    renderCustomizeTab(container, {
+      criteria,
+      plan,
+      circuit,
+      prefillBookingDay,
+      onBookingsChanged,
+      onAdaptTripWithBookings,
+      onPreviewAttachment,
+      onDuplicateDay,
+      onRemoveDay,
+      onUndoPlanning,
+      onPatchDay,
+      onToast,
+      ...opts
+    });
+
+  container.innerHTML = `
+    <div class="customize-workspace" style="display:flex;flex-direction:column;gap:16px;">
+      <!-- En-tête explicatif -->
+      <section class="card customize-intro-card no-print">
+        <div>
+          <span class="launchpad-kicker">Personnalisation du circuit — ${escapeHtml(circuit.title)}</span>
+          <h3>Adaptez votre voyage à vos envies et réservations</h3>
+          <p class="field-meta" style="margin-top:4px;line-height:1.5;">
+            Utilisez les deux sous-onglets ci-dessous pour personnaliser votre séjour :
+            <strong>1. Mes choix</strong> permet d'ajouter vos propres hôtels, restaurants, sorties ou points à éviter (si vous cochez le remplacement, <strong>vos choix remplacent les suggestions automatiques</strong> sur le jour concerné et mettent à jour le budget).
+            <strong>2. Remanier le planning</strong> permet d'ajouter une nuit sur une étape, de retirer une journée (avec un bouton <strong>Revenir en arrière</strong> pour annuler) ou de demander à l'IA d'adapter une journée précise.
+          </p>
+        </div>
+      </section>
+
+      <!-- Sous-onglet 1 : Mes choix personnels -->
+      <section id="customBookingsSection" class="card custom-bookings-card" data-customize-section="bookings" ${activeView !== 'bookings' ? 'hidden' : ''}>
         <div class="custom-bookings-header">
           <div>
             <h3>✨ Mes hébergements, restaurants &amp; sorties choisis</h3>
-            <p class="field-meta">Ajoutez vos propres réservations ou idées (avec leurs tarifs réels) : ils sont aussitôt intégrés aux journées de l'itinéraire et recalculés dans le budget ci-dessus.</p>
+            <p class="field-meta">Ajoutez vos propres réservations ou idées (avec leurs tarifs réels) : ils sont aussitôt intégrés aux journées de l'itinéraire et recalculés dans le budget.</p>
           </div>
           <div class="custom-bookings-header-actions no-print">
             <span class="tag tag-lagoon">${bookings.length} ajout${bookings.length > 1 ? 's' : ''}</span>
@@ -991,38 +1389,88 @@ export function renderSummaryTab(
         </form>
       </section>
 
-      <!-- Barre de navigation inférieure de l'onglet Synthèse -->
-      <nav id="summaryBottomBar" class="summary-bottom-bar no-print" aria-label="Sections de l'onglet Synthèse">
-        <button type="button" class="summary-bottom-tab ${activeSummaryView === 'exports' ? 'active' : ''}" data-summary-view="exports">
-          <span class="summary-bottom-ico">📤</span>
-          <span class="summary-bottom-lbl">Exports</span>
+      <!-- Sous-onglet 2 : Remanier la planification -->
+      <section class="card customize-planning-card" data-customize-section="planning" ${activeView !== 'planning' ? 'hidden' : ''}>
+        <div class="custom-bookings-header">
+          <div>
+            <h3>🗓️ Remanier la planification jour par jour</h3>
+            <p class="field-meta">Ajoutez une nuit sur place, retirez une journée ou demandez à l'assistant IA d'adapter une journée précise.</p>
+          </div>
+          <span class="tag tag-ocean">${circuitDays.length} jour${circuitDays.length > 1 ? 's' : ''}</span>
+        </div>
+
+        ${
+          lastUndo
+            ? `<div class="planning-undo-bar no-print">
+                <div>
+                  <strong>Dernière modification :</strong> ${escapeHtml(lastUndo.label)}
+                </div>
+                <button type="button" id="btnUndoPlanningChange" class="btn btn-secondary btn-sm">
+                  ↩️ Revenir en arrière (${undoStack.length})
+                </button>
+              </div>`
+            : ''
+        }
+
+        <div class="planning-days-list">
+          ${circuitDays
+            .map((day) => {
+              const dayDate = criteria?.startDate
+                ? formatDateFr(addDaysToIso(criteria.startDate, Math.max(0, day.dayNumber - 1)), true)
+                : '';
+              return `
+                <article class="planning-day-row">
+                  <div class="planning-day-info">
+                    <span class="day-number-badge">J${day.dayNumber}</span>
+                    <div>
+                      <strong>${escapeHtml(day.title)}</strong>
+                      <div class="field-meta">${escapeHtml(day.locationName || '')}${dayDate ? ` • ${escapeHtml(dayDate)}` : ''}</div>
+                    </div>
+                  </div>
+                  <div class="planning-day-actions no-print">
+                    <button type="button" class="btn btn-outline btn-xs js-plan-duplicate-day" data-day-number="${day.dayNumber}">
+                      + 1 nuit ici
+                    </button>
+                    ${
+                      circuitDays.length > 2
+                        ? `<button type="button" class="btn btn-ghost btn-xs btn-danger-text js-plan-remove-day" data-day-number="${day.dayNumber}">Retirer ce jour</button>`
+                        : ''
+                    }
+                    <button type="button" class="btn btn-secondary btn-xs js-plan-patch-day" data-day-number="${day.dayNumber}" data-day-location="${escapeHtml(day.locationName || '')}">
+                      Adapter cette journée…
+                    </button>
+                  </div>
+                </article>
+              `;
+            })
+            .join('')}
+        </div>
+      </section>
+
+      <!-- Barre de navigation des 2 sous-onglets de Personnalisation -->
+      <nav id="customizeSubTabsBar" class="customize-subtabs-bar no-print" aria-label="Sous-onglets de personnalisation">
+        <button type="button" class="customize-subtab-btn ${activeView === 'bookings' ? 'active' : ''}" data-customize-view="bookings">
+          <span class="customize-subtab-ico">✨${bookings.length > 0 ? `<span class="customize-subtab-badge">${bookings.length}</span>` : ''}</span>
+          <span class="customize-subtab-lbl">Mes choix</span>
         </button>
-        <button type="button" class="summary-bottom-tab ${activeSummaryView === 'budget' ? 'active' : ''}" data-summary-view="budget">
-          <span class="summary-bottom-ico">💶</span>
-          <span class="summary-bottom-lbl">Budget</span>
-        </button>
-        <button type="button" class="summary-bottom-tab ${activeSummaryView === 'checklist' ? 'active' : ''}" data-summary-view="checklist">
-          <span class="summary-bottom-ico">✅<span class="summary-bottom-badge">${checkedItems}/${totalItems}</span></span>
-          <span class="summary-bottom-lbl">Checklist</span>
-        </button>
-        <button type="button" class="summary-bottom-tab ${activeSummaryView === 'notes' ? 'active' : ''}" data-summary-view="notes">
-          <span class="summary-bottom-ico">📝${notes.length > 0 ? `<span class="summary-bottom-badge">${notes.length}</span>` : ''}</span>
-          <span class="summary-bottom-lbl">Notes</span>
+        <button type="button" class="customize-subtab-btn ${activeView === 'planning' ? 'active' : ''}" data-customize-view="planning">
+          <span class="customize-subtab-ico">🗓️<span class="customize-subtab-badge">${circuitDays.length} j</span></span>
+          <span class="customize-subtab-lbl">Remanier le planning</span>
         </button>
       </nav>
     </div>
   `;
 
-  // Navigation entre Exports / Budget / Checklist / Notes depuis la barre inférieure
-  container.querySelectorAll('#summaryBottomBar [data-summary-view]').forEach((btn) => {
+  // Navigation entre Mes choix / Remanier le planning
+  container.querySelectorAll('#customizeSubTabsBar [data-customize-view]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const targetView = btn.dataset.summaryView || 'exports';
-      store.activeSummaryView = targetView;
-      container.querySelectorAll('[data-summary-section]').forEach((sec) => {
-        sec.hidden = sec.dataset.summarySection !== targetView;
+      const targetView = btn.dataset.customizeView === 'planning' ? 'planning' : 'bookings';
+      store.activeCustomizeSubTab = targetView;
+      container.querySelectorAll('[data-customize-section]').forEach((sec) => {
+        sec.hidden = sec.dataset.customizeSection !== targetView;
       });
-      container.querySelectorAll('#summaryBottomBar [data-summary-view]').forEach((b) => {
-        b.classList.toggle('active', b.dataset.summaryView === targetView);
+      container.querySelectorAll('#customizeSubTabsBar [data-customize-view]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.customizeView === targetView);
       });
       window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
       document.documentElement.scrollTop = 0;
@@ -1030,94 +1478,38 @@ export function renderSummaryTab(
     });
   });
 
-  const rerender = (opts = {}) =>
-    renderSummaryTab(container, {
-      criteria,
-      plan,
-      circuit,
-      onTripSaved,
-      onSaveTripFile,
-      onOpenExportFolder,
-      onOpenRoadbookShare,
-      onExportWordFile,
-      onExportPdfFile,
-      onBookingsChanged,
-      onAdaptTripWithBookings,
-      onPreviewAttachment,
-      prefillBookingDay,
-      onToast,
-      ...opts
-    });
-
-  // Événements checklist
-  container.querySelectorAll('.js-checklist-box').forEach((box) => {
-    box.addEventListener('change', () => {
-      store.toggleChecklistItem(box.dataset.key);
-      rerender();
-    });
-  });
-
-  container.querySelectorAll('.js-edit-custom-item').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      rerender({ editingChecklistIdx: Number(btn.dataset.customIndex) });
-      const inp = container.querySelector('.js-edit-checklist-input');
-      if (inp) {
-        inp.focus();
-        inp.select();
-      }
-    });
-  });
-
-  container.querySelectorAll('.js-delete-custom-item').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const idx = Number(btn.dataset.customIndex);
-      if (store.removeCustomChecklistItem(idx)) {
-        rerender();
-        onToast('Élément retiré de la checklist.', 'info');
-      }
-    });
-  });
-
-  const saveEditBtn = container.querySelector('.js-save-checklist-edit');
-  if (saveEditBtn) {
-    const commitEdit = () => {
-      const inp = container.querySelector('.js-edit-checklist-input');
-      const idx = Number(saveEditBtn.dataset.customIndex);
-      if (inp && store.updateCustomChecklistItem(idx, inp.value)) {
-        rerender();
-        onToast('Élément de checklist modifié.', 'success');
-      }
-    };
-    saveEditBtn.addEventListener('click', commitEdit);
-    const editInp = container.querySelector('.js-edit-checklist-input');
-    if (editInp) {
-      editInp.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          commitEdit();
-        } else if (e.key === 'Escape') {
-          e.preventDefault();
-          rerender();
-        }
-      });
-    }
-  }
-
-  const cancelEditBtn = container.querySelector('.js-cancel-checklist-edit');
-  if (cancelEditBtn) {
-    cancelEditBtn.addEventListener('click', () => rerender());
-  }
-
-  const addForm = container.querySelector('#addChecklistForm');
-  addForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const input = container.querySelector('#inputNewChecklistItem');
-    if (store.addCustomChecklistItem(input.value)) {
-      rerender();
+  // Actions Remanier le planning + Revenir en arrière
+  container.querySelector('#btnUndoPlanningChange')?.addEventListener('click', () => {
+    if (typeof onUndoPlanning === 'function') {
+      onUndoPlanning();
     }
   });
 
-  // Événements hébergements, restaurants & sorties personnels
+  container.querySelectorAll('.js-plan-duplicate-day').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (typeof onDuplicateDay === 'function') {
+        onDuplicateDay(Number(btn.dataset.dayNumber));
+      }
+    });
+  });
+
+  container.querySelectorAll('.js-plan-remove-day').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (typeof onRemoveDay === 'function') {
+        onRemoveDay(Number(btn.dataset.dayNumber));
+      }
+    });
+  });
+
+  container.querySelectorAll('.js-plan-patch-day').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (typeof onPatchDay === 'function') {
+        onPatchDay(Number(btn.dataset.dayNumber), btn.dataset.dayLocation || '');
+      }
+    });
+  });
+
+  // Événements Mes choix (ajout, modification, suppression, photos)
   const addBookingForm = container.querySelector('#addCustomBookingForm');
   if (addBookingForm) {
     const typeSel = addBookingForm.querySelector('#selectBookingType');
@@ -1161,8 +1553,7 @@ export function renderSummaryTab(
         .join('');
       attachPreviewList.querySelectorAll('.js-remove-draft-attach').forEach((btn) => {
         btn.addEventListener('click', () => {
-          const i = Number(btn.dataset.idx);
-          draftAttachments.splice(i, 1);
+          draftAttachments.splice(Number(btn.dataset.idx), 1);
           renderDraftAttachments();
         });
       });
@@ -1203,20 +1594,18 @@ export function renderSummaryTab(
       if (nameInp) {
         nameInp.required = !isAtAccom;
         nameInp.placeholder = isAtAccom
-          ? 'Optionnel — ex : Demi-pension, Cuisine du gîte… (par défaut : Repas à l\'hébergement)'
+          ? 'Optionnel — ex : Demi-pension, Cuisine du gîte…'
           : t === 'avoid'
-            ? 'Ex : Attrape-touristes, Quartier bruyant, Prestataire mal noté…'
+            ? 'Ex : Attrape-touristes, Quartier bruyant…'
             : t === 'visit_idea'
-              ? 'Ex : Point de vue secret, Musée local, Cascade hors sentiers…'
-              : 'Ex : Hôtel des Fjords, Bistro du Port, Croisière baleines…';
+              ? 'Ex : Point de vue secret, Musée local…'
+              : 'Ex : Hôtel des Fjords, Bistro du Port, Croisière…';
       }
       if (priceInp) {
         priceInp.placeholder = isAtAccom ? 'Optionnel (0 € si inclus)' : t === 'accommodation' ? 'Ex : 145' : 'Optionnel (ex : 60)';
       }
       if (noteInp) {
-        noteInp.placeholder = t === 'avoid'
-          ? 'Pourquoi éviter ? (ex : trop cher, bondé, mauvaise expérience…)'
-          : 'Ex : Centre-ville, 19h30, N° dossier…';
+        noteInp.placeholder = t === 'avoid' ? 'Pourquoi éviter ?' : 'Ex : Centre-ville, 19h30, N° dossier…';
       }
     };
 
@@ -1241,9 +1630,7 @@ export function renderSummaryTab(
         if (startTimeInp) startTimeInp.value = '';
         if (endTimeInp) endTimeInp.value = '';
       }
-      if (priceLabel) {
-        priceLabel.textContent = t === 'accommodation' ? 'Prix (€)' : 'Budget optionnel (€)';
-      }
+      if (priceLabel) priceLabel.textContent = t === 'accommodation' ? 'Prix (€)' : 'Budget optionnel (€)';
       if (priceModeSel) {
         priceModeSel.innerHTML =
           t === 'accommodation'
@@ -1285,19 +1672,14 @@ export function renderSummaryTab(
     });
   }
 
-  const adaptBookingsBtn = container.querySelector('#btnAdaptTripWithBookings');
-  if (adaptBookingsBtn) {
-    adaptBookingsBtn.addEventListener('click', () => {
-      if (typeof onAdaptTripWithBookings === 'function') {
-        onAdaptTripWithBookings();
-      }
-    });
-  }
+  container.querySelector('#btnAdaptTripWithBookings')?.addEventListener('click', () => {
+    if (typeof onAdaptTripWithBookings === 'function') {
+      onAdaptTripWithBookings();
+    }
+  });
 
   container.querySelectorAll('.js-edit-booking').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      rerender({ editingBookingId: btn.dataset.bookingId });
-    });
+    btn.addEventListener('click', () => rerender({ editingBookingId: btn.dataset.bookingId }));
   });
 
   container.querySelectorAll('.js-delete-booking').forEach((btn) => {
@@ -1473,215 +1855,6 @@ export function renderSummaryTab(
       }
     });
 
-    const cancelBookingBtn = editBookingForm.querySelector('.js-cancel-booking-edit');
-    if (cancelBookingBtn) {
-      cancelBookingBtn.addEventListener('click', () => rerender());
-    }
+    editBookingForm.querySelector('.js-cancel-booking-edit')?.addEventListener('click', () => rerender());
   }
-
-  // Événements notes personnelles (filtres, ajout, modification, suppression)
-  container.querySelectorAll('.js-note-filter-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      store.activeNoteCategoryFilter = btn.dataset.noteFilter || 'all';
-      rerender();
-    });
-  });
-
-  const resetNoteFilterBtn = container.querySelector('.js-reset-note-filter');
-  if (resetNoteFilterBtn) {
-    resetNoteFilterBtn.addEventListener('click', () => {
-      store.activeNoteCategoryFilter = 'all';
-      rerender();
-    });
-  }
-
-  const addNoteForm = container.querySelector('#addPersonalNoteForm');
-  if (addNoteForm) {
-    addNoteForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const titleInp = container.querySelector('#inputNewNoteTitle');
-      const detailInp = container.querySelector('#inputNewNoteDetail');
-      const categorySel = container.querySelector('#selectNewNoteCategory');
-      const added = store.addPersonalNote(titleInp?.value, detailInp?.value, categorySel?.value);
-      if (added) {
-        if (store.activeNoteCategoryFilter !== 'all' && store.activeNoteCategoryFilter !== added.category) {
-          store.activeNoteCategoryFilter = added.category;
-        }
-        rerender();
-        onToast('Note personnelle ajoutée.', 'success');
-      }
-    });
-  }
-
-  container.querySelectorAll('.js-edit-note').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      rerender({ editingNoteId: btn.dataset.noteId });
-      const inp = container.querySelector('.js-edit-note-title');
-      if (inp) inp.focus();
-    });
-  });
-
-  container.querySelectorAll('.js-delete-note').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      if (store.removePersonalNote(btn.dataset.noteId)) {
-        rerender();
-        onToast('Note personnelle supprimée.', 'info');
-      }
-    });
-  });
-
-  const editNoteForm = container.querySelector('.personal-note-edit-form');
-  if (editNoteForm) {
-    editNoteForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const titleInp = editNoteForm.querySelector('.js-edit-note-title');
-      const detailInp = editNoteForm.querySelector('.js-edit-note-detail');
-      const catSel = editNoteForm.querySelector('.js-edit-note-category');
-      if (store.updatePersonalNote(editNoteForm.dataset.noteId, titleInp?.value, detailInp?.value, catSel?.value)) {
-        rerender();
-        onToast('Note personnelle mise à jour.', 'success');
-      }
-    });
-    const cancelNoteBtn = editNoteForm.querySelector('.js-cancel-note-edit');
-    if (cancelNoteBtn) {
-      cancelNoteBtn.addEventListener('click', () => rerender());
-    }
-  }
-
-  // Sélecteur de périmètre d'export (1 voyage ou les 3 solutions)
-  container.querySelectorAll('.js-export-scope-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      store.exportScope = btn.dataset.exportScope === 'all' ? 'all' : 'current';
-      rerender();
-    });
-  });
-
-  // Sauvegarde dans un emplacement choisi + sauvegarde locale Mes voyages
-  container.querySelector('#btnSaveTrip').addEventListener('click', async () => {
-    if (typeof onSaveTripFile === 'function') {
-      await onSaveTripFile();
-      rerender();
-      return;
-    }
-    store.saveCurrentTrip();
-    onTripSaved();
-    rerender();
-    onToast('Voyage sauvegardé localement dans Mes voyages.', 'success');
-  });
-
-  container.querySelector('#btnOpenDefaultFolder')?.addEventListener('click', () => {
-    if (typeof onOpenExportFolder === 'function') {
-      onOpenExportFolder();
-    }
-  });
-
-  container.querySelector('#chkSavePromptAndJsonSidecar')?.addEventListener('change', (e) => {
-    store.updateSettings({ savePromptAndJsonWithTrip: Boolean(e.target.checked) });
-  });
-
-  // Export Road Book Smartphone HTML (local, e-mail ou Google Drive)
-  container.querySelector('#btnExportRoadbookHtml').addEventListener('click', () => {
-    try {
-      const htmlStr = buildMobileRoadbookHtml({
-        criteria,
-        plan,
-        circuit,
-        circuits: isAllExport ? allCircuits : null,
-        personalNotes: store.personalNotes,
-        customBookings: store.customBookings
-      });
-      const suggestedFileName = buildRoadbookFileName(
-        plan.destination,
-        circuit.title,
-        isAllExport ? allCircuits.length : 0,
-        criteria?.startDate
-      );
-      if (typeof onOpenRoadbookShare === 'function') {
-        onOpenRoadbookShare({
-          htmlStr,
-          suggestedFileName,
-          destination: plan.destination,
-          tripTitle: isAllExport
-            ? `${plan.destination} (${allCircuits.length} solutions)`
-            : `${plan.destination} — ${circuit.title}`,
-          periodLabel: plan.seasonSummary?.periodLabel || '',
-          isAllExport,
-          solutionsCount: isAllExport ? allCircuits.length : 1
-        });
-        return;
-      }
-      downloadMobileRoadbookHtml(htmlStr, plan.destination, circuit.title, {
-        allCount: isAllExport ? allCircuits.length : 0,
-        startDate: criteria?.startDate
-      });
-      onToast(
-        isAllExport
-          ? `Road Book Smartphone (${allCircuits.length} solutions) téléchargé !`
-          : 'Road Book Smartphone (.html) téléchargé — à ouvrir sur votre téléphone !',
-        'success'
-      );
-    } catch (err) {
-      onToast(`Erreur lors de l'export HTML : ${err.message}`, 'error');
-    }
-  });
-
-  // Export Microsoft Word (.docx) avec choix du dossier d'enregistrement
-  container.querySelector('#btnExportWord').addEventListener('click', async () => {
-    try {
-      const docxBytes = buildTripDocxBytes({
-        criteria,
-        plan,
-        circuit,
-        circuits: isAllExport ? allCircuits : null,
-        checklistState: store.checklistState,
-        customChecklistItems: store.customChecklistItems,
-        personalNotes: store.personalNotes
-      });
-      if (typeof onExportWordFile === 'function') {
-        await onExportWordFile({
-          docxBytes,
-          destination: plan.destination,
-          circuitTitle: circuit.title,
-          allCount: isAllExport ? allCircuits.length : 0,
-          startDate: criteria?.startDate
-        });
-        return;
-      }
-      downloadWordFile(docxBytes, plan.destination, circuit.title, {
-        allCount: isAllExport ? allCircuits.length : 0,
-        startDate: criteria?.startDate
-      });
-      onToast(
-        isAllExport
-          ? `Carnet de voyage Word (${allCircuits.length} solutions) téléchargé !`
-          : 'Carnet de voyage Word (.docx) téléchargé !',
-        'success'
-      );
-    } catch (err) {
-      onToast(`Erreur lors de l'export Word : ${err.message}`, 'error');
-    }
-  });
-
-  // Génération directe du PDF (.pdf) avec choix du dossier d'enregistrement
-  container.querySelector('#btnExportPdf').addEventListener('click', async () => {
-    const pdfOptions = {
-      criteria,
-      plan,
-      circuit,
-      circuits: allCircuits,
-      exportScope,
-      checklistState: store.checklistState,
-      customChecklistItems: store.customChecklistItems,
-      personalNotes: store.personalNotes
-    };
-    try {
-      if (typeof onExportPdfFile === 'function') {
-        await onExportPdfFile(pdfOptions);
-        return;
-      }
-      triggerPdfPrint(pdfOptions);
-    } catch (err) {
-      onToast(`Erreur lors de l'export PDF : ${err.message}`, 'error');
-    }
-  });
 }

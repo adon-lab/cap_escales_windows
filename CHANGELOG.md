@@ -6,6 +6,21 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [2.7.0] — 2026-12-04
+### Ajouts & Correctifs (Onglet Personnalisation, Croix de fermeture Android, Export PDF identique au Word)
+- **Nouvel onglet « Personnalisation » entre Préparation et Voyage** (`index.html`, `store.js`, `summaryView.js`, `circuitsView.js`, `app.js`, `components.css`, `android.css`, `LocalAssetServer.java`, `MainActivity.java`) :
+  - Ajout d'un texte explicatif clair en en-tête de l'onglet précisant l'impact de chaque personnalisation (remplacement des suggestions automatiques d'hôtels/restaurants et recalcul du budget).
+  - Organisation en **2 sous-onglets** sur le modèle des autres onglets :
+    1. **Mes choix** : regroupe « Mes hébergements, restaurants & sorties choisis » (déplacé depuis l'onglet Synthèse).
+    2. **Remanier le planning** : regroupe `+ 1 nuit ici`, `Retirer ce jour` et `Adapter cette journée…` (déplacés depuis le détail du voyage), avec un bouton **« ↩️ Revenir en arrière »** pour annuler les modifications de planification.
+- **Pop-ups Android avec croix de fermeture bien visible** (`android.css`, `LocalAssetServer.java`) :
+  - Ajout / mise en valeur d'un bouton `×` circulaire à fort contraste dans l'en-tête de toutes les fenêtres pop-up sur Android.
+- **Correctif export PDF vide & mise en page identique au Word** (`exporter.js`, `print.css`, `app.js`, `MainActivity.java`) :
+  - Correction du rendu logiciel WebView sur Android (`LAYER_TYPE_SOFTWARE` + fond blanc + mode écran dédié) pour éliminer les PDF vides.
+  - Refonte du contenu et du style de l'export PDF afin qu'il soit identique au document Word `.docx` (Fiche du voyage, Météo, Risques pays détaillés, Événements/Alertes, Transport & Liaisons avec vols intérieurs, parkings et location de voiture, Itinéraire jour par jour, Budget, Comparatif voyagistes, Notes personnelles et Checklist).
+
+---
+
 ## [2.6.0] — 2026-12-04
 ### Ajouts & Améliorations (Préparation simplifiée, Infos clés dépliables, Synthèse & Budget détaillé, Exports datés, Partage & IA Android)
 - **Onglet 1 — Préparation simplifiée et plus cohérente** (`index.html`, `formController.js`, `geminiApi.js`, `exporter.js`, `circuitsView.js`, `app.js`) :

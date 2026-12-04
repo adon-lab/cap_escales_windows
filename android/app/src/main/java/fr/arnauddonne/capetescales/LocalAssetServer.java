@@ -52,6 +52,7 @@ public final class LocalAssetServer {
         "  document.addEventListener('DOMContentLoaded', () => {\n" +
         "    const shortLabels = {\n" +
         "      prepare: 'Préparer',\n" +
+        "      customize: 'Perso',\n" +
         "      circuits: 'Voyage',\n" +
         "      tours: 'Agences',\n" +
         "      flights: 'Transport',\n" +
@@ -616,6 +617,19 @@ public final class LocalAssetServer {
         "        }\n" +
         "      }, true);\n" +
         "    }\n" +
+        "    // Garantir une croix de fermeture visible sur toutes les fenêtres pop-up\n" +
+        "    document.querySelectorAll('.modal-backdrop').forEach((backdrop) => {\n" +
+        "      const hdr = backdrop.querySelector('.modal-header');\n" +
+        "      if (hdr && !hdr.querySelector('.icon-close')) {\n" +
+        "        const xBtn = document.createElement('button');\n" +
+        "        xBtn.type = 'button';\n" +
+        "        xBtn.className = 'icon-close';\n" +
+        "        xBtn.setAttribute('aria-label', 'Fermer');\n" +
+        "        xBtn.innerHTML = '&times;';\n" +
+        "        xBtn.addEventListener('click', () => { backdrop.hidden = true; });\n" +
+        "        hdr.appendChild(xBtn);\n" +
+        "      }\n" +
+        "    });\n" +
         "  });\n" +
         "})();\n" +
         "</script>\n";
