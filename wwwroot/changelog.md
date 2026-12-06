@@ -6,6 +6,15 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [2.8.1] — 2026-12-06
+### Correctifs (Vérification des mises à jour sans erreur 403 & Release GitHub Actions)
+- **Correctif erreur `HTTP 403` lors de la vérification des mises à jour** (`MainForm.cs`, `MainActivity.java`) :
+  - Remplacement de `api.github.com` (limité en requêtes anonymes par IP) par l'URL directe `https://github.com/adon-lab/cap_escales_windows/releases/latest` (`Accept: application/json`), sans limite de débit.
+- **Déclenchement fiable de GitHub Actions** (`.github/workflows/release.yml`, `AGENTS.md`) :
+  - Ajout de `workflow_dispatch` et `shell: pwsh` dans le workflow, et push du tag de version seul (`git push origin vX.Y.Z`) pour garantir la création automatique de la Release GitHub.
+
+---
+
 ## [2.8.0] — 2026-12-06
 ### Nouveautés & Correctifs (Mise à jour automatique GitHub, CI/CD & Correctifs APK Android)
 - **Vérification et installation des mises à jour dans Windows & Android** (`MainForm.cs`, `MainActivity.java`, `ShareFileProvider.java`, `AndroidManifest.xml`, `LocalAssetServer.java`, `index.html`, `app.js`, `components.css`) :

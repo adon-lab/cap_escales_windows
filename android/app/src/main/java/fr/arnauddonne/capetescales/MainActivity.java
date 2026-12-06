@@ -835,7 +835,7 @@ public class MainActivity extends Activity {
             obj.put("defaultFolder", getSavedFolderDisplayPath());
             obj.put("appUpdate", true);
             obj.put("platform", "android");
-            obj.put("version", "2.8.0");
+            obj.put("version", "2.8.1");
             deliverToWeb(obj);
         } catch (JSONException ignored) {
         }
@@ -875,19 +875,32 @@ public class MainActivity extends Activity {
     }
 
     private void executeCheckAppUpdate(final String requestId) {
-        final String currentVersion = "2.8.0";
-        final String apiUrl = "https://api.github.com/repos/adon-lab/cap_escales_windows/releases/latest";
+        final String currentVersion = "2.8.1";
+        final String latestUrl = "https://github.com/adon-lab/cap_escales_windows/releases/latest";
         networkExecutor.execute(() -> {
             HttpsURLConnection conn = null;
             try {
-                conn = (HttpsURLConnection) new URL(apiUrl).openConnection();
-                conn.setRequestMethod("GET");
-                conn.setConnectTimeout(15000);
-                conn.setReadTimeout(20000);
-                conn.setRequestProperty("User-Agent", "CapEtEscales-Android/" + currentVersion);
-                conn.setRequestProperty("Accept", "application/vnd.github+json");
+                String currentUrl = latestUrl;
+                int status = 0;
+                for (int hop = 0; hop < 5; hop++) {
+                    if (conn != null) conn.disconnect();
+                    conn = (HttpsURLConnection) new URL(currentUrl).openConnection();
+                    conn.setInstanceFollowRedirects(false);
+                    conn.setRequestMethod("GET");
+                    conn.setConnectTimeout(15000);
+                    conn.setReadTimeout(20000);
+                    conn.setRequestProperty("User-Agent", "CapEtEscales-Android/" + currentVersion);
+                    conn.setRequestProperty("Accept", "application/json");
+                    status = conn.getResponseCode();
+                    if (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) {
+                        String loc = conn.getHeaderField("Location");
+                        if (loc == null || loc.isEmpty()) break;
+                        currentUrl = loc.startsWith("/") ? "https://github.com" + loc : loc;
+                        continue;
+                    }
+                    break;
+                }
 
-                int status = conn.getResponseCode();
                 if (status == 404) {
                     JSONObject res = new JSONObject();
                     res.put("type", "check_app_update_result");
@@ -914,26 +927,27 @@ public class MainActivity extends Activity {
                     return;
                 }
 
-                JSONObject root = new JSONObject(respText);
-                String tagName = root.optString("tag_name", currentVersion);
-                String latestVersion = (tagName.startsWith("v") || tagName.startsWith("V")) ? tagName.substring(1) : tagName;
-                String releaseUrl = root.optString("html_url", "");
-                String releaseNotes = root.optString("body", "");
-                String downloadUrl = "";
-                String assetName = "";
-                org.json.JSONArray assets = root.optJSONArray("assets");
-                if (assets != null) {
-                    for (int i = 0; i < assets.length(); i++) {
-                        JSONObject asset = assets.optJSONObject(i);
-                        if (asset == null) continue;
-                        String name = asset.optString("name", "");
-                        if (name.toLowerCase(Locale.ROOT).endsWith(".apk")) {
-                            assetName = name;
-                            downloadUrl = asset.optString("browser_download_url", "");
-                            break;
-                        }
+                String tagName = "";
+                try {
+                    JSONObject root = new JSONObject(respText);
+                    tagName = root.optString("tag_name", "");
+                } catch (Exception ignored) {
+                }
+
+                if (tagName.isEmpty()) {
+                    int idx = currentUrl.indexOf("/releases/tag/");
+                    if (idx >= 0) {
+                        tagName = currentUrl.substring(idx + "/releases/tag/".length()).replace("/", "");
                     }
                 }
+                if (tagName.isEmpty()) {
+                    tagName = "v" + currentVersion;
+                }
+
+                String latestVersion = (tagName.startsWith("v") || tagName.startsWith("V")) ? tagName.substring(1) : tagName;
+                String releaseUrl = "https://github.com/adon-lab/cap_escales_windows/releases/tag/" + tagName;
+                String assetName = "CapEtEscales-" + tagName + "-Standard.apk";
+                String downloadUrl = "https://github.com/adon-lab/cap_escales_windows/releases/download/" + tagName + "/" + assetName;
 
                 JSONObject res = new JSONObject();
                 res.put("type", "check_app_update_result");
@@ -945,7 +959,7 @@ public class MainActivity extends Activity {
                 res.put("releaseUrl", releaseUrl);
                 res.put("downloadUrl", downloadUrl);
                 res.put("assetName", assetName);
-                res.put("releaseNotes", releaseNotes);
+                res.put("releaseNotes", "");
                 deliverToWeb(res);
             } catch (Exception ex) {
                 try {

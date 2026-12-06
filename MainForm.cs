@@ -1226,7 +1226,7 @@ public sealed class MainForm : Form
                 openFolder = true,
                 appUpdate = true,
                 manualPath = _userManualPath,
-                version = "2.8.0"
+                version = "2.8.1"
             }));
         }
         catch
@@ -1260,13 +1260,13 @@ public sealed class MainForm : Form
 
     private async Task HandleCheckAppUpdateAsync(CoreWebView2 core, string requestId)
     {
-        const string currentVersion = "2.8.0";
-        const string apiUrl = "https://api.github.com/repos/adon-lab/cap_escales_windows/releases/latest";
+        const string currentVersion = "2.8.1";
+        const string latestUrl = "https://github.com/adon-lab/cap_escales_windows/releases/latest";
         try
         {
-            using var req = new HttpRequestMessage(HttpMethod.Get, apiUrl);
+            using var req = new HttpRequestMessage(HttpMethod.Get, latestUrl);
             req.Headers.UserAgent.ParseAdd($"CapEtEscales-Windows/{currentVersion}");
-            req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
+            req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
             using var resp = await SharedHttpClient.SendAsync(req);
             if (resp.StatusCode == System.Net.HttpStatusCode.NotFound)
@@ -1284,7 +1284,7 @@ public sealed class MainForm : Form
                 return;
             }
 
-            var json = await resp.Content.ReadAsStringAsync();
+            var bodyText = await resp.Content.ReadAsStringAsync();
             if (!resp.IsSuccessStatusCode)
             {
                 core.PostWebMessageAsJson(JsonSerializer.Serialize(new
@@ -1298,30 +1298,42 @@ public sealed class MainForm : Form
                 return;
             }
 
-            using var doc = JsonDocument.Parse(json);
-            var root = doc.RootElement;
-            var tagName = root.TryGetProperty("tag_name", out var tagProp) ? tagProp.GetString() ?? currentVersion : currentVersion;
-            var latestVersion = tagName.TrimStart('v', 'V');
-            var releaseUrl = root.TryGetProperty("html_url", out var htmlProp) ? htmlProp.GetString() ?? string.Empty : string.Empty;
-            var releaseNotes = root.TryGetProperty("body", out var bodyProp) ? bodyProp.GetString() ?? string.Empty : string.Empty;
-
-            var downloadUrl = string.Empty;
-            var assetName = string.Empty;
-            if (root.TryGetProperty("assets", out var assetsProp) && assetsProp.ValueKind == JsonValueKind.Array)
+            var tagName = string.Empty;
+            try
             {
-                foreach (var asset in assetsProp.EnumerateArray())
+                using var doc = JsonDocument.Parse(bodyText);
+                if (doc.RootElement.TryGetProperty("tag_name", out var tagProp))
                 {
-                    var name = asset.TryGetProperty("name", out var nameProp) ? nameProp.GetString() ?? string.Empty : string.Empty;
-                    if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
-                    {
-                        assetName = name;
-                        downloadUrl = asset.TryGetProperty("browser_download_url", out var urlProp) ? urlProp.GetString() ?? string.Empty : string.Empty;
-                        break;
-                    }
+                    tagName = tagProp.GetString() ?? string.Empty;
+                }
+            }
+            catch
+            {
+                // Fallback sur l'URL finale /releases/tag/vX.Y.Z si la réponse n'est pas JSON
+            }
+
+            if (string.IsNullOrWhiteSpace(tagName))
+            {
+                var finalUri = resp.RequestMessage?.RequestUri?.ToString() ?? string.Empty;
+                const string marker = "/releases/tag/";
+                var idx = finalUri.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+                if (idx >= 0)
+                {
+                    tagName = finalUri[(idx + marker.Length)..].Trim('/');
                 }
             }
 
+            if (string.IsNullOrWhiteSpace(tagName))
+            {
+                tagName = "v" + currentVersion;
+            }
+
+            var latestVersion = tagName.TrimStart('v', 'V');
+            var releaseUrl = $"https://github.com/adon-lab/cap_escales_windows/releases/tag/{tagName}";
+            const string assetName = "CapEtEscales.exe";
+            var downloadUrl = $"https://github.com/adon-lab/cap_escales_windows/releases/download/{tagName}/{assetName}";
             var updateAvailable = CompareSemVer(latestVersion, currentVersion) > 0;
+
             core.PostWebMessageAsJson(JsonSerializer.Serialize(new
             {
                 type = "check_app_update_result",
@@ -1333,7 +1345,7 @@ public sealed class MainForm : Form
                 releaseUrl,
                 downloadUrl,
                 assetName,
-                releaseNotes
+                releaseNotes = string.Empty
             }));
         }
         catch (Exception ex)
@@ -1395,7 +1407,7 @@ public sealed class MainForm : Form
             var tempExe = currentExe + ".new";
             using (var dlClient = new HttpClient { Timeout = TimeSpan.FromMinutes(5) })
             {
-                dlClient.DefaultRequestHeaders.UserAgent.ParseAdd("CapEtEscales-Windows/2.8.0");
+                dlClient.DefaultRequestHeaders.UserAgent.ParseAdd("CapEtEscales-Windows/2.8.1");
                 using var resp = await dlClient.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead);
                 resp.EnsureSuccessStatusCode();
                 await using var src = await resp.Content.ReadAsStreamAsync();
