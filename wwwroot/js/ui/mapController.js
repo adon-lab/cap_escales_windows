@@ -103,8 +103,9 @@ export class MapController {
     this.containerId = containerId;
     this.map = null;
     this.baseLayers = null;
-    this.activeProvider = 'google';
+    this.activeProvider = 'osm';
     this.onProviderChange = null;
+    this.offlineBannerEl = null;
     this.layerGroup = null;
     this.routeLayerGroup = null;
     this.detailLayerGroup = null;
@@ -179,7 +180,7 @@ export class MapController {
       { passive: false }
     );
 
-    // Tuiles 100 % gratuites et sans clé API (OpenStreetMap + variantes + Google Maps)
+    // Tuiles gratuites et conformes (OpenStreetMap, CartoDB Voyager, OpenTopoMap — sans endpoint Google non officiel)
     const osmStandard = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       maxZoom: 19
@@ -200,40 +201,41 @@ export class MapController {
       maxZoom: 19
     });
 
-    const googlePlan = L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&hl=fr&x={x}&y={y}&z={z}', {
-      subdomains: ['0', '1', '2', '3'],
-      attribution: '&copy; Google Maps',
-      maxZoom: 20
-    });
-
-    const googleSat = L.tileLayer('https://mt{s}.google.com/vt/lyrs=y&hl=fr&x={x}&y={y}&z={z}', {
-      subdomains: ['0', '1', '2', '3'],
-      attribution: '&copy; Google Maps',
-      maxZoom: 20
-    });
-
     this.baseLayers = {
       osm: osmStandard,
       osmFrance,
       cartoVoyager,
-      openTopo,
-      google: googlePlan,
-      googleSat
+      openTopo
     };
 
-    if (this.activeProvider === 'google') {
-      googlePlan.addTo(this.map);
-    } else {
-      osmStandard.addTo(this.map);
-    }
+    // Bandeau discret affiché si les tuiles de carte sont inaccessibles hors ligne
+    const offlineBanner = document.createElement('div');
+    offlineBanner.className = 'map-offline-banner';
+    offlineBanner.hidden = true;
+    offlineBanner.textContent = 'Fond de carte indisponible hors ligne — le tracé de vos étapes reste visible.';
+    container.appendChild(offlineBanner);
+    this.offlineBannerEl = offlineBanner;
+
+    let tileLoadOk = false;
+    [osmStandard, osmFrance, openTopo, cartoVoyager].forEach((layer) => {
+      layer.on('tileload', () => {
+        tileLoadOk = true;
+        offlineBanner.hidden = true;
+      });
+      layer.on('tileerror', () => {
+        if (!tileLoadOk || !navigator.onLine) {
+          offlineBanner.hidden = false;
+        }
+      });
+    });
+
+    osmStandard.addTo(this.map);
 
     L.control
       .layers(
         {
-          'Google Maps (Plan FR)': googlePlan,
-          'Google Maps (Satellite)': googleSat,
-          'CartoDB Voyager': cartoVoyager,
           'OpenStreetMap': osmStandard,
+          'CartoDB Voyager': cartoVoyager,
           'OSM France (clair)': osmFrance,
           'Relief (Topo)': openTopo
         },
@@ -242,11 +244,11 @@ export class MapController {
       )
       .addTo(this.map);
 
-    this.map.on('baselayerchange', (e) => {
-      const nextProvider = e.layer === googlePlan || e.layer === googleSat ? 'google' : 'osm';
-      this.activeProvider = nextProvider;
+    this.map.on('baselayerchange', () => {
+      tileLoadOk = false;
+      this.activeProvider = 'osm';
       if (typeof this.onProviderChange === 'function') {
-        this.onProviderChange(nextProvider);
+        this.onProviderChange('osm');
       }
     });
 
@@ -263,10 +265,10 @@ export class MapController {
   }
 
   /**
-   * Bascule le fond de carte entre OpenStreetMap ('osm') et Google Maps ('google').
+   * Conserve OpenStreetMap comme fond de carte (compatibilité avec d'anciens appels).
    */
   setBaseProvider(provider = 'osm') {
-    const normalized = provider === 'google' ? 'google' : 'osm';
+    const normalized = 'osm';
     this.activeProvider = normalized;
     if (!this.map || !this.baseLayers) {
       if (typeof this.onProviderChange === 'function') this.onProviderChange(normalized);
@@ -279,7 +281,7 @@ export class MapController {
       }
     });
 
-    const targetLayer = normalized === 'google' ? this.baseLayers.google : this.baseLayers.osm;
+    const targetLayer = this.baseLayers.osm;
     if (targetLayer) {
       targetLayer.addTo(this.map);
     }

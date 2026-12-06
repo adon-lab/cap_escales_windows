@@ -16,7 +16,9 @@ if (-not $Version) {
 }
 
 if (-not $SourceExe) {
-    $SourceExe = Join-Path $root 'Portable\CapEtEscales.exe'
+    $preferred = Join-Path $root "Portable\CapEtEscale-portable-v$Version.exe"
+    $fallback = Join-Path $root 'Portable\CapEtEscales.exe'
+    $SourceExe = if (Test-Path $preferred) { $preferred } else { $fallback }
 }
 if (-not (Test-Path $SourceExe)) {
     throw "Executable introuvable : $SourceExe"

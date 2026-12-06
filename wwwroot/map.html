@@ -4,12 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Carte interactive — Cap &amp; Escales</title>
-  <link
-    rel="stylesheet"
-    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
-    crossorigin=""
-  />
+  <link rel="stylesheet" href="vendor/fonts/fonts.css" />
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
   <link rel="stylesheet" href="css/tokens.css" />
   <link rel="stylesheet" href="css/layout.css" />
   <link rel="stylesheet" href="css/components.css" />
@@ -117,11 +113,7 @@
     <div id="detachedMapCanvas" aria-label="Carte interactive détaillée"></div>
   </div>
 
-  <script
-    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
-    crossorigin=""
-  ></script>
+  <script src="vendor/leaflet/leaflet.js"></script>
   <script>
     (function () {
       function escapeHtml(str) {
@@ -209,48 +201,40 @@
         attribution: '&copy; OpenTopoMap',
         maxZoom: 17
       });
-      const googlePlan = L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&hl=fr&x={x}&y={y}&z={z}', {
-        subdomains: ['0', '1', '2', '3'],
-        attribution: '&copy; Google Maps',
-        maxZoom: 20
-      });
-      const googleSat = L.tileLayer('https://mt{s}.google.com/vt/lyrs=y&hl=fr&x={x}&y={y}&z={z}', {
-        subdomains: ['0', '1', '2', '3'],
-        attribution: '&copy; Google Maps',
-        maxZoom: 20
+      const cartoVoyager = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap &copy; CARTO',
+        maxZoom: 19
       });
 
-      const baseLayers = [osmStandard, osmFrance, openTopo, googlePlan, googleSat];
+      const baseLayers = [osmStandard, cartoVoyager, osmFrance, openTopo];
       const switchEl = document.getElementById('detachedMapProviderSwitch');
       function syncDetachedProviderButtons(provider) {
         switchEl?.querySelectorAll('[data-map-provider]').forEach((btn) => {
           btn.classList.toggle('active', btn.dataset.mapProvider === provider);
         });
       }
-      function setDetachedProvider(provider) {
-        const normalized = provider === 'google' ? 'google' : 'osm';
+      function setDetachedProvider() {
         baseLayers.forEach((layer) => {
           if (map.hasLayer(layer)) map.removeLayer(layer);
         });
-        (normalized === 'google' ? googlePlan : osmStandard).addTo(map);
-        syncDetachedProviderButtons(normalized);
+        osmStandard.addTo(map);
+        syncDetachedProviderButtons('osm');
       }
 
-      setDetachedProvider(payload?.mapProvider === 'google' ? 'google' : 'osm');
+      setDetachedProvider();
       L.control.layers({
         'OpenStreetMap': osmStandard,
+        'CartoDB Voyager': cartoVoyager,
         'OSM France (clair)': osmFrance,
-        'Relief (Topo)': openTopo,
-        'Google Maps (Plan)': googlePlan,
-        'Google Maps (Satellite)': googleSat
+        'Relief (Topo)': openTopo
       }, null, { position: 'topright' }).addTo(map);
 
-      map.on('baselayerchange', (e) => {
-        syncDetachedProviderButtons(e.layer === googlePlan || e.layer === googleSat ? 'google' : 'osm');
+      map.on('baselayerchange', () => {
+        syncDetachedProviderButtons('osm');
       });
       switchEl?.querySelectorAll('[data-map-provider]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          setDetachedProvider(btn.dataset.mapProvider || 'osm');
+          setDetachedProvider();
         });
       });
 

@@ -1,12 +1,12 @@
 /**
  * Store centralisé léger avec persistance localStorage :
- *  - Paramètres API (Google Gemini + connecteurs vols temps réel SerpApi / Duffel)
- *  - Migration automatique des anciens modèles Gemini dépréciés (2.5 -> 3.8-flash)
+ *  - Paramètres locaux (assistant IA web préféré, connecteurs vols temps réel SerpApi / Duffel)
  *  - Voyages sauvegardés localement
  *  - État courant de la session (plan actif, circuit sélectionné, checklist)
  */
 
 import { addDaysToIso } from '../utils/formatters.js';
+import { validateAndNormalizePlan } from '../utils/validators.js';
 
 const STORAGE_KEYS = {
   SETTINGS: 'cap_escales_settings_v1',
@@ -212,6 +212,12 @@ class AppStore {
 
     this.searchHistory = safeReadJson(STORAGE_KEYS.SEARCH_HISTORY, []);
     if (!Array.isArray(this.searchHistory)) this.searchHistory = [];
+    // Rétrocompatibilité des anciens historiques enregistrés avec sourceMode='gemini'
+    this.searchHistory.forEach((h) => {
+      if (h && h.sourceMode === 'gemini') {
+        h.sourceMode = 'gemini-web';
+      }
+    });
 
     // État de la génération courante
     this.currentTripId = null;
@@ -249,7 +255,64 @@ class AppStore {
 
   updateSettings(partial) {
     this.settings = { ...this.settings, ...partial };
+    // Si un chiffreur DPAPI hôte est enregistré, chiffre les clés API avant écriture dans localStorage
+    if (typeof this._dpapiProtectFn === 'function') {
+      this._persistSettingsProtectedAsync();
+      return;
+    }
     safeWriteJson(STORAGE_KEYS.SETTINGS, this.settings);
+  }
+
+  /**
+   * Initialise le chiffrement DPAPI (Windows CurrentUser) pour les clés API SerpApi / Duffel,
+   * déchiffre les valeurs existantes et migre automatiquement les anciennes clés en clair.
+   */
+  async initHostDpapiAsync(protectFn, unprotectFn) {
+    this._dpapiProtectFn = typeof protectFn === 'function' ? protectFn : null;
+    this._dpapiUnprotectFn = typeof unprotectFn === 'function' ? unprotectFn : null;
+    if (!this._dpapiProtectFn || !this._dpapiUnprotectFn) return;
+
+    let needsMigration = false;
+    for (const keyName of ['serpApiKey', 'duffelToken']) {
+      const val = String(this.settings[keyName] || '');
+      if (!val) continue;
+      if (val.startsWith('dpapi:')) {
+        try {
+          const plain = await this._dpapiUnprotectFn(val);
+          if (typeof plain === 'string') {
+            this.settings[keyName] = plain;
+          }
+        } catch {
+          // Conserve la valeur brute si le déchiffrement échoue (ex. changement de session)
+        }
+      } else {
+        needsMigration = true;
+      }
+    }
+
+    if (needsMigration) {
+      await this._persistSettingsProtectedAsync();
+    }
+  }
+
+  async _persistSettingsProtectedAsync() {
+    const toStore = { ...this.settings };
+    if (typeof this._dpapiProtectFn === 'function') {
+      for (const keyName of ['serpApiKey', 'duffelToken']) {
+        const val = String(toStore[keyName] || '').trim();
+        if (val && !val.startsWith('dpapi:')) {
+          try {
+            const cipher = await this._dpapiProtectFn(val);
+            if (typeof cipher === 'string' && cipher.startsWith('dpapi:')) {
+              toStore[keyName] = cipher;
+            }
+          } catch {
+            // Repli silencieux sur l'écriture standard si l'hôte ne répond pas
+          }
+        }
+      }
+    }
+    safeWriteJson(STORAGE_KEYS.SETTINGS, toStore);
   }
 
   clearApiKeys() {
@@ -927,11 +990,13 @@ class AppStore {
 
   /**
    * Sauvegarde le voyage courant dans localStorage (crée ou met à jour).
+   * Retourne { entry, persisted, sizeWarning, estimatedBytes } pour éviter toute perte silencieuse.
    */
   saveCurrentTrip() {
-    if (!this.plan || !this.criteria) return null;
+    if (!this.plan || !this.criteria) {
+      return { entry: null, persisted: false, sizeWarning: false, estimatedBytes: 0 };
+    }
     const id = this.currentTripId || `trip_${Date.now()}`;
-    this.currentTripId = id;
 
     const entry = {
       id,
@@ -949,6 +1014,12 @@ class AppStore {
       lastAiRawJson: this.lastAiRawJson || ''
     };
 
+    // Mesure la taille sérialisée (les pièces jointes images en data URL peuvent dépasser le quota localStorage)
+    const serialized = JSON.stringify(entry);
+    const estimatedBytes = serialized.length * 2;
+    const sizeWarning = estimatedBytes > 4 * 1024 * 1024;
+
+    const prevSavedTrips = [...this.savedTrips];
     const existingIdx = this.savedTrips.findIndex((t) => t.id === id);
     if (existingIdx >= 0) {
       this.savedTrips[existingIdx] = entry;
@@ -956,8 +1027,15 @@ class AppStore {
       this.savedTrips.unshift(entry);
     }
 
-    safeWriteJson(STORAGE_KEYS.SAVED_TRIPS, this.savedTrips);
-    return entry;
+    const persisted = safeWriteJson(STORAGE_KEYS.SAVED_TRIPS, this.savedTrips);
+    if (!persisted) {
+      // Restaure la liste précédente et ne marque pas le voyage comme sauvegardé
+      this.savedTrips = prevSavedTrips;
+      return { entry: null, persisted: false, sizeWarning, estimatedBytes };
+    }
+
+    this.currentTripId = id;
+    return { entry, persisted: true, sizeWarning, estimatedBytes };
   }
 
   /**
@@ -994,11 +1072,19 @@ class AppStore {
       throw new Error('Ce fichier ne contient pas de voyage Cap & Escales valide.');
     }
 
-    const plan = parsed?.plan && Array.isArray(parsed.plan?.circuits)
+    const rawPlan = parsed?.plan && Array.isArray(parsed.plan?.circuits)
       ? parsed.plan
       : (Array.isArray(parsed?.circuits) ? parsed : null);
 
-    if (!plan || !Array.isArray(plan.circuits) || plan.circuits.length === 0) {
+    if (!rawPlan || !Array.isArray(rawPlan.circuits) || rawPlan.circuits.length === 0) {
+      throw new Error('Ce fichier ne contient pas de voyage Cap & Escales valide.');
+    }
+
+    // Valide et normalise la structure du plan importé pour rejeter les fichiers corrompus ou incomplets
+    let plan;
+    try {
+      plan = validateAndNormalizePlan(rawPlan);
+    } catch {
       throw new Error('Ce fichier ne contient pas de voyage Cap & Escales valide.');
     }
 
@@ -1020,21 +1106,28 @@ class AppStore {
   }
 
   syncCurrentTripIfSaved() {
-    if (!this.currentTripId) return;
+    if (!this.currentTripId) return true;
     const idx = this.savedTrips.findIndex((t) => t.id === this.currentTripId);
-    if (idx >= 0) {
-      if (this.criteria) this.savedTrips[idx].criteria = structuredClone(this.criteria);
-      if (this.plan) {
-        this.savedTrips[idx].plan = structuredClone(this.plan);
-        this.savedTrips[idx].title = this.buildGlobalTripTitle();
-      }
-      this.savedTrips[idx].checklistState = { ...this.checklistState };
-      this.savedTrips[idx].customChecklistItems = [...this.customChecklistItems];
-      this.savedTrips[idx].personalNotes = structuredClone(this.personalNotes);
-      this.savedTrips[idx].customBookings = structuredClone(this.customBookings);
-      this.savedTrips[idx].selectedCircuitId = this.selectedCircuitId;
-      safeWriteJson(STORAGE_KEYS.SAVED_TRIPS, this.savedTrips);
+    if (idx < 0) return false;
+    const prevEntry = this.savedTrips[idx];
+    const updated = { ...prevEntry };
+    if (this.criteria) updated.criteria = structuredClone(this.criteria);
+    if (this.plan) {
+      updated.plan = structuredClone(this.plan);
+      updated.title = this.buildGlobalTripTitle();
     }
+    updated.checklistState = { ...this.checklistState };
+    updated.customChecklistItems = [...this.customChecklistItems];
+    updated.personalNotes = structuredClone(this.personalNotes);
+    updated.customBookings = structuredClone(this.customBookings);
+    updated.selectedCircuitId = this.selectedCircuitId;
+    this.savedTrips[idx] = updated;
+    const ok = safeWriteJson(STORAGE_KEYS.SAVED_TRIPS, this.savedTrips);
+    if (!ok) {
+      // Restaure l'entrée précédente en cas de saturation du localStorage
+      this.savedTrips[idx] = prevEntry;
+    }
+    return ok;
   }
 
   /**
@@ -1315,14 +1408,15 @@ class AppStore {
   /**
    * Enregistre une recherche (critères, prompt complet et JSON) dans l'historique local.
    */
-  addSearchHistoryEntry({ criteria, prompt = '', rawJson = '', plan = null, sourceMode = 'gemini' }) {
+  addSearchHistoryEntry({ criteria, prompt = '', rawJson = '', plan = null, sourceMode = 'gemini-web' }) {
+    const normalizedSource = sourceMode === 'gemini' ? 'gemini-web' : sourceMode;
     const cleanJson = rawJson || (plan ? JSON.stringify(plan, null, 2) : '');
     const entry = {
       id: `hist_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       createdAt: new Date().toISOString(),
       destination: plan?.destination || criteria?.destination || 'Voyage importé',
       transportMode: criteria?.transportMode || 'flight',
-      sourceMode,
+      sourceMode: normalizedSource,
       criteria: criteria ? structuredClone(criteria) : null,
       prompt: String(prompt || ''),
       rawJson: cleanJson,

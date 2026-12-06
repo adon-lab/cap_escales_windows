@@ -24,16 +24,23 @@ jobs:
       - name: Restore & Publish portable single-file exe
         shell: pwsh
         run: |
+          $tag = $env:GITHUB_REF_NAME
+          $ver = if ($tag) { $tag -replace '^v','' } else { '2.12.5' }
           dotnet restore CapEtEscales.csproj
           dotnet publish CapEtEscales.csproj -c Release -r win-x64 --self-contained true --no-restore -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:DebugSymbols=false -p:CopyWwwrootToOutput=false -o release_out
           Remove-Item release_out/*.xml -Force -ErrorAction SilentlyContinue
+          $portableName = "CapEtEscale-portable-v$ver.exe"
+          Move-Item -Path release_out/CapEtEscales.exe -Destination "release_out/$portableName" -Force
+          # Génère l'empreinte SHA-256 pour la vérification d'intégrité de l'auto-mise à jour
+          $hash = (Get-FileHash "release_out/$portableName" -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -Path "release_out/$portableName.sha256" -Value "$hash  $portableName" -NoNewline -Encoding Ascii
 
       - name: Build Windows Installer (Inno Setup)
         shell: pwsh
         run: |
           $ver = $env:GITHUB_REF_NAME -replace '^v',''
-          if (-not $ver) { $ver = '2.12.3' }
-          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVersion=$ver" "/DSourceExe=..\release_out\CapEtEscales.exe" "/DOutputDir=..\release_out" "installer\CapEtEscales.iss"
+          if (-not $ver) { $ver = '2.12.5' }
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVersion=$ver" "/DSourceExe=..\release_out\CapEtEscale-portable-v$ver.exe" "/DOutputDir=..\release_out" "installer\CapEtEscales.iss"
 
       - name: Create GitHub Release
         shell: pwsh
@@ -42,4 +49,4 @@ jobs:
         run: |
           $tag = $env:GITHUB_REF_NAME
           $ver = $tag -replace '^v',''
-          gh release create $tag release_out/CapEtEscales.exe "release_out/CapEtEscales-Setup-v$ver.exe" --title "Cap & Escales $tag" --generate-notes
+          gh release create $tag "release_out/CapEtEscale-portable-v$ver.exe" "release_out/CapEtEscale-portable-v$ver.exe.sha256" "release_out/CapEtEscales-Setup-v$ver.exe" --title "Cap & Escales $tag" --generate-notes

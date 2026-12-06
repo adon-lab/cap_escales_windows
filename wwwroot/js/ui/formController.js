@@ -1767,7 +1767,8 @@ export class FormController {
       this.clearErrors();
       return;
     }
-    this.els.formErrorBox.innerHTML = errors.map((err) => `<div>• ${err}</div>`).join('');
+    // Échappement des messages d'erreur pour prévenir toute injection HTML
+    this.els.formErrorBox.innerHTML = errors.map((err) => `<div>• ${escapeHtml(err)}</div>`).join('');
     this.els.formErrorBox.hidden = false;
     this.els.formErrorBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }

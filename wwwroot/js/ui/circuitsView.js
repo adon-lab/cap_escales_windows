@@ -1825,8 +1825,9 @@ export function renderEventsAndAlertsTab(container, { plan, criteria }) {
                       : ''
                   }
                   <div class="event-card-actions">
-                    <a class="btn btn-primary btn-sm" href="${reserveHref}" target="_blank" rel="noopener noreferrer">${reserveLabel} ${EXTERNAL_LINK_SVG}</a>
-                    <a class="btn btn-ghost btn-sm" href="${infoSearchUrl}" target="_blank" rel="noopener noreferrer">🔍 Infos Google ${EXTERNAL_LINK_SVG}</a>
+                    <!-- Défense en profondeur : échappement des attributs href issus de données importées -->
+                    <a class="btn btn-primary btn-sm" href="${escapeHtml(reserveHref)}" target="_blank" rel="noopener noreferrer">${reserveLabel} ${EXTERNAL_LINK_SVG}</a>
+                    <a class="btn btn-ghost btn-sm" href="${escapeHtml(infoSearchUrl)}" target="_blank" rel="noopener noreferrer">🔍 Infos Google ${EXTERNAL_LINK_SVG}</a>
                   </div>
                 </article>
               `;
@@ -1866,7 +1867,8 @@ export function renderEventsAndAlertsTab(container, { plan, criteria }) {
                       : ''
                   }
                   <div class="event-card-actions">
-                    <a class="btn btn-secondary btn-sm" href="${href}" target="_blank" rel="noopener noreferrer">${btnLabel} ${EXTERNAL_LINK_SVG}</a>
+                    <!-- Défense en profondeur : échappement de href issu de données importées -->
+                    <a class="btn btn-secondary btn-sm" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${btnLabel} ${EXTERNAL_LINK_SVG}</a>
                   </div>
                 </article>
               `;

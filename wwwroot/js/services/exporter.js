@@ -2065,7 +2065,7 @@ export function buildMobileRoadbookHtml({
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Cap et Escales — ${escapeHtml(plan.destination)}</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <style>
     :root { --bg:#f4f7f9; --card:#ffffff; --text:#152530; --muted:#566a78; --border:#dce5ec; --ocean:#0b6e99; --ocean-dark:#064e70; --coral:#e86a50; --green:#1f8a70; --amber:#b8700a; }
     [data-theme="dark"] { --bg:#0d1821; --card:#142431; --text:#ecf3f8; --muted:#9fb4c3; --border:#243a4c; --ocean:#38a5d6; --ocean-dark:#76c8ec; }
@@ -2332,7 +2332,7 @@ export function buildMobileRoadbookHtml({
     <div id="rbLightboxCaption" class="rb-lightbox-caption"></div>
   </div>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""><\/script>
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" crossorigin=""><\/script>
   <script>
     (function(){
       var mapSolutions = ${mapDataJson};
@@ -2389,8 +2389,8 @@ export function buildMobileRoadbookHtml({
         var L = window.L;
         canvas.innerHTML = '';
         map = L.map(canvas, { zoomControl: true }).setView([46.5, 2.5], 4);
-        googlePlanLayer = L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&hl=fr&x={x}&y={y}&z={z}', { subdomains: ['0','1','2','3'], attribution: '&copy; Google Maps', maxZoom: 20 });
-        googleSatLayer = L.tileLayer('https://mt{s}.google.com/vt/lyrs=y&hl=fr&x={x}&y={y}&z={z}', { subdomains: ['0','1','2','3'], attribution: '&copy; Google Maps', maxZoom: 20 });
+        googlePlanLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap contributors', maxZoom: 19 });
+        googleSatLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { attribution: '&copy; OpenStreetMap &copy; CARTO', maxZoom: 19 });
         googlePlanLayer.addTo(map);
         routeGroup = L.layerGroup().addTo(map);
         markerGroup = L.layerGroup().addTo(map);

@@ -186,7 +186,7 @@ public sealed class SplashForm : Form
         {
             DrawPill(
                 g,
-                "VERSION PORTABLE v2.12.4  •  100 % AUTONOME",
+                "VERSION PORTABLE v2.12.5  •  STOCKAGE LOCAL",
                 new PointF(156, 54),
                 badgeFont,
                 Color.FromArgb(44, 255, 255, 255),
@@ -205,7 +205,7 @@ public sealed class SplashForm : Form
         using (var subFont = new Font("Segoe UI", 14.5F, FontStyle.Regular, GraphicsUnit.Pixel))
         using (var subBrush = new SolidBrush(Color.FromArgb(204, 231, 244)))
         {
-            g.DrawString("Planificateur de vacances sur mesure, multi-IA & transports", subFont, subBrush, 156, 138);
+            g.DrawString("Planificateur local (cartes, vols en direct et mises à jour via Internet)", subFont, subBrush, 156, 138);
         }
 
         // 8. Pastilles fonctionnelles alignées

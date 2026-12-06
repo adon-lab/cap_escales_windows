@@ -872,10 +872,20 @@ export function renderSummaryTab(
       rerender();
       return;
     }
-    store.saveCurrentTrip();
+    // Vérifie que la sauvegarde localStorage a bien abouti avant de confirmer à l'utilisateur
+    const saveRes = store.saveCurrentTrip();
+    if (!saveRes?.persisted) {
+      onToast('Espace de stockage plein : exportez le voyage en fichier .capescales.', 'error');
+      return;
+    }
     onTripSaved();
     rerender();
-    onToast('Voyage sauvegardé localement dans Mes voyages.', 'success');
+    onToast(
+      saveRes.sizeWarning
+        ? 'Voyage sauvegardé, mais volumineux (> 4 Mo à cause des images) : pensez à l\'exporter en fichier .capescales.'
+        : 'Voyage sauvegardé localement dans Mes voyages.',
+      saveRes.sizeWarning ? 'warning' : 'success'
+    );
   });
 
   container.querySelector('#btnOpenDefaultFolder')?.addEventListener('click', () => {

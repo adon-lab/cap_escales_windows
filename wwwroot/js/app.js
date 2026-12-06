@@ -30,6 +30,9 @@ import {
   triggerPdfPrint
 } from './services/exporter.js';
 
+// Code IATA de repli unique utilisé lorsque l'utilisateur n'a pas encore choisi d'aéroport
+const DEFAULT_ORIGIN_IATA = 'LYS';
+
 class VacancesApp {
   constructor() {
     this.els = {
@@ -561,9 +564,14 @@ class VacancesApp {
 
     const daySel = document.getElementById('qbkDay');
     if (daySel) {
-      daySel.innerHTML = circuit.days
-        .map((d) => `<option value="${d.dayNumber}">J${d.dayNumber} — ${d.locationName || d.title}</option>`)
-        .join('');
+      // Construction via DOM + textContent pour éviter toute injection HTML depuis locationName/title importés
+      daySel.textContent = '';
+      circuit.days.forEach((d) => {
+        const opt = document.createElement('option');
+        opt.value = String(d.dayNumber);
+        opt.textContent = `J${d.dayNumber} — ${d.locationName || d.title || ''}`;
+        daySel.appendChild(opt);
+      });
       daySel.value = String(resolvedDay);
     }
 
@@ -678,14 +686,44 @@ class VacancesApp {
           this.modalController.updateManualPathDisplay(this.hostCapabilities.manualPath);
           const resolvers = this.hostCapabilityResolvers.splice(0);
           resolvers.forEach((fn) => fn(this.hostCapabilities));
+          // Initialise le chiffrement DPAPI pour les clés API dès que l'hôte WebView2 est prêt
+          if (msg.dpapiAvailable && !this._dpapiInitialized) {
+            this._dpapiInitialized = true;
+            store.initHostDpapiAsync(
+              async (plainText) => {
+                const res = await this.requestHostFileAction({ type: 'dpapi_protect', value: plainText }, 10_000);
+                return res?.ok ? res.value : plainText;
+              },
+              async (cipherText) => {
+                const res = await this.requestHostFileAction({ type: 'dpapi_unprotect', value: cipherText }, 10_000);
+                return res?.ok ? res.value : cipherText;
+              }
+            );
+          }
           return;
         }
         if (msg.type === 'save_and_close') {
+          let saveOk = true;
           if (store.plan) {
-            store.saveCurrentTrip();
+            const saveRes = store.saveCurrentTrip();
+            saveOk = Boolean(saveRes?.persisted);
             this.modalController.refreshHeaderIndicators();
           }
           this.notifyHostTripState();
+          if (!saveOk) {
+            // Annule la fermeture et propose l'export fichier si le localStorage est plein
+            try {
+              window.chrome.webview.postMessage({ type: 'close_aborted' });
+            } catch {
+              // ignore
+            }
+            this.modalController.showToast(
+              'Espace de stockage plein : exportez le voyage en fichier .capescales',
+              'error'
+            );
+            this.saveCurrentTripToFileAsync();
+            return;
+          }
           try {
             window.chrome.webview.postMessage({ type: 'close_confirmed' });
           } catch {
@@ -706,11 +744,14 @@ class VacancesApp {
             msg.type === 'open_user_manual_result' ||
             msg.type === 'check_app_update_result' ||
             msg.type === 'install_app_update_result' ||
-            msg.type === 'check_urls_batch_result') &&
+            msg.type === 'check_urls_batch_result' ||
+            msg.type === 'dpapi_protect_result' ||
+            msg.type === 'dpapi_unprotect_result') &&
           msg.requestId
         ) {
           const pending = this.pendingHostFileRequests.get(msg.requestId);
           if (pending) {
+            clearTimeout(pending.timer);
             this.pendingHostFileRequests.delete(msg.requestId);
             pending.resolve(msg);
           }
@@ -789,7 +830,15 @@ class VacancesApp {
       if (bannerEl) bannerEl.hidden = false;
       if (headerDotEl) headerDotEl.hidden = false;
       if (statusEl) {
-        statusEl.innerHTML = `<span>✨ <strong>v${res.latestVersion}</strong> disponible !</span>`;
+        // Création DOM sûre (textContent) pour éviter toute injection HTML via le numéro de version distant
+        statusEl.textContent = '';
+        const span = document.createElement('span');
+        span.appendChild(document.createTextNode('✨ '));
+        const strong = document.createElement('strong');
+        strong.textContent = `v${res.latestVersion}`;
+        span.appendChild(strong);
+        span.appendChild(document.createTextNode(' disponible !'));
+        statusEl.appendChild(span);
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'btn btn-primary btn-xs';
@@ -827,18 +876,40 @@ class VacancesApp {
     }
     if (res.restarting) {
       this.modalController.showToast('Mise à jour prête — redémarrage en cours…', 'success');
-    } else if (res.installing) {
-      this.modalController.showToast('Ouverture de l’installeur Android…', 'success');
+    } else if (res.openedBrowser) {
+      const msg = res.readOnlyDir
+        ? 'Dossier d’installation protégé : téléchargez et lancez l’installeur depuis la page GitHub ouverte.'
+        : 'Page de téléchargement ouverte dans votre navigateur.';
+      if (statusEl) statusEl.textContent = msg;
+      this.modalController.showToast(msg, 'info');
     }
   }
 
-  requestHostFileAction(payload) {
+  requestHostFileAction(payload, timeoutMs = null) {
+    // Délai d'expiration adapté selon l'action pour éviter une promesse bloquée indéfiniment
+    const resolvedTimeoutMs =
+      Number.isFinite(timeoutMs) && timeoutMs > 0
+        ? timeoutMs
+        : payload?.type === 'check_app_update'
+          ? 15_000
+          : payload?.type === 'install_app_update'
+            ? 600_000
+            : 120_000;
+
     return new Promise((resolve) => {
       const requestId = `file_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-      this.pendingHostFileRequests.set(requestId, { resolve });
+      const timer = setTimeout(() => {
+        if (this.pendingHostFileRequests.has(requestId)) {
+          this.pendingHostFileRequests.delete(requestId);
+          resolve({ ok: false, canceled: false, error: 'Délai dépassé' });
+        }
+      }, resolvedTimeoutMs);
+
+      this.pendingHostFileRequests.set(requestId, { resolve, timer });
       try {
         window.chrome.webview.postMessage({ ...payload, requestId });
       } catch (err) {
+        clearTimeout(timer);
         this.pendingHostFileRequests.delete(requestId);
         resolve({ ok: false, canceled: false, error: err?.message || 'Erreur de communication.' });
       }
@@ -848,7 +919,12 @@ class VacancesApp {
   async saveCurrentTripToFileAsync() {
     if (!store.plan || !store.criteria) return false;
     try {
-      store.saveCurrentTrip();
+      const saveRes = store.saveCurrentTrip();
+      if (!saveRes?.persisted) {
+        this.modalController.showToast('Espace de stockage plein : exportation en fichier .capescales recommandée.', 'warning');
+      } else if (saveRes.sizeWarning) {
+        this.modalController.showToast('Voyage volumineux (> 4 Mo avec images) : pensez à conserver ce fichier .capescales.', 'warning');
+      }
       this.modalController.refreshHeaderIndicators();
 
       const filePayload = store.buildCurrentTripFilePayload();
@@ -1664,7 +1740,7 @@ class VacancesApp {
       demoKey === 'costa_rica'
         ? {
             destination: 'Costa Rica',
-            originIata: 'LYS',
+            originIata: DEFAULT_ORIGIN_IATA,
             startDate: startIso,
             endDate: addDaysToIso(startIso, 12),
             durationDays: 12,
@@ -1677,7 +1753,7 @@ class VacancesApp {
           }
         : {
             destination: 'Islande',
-            originIata: 'LYS',
+            originIata: DEFAULT_ORIGIN_IATA,
             startDate: startIso,
             endDate: addDaysToIso(startIso, 10),
             durationDays: 10,
@@ -1757,7 +1833,7 @@ class VacancesApp {
     store.setActivePlan({
       criteria,
       plan: entry.plan,
-      sourceMode: entry.sourceMode || 'gemini',
+      sourceMode: entry.sourceMode === 'gemini' ? 'gemini-web' : (entry.sourceMode || 'gemini-web'),
       lastAiPrompt: entry.prompt || '',
       lastAiRawJson: entry.rawJson || ''
     });
@@ -1778,7 +1854,7 @@ class VacancesApp {
     const criteria = {
       ...formCriteria,
       destination: plan.destination || formCriteria.destination || 'Voyage importé',
-      originIata: formCriteria.originIata || 'LYS',
+      originIata: formCriteria.originIata || DEFAULT_ORIGIN_IATA,
       originLabel: formCriteria.originLabel || 'LYS — Lyon-Saint Exupéry',
       startDate,
       endDate: addDaysToIso(startDate, durationDays),
@@ -1817,7 +1893,7 @@ class VacancesApp {
     return {
       ...formCriteria,
       destination: plan?.destination || formCriteria.destination || 'Voyage',
-      originIata: formCriteria.originIata || 'LYS',
+      originIata: formCriteria.originIata || DEFAULT_ORIGIN_IATA,
       originLabel: formCriteria.originLabel || 'LYS — Lyon-Saint Exupéry',
       startDate,
       endDate: addDaysToIso(startDate, durationDays),

@@ -337,7 +337,8 @@ export class ModalController {
         prompt: promptUsed,
         rawJson: rawJson || JSON.stringify(plan, null, 2),
         plan,
-        sourceMode: store.sourceMode || 'gemini'
+        // Harmonisation du mode source avec 'gemini-web'
+        sourceMode: store.sourceMode || 'gemini-web'
       });
       this.refreshHeaderIndicators();
 

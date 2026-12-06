@@ -16,7 +16,13 @@ function ensureWebViewBridgeListener() {
   proxyListenerReady = true;
 
   window.chrome.webview.addEventListener('message', (event) => {
-    const msg = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
+    // Ignore silencieusement les messages non JSON envoyés sur le pont WebView2
+    let msg;
+    try {
+      msg = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
+    } catch {
+      return;
+    }
     if (!msg || msg.type !== 'http_proxy_response') return;
     const pending = pendingProxyRequests.get(msg.id);
     if (!pending) return;

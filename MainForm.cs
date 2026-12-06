@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net.Http.Headers;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Web.WebView2.Core;
@@ -28,6 +29,7 @@ public sealed class MainForm : Form
     private readonly Label _loadingLabel;
     private readonly SplashForm? _splash;
     private bool _splashReleased;
+    private volatile bool _closeAborted;
     private bool _hasActiveTrip;
     private bool _isTripSaved;
     private string _activeTripLabel = string.Empty;
@@ -121,6 +123,7 @@ public sealed class MainForm : Form
         }
 
         _closingAfterSave = true;
+        _closeAborted = false;
         try
         {
             _webView.CoreWebView2?.PostWebMessageAsJson("{\"type\":\"save_and_close\"}");
@@ -134,10 +137,12 @@ public sealed class MainForm : Form
 
         _ = Task.Delay(900).ContinueWith(_ =>
         {
-            if (!IsDisposed && IsHandleCreated && !_allowCloseWithoutPrompt)
+            // N'exécute pas la fermeture de secours si le frontend a annulé (ex: localStorage plein)
+            if (!IsDisposed && IsHandleCreated && !_allowCloseWithoutPrompt && !_closeAborted)
             {
                 BeginInvoke(new Action(() =>
                 {
+                    if (_closeAborted) return;
                     _allowCloseWithoutPrompt = true;
                     Close();
                 }));
@@ -404,6 +409,72 @@ public sealed class MainForm : Form
                 if (!IsDisposed && IsHandleCreated)
                 {
                     BeginInvoke(new Action(Close));
+                }
+                return;
+            }
+
+            if (msgType == "close_aborted")
+            {
+                // Annule la fermeture différée lorsque la sauvegarde localStorage a échoué
+                _closeAborted = true;
+                _closingAfterSave = false;
+                return;
+            }
+
+            if (msgType == "dpapi_protect")
+            {
+                requestId = root.TryGetProperty("requestId", out var reqIdProp) ? reqIdProp.GetString() ?? string.Empty : string.Empty;
+                var rawVal = root.TryGetProperty("value", out var valProp) ? (valProp.GetString() ?? string.Empty) : string.Empty;
+                try
+                {
+                    var bytes = Encoding.UTF8.GetBytes(rawVal);
+                    var encrypted = ProtectedData.Protect(bytes, null, DataProtectionScope.CurrentUser);
+                    core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                    {
+                        type = "dpapi_protect_result",
+                        requestId,
+                        ok = true,
+                        value = "dpapi:" + Convert.ToBase64String(encrypted)
+                    }));
+                }
+                catch (Exception ex)
+                {
+                    core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                    {
+                        type = "dpapi_protect_result",
+                        requestId,
+                        ok = false,
+                        error = ex.Message
+                    }));
+                }
+                return;
+            }
+
+            if (msgType == "dpapi_unprotect")
+            {
+                requestId = root.TryGetProperty("requestId", out var reqIdProp) ? reqIdProp.GetString() ?? string.Empty : string.Empty;
+                var rawVal = root.TryGetProperty("value", out var valProp) ? (valProp.GetString() ?? string.Empty) : string.Empty;
+                try
+                {
+                    var b64 = rawVal.StartsWith("dpapi:", StringComparison.Ordinal) ? rawVal["dpapi:".Length..] : rawVal;
+                    var decrypted = ProtectedData.Unprotect(Convert.FromBase64String(b64), null, DataProtectionScope.CurrentUser);
+                    core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                    {
+                        type = "dpapi_unprotect_result",
+                        requestId,
+                        ok = true,
+                        value = Encoding.UTF8.GetString(decrypted)
+                    }));
+                }
+                catch (Exception ex)
+                {
+                    core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                    {
+                        type = "dpapi_unprotect_result",
+                        requestId,
+                        ok = false,
+                        error = ex.Message
+                    }));
                 }
                 return;
             }
@@ -1244,8 +1315,9 @@ public sealed class MainForm : Form
                 folderPicker = true,
                 openFolder = true,
                 appUpdate = true,
+                dpapiAvailable = true,
                 manualPath = _userManualPath,
-                version = "2.12.4"
+                version = "2.12.5"
             }));
         }
         catch
@@ -1279,7 +1351,7 @@ public sealed class MainForm : Form
 
     private async Task HandleCheckAppUpdateAsync(CoreWebView2 core, string requestId)
     {
-        const string currentVersion = "2.12.4";
+        const string currentVersion = "2.12.5";
         const string latestUrl = "https://github.com/adon-lab/cap_escales_windows/releases/latest";
         try
         {
@@ -1349,7 +1421,7 @@ public sealed class MainForm : Form
 
             var latestVersion = tagName.TrimStart('v', 'V');
             var releaseUrl = $"https://github.com/adon-lab/cap_escales_windows/releases/tag/{tagName}";
-            const string assetName = "CapEtEscales.exe";
+            var assetName = $"CapEtEscale-portable-{tagName}.exe";
             var downloadUrl = $"https://github.com/adon-lab/cap_escales_windows/releases/download/{tagName}/{assetName}";
             var updateAvailable = CompareSemVer(latestVersion, currentVersion) > 0;
 
@@ -1423,10 +1495,42 @@ public sealed class MainForm : Form
                 throw new InvalidOperationException("Chemin de l'exécutable introuvable.");
             }
 
+            // Vérifie que le dossier de l'exécutable est inscriptible (sinon ex: Program Files -> ouvrir la release GitHub)
+            var exeDir = Path.GetDirectoryName(currentExe) ?? AppContext.BaseDirectory;
+            var dirWritable = false;
+            try
+            {
+                var probe = Path.Combine(exeDir, $".update_write_test_{Guid.NewGuid():N}");
+                File.WriteAllText(probe, "ok");
+                File.Delete(probe);
+                dirWritable = true;
+            }
+            catch
+            {
+                dirWritable = false;
+            }
+
+            if (!dirWritable)
+            {
+                var targetPage = IsAllowedGitHubUrl(releaseUrl)
+                    ? releaseUrl
+                    : "https://github.com/adon-lab/cap_escales_windows/releases";
+                Process.Start(new ProcessStartInfo(targetPage) { UseShellExecute = true });
+                core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                {
+                    type = "install_app_update_result",
+                    requestId,
+                    ok = true,
+                    openedBrowser = true,
+                    readOnlyDir = true
+                }));
+                return;
+            }
+
             var tempExe = currentExe + ".new";
             using (var dlClient = new HttpClient { Timeout = TimeSpan.FromMinutes(5) })
             {
-                dlClient.DefaultRequestHeaders.UserAgent.ParseAdd("CapEtEscales-Windows/2.12.4");
+                dlClient.DefaultRequestHeaders.UserAgent.ParseAdd("CapEtEscales-Windows/2.12.5");
                 using var resp = await dlClient.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead);
                 resp.EnsureSuccessStatusCode();
                 await using var src = await resp.Content.ReadAsStreamAsync();
@@ -1434,13 +1538,58 @@ public sealed class MainForm : Form
                 await src.CopyToAsync(dst);
             }
 
+            // Vérifie l'empreinte SHA-256 publiée avec la release avant de remplacer l'exécutable
+            var shaUrl = downloadUrl + ".sha256";
+            var integrityOk = false;
+            try
+            {
+                using var shaClient = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+                shaClient.DefaultRequestHeaders.UserAgent.ParseAdd("CapEtEscales-Windows/2.12.5");
+                var shaText = await shaClient.GetStringAsync(shaUrl);
+                var expectedHash = shaText.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.Trim() ?? string.Empty;
+                if (expectedHash.Length == 64)
+                {
+                    await using var fs = File.OpenRead(tempExe);
+                    var actualBytes = await SHA256.HashDataAsync(fs);
+                    var actualHash = Convert.ToHexString(actualBytes);
+                    integrityOk = string.Equals(expectedHash, actualHash, StringComparison.OrdinalIgnoreCase);
+                }
+            }
+            catch
+            {
+                integrityOk = false;
+            }
+
+            if (!integrityOk)
+            {
+                try { if (File.Exists(tempExe)) File.Delete(tempExe); } catch { }
+                core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                {
+                    type = "install_app_update_result",
+                    requestId,
+                    ok = false,
+                    error = "Vérification d'intégrité échouée"
+                }));
+                return;
+            }
+
+            // Boucle de nouvelle tentative (30 essais espacés de 1s) sans relancer l'ancienne version en boucle en cas d'échec
             var scriptPath = Path.Combine(Path.GetTempPath(), $"cap_update_{Guid.NewGuid():N}.cmd");
             var scriptBody =
                 "@echo off\r\n" +
-                "timeout /t 2 /nobreak >nul\r\n" +
-                $"move /Y \"{tempExe}\" \"{currentExe}\" >nul\r\n" +
-                $"start \"\" \"{currentExe}\"\r\n" +
-                "del \"%~f0\"\r\n";
+                "setlocal\r\n" +
+                "for /L %%i in (1,1,30) do (\r\n" +
+                "  timeout /t 1 /nobreak >nul\r\n" +
+                $"  move /Y \"{tempExe}\" \"{currentExe}\" >nul 2>&1\r\n" +
+                "  if not errorlevel 1 (\r\n" +
+                $"    start \"\" \"{currentExe}\"\r\n" +
+                "    del \"%~f0\" >nul 2>&1\r\n" +
+                "    exit /b 0\r\n" +
+                "  )\r\n" +
+                ")\r\n" +
+                "echo Echec du remplacement automatique de CapEtEscales.exe. Le fichier .new a ete conserve.\r\n" +
+                "pause\r\n" +
+                "exit /b 1\r\n";
             await File.WriteAllTextAsync(scriptPath, scriptBody, Encoding.Default);
 
             Process.Start(new ProcessStartInfo("cmd.exe", $"/c \"{scriptPath}\"")
@@ -1476,7 +1625,7 @@ public sealed class MainForm : Form
     {
         var results = new System.Collections.Concurrent.ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         using var checkClient = new HttpClient { Timeout = TimeSpan.FromSeconds(6) };
-        checkClient.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) CapEtEscales/2.12.4");
+        checkClient.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) CapEtEscales/2.12.5");
         using var sem = new SemaphoreSlim(6);
 
         var tasks = urls.Distinct(StringComparer.OrdinalIgnoreCase).Take(40).Select(async url =>

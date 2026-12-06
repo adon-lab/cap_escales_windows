@@ -6,6 +6,26 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [2.12.5] — 2026-12-06
+### Sécurité, Fiabilité & Autonomie hors ligne (Audit complet)
+- **Protection contre l'injection HTML** (`app.js`, `circuitsView.js`, `formController.js`, `store.js`) :
+  - Construction DOM sûre (`textContent`) pour le sélecteur `#qbkDay` et le statut de mise à jour.
+  - Échappement `escapeHtml(...)` sur les liens des événements/alertes et messages d'erreurs.
+  - Validation structurelle stricte via `validateAndNormalizePlan` à l'importation des fichiers `.capescales`.
+- **Sauvegarde fiable sans perte silencieuse** (`store.js`, `app.js`, `summaryView.js`, `MainForm.cs`) :
+  - Vérification du succès d'écriture `localStorage` dans `saveCurrentTrip()` et `syncCurrentTripIfSaved()`, annulation de fermeture (`close_aborted`) en cas de quota saturé avec proposition d'export `.capescales` et alerte au-delà de ~4 Mo.
+- **Délais d'expiration & pont WebView2** (`app.js`, `liveFlightsApi.js`) :
+  - Timeouts configurables sur `requestHostFileAction` (15 s `check_app_update`, 10 min `install_app_update`, 120 s dialogues) et `try/catch` sur `JSON.parse` du bridge vols.
+- **Mise à jour automatique sécurisée** (`MainForm.cs`, `.github/workflows/release.yml`, `app.js`) :
+  - Vérification SHA-256 (`CapEtEscales.exe.sha256`), détection des dossiers en lecture seule (ouverture navigateur), et boucle de 30 tentatives dans le script de remplacement sans relance en boucle.
+- **Autonomie hors ligne & vie privée** (`vendor/leaflet/`, `vendor/fonts/`, `index.html`, `map.html`, `mapController.js`, `SplashForm.cs`) :
+  - Embarquement local de Leaflet 1.9.4 et des polices *Inter* & *Plus Jakarta Sans* (`woff2`) ; suppression des CDN `unpkg.com` et `fonts.googleapis.com` et des tuiles Google non officielles ; bandeau hors-ligne sur la carte.
+- **Chiffrement DPAPI des clés API & nettoyage** (`MainForm.cs`, `store.js`, `CapEtEscales.csproj`, `app.js`, `modalController.js`) :
+  - Chiffrement DPAPI (`CurrentUser`) des clés SerpApi / Duffel avec migration automatique des clés existantes en clair.
+  - `<SatelliteResourceLanguages>fr;en</SatelliteResourceLanguages>`, désactivation de `BinaryFormatter`, suppression de `css/android.css` inutilisé, constante `DEFAULT_ORIGIN_IATA` et harmonisation de `sourceMode`.
+
+---
+
 ## [2.12.4] — 2026-12-06
 ### Correctif (Barre récapitulative dynamique)
 - **Barre récapitulative du bas de préparation (`#prepLiveSummary`)** (`formController.js`) :
