@@ -6,6 +6,15 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [2.12.6] — 2026-12-06
+### Correctifs & Documentation
+- **Barre d'onglets au redimensionnement** (`layout.css`) :
+  - Correction de l'étirement anormal des onglets (et du bouton `▼ En-tête`) sur toute la largeur lors du passage à la ligne sur une fenêtre réduite (`flex: 0 1 auto`, priorité de `.tab-btn--restore-header` et ajustement compact sous `1320px`).
+- **Manuel utilisateur Word mis à jour** (`Manuel_Utilisateur_Cap_et_Escales.docx`) :
+  - Régénération complète du guide `.docx` avec toutes les nouveautés jusqu'à la v2.12.6 (préparation en 2 sous-onglets, mode 2 temps, carte hors-ligne & icônes de trajet, DPAPI, mises à jour SHA-256).
+
+---
+
 ## [2.12.5] — 2026-12-06
 ### Sécurité, Fiabilité & Autonomie hors ligne (Audit complet)
 - **Protection contre l'injection HTML** (`app.js`, `circuitsView.js`, `formController.js`, `store.js`) :

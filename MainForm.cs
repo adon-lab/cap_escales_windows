@@ -1317,7 +1317,7 @@ public sealed class MainForm : Form
                 appUpdate = true,
                 dpapiAvailable = true,
                 manualPath = _userManualPath,
-                version = "2.12.5"
+                version = "2.12.6"
             }));
         }
         catch
@@ -1351,7 +1351,7 @@ public sealed class MainForm : Form
 
     private async Task HandleCheckAppUpdateAsync(CoreWebView2 core, string requestId)
     {
-        const string currentVersion = "2.12.5";
+        const string currentVersion = "2.12.6";
         const string latestUrl = "https://github.com/adon-lab/cap_escales_windows/releases/latest";
         try
         {
@@ -1530,7 +1530,7 @@ public sealed class MainForm : Form
             var tempExe = currentExe + ".new";
             using (var dlClient = new HttpClient { Timeout = TimeSpan.FromMinutes(5) })
             {
-                dlClient.DefaultRequestHeaders.UserAgent.ParseAdd("CapEtEscales-Windows/2.12.5");
+                dlClient.DefaultRequestHeaders.UserAgent.ParseAdd("CapEtEscales-Windows/2.12.6");
                 using var resp = await dlClient.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead);
                 resp.EnsureSuccessStatusCode();
                 await using var src = await resp.Content.ReadAsStreamAsync();
@@ -1544,7 +1544,7 @@ public sealed class MainForm : Form
             try
             {
                 using var shaClient = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
-                shaClient.DefaultRequestHeaders.UserAgent.ParseAdd("CapEtEscales-Windows/2.12.5");
+                shaClient.DefaultRequestHeaders.UserAgent.ParseAdd("CapEtEscales-Windows/2.12.6");
                 var shaText = await shaClient.GetStringAsync(shaUrl);
                 var expectedHash = shaText.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.Trim() ?? string.Empty;
                 if (expectedHash.Length == 64)
@@ -1625,7 +1625,7 @@ public sealed class MainForm : Form
     {
         var results = new System.Collections.Concurrent.ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         using var checkClient = new HttpClient { Timeout = TimeSpan.FromSeconds(6) };
-        checkClient.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) CapEtEscales/2.12.5");
+        checkClient.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) CapEtEscales/2.12.6");
         using var sem = new SemaphoreSlim(6);
 
         var tasks = urls.Distinct(StringComparer.OrdinalIgnoreCase).Take(40).Select(async url =>

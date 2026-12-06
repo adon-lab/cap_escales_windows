@@ -841,7 +841,7 @@ public class MainActivity extends Activity {
             obj.put("defaultFolder", getSavedFolderDisplayPath());
             obj.put("appUpdate", true);
             obj.put("platform", "android");
-            obj.put("version", "2.12.5");
+            obj.put("version", "2.12.6");
             deliverToWeb(obj);
         } catch (JSONException ignored) {
         }
@@ -881,7 +881,7 @@ public class MainActivity extends Activity {
     }
 
     private void executeCheckAppUpdate(final String requestId) {
-        final String currentVersion = "2.12.5";
+        final String currentVersion = "2.12.6";
         final String latestUrl = "https://github.com/adon-lab/cap_escales_windows/releases/latest";
         networkExecutor.execute(() -> {
             HttpsURLConnection conn = null;
@@ -1105,7 +1105,7 @@ public class MainActivity extends Activity {
                         c.setRequestMethod("HEAD");
                         c.setConnectTimeout(5000);
                         c.setReadTimeout(5000);
-                        c.setRequestProperty("User-Agent", "Mozilla/5.0 CapEtEscales/2.12.5");
+                        c.setRequestProperty("User-Agent", "Mozilla/5.0 CapEtEscales/2.12.6");
                         int code = c.getResponseCode();
                         if (code == 405) {
                             c.disconnect();
@@ -1114,7 +1114,7 @@ public class MainActivity extends Activity {
                             c.setRequestMethod("GET");
                             c.setConnectTimeout(5000);
                             c.setReadTimeout(5000);
-                            c.setRequestProperty("User-Agent", "Mozilla/5.0 CapEtEscales/2.12.5");
+                            c.setRequestProperty("User-Agent", "Mozilla/5.0 CapEtEscales/2.12.6");
                             code = c.getResponseCode();
                         }
                         if (code >= 200 && code < 400) statusLabel = "ok";

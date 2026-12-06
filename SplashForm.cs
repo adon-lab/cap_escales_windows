@@ -186,7 +186,7 @@ public sealed class SplashForm : Form
         {
             DrawPill(
                 g,
-                "VERSION PORTABLE v2.12.5  •  STOCKAGE LOCAL",
+                "VERSION PORTABLE v2.12.6  •  STOCKAGE LOCAL",
                 new PointF(156, 54),
                 badgeFont,
                 Color.FromArgb(44, 255, 255, 255),

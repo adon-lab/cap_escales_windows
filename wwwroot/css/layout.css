@@ -47,17 +47,7 @@ html {
   border-color: rgba(56, 189, 248, 0.45);
 }
 
-.tab-btn--restore-header {
-  flex: 0 0 auto;
-  padding: 7px 11px;
-  font-size: 0.78rem;
-  background: rgba(255, 255, 255, 0.14);
-  border-color: rgba(255, 255, 255, 0.28);
-}
-
-.tab-btn--restore-header[hidden] {
-  display: none !important;
-}
+/* Déplacé après .tab-btn pour conserver la priorité de flex: 0 0 auto lors du redimensionnement */
 
 .header-inner {
   max-width: 1560px;
@@ -200,7 +190,7 @@ html {
 }
 
 .tab-btn {
-  flex: 1 1 140px;
+  flex: 0 1 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -215,6 +205,30 @@ html {
   cursor: pointer;
   white-space: nowrap;
   transition: all var(--ease-fast);
+}
+
+.tab-btn--restore-header {
+  flex: 0 0 auto;
+  padding: 7px 11px;
+  font-size: 0.78rem;
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.tab-btn--restore-header[hidden] {
+  display: none !important;
+}
+
+@media (max-width: 1320px) {
+  .main-tabs-bar {
+    gap: 5px;
+  }
+
+  .tab-btn {
+    padding: 7px 10px;
+    font-size: 0.8rem;
+    gap: 5px;
+  }
 }
 
 .tab-btn:hover {
