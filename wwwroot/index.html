@@ -40,7 +40,7 @@
           </svg>
         </div>
         <div class="splash-titles">
-          <span class="splash-version-pill">Version 2.12.7 • Application Bureau Windows</span>
+          <span class="splash-version-pill">Version 2.12.8 • Application Bureau Windows</span>
           <h1 id="splashTitle">Cap &amp; Escales</h1>
           <p class="splash-tagline">Assistant de planification de vacances, circuits IA &amp; recherche de transports</p>
           <p class="splash-author">Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés</p>
@@ -289,6 +289,7 @@
       </div>
       <div class="app-update-actions">
         <button type="button" id="btnBannerInstallUpdate" class="btn btn-primary btn-sm">⬇️ Mettre à jour</button>
+        <a id="btnBannerOpenReleases" href="https://github.com/adon-lab/cap_escales_windows/releases" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" hidden>📦 Ouvrir les releases GitHub ↗</a>
         <button type="button" id="btnBannerDismissUpdate" class="btn btn-ghost btn-sm" aria-label="Fermer">&times;</button>
       </div>
     </div>
@@ -320,13 +321,7 @@
             </div>
           </div>
         </div>
-        <div class="prepare-hero-actions">
-          <div class="prepare-hero-demos">
-            <span>Tester un exemple :</span>
-            <button type="button" id="btnQuickDemoIceland" class="hero-demo-chip">🇮🇸 Islande (10j)</button>
-            <button type="button" id="btnQuickDemoCostaRica" class="hero-demo-chip">🇨🇷 Costa Rica (12j)</button>
-          </div>
-        </div>
+        <div class="prepare-hero-actions"></div>
       </div>
 
       <!-- Rappel discret lorsqu'un voyage est déjà ouvert dans les onglets 2 à 5 -->
@@ -515,6 +510,7 @@
                   <button type="button" class="choice-chip" data-profile="small_group">🚐 Petit groupe</button>
                   <button type="button" class="choice-chip" data-profile="group">🚌 En groupe</button>
                   <button type="button" class="choice-chip" data-profile="organized">🧳 Voyage organisé</button>
+                  <button type="button" class="choice-chip" data-profile="organized_private">🚘 Voyage organisé privatif</button>
                 </div>
                 <p class="field-meta" id="travelerProfileHint">
                   Itinéraire et hébergements pensés pour un voyage en couple (adresses de charme, rythme harmonieux).
@@ -831,6 +827,9 @@
                   <button type="button" class="seg-btn active" data-budget="Moyen">Moyen</button>
                   <button type="button" class="seg-btn" data-budget="Confort / Premium">Confort</button>
                 </div>
+                <p class="field-meta" id="budgetLevelHint">
+                  Recherche équilibrée qualité/prix : hôtels de charme ou 3★ bien situés, bonnes tables locales, transports directs privilégiés et excursions majeures incluses.
+                </p>
                 <div class="budget-cap-row">
                   <label for="inputBudgetCap">Plafond souhaité (€ total, facultatif)</label>
                   <input type="number" id="inputBudgetCap" min="300" step="100" placeholder="Ex : 4500" />
@@ -1211,39 +1210,6 @@
           </div>
         </div>
       </form>
-
-      <!-- Cartes d'exemples interactifs (pour découvrir les onglets 2 à 5 en 1 clic) -->
-      <div class="prep-demos-strip">
-        <div class="prep-demos-heading">
-          <h3>Envie d'explorer un voyage complet immédiatement ?</h3>
-          <p>Lancez l'un des deux exemples hors-ligne pour parcourir les onglets Voyage, Comparatifs, Transport et Synthèse.</p>
-        </div>
-        <div class="demo-cards-grid">
-          <article class="demo-starter-card" data-demo-key="islande">
-            <div class="demo-card-top">
-              <span class="tag tag-ocean">Exemple gratuit • Aller-Retour</span>
-              <span class="demo-duration">10 jours</span>
-            </div>
-            <h3>Islande — Terre de Glace et de Feu</h3>
-            <p>Cercle d'Or, lagunes glaciaires, fjords ou Hautes Terres : 3 itinéraires complets adaptés à l'été.</p>
-            <button type="button" class="btn btn-secondary btn-sm js-launch-demo" data-demo-key="islande">
-              Explorer l'exemple Islande
-            </button>
-          </article>
-
-          <article class="demo-starter-card" data-demo-key="costa_rica">
-            <div class="demo-card-top">
-              <span class="tag tag-coral">Exemple gratuit • Arrivée &amp; retour 2 villes</span>
-              <span class="demo-duration">12 jours</span>
-            </div>
-            <h3>Costa Rica — Volcans, Jungle &amp; Pacifique</h3>
-            <p>Tortuguero, Arenal, Monteverde et Guanacaste : évite un retour inutile à la ville d'arrivée.</p>
-            <button type="button" class="btn btn-secondary btn-sm js-launch-demo" data-demo-key="costa_rica">
-              Explorer l'exemple Costa Rica
-            </button>
-          </article>
-        </div>
-      </div>
     </section>
 
     <!-- ======================================================================
@@ -1257,39 +1223,13 @@
           <h2>Préparez d'abord votre voyage dans l'onglet 1</h2>
           <p>
             Renseignez votre destination dans l'onglet <strong>1. Préparer &amp; Générer</strong> pour obtenir
-            <strong>3 circuits sur mesure</strong>, les comparatifs voyagistes, vos transports et votre carnet Word/PDF — ou testez un exemple en 1 clic ci-dessous.
+            <strong>3 circuits sur mesure</strong>, les comparatifs voyagistes, vos transports et votre carnet Word/PDF.
           </p>
           <div style="margin-top:14px;">
             <button type="button" id="btnBackToPrepare" class="btn btn-primary">
               ← Retourner à la préparation
             </button>
           </div>
-        </div>
-
-        <div class="demo-cards-grid">
-          <article class="demo-starter-card" data-demo-key="islande">
-            <div class="demo-card-top">
-              <span class="tag tag-ocean">Exemple gratuit • Aller-Retour</span>
-              <span class="demo-duration">10 jours</span>
-            </div>
-            <h3>Islande — Terre de Glace et de Feu</h3>
-            <p>Cercle d'Or, lagunes glaciaires, fjords ou Hautes Terres : 3 itinéraires complets adaptés à l'été.</p>
-            <button type="button" class="btn btn-secondary btn-sm js-launch-demo" data-demo-key="islande">
-              Explorer l'exemple Islande
-            </button>
-          </article>
-
-          <article class="demo-starter-card" data-demo-key="costa_rica">
-            <div class="demo-card-top">
-              <span class="tag tag-coral">Exemple gratuit • Arrivée &amp; retour 2 villes</span>
-              <span class="demo-duration">12 jours</span>
-            </div>
-            <h3>Costa Rica — Volcans, Jungle &amp; Pacifique</h3>
-            <p>Tortuguero, Arenal, Monteverde et Guanacaste : évite un retour inutile à la ville d'arrivée.</p>
-            <button type="button" class="btn btn-secondary btn-sm js-launch-demo" data-demo-key="costa_rica">
-              Explorer l'exemple Costa Rica
-            </button>
-          </article>
         </div>
       </div>
 
@@ -1984,10 +1924,6 @@
 
           <div class="help-guide-grid">
             <div class="help-guide-card">
-              <strong>Tester sans compte IA</strong>
-              <p>Cliquez sur <em>Exemple Islande</em> ou <em>Exemple Costa Rica</em> pour explorer immédiatement toutes les fonctionnalités hors-ligne.</p>
-            </div>
-            <div class="help-guide-card">
               <strong>Imposer des étapes ou modifier un critère</strong>
               <p>Dans l'onglet 1, ajoutez des étapes imposées ou utilisez le bouton <strong>« Modifier le voyage »</strong> à côté de <em>Créer mon voyage</em> pour ajuster vos critères sans repartir de zéro.</p>
             </div>
@@ -2101,7 +2037,7 @@
         <!-- Rubrique 6 : Mentions légales -->
         <div class="help-tab-panel" data-help-panel="legal" hidden>
           <div class="help-callout-box">
-            <strong>Cap &amp; Escales — Version 2.12.7 • Application Bureau Windows</strong>
+            <strong>Cap &amp; Escales — Version 2.12.8 • Application Bureau Windows</strong>
             <p>Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés.</p>
           </div>
           <div class="help-guide-grid">

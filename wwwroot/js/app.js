@@ -870,7 +870,25 @@ class VacancesApp {
     });
     if (!res || !res.ok) {
       const errTxt = `Échec de la mise à jour : ${res?.error || 'erreur inconnue'}`;
-      if (statusEl) statusEl.textContent = errTxt;
+      const releasesHref = info.releaseUrl || 'https://github.com/adon-lab/cap_escales_windows/releases';
+      const bannerReleasesBtn = document.getElementById('btnBannerOpenReleases');
+      if (bannerReleasesBtn) {
+        bannerReleasesBtn.href = releasesHref;
+        bannerReleasesBtn.hidden = false;
+      }
+      if (statusEl) {
+        statusEl.textContent = '';
+        const errSpan = document.createElement('span');
+        errSpan.textContent = `${errTxt} `;
+        statusEl.appendChild(errSpan);
+        const relLink = document.createElement('a');
+        relLink.href = releasesHref;
+        relLink.target = '_blank';
+        relLink.rel = 'noopener noreferrer';
+        relLink.className = 'btn btn-outline btn-xs';
+        relLink.textContent = '📦 Ouvrir les releases GitHub ↗';
+        statusEl.appendChild(relLink);
+      }
       this.modalController.showToast(errTxt, 'error');
       return;
     }

@@ -107,7 +107,20 @@ const TRAVELER_PROFILE_META = {
   organized: {
     label: 'Voyage organisé',
     hint: 'Privilégie les circuits structurés avec encadrement/logistique clé en main et comparatif voyagistes.'
+  },
+  organized_private: {
+    label: 'Voyage organisé privatif',
+    hint: 'Circuit sur mesure clé en main avec véhicule privé, chauffeur ou guide dédié et horaires souples rien que pour vous.'
   }
+};
+
+const BUDGET_LEVEL_HINTS = {
+  Économique:
+    'Recherche orientée maîtrise des coûts : vols/trains aux meilleurs tarifs, hébergements simples ou gîtes bien notés (2★), cuisine locale abordable et activités gratuites ou accessibles.',
+  Moyen:
+    'Recherche équilibrée qualité/prix : hôtels de charme ou 3★ bien situés, bonnes tables locales, transports directs privilégiés et excursions majeures incluses.',
+  'Confort / Premium':
+    'Recherche haut de gamme : hôtels 4★–5★ ou adresses d\'exception, vols/trains confortables, tables gastronomiques et expériences privatives ou exclusives.'
 };
 
 const ADVENTURE_PROFILE_META = {
@@ -299,6 +312,7 @@ export class FormController {
       tripExpectationsCheckboxes: document.getElementById('tripExpectationsCheckboxes'),
       tripExpectationsHint: document.getElementById('tripExpectationsHint'),
       budgetControl: document.getElementById('budgetControl'),
+      budgetLevelHint: document.getElementById('budgetLevelHint'),
       budgetCap: document.getElementById('inputBudgetCap'),
       organizedTourFormatsControl: document.getElementById('organizedTourFormatsControl'),
       generationModeControl: document.getElementById('generationModeControl'),
@@ -323,6 +337,7 @@ export class FormController {
     this.renderChildrenAges();
     this.renderMajorStops();
     this.refreshNearbyAirports(false);
+    this.updateBudgetLevelHint();
     this.updateLiveSummary();
   }
 
@@ -634,6 +649,11 @@ export class FormController {
     // Contrôles segmentés Rythme & Budget
     this.bindSegmentedControl(this.els.paceControl);
     this.bindSegmentedControl(this.els.budgetControl);
+    if (this.els.budgetControl) {
+      this.els.budgetControl.addEventListener('click', () => {
+        this.updateBudgetLevelHint();
+      });
+    }
 
     if (this.els.returnAirportModeControl) {
       this.els.returnAirportModeControl.addEventListener('click', (e) => {
@@ -1144,6 +1164,12 @@ export class FormController {
         this.els.formCoherenceWarning.textContent = '';
       }
     }
+  }
+
+  updateBudgetLevelHint() {
+    if (!this.els.budgetLevelHint || !this.els.budgetControl) return;
+    const active = this.els.budgetControl.querySelector('.seg-btn.active')?.dataset.budget || 'Moyen';
+    this.els.budgetLevelHint.textContent = BUDGET_LEVEL_HINTS[active] || BUDGET_LEVEL_HINTS.Moyen;
   }
 
   updateTripExpectationsHint() {
@@ -1874,6 +1900,7 @@ export class FormController {
         btn.classList.toggle('active', btn.dataset.budget === criteria.budgetLevel);
       });
     }
+    this.updateBudgetLevelHint();
 
     this.els.budgetCap.value = criteria.budgetCapEur ? String(criteria.budgetCapEur) : '';
     this.setGenerationMode(criteria.generationMode || 'all_at_once');
@@ -1977,6 +2004,7 @@ export class FormController {
         btn.classList.toggle('active', btn.dataset.budget === 'Moyen');
       });
     }
+    this.updateBudgetLevelHint();
     this.els.budgetCap.value = '';
     this.setSelectedPrimaryTransports(['flight'], true);
     if (this.els.inputTrainStation) this.els.inputTrainStation.value = '';

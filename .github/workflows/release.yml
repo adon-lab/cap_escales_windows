@@ -52,4 +52,16 @@ jobs:
         run: |
           $tag = $env:GITHUB_REF_NAME
           $ver = $tag -replace '^v',''
-          gh release create $tag "release_out/CapEtEscale-portable-v$ver.exe" "release_out/CapEtEscale-portable-v$ver.exe.sha256" "release_out/CapEtEscales.exe" "release_out/CapEtEscales.exe.sha256" "release_out/CapEtEscales-Setup-v$ver.exe" --title "Cap & Escales $tag" --generate-notes
+          $assets = @(
+            "release_out/CapEtEscale-portable-v$ver.exe",
+            "release_out/CapEtEscale-portable-v$ver.exe.sha256",
+            "release_out/CapEtEscales.exe",
+            "release_out/CapEtEscales.exe.sha256",
+            "release_out/CapEtEscales-Setup-v$ver.exe"
+          )
+          gh release view $tag 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag @assets --clobber
+          } else {
+            gh release create $tag @assets --title "Cap & Escales $tag" --generate-notes
+          }

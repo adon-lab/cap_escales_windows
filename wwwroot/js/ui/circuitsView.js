@@ -455,16 +455,24 @@ export function renderOrganizedToursComparison(
   };
 
   if (allTours.length === 0) {
+    const isQuickMode = criteria?.generationMode === 'two_step' || Boolean(selectedCircuit?.isOverviewOnly);
+    const datesRangeLabel =
+      criteria?.startDate && criteria?.endDate
+        ? `du ${formatDateFr(criteria.startDate, true)} au ${formatDateFr(criteria.endDate, true)}`
+        : 'pour vos dates';
     container.innerHTML = `
       <div class="card comparison-card tours-empty-card">
         <span class="tag tag-ocean">Comparatif circuits organisés</span>
-        <h3>Aucun circuit organisé vérifié disponible pour cette recherche</h3>
+        <h3>${isQuickMode ? 'Voyagistes non inclus en recherche rapide' : 'Aucun circuit organisé vérifié disponible pour cette recherche'}</h3>
         <p class="field-meta">
-          Pour garantir la fiabilité des informations, Cap &amp; Escales n'affiche un voyage organisé que lorsque le lien pointe
-          <strong>vers le site officiel du voyagiste</strong> (fiche circuit, offre sur devis ou page destination).
+          ${
+            isQuickMode
+              ? `En mode rapide, la recherche des tour-opérateurs et agences locales est désactivée pour accélérer la génération. Vous pouvez lancer une recherche ciblée ${escapeHtml(datesRangeLabel)} ci-dessous.`
+              : `Pour garantir la fiabilité des informations, Cap &amp; Escales n'affiche un voyage organisé que lorsque le lien pointe <strong>vers le site officiel du voyagiste</strong> (fiche circuit, offre sur devis ou page destination).`
+          }
         </p>
         <div class="deep-tours-actions-row no-print" style="margin-top:10px;">
-          <button type="button" id="btnToggleDeepToursSearch" class="btn btn-primary btn-sm">🔍 Approfondir la recherche de voyagistes</button>
+          <button type="button" id="btnToggleDeepToursSearch" class="btn btn-primary btn-sm">🔍 Rechercher des voyagistes (${escapeHtml(datesRangeLabel)})</button>
         </div>
         ${deepToursPanelHtml}
       </div>

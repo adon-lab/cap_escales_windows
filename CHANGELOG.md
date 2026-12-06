@@ -6,6 +6,21 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [2.12.8] — 2026-12-06
+### Nouveautés & Améliorations
+- **Mise à jour : bouton d'accès aux releases GitHub** (`index.html`, `app.js`, `MainForm.cs`, `.github/workflows/release.yml`) :
+  - Affichage automatique d'un bouton **« 📦 Ouvrir les releases GitHub ↗ »** dans le bandeau et les réglages si la mise à jour automatique échoue (erreur réseau, SHA-256 absent, etc.).
+  - Workflow GitHub Actions rendu idempotent (`gh release upload --clobber` si la release existe déjà) pour garantir la présence systématique des fichiers `.sha256`.
+- **Type de voyage « Voyage organisé privatif »** (`index.html`, `formController.js`, `geminiApi.js`) :
+  - Nouvelle option multi-sélection dédiée aux circuits sur mesure clé en main avec véhicule privé, chauffeur/guide dédié et agences spécialisées.
+- **Descriptions des niveaux de budget** (`index.html`, `formController.js`) :
+  - Affichage dynamique d'une description claire sous **Économique / Moyen / Confort** expliquant le type de recherche effectuée.
+- **Mode rapide sans tour-opérateurs par défaut & retrait des démos** (`geminiApi.js`, `circuitsView.js`, `index.html`) :
+  - En recherche rapide (*En 2 temps*), les tour-opérateurs ne sont plus inclus dans la Phase 1, avec possibilité de lancer une recherche ciblée selon les dates dans l'onglet *Comparatif* (toujours inclus en recherche complète et en Phase 2).
+  - Suppression des cartes et boutons d'exemples *Islande* et *Costa Rica*.
+
+---
+
 ## [2.12.7] — 2026-12-06
 ### Correctifs & Nouveautés
 - **Mise à jour automatique résiliente (fix 404)** (`MainForm.cs`, `.github/workflows/release.yml`) :

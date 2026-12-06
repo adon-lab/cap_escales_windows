@@ -255,6 +255,10 @@ Pour flightPlan : renseigne dans arrivalAirport / departureAirport les villes/é
     organized: {
       label: 'Voyage organisé',
       rule: 'PROFIL VOYAGEURS — VOYAGE ORGANISÉ : privilégie des circuits structurés avec logistique encadrée et mets particulièrement en avant des offres comparables de voyagistes (français et locaux).'
+    },
+    organized_private: {
+      label: 'Voyage organisé privatif',
+      rule: 'PROFIL VOYAGEURS — VOYAGE ORGANISÉ PRIVATIF : conçois un circuit sur mesure 100 % privatif et clé en main (véhicule privé avec chauffeur ou guide francophone dédié au groupe uniquement, transferts privés, horaires flexibles sans groupe imposé) et privilégie dans organizedToursComparison les agences locales et voyagistes spécialisés dans le voyage privatif sur mesure.'
     }
   };
   const rawProfiles = Array.isArray(criteria.travelerProfiles) && criteria.travelerProfiles.length > 0
@@ -1020,7 +1024,8 @@ export function buildTwoStepOverviewPrompt(criteria) {
 
 MODE GÉNÉRATION EN 2 TEMPS (PHASE 1 — APERÇU LÉGER UNIQUEMENT) :
 Pour rendre la réponse beaucoup plus rapide, légère et fiable, NE GÉNÈRE PAS encore le détail des hôtels, restaurants, activités ni pièges à éviter :
-- Renseigne normalement : seasonSummary, countryRisks, organizedToursComparison, eventsAndFestivals, advanceBookingAlerts, majorDisruptiveEvents et checklist.
+- Renseigne normalement : seasonSummary, countryRisks, eventsAndFestivals, advanceBookingAlerts, majorDisruptiveEvents et checklist.
+- NE RECHERCHE PAS les voyagistes / tour-opérateurs en Phase 1 : laisse "organizedToursComparison": [] (l'utilisateur pourra lancer la recherche de voyagistes ensuite selon ses dates ou en Phase 2).
 - Pour chacun des 3 circuits, mets "isOverviewOnly": true, renseigne title, tagline, highlights, totalDistanceKm, pace, weatherBadge, flightPlan (complet avec transportBreakdown et flightChoiceRationale) et budgetEstimateEur.
 - Pour days[] de chaque circuit, renseigne UNIQUEMENT : dayNumber, locationName, title, summary (1–2 phrases), travelTime, transferFromPrev ({ mode, label, fromStation, toStation }), startLocation ({ name, lat, lng } si départ différent), routeLegs (si multi-tronçons voiture/train) et coordinates ({ lat, lng }). Laisse activities: [], accommodationOptions: [], meals: { lunch: [], dinner: [] }, toAvoid: [].
 
@@ -1048,24 +1053,7 @@ Respecte EXACTEMENT les noms de clés racines ci-dessous (en particulier le tabl
     "practicalRules": ["Visa / formalités"],
     "officialAdvisoryUrl": ""
   },
-  "organizedToursComparison": [
-    {
-      "operatorName": "Nom réel du voyagiste",
-      "operatorOrigin": "france | local",
-      "operatorCountry": "France (ou pays local)",
-      "tourTitle": "Titre du circuit",
-      "tourFormat": "Privatif / Sur mesure | Petit groupe | Groupe accompagné | Autotour / Liberté | Trek / Aventure",
-      "durationDays": ${criteria.durationDays},
-      "estimatedPricePerPersonEur": 2890,
-      "isQuoteOnly": false,
-      "datesMatch": "exact | flexible | other_dates",
-      "datesNote": "Disponibilités",
-      "includes": "Vols, hébergements, transferts",
-      "excludes": "Repas libres",
-      "styleNote": "Style du circuit",
-      "url": ""
-    }
-  ],
+  "organizedToursComparison": [],
   "circuits": [
     {
       "id": "classique",
