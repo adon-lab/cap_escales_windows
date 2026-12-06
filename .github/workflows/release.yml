@@ -28,10 +28,18 @@ jobs:
           dotnet publish CapEtEscales.csproj -c Release -r win-x64 --self-contained true --no-restore -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:DebugSymbols=false -p:CopyWwwrootToOutput=false -o release_out
           Remove-Item release_out/*.xml -Force -ErrorAction SilentlyContinue
 
+      - name: Build Windows Installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $ver = $env:GITHUB_REF_NAME -replace '^v',''
+          if (-not $ver) { $ver = '2.12.3' }
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVersion=$ver" "/DSourceExe=..\release_out\CapEtEscales.exe" "/DOutputDir=..\release_out" "installer\CapEtEscales.iss"
+
       - name: Create GitHub Release
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $tag = $env:GITHUB_REF_NAME
-          gh release create $tag release_out/CapEtEscales.exe --title "Cap & Escales $tag" --generate-notes
+          $ver = $tag -replace '^v',''
+          gh release create $tag release_out/CapEtEscales.exe "release_out/CapEtEscales-Setup-v$ver.exe" --title "Cap & Escales $tag" --generate-notes

@@ -37,11 +37,18 @@ const STYLE_TAG_CLASSES = ['tag-ocean', 'tag-lagoon', 'tag-coral'];
 
 function isCircuitOverviewOnly(circuit) {
   if (!circuit || !Array.isArray(circuit.days) || circuit.days.length === 0) return false;
-  return circuit.days.every(
-    (d) =>
-      (!Array.isArray(d.activities) || d.activities.length === 0) &&
-      (!Array.isArray(d.accommodationOptions) || d.accommodationOptions.length === 0)
-  );
+  return circuit.days.every((d) => {
+    const hasActs = Array.isArray(d.activities) && d.activities.length > 0;
+    const accoms = Array.isArray(d.accommodationOptions) ? d.accommodationOptions : [];
+    const hasRealAccom = accoms.some(
+      (a) =>
+        a &&
+        (a.isUserCustom ||
+          Number(a.estimatedNightEur) > 0 ||
+          (a.name && a.name.trim() !== '' && a.name.trim() !== 'Hébergement local recommandé'))
+    );
+    return !hasActs && !hasRealAccom;
+  });
 }
 
 const EXTERNAL_LINK_SVG = `<svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>`;
@@ -93,16 +100,17 @@ export function renderOverviewBanner(
           ${(plan.circuits || [])
             .map((c, idx) => {
               const isAct = c.id === targetCircuit?.id;
+              const isOv = isCircuitOverviewOnly(c);
               return `
                 <button
                   type="button"
                   class="overview-circuit-pill ${isAct ? 'active' : ''}"
                   data-circuit-idx="${idx % 4}"
                   data-switch-circuit="${escapeHtml(c.id)}"
-                  title="${escapeHtml(c.title)}"
+                  title="${escapeHtml(c.title)}${isOv ? ' (aperçu léger)' : ''}"
                 >
                   <span class="overview-circuit-dot" aria-hidden="true"></span>
-                  <span>${escapeHtml(c.style || `Option ${idx + 1}`)}</span>
+                  <span>${isOv ? '⚡ ' : ''}${escapeHtml(c.style || `Option ${idx + 1}`)}</span>
                 </button>
               `;
             })
@@ -1141,7 +1149,7 @@ export function renderCircuitsTab({
               ? `
             <div class="circuit-card-expand-wrap no-print">
               <button type="button" class="btn btn-coral btn-sm btn-full js-card-expand-circuit" data-circuit-id="${escapeHtml(circuit.id)}">
-                🔍 Rechercher le détail de ce circuit
+                ⚡ Générer le détail
               </button>
             </div>
           `
@@ -1187,12 +1195,18 @@ export function renderCircuitsTab({
     const cRouteBadge = cFp.isOpenJaw
       ? `<span class="tag tag-coral">Multi-destinations : ${escapeHtml(cFp.arrivalAirport.iata)} → ${escapeHtml(cFp.departureAirport.iata)}</span>`
       : `<span class="tag tag-ocean">Aller-Retour : ${escapeHtml(cFp.arrivalAirport.iata)}</span>`;
+    const isOv = isCircuitOverviewOnly(targetCircuit);
 
     return `
       <div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <span class="tag tag-lagoon">${escapeHtml(targetCircuit.style)}</span>
           ${cRouteBadge}
+          ${
+            isOv
+              ? `<button type="button" class="btn btn-coral btn-xs js-header-expand-circuit no-print" data-circuit-id="${escapeHtml(targetCircuit.id)}">⚡ Générer le détail</button>`
+              : ''
+          }
         </div>
         <h3>${escapeHtml(targetCircuit.title)}</h3>
         <p>${escapeHtml(targetCircuit.tagline)}</p>
@@ -1215,6 +1229,16 @@ export function renderCircuitsTab({
   };
 
   headerContainer.innerHTML = buildCircuitHeaderHtml(selectedCircuit);
+  headerContainer.querySelectorAll('.js-header-expand-circuit').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const expandEl = document.getElementById('overviewExpandCard');
+      if (expandEl) {
+        expandEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        expandEl.classList.add('is-highlighted');
+        setTimeout(() => expandEl.classList.remove('is-highlighted'), 1400);
+      }
+    });
+  });
   if ((plan.circuits || []).length > 1) {
     const measuredW =
       headerContainer.getBoundingClientRect().width ||
@@ -1382,7 +1406,7 @@ export function renderCircuitsTab({
           <div class="overview-expand-head">
             <span class="tag tag-ocean">Mode 2 temps — Aperçu léger</span>
             <h4>⚡ Générer le détail complet uniquement pour ce circuit</h4>
-            <p class="field-meta">Les 3 circuits ont été générés en version légère pour plus de rapidité. Générez maintenant les hôtels, restaurants et visites jour par jour pour <strong>« ${escapeHtml(selectedCircuit.title)} »</strong>.</p>
+            <p class="field-meta">Les 3 circuits ont été générés en version légère pour plus de rapidité. Générez maintenant le détail complet (activités, hôtels, restaurants, transports détaillés et agences/voyagistes) pour <strong>« ${escapeHtml(selectedCircuit.title)} »</strong>.</p>
           </div>
           <div class="deep-tours-actions-row">
             <button type="button" id="btnLaunchExpandCircuit" class="btn btn-coral btn-sm">🚀 1. Générer le détail jour par jour dans mon IA</button>
@@ -1498,7 +1522,7 @@ export function renderCircuitsTab({
               ${detailedDrawersHtml}
               ${
                 selectedIsOverview && !activitiesHtml && !avoidDrawer && !mealsDrawer && !accomDrawer
-                  ? `<p class="day-overview-empty-hint no-print">Aperçu léger — cliquez sur <strong>« 🔍 Rechercher le détail de ce circuit »</strong> ci-dessus pour charger les visites, restaurants et hébergements.</p>`
+                  ? `<p class="day-overview-empty-hint no-print">Aperçu léger — cliquez sur <strong>« ⚡ Générer le détail »</strong> ci-dessus pour charger les visites, restaurants, hébergements, transports et agences.</p>`
                   : ''
               }
               <div class="day-quick-edit-bar no-print">

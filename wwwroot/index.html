@@ -47,7 +47,7 @@
           </svg>
         </div>
         <div class="splash-titles">
-          <span class="splash-version-pill">Version 2.11.2 • Application Bureau Windows</span>
+          <span class="splash-version-pill">Version 2.12.3 • Application Bureau Windows</span>
           <h1 id="splashTitle">Cap &amp; Escales</h1>
           <p class="splash-tagline">Assistant de planification de vacances, circuits IA &amp; recherche de transports</p>
           <p class="splash-author">Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés</p>
@@ -347,8 +347,20 @@
         </button>
       </div>
 
+      <!-- Sélecteur des 2 modes de préparation : Magie (essentiel) vs C'est moi le patron (complet) -->
+      <div class="prep-mode-tabs" id="prepModeTabs" role="tablist" aria-label="Mode de préparation du voyage">
+        <button type="button" class="prep-mode-tab active" role="tab" aria-selected="true" data-prep-mode="magic">
+          <span class="prep-mode-tab-title">✨ Laisse la magie s'opérer</span>
+          <small>L'essentiel en 30 secondes : destination, dates, voyageurs, type de voyage, budget et aéroport</small>
+        </button>
+        <button type="button" class="prep-mode-tab" role="tab" aria-selected="false" data-prep-mode="boss">
+          <span class="prep-mode-tab-title">🧭 C'est moi le patron</span>
+          <small>Tous les réglages détaillés : étapes, transports, hôtels, restos, rythme, guide et attentes</small>
+        </button>
+      </div>
+
       <!-- Fil d'Ariane / Navigation rapide des 5 étapes de préparation -->
-      <div class="prep-stepper" id="prepStepper" role="navigation" aria-label="Étapes de préparation">
+      <div class="prep-stepper boss-only" id="prepStepper" role="navigation" aria-label="Étapes de préparation">
         <a href="#prepStepDestination" class="prep-stepper-item active" data-step-target="prepStepDestination">
           <span class="prep-step-num">1</span>
           <span>Destination, Étapes &amp; Dates</span>
@@ -376,10 +388,10 @@
       </div>
 
       <!-- Formulaire principal structuré en 5 blocs distincts -->
-      <form id="tripForm" class="prep-form" novalidate>
+      <form id="tripForm" class="prep-form prep-mode--magic" novalidate>
         <!-- ÉTAPE 1 : Destination, Dates & Voyageurs -->
         <section id="prepStepDestination" class="card prep-step-card">
-          <div class="prep-step-header">
+          <div class="prep-step-header boss-only">
             <div class="prep-step-badge">01</div>
             <div>
               <h3>Destination, étapes, dates &amp; voyageurs</h3>
@@ -446,7 +458,7 @@
               </div>
 
               <!-- Villes / Étapes majeures à inclure (équilibre la colonne gauche) -->
-              <div class="field-group prep-subpanel">
+              <div class="field-group prep-subpanel boss-only">
                 <div class="field-label-row">
                   <span class="field-label">
                     Villes / Étapes majeures à inclure
@@ -496,14 +508,17 @@
                 </div>
               </div>
 
-              <!-- Profil des voyageurs (En couple, En famille, Solo, Entre amis) -->
+              <!-- Type de voyage (choix multiple : Seul, En couple, En famille, Entre amis, Petit groupe, En groupe, Voyage organisé) -->
               <div class="field-group">
-                <span class="field-label">Profil des voyageurs</span>
-                <div class="profile-chips-grid" id="travelerProfileControl" role="radiogroup" aria-label="Profil des voyageurs">
+                <span class="field-label">Type de voyage <span class="optional-tag">choix multiple</span></span>
+                <div class="profile-chips-grid" id="travelerProfileControl" role="group" aria-label="Type de voyage">
+                  <button type="button" class="choice-chip" data-profile="solo">🧭 Seul(e)</button>
                   <button type="button" class="choice-chip active" data-profile="couple">💑 En couple</button>
                   <button type="button" class="choice-chip" data-profile="family">👨‍👩‍👧‍👦 En famille</button>
-                  <button type="button" class="choice-chip" data-profile="solo">🧭 Solo</button>
                   <button type="button" class="choice-chip" data-profile="friends">👥 Entre amis</button>
+                  <button type="button" class="choice-chip" data-profile="small_group">🚐 Petit groupe</button>
+                  <button type="button" class="choice-chip" data-profile="group">🚌 En groupe</button>
+                  <button type="button" class="choice-chip" data-profile="organized">🧳 Voyage organisé</button>
                 </div>
                 <p class="field-meta" id="travelerProfileHint">
                   Itinéraire et hébergements pensés pour un voyage en couple (adresses de charme, rythme harmonieux).
@@ -511,7 +526,7 @@
               </div>
 
               <!-- Tempérament & niveau d'aventure -->
-              <div class="field-group">
+              <div class="field-group boss-only">
                 <span class="field-label">Tempérament &amp; niveau d'aventure</span>
                 <div class="adventure-cards-grid" id="adventureProfileControl" role="radiogroup" aria-label="Tempérament et niveau d'aventure">
                   <button type="button" class="adventure-card" data-adventure="serenity">
@@ -539,7 +554,7 @@
           </div>
 
           <!-- Champ de texte libre mis en valeur en pleine largeur : envies + exclusions -->
-          <div class="wishes-spotlight-box">
+          <div class="wishes-spotlight-box boss-only">
             <div class="wishes-spotlight-header">
               <div>
                 <label for="inputTravelWishes" class="field-label wishes-spotlight-label">
@@ -562,7 +577,7 @@
 
         <!-- ÉTAPE 2 : Trajet & Transports combinables -->
         <section id="prepStepTrajet" class="card prep-step-card">
-          <div class="prep-step-header">
+          <div class="prep-step-header boss-only">
             <div class="prep-step-badge">02</div>
             <div>
               <h3>Trajet &amp; moyens de transport (cumulables)</h3>
@@ -571,7 +586,7 @@
           </div>
 
           <!-- Sélecteur horizontal des 5 modes de transport -->
-          <div class="field-group">
+          <div class="field-group boss-only">
             <span class="field-label">Moyen de transport principal (pour rejoindre la destination)</span>
             <div class="transport-modes-grid transport-modes-grid--wide" id="transportModeControl" role="radiogroup" aria-label="Moyen de transport principal">
               <button type="button" class="transport-btn active" data-transport="flight">
@@ -621,7 +636,7 @@
           </div>
 
           <!-- Champ libre unique lorsque le mode « Autre » est choisi -->
-          <div id="otherTransportFieldGroup" class="field-group other-transport-box" hidden>
+          <div id="otherTransportFieldGroup" class="field-group other-transport-box boss-only" hidden>
             <label for="inputOtherTransport" class="field-label">
               Décrivez librement le moyen de transport utilisé
               <span class="tag tag-ocean">Champ libre</span>
@@ -642,10 +657,10 @@
             <!-- Colonne gauche : Départ, rayon aéroports & retour -->
             <div class="prep-col">
               <div class="field-group" id="homeRadiusFieldGroup">
-                <span class="field-label">Votre ville d'origine &amp; rayon aéroports</span>
+                <span class="field-label">Où habitez-vous ? (aéroports dans un rayon de 500 km)</span>
                 <div class="dates-grid">
                   <div class="sub-field">
-                    <label for="inputHomeCity">Ville où vous habitez</label>
+                    <label for="inputHomeCity">Où habitez-vous ?</label>
                     <input
                       type="text"
                       id="inputHomeCity"
@@ -658,17 +673,17 @@
                     <datalist id="homeCitiesList"></datalist>
                   </div>
                   <div class="sub-field">
-                    <label for="inputMaxAirportDistance">Distance max (km)</label>
-                    <input type="number" id="inputMaxAirportDistance" name="maxAirportDistanceKm" min="30" max="1000" step="25" value="200" />
+                    <label for="inputMaxAirportDistance">Rayon max (km)</label>
+                    <input type="number" id="inputMaxAirportDistance" name="maxAirportDistanceKm" min="30" max="1000" step="25" value="500" />
                   </div>
                 </div>
                 <div class="quick-chips" id="quickRadiusChips" aria-label="Rayons rapides">
                   <button type="button" class="mini-chip" data-radius="100">100 km</button>
-                  <button type="button" class="mini-chip active" data-radius="200">200 km</button>
+                  <button type="button" class="mini-chip" data-radius="200">200 km</button>
                   <button type="button" class="mini-chip" data-radius="350">350 km</button>
-                  <button type="button" class="mini-chip" data-radius="500">500 km</button>
+                  <button type="button" class="mini-chip active" data-radius="500">500 km</button>
                 </div>
-                <p class="field-meta" id="nearbyAirportsMeta">Aéroports détectés dans un rayon de 200 km…</p>
+                <p class="field-meta" id="nearbyAirportsMeta">Aéroports détectés dans un rayon de 500 km…</p>
               </div>
 
               <div class="field-group">
@@ -701,7 +716,7 @@
                 </div>
               </div>
 
-              <div class="field-group" id="flightReturnAirportGroup">
+              <div class="field-group boss-only" id="flightReturnAirportGroup">
                 <span class="field-label">Aéroport du vol retour</span>
                 <div class="segmented-control" id="returnAirportModeControl" role="group" aria-label="Choix de l'aéroport de retour">
                   <button type="button" class="seg-btn active" data-return-mode="auto">Au mieux</button>
@@ -713,7 +728,7 @@
                 </p>
               </div>
 
-              <div class="field-group" id="flightOptionsGroup">
+              <div class="field-group boss-only" id="flightOptionsGroup">
                 <span class="field-label">Escales &amp; classe de vol souhaitées</span>
                 <div class="chips-grid" id="flightStopsPrefControl" role="radiogroup" aria-label="Préférence d'escales">
                   <button type="button" class="choice-chip active" data-flight-stops="any">Indifférent</button>
@@ -729,7 +744,7 @@
                 </div>
               </div>
 
-              <div class="field-group" id="carArrivalFieldGroup" hidden>
+              <div class="field-group boss-only" id="carArrivalFieldGroup" hidden>
                 <label for="inputCarArrivalCity" class="field-label">
                   Ville d'arrivée (route)
                   <span class="optional-tag">optionnel — vide = boucle retour</span>
@@ -750,9 +765,22 @@
               </div>
             </div>
 
-            <!-- Colonne droite : Combinaison de plusieurs moyens de transport (cumulables) -->
+            <!-- Colonne droite : Budget (visible dans les 2 modes) + Combinaison de plusieurs moyens de transport (mode Patron) -->
             <div class="prep-col">
-              <div class="field-group prep-subpanel transport-combo-panel">
+              <div class="field-group">
+                <span class="field-label">Niveau de budget <span class="optional-tag">optionnel</span></span>
+                <div class="segmented-control" id="budgetControl" role="radiogroup" aria-label="Niveau de budget">
+                  <button type="button" class="seg-btn" data-budget="Économique">Économique</button>
+                  <button type="button" class="seg-btn active" data-budget="Moyen">Moyen</button>
+                  <button type="button" class="seg-btn" data-budget="Confort / Premium">Confort</button>
+                </div>
+                <div class="budget-cap-row">
+                  <label for="inputBudgetCap">Plafond souhaité (€ total, facultatif)</label>
+                  <input type="number" id="inputBudgetCap" min="300" step="100" placeholder="Ex : 4500" />
+                </div>
+              </div>
+
+              <div class="field-group prep-subpanel transport-combo-panel boss-only">
                 <span class="field-label">
                   Combiner plusieurs moyens de transport
                   <span class="optional-tag">cumulables</span>
@@ -802,7 +830,7 @@
         </section>
 
         <!-- ÉTAPE 3 : Hébergement, Gammes d'hôtels & Restauration -->
-        <section id="prepStepHebergement" class="card prep-step-card">
+        <section id="prepStepHebergement" class="card prep-step-card boss-only">
           <div class="prep-step-header">
             <div class="prep-step-badge">03</div>
             <div>
@@ -876,7 +904,7 @@
         </section>
 
         <!-- ÉTAPE 4 : Visites, Rythme & Attentes du parcours -->
-        <section id="prepStepVisites" class="card prep-step-card">
+        <section id="prepStepVisites" class="card prep-step-card boss-only">
           <div class="prep-step-header">
             <div class="prep-step-badge">04</div>
             <div>
@@ -959,14 +987,6 @@
                   <span class="optional-tag">optionnel</span>
                 </span>
 
-                <label class="magic-option-card" for="chkMagicOpere">
-                  <input type="checkbox" id="chkMagicOpere" checked />
-                  <div>
-                    <strong>✨ Laisse la magie opérer</strong>
-                    <small>L'assistant imagine librement le meilleur équilibre d'expériences selon votre destination et vos dates.</small>
-                  </div>
-                </label>
-
                 <div class="expectations-grid expectations-grid--wide" id="tripExpectationsCheckboxes" role="group" aria-label="Attentes prioritaires pour la construction des parcours">
                   <label class="expectation-pill">
                     <input type="checkbox" value="Culture, histoire &amp; patrimoine" />
@@ -1027,7 +1047,7 @@
 
         <!-- ÉTAPE 5 : Budget & Options -->
         <section id="prepStepOptions" class="card prep-step-card">
-          <div class="prep-step-header">
+          <div class="prep-step-header boss-only">
             <div class="prep-step-badge">05</div>
             <div>
               <h3>Budget &amp; options</h3>
@@ -1036,21 +1056,8 @@
           </div>
 
           <div class="prep-grid-2">
-            <div class="prep-col">
-              <div class="field-group">
-                <span class="field-label">Niveau de budget <span class="optional-tag">optionnel</span></span>
-                <div class="segmented-control" id="budgetControl" role="radiogroup" aria-label="Niveau de budget">
-                  <button type="button" class="seg-btn" data-budget="Économique">Économique</button>
-                  <button type="button" class="seg-btn active" data-budget="Moyen">Moyen</button>
-                  <button type="button" class="seg-btn" data-budget="Confort / Premium">Confort</button>
-                </div>
-                <div class="budget-cap-row">
-                  <label for="inputBudgetCap">Plafond souhaité (€ total, facultatif)</label>
-                  <input type="number" id="inputBudgetCap" min="300" step="100" placeholder="Ex : 4500" />
-                </div>
-              </div>
-
-              <div class="field-group">
+            <div class="prep-col boss-only">
+              <div class="field-group boss-only">
                 <span class="field-label">Formules de voyages organisés à rechercher</span>
                 <div class="chips-grid" id="organizedTourFormatsControl" role="group" aria-label="Formules de voyages organisés à rechercher">
                   <button type="button" class="choice-chip active" data-tour-format="private">👑 Privatif / Sur mesure</button>
@@ -1063,10 +1070,8 @@
                   Recherche approfondie auprès des voyagistes français et des agences locales du pays (y compris sur devis et autres dates).
                 </p>
               </div>
-            </div>
 
-            <div class="prep-col">
-              <div class="field-group">
+              <div class="field-group boss-only">
                 <span class="field-label">Engagement &amp; style de voyage</span>
                 <label class="eco-option-card" for="chkEcoResponsible">
                   <input type="checkbox" id="chkEcoResponsible" />
@@ -1076,22 +1081,41 @@
                   </div>
                 </label>
               </div>
+            </div>
 
+            <div class="prep-col">
               <div class="field-group">
-                <span class="field-label">Mode de génération du voyage</span>
-                <div class="segmented-control" id="generationModeControl" role="radiogroup" aria-label="Mode de génération du voyage">
-                  <button type="button" class="seg-btn active" data-gen-mode="all_at_once">📦 3 circuits d'un coup</button>
-                  <button type="button" class="seg-btn" data-gen-mode="two_step">⚡ En 2 temps (1 par 1)</button>
+                <span class="field-label">Comment souhaitez-vous générer votre voyage ?</span>
+                <div class="gen-mode-cards" id="generationModeControl" role="radiogroup" aria-label="Mode de génération du voyage">
+                  <button type="button" class="gen-mode-card active" data-gen-mode="all_at_once">
+                    <div class="gen-mode-card-head">
+                      <strong>📦 3 circuits complets d'un coup</strong>
+                      <span class="gen-mode-pill">1 seul échange</span>
+                    </div>
+                    <p>Votre IA génère en une seule fois les <strong>3 circuits détaillés de A à Z</strong> (visites, hôtels, restaurants, transports et agences).</p>
+                    <ul>
+                      <li>✅ Un seul aller-retour avec votre assistant IA</li>
+                      <li>⏳ Réponse plus longue (2 à 4 min), parfois tronquée sur les longs voyages</li>
+                    </ul>
+                  </button>
+                  <button type="button" class="gen-mode-card" data-gen-mode="two_step">
+                    <div class="gen-mode-card-head">
+                      <strong>⚡ En 2 temps (aperçu puis 1 par 1)</strong>
+                      <span class="gen-mode-pill gen-mode-pill--reco">Plus rapide &amp; fiable</span>
+                    </div>
+                    <p><strong>1.</strong> Aperçu léger des 3 circuits (carte, étapes, budgets) • <strong>2.</strong> Clic sur <em>« ⚡ Générer le détail »</em> pour le dossier complet (étapes, hôtels, restos, transports et agences) <strong>uniquement sur le circuit choisi</strong>.</p>
+                    <ul>
+                      <li>✅ Beaucoup plus rapide et complet sans troncature</li>
+                      <li>🔁 Demande 2 échanges courts avec votre assistant IA</li>
+                    </ul>
+                  </button>
                 </div>
-                <p class="field-meta" id="generationModeHint">
-                  1 seul échange avec votre IA, mais réponse plus longue (3 circuits complets générés d'un coup).
-                </p>
               </div>
 
               <div class="prep-ready-note">
                 <strong>Comment se déroule la génération ?</strong>
                 <p>
-                  En cliquant sur <strong>Créer mon voyage</strong>, Cap &amp; Escales prépare automatiquement une demande sur mesure pour votre assistant IA gratuit (<strong>Gemini, ChatGPT, Claude, Mistral, Perplexity ou Copilot</strong>), puis met en forme votre voyage complet dans les onglets 2 à 5.
+                  En cliquant sur <strong>Créer mon voyage</strong>, Cap &amp; Escales prépare automatiquement une demande sur mesure pour votre assistant IA gratuit (<strong>Gemini, ChatGPT, Claude, Mistral, Perplexity ou Copilot</strong>), puis met en forme votre voyage complet dans les onglets 2 à 6.
                 </p>
                 <p style="margin-top:6px;">⏳ <strong>La réponse de l'IA peut prendre plusieurs minutes</strong> : c'est normal vu la richesse du voyage demandé.</p>
                 <p style="margin-top:6px;font-size:0.77rem;color:var(--text-secondary);">⚠️ <strong>Aide à la préparation sans garantie :</strong> les propositions générées par IA peuvent contenir des erreurs ou anomalies ; vérifiez toujours les tarifs et horaires officiels avant de réserver.</p>
@@ -2023,7 +2047,7 @@
         <!-- Rubrique 6 : Mentions légales -->
         <div class="help-tab-panel" data-help-panel="legal" hidden>
           <div class="help-callout-box">
-            <strong>Cap &amp; Escales — Version 2.11.2 • Application Bureau Windows</strong>
+            <strong>Cap &amp; Escales — Version 2.12.3 • Application Bureau Windows</strong>
             <p>Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés.</p>
           </div>
           <div class="help-guide-grid">

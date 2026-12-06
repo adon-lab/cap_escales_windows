@@ -4851,11 +4851,15 @@ textarea.form-textarea:focus {
 .map-leg-distance-wrapper {
   background: transparent;
   border: none;
+  width: auto !important;
+  height: auto !important;
+  overflow: visible !important;
 }
 
 .map-step-label {
   display: inline-flex;
   flex-direction: column;
+  width: max-content;
   background: rgba(255, 255, 255, 0.94);
   border: 1px solid #0b6e99;
   border-radius: 7px;
@@ -4880,17 +4884,45 @@ textarea.form-textarea:focus {
 }
 
 .map-leg-distance {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: max-content;
   transform: translate(-50%, -50%);
-  background: #064e70;
+  background: rgba(6, 78, 112, 0.94);
   color: #ffffff;
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 700;
-  padding: 2px 7px;
+  line-height: 1.2;
+  padding: 3px 9px;
   border-radius: 999px;
+  border: 1.5px solid #ffffff;
   white-space: nowrap;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.28);
   pointer-events: none;
 }
+
+.map-leg-mode-pill {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  background: rgba(6, 78, 112, 0.94);
+  color: #ffffff;
+  transform: translate(-50%, -50%);
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.28);
+  pointer-events: none;
+}
+
+.map-leg-distance--flight { background: rgba(217, 79, 61, 0.95); }
+.map-leg-distance--train { background: rgba(109, 40, 217, 0.95); }
+.map-leg-distance--ferry { background: rgba(2, 132, 199, 0.95); }
+.map-leg-distance--bus { background: rgba(180, 83, 9, 0.95); }
+.map-leg-distance--bike { background: rgba(21, 128, 61, 0.95); }
 
 /* Encadré comparatif : Rapport de base vs Vols en direct (temps réel) */
 .live-advantage-box {
@@ -8134,6 +8166,202 @@ textarea.form-textarea:focus {
 
 [data-theme="dark"] .day-overview-empty-hint {
   background: rgba(56, 189, 248, 0.12);
+}
+
+/* Sous-onglets de préparation : Laisse la magie s'opérer vs C'est moi le patron */
+.prep-mode-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.prep-mode-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  border: 2px solid var(--border-subtle, #dce6ef);
+  background: var(--surface-card, #ffffff);
+  color: var(--text-main);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
+}
+
+.prep-mode-tab:hover {
+  border-color: var(--ocean-400, #38bdf8);
+  transform: translateY(-1px);
+}
+
+.prep-mode-tab.active {
+  border-color: var(--ocean-600, #0b6e99);
+  background: linear-gradient(135deg, #eef7fc 0%, #ffffff 100%);
+  box-shadow: 0 6px 18px rgba(11, 110, 153, 0.14);
+}
+
+.prep-mode-tab-title {
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+.prep-mode-tab.active .prep-mode-tab-title {
+  color: var(--ocean-700, #064e70);
+}
+
+.prep-mode-tab small {
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+[data-theme="dark"] .prep-mode-tab {
+  background: #17212a;
+  border-color: #2b4254;
+}
+
+[data-theme="dark"] .prep-mode-tab.active {
+  background: linear-gradient(135deg, rgba(11, 110, 153, 0.28) 0%, #17212a 100%);
+  border-color: #38bdf8;
+}
+
+[data-theme="dark"] .prep-mode-tab.active .prep-mode-tab-title {
+  color: #7dd3fc;
+}
+
+.prep-mode--magic .boss-only {
+  display: none !important;
+}
+
+@media (max-width: 720px) {
+  .prep-mode-tabs {
+    grid-template-columns: 1fr;
+  }
+}
+
+.prep-mode--magic #prepStepOptions .prep-grid-2 {
+  grid-template-columns: 1fr;
+}
+
+.prep-ready-note p strong {
+  display: inline;
+}
+
+.gen-mode-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.gen-mode-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 15px 16px;
+  border-radius: 14px;
+  border: 2px solid var(--border-subtle, #dce6ef);
+  background: var(--surface-card, #ffffff);
+  color: var(--text-main);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
+}
+
+.gen-mode-card:hover {
+  border-color: var(--ocean-400, #38bdf8);
+  transform: translateY(-1px);
+}
+
+.gen-mode-card.active {
+  border-color: var(--ocean-600, #0b6e99);
+  background: linear-gradient(135deg, #eef7fc 0%, #ffffff 100%);
+  box-shadow: 0 6px 18px rgba(11, 110, 153, 0.14);
+}
+
+.gen-mode-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.gen-mode-card-head strong {
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+.gen-mode-card.active .gen-mode-card-head strong {
+  color: var(--ocean-700, #064e70);
+}
+
+.gen-mode-pill {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.gen-mode-pill--reco {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.gen-mode-card p {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--text-secondary, #475569);
+}
+
+.gen-mode-card ul {
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.8rem;
+  color: var(--text-muted, #64748b);
+}
+
+[data-theme="dark"] .gen-mode-card {
+  background: #17212a;
+  border-color: #2b4254;
+}
+
+[data-theme="dark"] .gen-mode-card.active {
+  background: linear-gradient(135deg, rgba(11, 110, 153, 0.28) 0%, #17212a 100%);
+  border-color: #38bdf8;
+}
+
+[data-theme="dark"] .gen-mode-card.active .gen-mode-card-head strong {
+  color: #7dd3fc;
+}
+
+[data-theme="dark"] .gen-mode-pill {
+  background: #243442;
+  color: #cbd5e1;
+}
+
+[data-theme="dark"] .gen-mode-pill--reco {
+  background: rgba(34, 197, 94, 0.22);
+  color: #86efac;
+}
+
+@media (max-width: 720px) {
+  .gen-mode-cards {
+    grid-template-columns: 1fr;
+  }
 }
 
 .link-dead {

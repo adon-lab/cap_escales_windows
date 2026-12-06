@@ -233,6 +233,17 @@ function normalizeAccommodations(day) {
   return normalized;
 }
 
+function hasRealAccommodation(day) {
+  const options = Array.isArray(day?.accommodationOptions) ? day.accommodationOptions : [];
+  return options.some(
+    (a) =>
+      a &&
+      (a.isUserCustom ||
+        Number(a.estimatedNightEur) > 0 ||
+        (a.name && a.name.trim() !== '' && a.name.trim() !== 'Hébergement local recommandé'))
+  );
+}
+
 /**
  * Normalise la liste des compagnies aériennes (chaînes ou objets {name, url}).
  */
@@ -410,7 +421,7 @@ export function validateAndNormalizePlan(rawPlan) {
       tagline: circuit.tagline || '',
       isOverviewOnly:
         normalizedDays.length > 0 &&
-        normalizedDays.every((d) => d.activities.length === 0 && d.accommodationOptions.length === 0),
+        normalizedDays.every((d) => d.activities.length === 0 && !hasRealAccommodation(d)),
       highlights: Array.isArray(circuit.highlights) ? circuit.highlights : [],
       totalDistanceKm: Math.max(0, Number(circuit.totalDistanceKm) || 0),
       pace: circuit.pace || 'Équilibré',

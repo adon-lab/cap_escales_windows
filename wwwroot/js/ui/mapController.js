@@ -30,7 +30,30 @@ function classifySegmentMode(fromDay, toDay, distKm) {
   if (mode === 'ferry' || mode === 'boat' || mode === 'cruise' || /\b(ferry|bateau|traversée|traversee|croisière|croisiere|navire)\b/.test(text)) {
     return 'ferry';
   }
+  if (mode === 'bus' || /\b(bus|autocar|navette)\b/.test(text)) {
+    return 'bus';
+  }
+  if (mode === 'bike' || /\b(vélo|velo|vtt|cyclable|bicyclette)\b/.test(text)) {
+    return 'bike';
+  }
   return 'road';
+}
+
+function getSegmentModeMeta(segMode, fallbackColor = '#0b6e99') {
+  switch (segMode) {
+    case 'flight':
+      return { icon: '✈️', label: 'Vol', color: '#e86a50' };
+    case 'train':
+      return { icon: '🚆', label: 'Train', color: '#7c3aed' };
+    case 'ferry':
+      return { icon: '⛴️', label: 'Bateau', color: '#0284c7' };
+    case 'bus':
+      return { icon: '🚌', label: 'Bus', color: '#d97706' };
+    case 'bike':
+      return { icon: '🚲', label: 'Vélo', color: '#15803d' };
+    default:
+      return { icon: '🚗', label: 'Route', color: fallbackColor };
+  }
 }
 
 function buildCurvedArcCoords(from, to, steps = 28) {
@@ -369,10 +392,11 @@ export class MapController {
         const distKm = haversineKm(a.latLng, b.latLng);
         if (distKm < 0.3) continue;
         const segMode = classifySegmentMode(a, b, distKm);
+        const modeMeta = getSegmentModeMeta(segMode, DAY_ROUTE_COLORS[i % DAY_ROUTE_COLORS.length]);
         const coords = segMode === 'flight' ? buildCurvedArcCoords(a.latLng, b.latLng) : [a.latLng, b.latLng];
-        const color = segMode === 'flight' ? '#e86a50' : segMode === 'train' ? '#7c3aed' : segMode === 'ferry' ? '#0284c7' : DAY_ROUTE_COLORS[i % DAY_ROUTE_COLORS.length];
+        const color = modeMeta.color;
         const dashArray = segMode === 'flight' ? '6, 8' : segMode === 'train' ? '10, 6' : segMode === 'ferry' ? '3, 7' : '8, 7';
-        const modePrefix = segMode === 'flight' ? '✈️ Vol' : segMode === 'train' ? '🚆 Train' : segMode === 'ferry' ? '⛴️ Bateau' : '🚗 Route';
+        const modePrefix = `${modeMeta.icon} ${modeMeta.label}`;
 
         const halo = L.polyline(coords, {
           color: '#ffffff',
@@ -399,7 +423,9 @@ export class MapController {
     }
 
     this.renderZoomDetails();
-    this.loadDetailedRoadGeometryAsync(validDays);
+    this.loadDetailedRoadGeometryAsync(validDays).then(() => {
+      if (seq === this.routeSeq) this.renderZoomDetails();
+    });
   }
 
   /**
@@ -420,12 +446,13 @@ export class MapController {
       const distKm = haversineKm(from, to);
       if (distKm < 0.3) continue;
       const segMode = classifySegmentMode(fromDay, toDay, distKm);
+      const modeMeta = getSegmentModeMeta(segMode, DAY_ROUTE_COLORS[i % DAY_ROUTE_COLORS.length]);
       segments.push({
         from,
         to,
         segMode,
         isAir: segMode === 'flight',
-        color: segMode === 'flight' ? '#e86a50' : segMode === 'train' ? '#7c3aed' : segMode === 'ferry' ? '#0284c7' : DAY_ROUTE_COLORS[i % DAY_ROUTE_COLORS.length],
+        color: modeMeta.color,
         fromDay: fromDay.dayNumber,
         toDay: toDay.dayNumber,
         fromName: fromDay.locationName || '',
@@ -479,8 +506,9 @@ export class MapController {
     const roadWeight = zoom >= 10 ? 5 : 3.5;
 
     resolvedPolylines.forEach((seg) => {
-      const baseWeight = seg.segMode === 'road' ? roadWeight : 3.2;
-      const modePrefix = seg.segMode === 'flight' ? '✈️ Vol' : seg.segMode === 'train' ? '🚆 Train' : seg.segMode === 'ferry' ? '⛴️ Bateau' : '🚗 Route';
+      const baseWeight = seg.segMode === 'road' || seg.segMode === 'bus' || seg.segMode === 'bike' ? roadWeight : 3.2;
+      const modeMeta = getSegmentModeMeta(seg.segMode, seg.color);
+      const modePrefix = `${modeMeta.icon} ${modeMeta.label}`;
       const halo = L.polyline(seg.coords, {
         color: '#ffffff',
         weight: baseWeight + 3,
@@ -548,6 +576,44 @@ export class MapController {
             : `Vue d'ensemble (${zoom}×) — zoomez sur la carte pour détailler le trajet, les distances et les visites`;
     }
 
+    const getSegmentMidpoint = (a, b, segMode) => {
+      if (segMode === 'flight') {
+        const arc = buildCurvedArcCoords(a.latLng, b.latLng);
+        return arc[Math.floor(arc.length / 2)] || [(a.latLng[0] + b.latLng[0]) / 2, (a.latLng[1] + b.latLng[1]) / 2];
+      }
+      if (segMode === 'road' || segMode === 'bus' || segMode === 'bike') {
+        const cacheKey = `${a.latLng[0].toFixed(4)},${a.latLng[1].toFixed(4)}->${b.latLng[0].toFixed(4)},${b.latLng[1].toFixed(4)}`;
+        const cached = OSRM_ROUTE_CACHE.get(cacheKey);
+        if (Array.isArray(cached) && cached.length >= 2) {
+          return cached[Math.floor(cached.length / 2)];
+        }
+      }
+      return [(a.latLng[0] + b.latLng[0]) / 2, (a.latLng[1] + b.latLng[1]) / 2];
+    };
+
+    // En vue d'ensemble (zoom < 7), afficher au moins la petite icône du mode de transport sur les liaisons > 25 km
+    if (zoom < 7 && this.currentDays.length >= 2) {
+      for (let i = 0; i < this.currentDays.length - 1; i += 1) {
+        const a = this.currentDays[i];
+        const b = this.currentDays[i + 1];
+        const distKm = Math.round(haversineKm(a.latLng, b.latLng));
+        if (distKm < 25) continue;
+        const segMode = classifySegmentMode(a, b, distKm);
+        const modeMeta = getSegmentModeMeta(segMode);
+        const mid = getSegmentMidpoint(a, b, segMode);
+        L.marker(mid, {
+          interactive: false,
+          icon: L.divIcon({
+            className: 'map-leg-distance-wrapper',
+            html: `<div class="map-leg-mode-pill map-leg-distance--${segMode}" title="${escapeHtml(modeMeta.label)}">${modeMeta.icon}</div>`,
+            iconSize: null,
+            iconAnchor: [0, 0]
+          })
+        }).addTo(this.detailLayerGroup);
+      }
+      return;
+    }
+
     if (zoom < 7 || this.currentDays.length === 0) return;
 
     const showActivities = zoom >= 10;
@@ -578,28 +644,30 @@ export class MapController {
         icon: L.divIcon({
           className: 'map-step-label-wrapper',
           html: labelHtml,
-          iconSize: [0, 0],
+          iconSize: null,
           iconAnchor: [-16, 12]
         })
       });
       tipMarker.addTo(this.detailLayerGroup);
     });
 
-    // Pastilles distance / temps de trajet au milieu de chaque liaison distincte
+    // Pastilles icône + distance / temps de trajet au milieu de chaque liaison distincte
     for (let i = 0; i < this.currentDays.length - 1; i += 1) {
       const a = this.currentDays[i];
       const b = this.currentDays[i + 1];
       const distKm = Math.round(haversineKm(a.latLng, b.latLng));
       if (distKm < 8) continue;
-      const mid = [(a.latLng[0] + b.latLng[0]) / 2, (a.latLng[1] + b.latLng[1]) / 2];
+      const segMode = classifySegmentMode(a, b, distKm);
+      const modeMeta = getSegmentModeMeta(segMode);
+      const mid = getSegmentMidpoint(a, b, segMode);
       const legText = b.travelTime && b.travelTime !== 'Sur place' ? b.travelTime : `~${distKm} km`;
 
       L.marker(mid, {
         interactive: false,
         icon: L.divIcon({
           className: 'map-leg-distance-wrapper',
-          html: `<div class="map-leg-distance">${escapeHtml(legText)}</div>`,
-          iconSize: [0, 0],
+          html: `<div class="map-leg-distance map-leg-distance--${segMode}"><span class="map-leg-icon" aria-hidden="true">${modeMeta.icon}</span><span>${escapeHtml(legText)}</span></div>`,
+          iconSize: null,
           iconAnchor: [0, 0]
         })
       }).addTo(this.detailLayerGroup);

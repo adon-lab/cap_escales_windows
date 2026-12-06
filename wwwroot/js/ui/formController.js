@@ -80,6 +80,10 @@ const TRANSPORT_PRESETS = {
 };
 
 const TRAVELER_PROFILE_META = {
+  solo: {
+    label: 'Seul(e)',
+    hint: 'Voyage individuel confortable, étapes bien desservies et adresses accueillantes.'
+  },
   couple: {
     label: 'En couple',
     hint: 'Itinéraire et hébergements pensés pour un voyage en couple (adresses de charme, rythme harmonieux).'
@@ -88,13 +92,21 @@ const TRAVELER_PROFILE_META = {
     label: 'En famille',
     hint: 'Activités, temps de trajet et chambres familiales adaptés précisément à l\'âge de chaque enfant.'
   },
-  solo: {
-    label: 'Solo',
-    hint: 'Voyage individuel confortable, étapes bien desservies et adresses accueillantes.'
-  },
   friends: {
     label: 'Entre amis',
-    hint: 'Voyage en petit groupe : convivialité, activités partagées et grands gîtes ou chambres adaptées.'
+    hint: 'Voyage entre amis : convivialité, activités partagées et grands gîtes ou chambres adaptées.'
+  },
+  small_group: {
+    label: 'Petit groupe',
+    hint: 'Voyage en petit groupe (4 à 12 pers.) : hébergements adaptés et logistique fluide.'
+  },
+  group: {
+    label: 'En groupe',
+    hint: 'Voyage en grand groupe : hébergements de capacité adaptée et visites organisables collectivement.'
+  },
+  organized: {
+    label: 'Voyage organisé',
+    hint: 'Privilégie les circuits structurés avec encadrement/logistique clé en main et comparatif voyagistes.'
   }
 };
 
@@ -159,6 +171,7 @@ const HIKING_LEVEL_META = {
 export class FormController {
   constructor(onSubmit) {
     this.onSubmit = onSubmit;
+    this.prepMode = 'magic'; // 'magic' | 'boss'
     this.dateMode = 'duration'; // 'duration' | 'range'
     this.transportMode = 'flight'; // 'flight' | 'train' | 'car' | 'cruise' | 'mixed'
     this.adults = 2;
@@ -169,6 +182,7 @@ export class FormController {
     this.geocodeRequestSeq = 0;
 
     this.els = {
+      prepModeTabs: document.getElementById('prepModeTabs'),
       form: document.getElementById('tripForm'),
       destination: document.getElementById('inputDestination'),
       wishes: document.getElementById('inputTravelWishes'),
@@ -289,6 +303,15 @@ export class FormController {
   }
 
   bindEvents() {
+    // Sous-onglets : "Laisse la magie s'opérer" vs "C'est moi le patron"
+    if (this.els.prepModeTabs) {
+      this.els.prepModeTabs.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-prep-mode]');
+        if (!btn) return;
+        this.setPrepMode(btn.dataset.prepMode);
+      });
+    }
+
     // Suggestions rapides destination
     this.els.quickDestinations.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-dest]');
@@ -425,12 +448,26 @@ export class FormController {
       }
     });
 
-    // Profil des voyageurs (Couple, Couple avec enfants, Backpacker H/F, Solo, Amis)
+    // Type de voyage (choix multiple : Seul, En couple, En famille, Entre amis, Petit groupe, En groupe, Voyage organisé)
     if (this.els.travelerProfileControl) {
       this.els.travelerProfileControl.addEventListener('click', (e) => {
         const btn = e.target.closest('[data-profile]');
         if (!btn) return;
-        this.setTravelerProfile(btn.dataset.profile, true);
+        const activeCount = this.els.travelerProfileControl.querySelectorAll('[data-profile].active').length;
+        if (btn.classList.contains('active') && activeCount <= 1) return;
+        btn.classList.toggle('active');
+        const profile = btn.dataset.profile;
+        if (btn.classList.contains('active')) {
+          if (profile === 'family' && this.childrenAges.length === 0) {
+            this.childrenAges = [7];
+            this.renderChildrenAges();
+          } else if (profile === 'solo' && activeCount === 0) {
+            this.adults = 1;
+            this.els.adultsCount.textContent = '1';
+          }
+        }
+        this.updateTravelerProfileHint();
+        this.updateLiveSummary();
       });
     }
 
@@ -502,24 +539,11 @@ export class FormController {
       });
     }
 
-    // Attentes prioritaires du parcours + option « Laisse la magie opérer »
-    if (this.els.chkMagicOpere && this.els.tripExpectationsCheckboxes) {
-      const expectationBoxes = () =>
-        Array.from(this.els.tripExpectationsCheckboxes.querySelectorAll('input[type="checkbox"]'));
-
-      this.els.chkMagicOpere.addEventListener('change', () => {
-        if (this.els.chkMagicOpere.checked) {
-          expectationBoxes().forEach((b) => { b.checked = false; });
-        }
-        this.updateTripExpectationsHint();
-      });
-
+    // Attentes prioritaires du parcours
+    if (this.els.tripExpectationsCheckboxes) {
       this.els.tripExpectationsCheckboxes.addEventListener('change', () => {
-        const checkedCount = expectationBoxes().filter((b) => b.checked).length;
-        this.els.chkMagicOpere.checked = checkedCount === 0;
         this.updateTripExpectationsHint();
       });
-
       this.updateTripExpectationsHint();
     }
 
@@ -613,25 +637,74 @@ export class FormController {
     });
   }
 
+  getPrepMode() {
+    return this.prepMode === 'boss' ? 'boss' : 'magic';
+  }
+
+  setPrepMode(mode = 'magic') {
+    const valid = mode === 'boss' ? 'boss' : 'magic';
+    this.prepMode = valid;
+    if (this.els.prepModeTabs) {
+      this.els.prepModeTabs.querySelectorAll('[data-prep-mode]').forEach((btn) => {
+        const isAct = btn.dataset.prepMode === valid;
+        btn.classList.toggle('active', isAct);
+        btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+      });
+    }
+    if (this.els.form) {
+      this.els.form.classList.toggle('prep-mode--magic', valid === 'magic');
+      this.els.form.classList.toggle('prep-mode--boss', valid === 'boss');
+    }
+    if (valid === 'magic' && this.transportMode === 'other') {
+      this.setTransportMode('flight', false);
+    }
+    this.updateLiveSummary();
+  }
+
+  getTravelerProfiles() {
+    if (!this.els.travelerProfileControl) return ['couple'];
+    const list = Array.from(
+      this.els.travelerProfileControl.querySelectorAll('[data-profile].active')
+    ).map((btn) => btn.dataset.profile);
+    return list.length > 0 ? list : ['couple'];
+  }
+
   getTravelerProfile() {
-    return this.els.travelerProfileControl?.querySelector('[data-profile].active')?.dataset.profile || 'couple';
+    return this.getTravelerProfiles()[0] || 'couple';
+  }
+
+  updateTravelerProfileHint() {
+    if (!this.els.travelerProfileHint) return;
+    const profiles = this.getTravelerProfiles();
+    if (profiles.length === 1) {
+      this.els.travelerProfileHint.textContent = TRAVELER_PROFILE_META[profiles[0]]?.hint || '';
+    } else {
+      const labels = profiles.map((p) => TRAVELER_PROFILE_META[p]?.label || p).join(' + ');
+      this.els.travelerProfileHint.textContent = `Types de voyage sélectionnés : ${labels}.`;
+    }
   }
 
   setTravelerProfile(profile = 'couple', syncTravelers = true) {
-    const normalized = profile === 'backpacker_m' || profile === 'backpacker_f' ? 'solo' : profile;
-    const valid = normalized in TRAVELER_PROFILE_META ? normalized : 'couple';
+    const list = Array.isArray(profile) ? profile : [profile];
+    this.setTravelerProfiles(list, syncTravelers);
+  }
+
+  setTravelerProfiles(profiles = ['couple'], syncTravelers = true) {
+    const normalizedList = (Array.isArray(profiles) ? profiles : [profiles])
+      .map((p) => (p === 'backpacker_m' || p === 'backpacker_f' ? 'solo' : p))
+      .filter((p) => p in TRAVELER_PROFILE_META);
+    const activeList = normalizedList.length > 0 ? normalizedList : ['couple'];
+
     if (this.els.travelerProfileControl) {
       this.els.travelerProfileControl.querySelectorAll('[data-profile]').forEach((btn) => {
-        btn.classList.toggle('active', btn.dataset.profile === valid);
+        btn.classList.toggle('active', activeList.includes(btn.dataset.profile));
       });
     }
-    if (this.els.travelerProfileHint) {
-      this.els.travelerProfileHint.textContent = TRAVELER_PROFILE_META[valid].hint;
-    }
+    this.updateTravelerProfileHint();
 
     if (!syncTravelers) return;
-
-    if (valid === 'family') {
+    const primary = activeList[0];
+    if (activeList.includes('family')) {
       if (this.adults < 2) {
         this.adults = 2;
         this.els.adultsCount.textContent = '2';
@@ -640,17 +713,17 @@ export class FormController {
         this.childrenAges = [7];
         this.renderChildrenAges();
       }
-    } else if (valid === 'couple') {
+    } else if (primary === 'couple') {
       this.adults = 2;
       this.els.adultsCount.textContent = '2';
       this.childrenAges = [];
       this.renderChildrenAges();
-    } else if (valid === 'solo') {
+    } else if (primary === 'solo') {
       this.adults = 1;
       this.els.adultsCount.textContent = '1';
       this.childrenAges = [];
       this.renderChildrenAges();
-    } else if (valid === 'friends') {
+    } else if (primary === 'friends' || primary === 'small_group') {
       if (this.adults < 3) {
         this.adults = 3;
         this.els.adultsCount.textContent = '3';
@@ -762,7 +835,10 @@ export class FormController {
       c.transportMode === 'other'
         ? (c.otherTransportDescription ? `Autre : ${c.otherTransportDescription.slice(0, 40)}${c.otherTransportDescription.length > 40 ? '…' : ''}` : 'Autre transport')
         : (comboNames.length > 0 ? comboNames.join(' + ') : 'Avion');
-    const profileLabel = TRAVELER_PROFILE_META[c.travelerProfile]?.label || 'Couple';
+    const profileLabels = (c.travelerProfiles || [c.travelerProfile])
+      .map((p) => TRAVELER_PROFILE_META[p]?.label || p)
+      .filter(Boolean);
+    const profileLabel = profileLabels.length > 0 ? profileLabels.join(' + ') : 'En couple';
     const advLabel = c.adventureProfile && c.adventureProfile !== 'balanced'
       ? ` • ${ADVENTURE_PROFILE_META[c.adventureProfile]?.label || ''}`
       : '';
@@ -981,7 +1057,7 @@ export class FormController {
     if (this.transportMode !== 'flight' && this.transportMode !== 'mixed') return;
 
     const homeCity = this.els.homeCity?.value.trim() || '';
-    const maxKm = Number(this.els.maxAirportDistance?.value) || 200;
+    const maxKm = Number(this.els.maxAirportDistance?.value) || 500;
 
     if (!homeCity) {
       this.nearbyAirports = [];
@@ -1031,10 +1107,10 @@ export class FormController {
         this.els.nearbyAirportsMeta.textContent = `${found.length} aéroport(s) dans un rayon de ${maxKm} km autour de ${displayCity} (comparés dans l'onglet Vols).`;
       }
       this.els.quickAirports.innerHTML = found
-        .slice(0, 8)
+        .slice(0, 12)
         .map(
           (a) =>
-            `<button type="button" class="mini-chip" data-iata="${a.iata}" data-value="${formatAirportLabel(a)}" title="${a.name} (~${a.distanceKm} km)">${a.iata} (${a.distanceKm} km)</button>`
+            `<button type="button" class="mini-chip" data-iata="${a.iata}" data-value="${formatAirportLabel(a)}" title="${a.name} (~${a.distanceKm} km)">${a.iata} • ${escapeHtml(a.city || a.name)} (${a.distanceKm} km)</button>`
         )
         .join('');
 
@@ -1270,7 +1346,7 @@ export class FormController {
     const tripExpectations = this.els.tripExpectationsCheckboxes
       ? Array.from(this.els.tripExpectationsCheckboxes.querySelectorAll('input[type="checkbox"]:checked')).map((b) => b.value)
       : [];
-    const magicOpere = Boolean(this.els.chkMagicOpere?.checked) || tripExpectations.length === 0;
+    const magicOpere = this.prepMode === 'magic' || tripExpectations.length === 0;
 
     const pace = this.els.paceControl.querySelector('.seg-btn.active')?.dataset.pace || 'Équilibré';
     const budgetLevel = this.els.budgetControl.querySelector('.seg-btn.active')?.dataset.budget || 'Moyen';
@@ -1289,7 +1365,7 @@ export class FormController {
       .filter((s) => s.city.length > 0);
 
     const homeCity = this.els.homeCity?.value.trim() || 'Lyon';
-    const maxAirportDistanceKm = Number(this.els.maxAirportDistance?.value) || 200;
+    const maxAirportDistanceKm = Number(this.els.maxAirportDistance?.value) || 500;
     const nearbyAirports =
       this.transportMode === 'flight'
         ? (this.nearbyAirports.length > 0
@@ -1335,6 +1411,8 @@ export class FormController {
       durationDays,
       adults: this.adults,
       childrenAges: [...this.childrenAges],
+      prepMode: this.getPrepMode(),
+      travelerProfiles: this.getTravelerProfiles(),
       travelerProfile: this.getTravelerProfile(),
       adventureProfile: this.getAdventureProfile(),
       accommodations,
@@ -1376,7 +1454,7 @@ export class FormController {
       this.els.homeCity.value = criteria.homeCity || 'Lyon';
     }
     if (this.els.maxAirportDistance) {
-      this.els.maxAirportDistance.value = String(criteria.maxAirportDistanceKm || 200);
+      this.els.maxAirportDistance.value = String(criteria.maxAirportDistanceKm || 500);
       this.syncRadiusChips();
     }
     this.refreshNearbyAirports(false);
@@ -1416,15 +1494,18 @@ export class FormController {
     this.childrenAges = Array.isArray(criteria.childrenAges) ? [...criteria.childrenAges] : [];
     this.renderChildrenAges();
 
-    if (criteria.travelerProfile) {
-      this.setTravelerProfile(criteria.travelerProfile, false);
+    if (Array.isArray(criteria.travelerProfiles) && criteria.travelerProfiles.length > 0) {
+      this.setTravelerProfiles(criteria.travelerProfiles, false);
+    } else if (criteria.travelerProfile) {
+      this.setTravelerProfiles([criteria.travelerProfile], false);
     } else if (Array.isArray(criteria.childrenAges) && criteria.childrenAges.length > 0) {
-      this.setTravelerProfile('family', false);
+      this.setTravelerProfiles(['family'], false);
     } else if (criteria.adults === 1) {
-      this.setTravelerProfile('solo', false);
+      this.setTravelerProfiles(['solo'], false);
     } else {
-      this.setTravelerProfile('couple', false);
+      this.setTravelerProfiles(['couple'], false);
     }
+    this.setPrepMode(criteria.prepMode || (criteria.magicOpere === false ? 'boss' : 'magic'));
 
     this.setAdventureProfile(criteria.adventureProfile || 'balanced');
 
@@ -1498,13 +1579,12 @@ export class FormController {
       }
     }
 
-    if (this.els.tripExpectationsCheckboxes && this.els.chkMagicOpere) {
+    if (this.els.tripExpectationsCheckboxes) {
       const savedExpectations = Array.isArray(criteria.tripExpectations) ? criteria.tripExpectations : [];
-      const useMagic = criteria.magicOpere !== false && savedExpectations.length === 0;
+      const useMagic = this.prepMode === 'magic' || (criteria.magicOpere !== false && savedExpectations.length === 0);
       this.els.tripExpectationsCheckboxes.querySelectorAll('input[type="checkbox"]').forEach((box) => {
         box.checked = !useMagic && savedExpectations.includes(box.value);
       });
-      this.els.chkMagicOpere.checked = useMagic || savedExpectations.length === 0;
       this.updateTripExpectationsHint();
     }
 
@@ -1548,7 +1628,7 @@ export class FormController {
     if (this.els.wishes) this.els.wishes.value = '';
     if (this.els.homeCity) this.els.homeCity.value = 'Lyon';
     if (this.els.maxAirportDistance) {
-      this.els.maxAirportDistance.value = '200';
+      this.els.maxAirportDistance.value = '500';
       this.syncRadiusChips();
     }
     this.refreshNearbyAirports(false);
@@ -1564,7 +1644,8 @@ export class FormController {
     this.els.adultsCount.textContent = '2';
     this.childrenAges = [];
     this.renderChildrenAges();
-    this.setTravelerProfile('couple', false);
+    this.setTravelerProfiles(['couple'], false);
+    this.setPrepMode('magic');
     this.setAdventureProfile('balanced');
 
     if (this.els.transportComboCheckboxes) {
@@ -1605,11 +1686,10 @@ export class FormController {
       });
     }
 
-    if (this.els.tripExpectationsCheckboxes && this.els.chkMagicOpere) {
+    if (this.els.tripExpectationsCheckboxes) {
       this.els.tripExpectationsCheckboxes.querySelectorAll('input[type="checkbox"]').forEach((box) => {
         box.checked = false;
       });
-      this.els.chkMagicOpere.checked = true;
       this.updateTripExpectationsHint();
     }
 

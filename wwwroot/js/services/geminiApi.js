@@ -200,18 +200,37 @@ Pour flightPlan : renseigne dans arrivalAirport / departureAirport les villes/é
       rule: `PROFIL VOYAGEURS — EN FAMILLE (${criteria.childrenAges.length > 0 ? criteria.childrenAges.map((a) => `${a} ans`).join(', ') : 'avec enfants'}) : adapte IMPÉRATIVEMENT chaque journée, activité, durée de trajet et hébergement à chaque tranche d'âge présente (0–2 ans : rythme très doux, trajets < 1h30, poussette ; 3–6 ans : activités ludiques/animaux, pauses fréquentes ; 7–11 ans : découvertes interactives, nature, musées vivants ; 12–17 ans : activités sportives/culturelles stimulantes pour ados) et propose des chambres familiales/communicantes ou gîtes adaptés.`
     },
     solo: {
-      label: 'Solo',
+      label: 'Seul(e)',
       rule: 'PROFIL VOYAGEURS — SOLO : hébergements confortables et bien situés (chambres individuelles bien notées), étapes accessibles facilement, visites guidées ou points d\'intérêt propices aux rencontres.'
     },
     friends: {
       label: 'Entre amis',
       rule: 'PROFIL VOYAGEURS — ENTRE AMIS : privilégie les activités conviviales, expériences partagées, quartiers animés le soir et grands appartements/gîtes ou chambres multiples.'
+    },
+    small_group: {
+      label: 'Petit groupe',
+      rule: 'PROFIL VOYAGEURS — PETIT GROUPE : prévois des hébergements pouvant accueillir un petit groupe (4 à 12 personnes), véhicules adaptés et visites réservables facilement à plusieurs.'
+    },
+    group: {
+      label: 'En groupe',
+      rule: 'PROFIL VOYAGEURS — EN GROUPE : privilégie des étapes fluides avec hébergements de capacité adaptée, transferts collectifs et activités compatibles avec un groupe.'
+    },
+    organized: {
+      label: 'Voyage organisé',
+      rule: 'PROFIL VOYAGEURS — VOYAGE ORGANISÉ : privilégie des circuits structurés avec logistique encadrée et mets particulièrement en avant des offres comparables de voyagistes (français et locaux).'
     }
   };
-  const resolvedProfileKey = (criteria.travelerProfile === 'backpacker_m' || criteria.travelerProfile === 'backpacker_f')
-    ? 'solo'
-    : (criteria.travelerProfile || (criteria.childrenAges?.length > 0 ? 'family' : 'couple'));
-  const travelerProfileMeta = travelerProfileMap[resolvedProfileKey] || travelerProfileMap.couple;
+  const rawProfiles = Array.isArray(criteria.travelerProfiles) && criteria.travelerProfiles.length > 0
+    ? criteria.travelerProfiles
+    : [criteria.travelerProfile || (criteria.childrenAges?.length > 0 ? 'family' : 'couple')];
+  const resolvedProfiles = rawProfiles.map((p) => (p === 'backpacker_m' || p === 'backpacker_f' ? 'solo' : p));
+  const matchedMetas = resolvedProfiles.map((k) => travelerProfileMap[k]).filter(Boolean);
+  const travelerProfileMeta = matchedMetas.length > 0
+    ? {
+        label: matchedMetas.map((m) => m.label).join(' + '),
+        rule: matchedMetas.map((m) => m.rule).join('\n   ')
+      }
+    : travelerProfileMap.couple;
 
   const adventureMap = {
     serenity: {
@@ -913,12 +932,30 @@ export function applyCircuitPatchToPlan(plan, circuitId, patchObj) {
       existingDays.sort((a, b) => (Number(a.dayNumber) || 0) - (Number(b.dayNumber) || 0));
       target.days = existingDays;
     }
-    const hasDetails = (Array.isArray(target.days) ? target.days : []).some(
-      (d) => (Array.isArray(d.activities) && d.activities.length > 0) || (Array.isArray(d.accommodationOptions) && d.accommodationOptions.length > 0)
-    );
+    const hasDetails = (Array.isArray(target.days) ? target.days : []).some((d) => {
+      const hasActs = Array.isArray(d.activities) && d.activities.length > 0;
+      const hasRealAccom = (Array.isArray(d.accommodationOptions) ? d.accommodationOptions : []).some(
+        (a) =>
+          a &&
+          (a.isUserCustom ||
+            Number(a.estimatedNightEur) > 0 ||
+            (a.name && a.name.trim() !== '' && a.name.trim() !== 'Hébergement local recommandé'))
+      );
+      return hasActs || hasRealAccom;
+    });
     if (hasDetails) {
       target.isOverviewOnly = false;
     }
+  }
+
+  if (Array.isArray(patchObj.organizedToursComparison) && patchObj.organizedToursComparison.length > 0) {
+    merged.organizedToursComparison = patchObj.organizedToursComparison;
+  }
+  if (Array.isArray(patchObj.eventsAndFestivals) && patchObj.eventsAndFestivals.length > 0) {
+    merged.eventsAndFestivals = patchObj.eventsAndFestivals;
+  }
+  if (Array.isArray(patchObj.advanceBookingAlerts) && patchObj.advanceBookingAlerts.length > 0) {
+    merged.advanceBookingAlerts = patchObj.advanceBookingAlerts;
   }
 
   const normalized = validateAndNormalizePlan(merged);
@@ -1076,30 +1113,107 @@ export function buildCircuitDetailExpansionPrompt(criteria, circuit) {
     Array.isArray(criteria?.diningStyles) && criteria.diningStyles.length > 0
       ? criteria.diningStyles.join(', ')
       : 'Cuisine familiale / Bistrot';
+  const tourFormatLabelsMap = {
+    private: 'Privatif / Sur mesure',
+    small_group: 'Petit groupe (4–14 pers.)',
+    group: 'Groupe accompagné',
+    self_drive: 'Autotour / Liberté',
+    adventure: 'Trek / Aventure guidée'
+  };
+  const selectedTourFormats =
+    Array.isArray(criteria?.organizedTourFormats) && criteria.organizedTourFormats.length > 0
+      ? criteria.organizedTourFormats
+      : ['private', 'small_group', 'group', 'self_drive', 'adventure'];
+  const organizedFormatsText = selectedTourFormats.map((f) => tourFormatLabelsMap[f] || f).join(', ');
+  const nearbyAirportsList =
+    Array.isArray(criteria?.nearbyAirports) && criteria.nearbyAirports.length > 0
+      ? criteria.nearbyAirports.slice(0, 8).map((a) => `${a.iata} (${a.city}, ${a.distanceKm} km)`).join(', ')
+      : (criteria?.originLabel || criteria?.originIata || 'LYS');
 
-  return `Tu es un expert en création de voyages sur mesure.
-Complète MAINTENANT le détail jour par jour (activités, hébergements, restaurants et conseils) UNIQUEMENT pour le circuit choisi ci-dessous :
+  return `Tu es un expert en création de voyages sur mesure et en recherche web.
+Génère MAINTENANT le DOSSIER COMPLET (même niveau d'exigence et de richesse qu'une génération complète : étapes jour par jour, transports détaillés, budget affiné ET comparatif approfondi d'agences/voyagistes) UNIQUEMENT pour le circuit sélectionné ci-dessous :
 - Destination : ${criteria?.destination || ''}
 - Circuit choisi : "${circuit?.title || ''}" (${circuit?.style || ''}, id="${circuit?.id || 'classique'}")
 - Dates : du ${formatDateFr(criteria?.startDate)} au ${formatDateFr(criteria?.endDate)} (${circuit?.days?.length || criteria?.durationDays || 10} jours)
-- Voyageurs : ${criteria?.adults || 2} adulte(s)${criteria?.childrenAges?.length ? ` + ${criteria.childrenAges.length} enfant(s)` : ''}
+- Départ / résidence : ${criteria?.homeCity || ''} — Aéroports proches : ${nearbyAirportsList}
+- Voyageurs : ${criteria?.adults || 2} adulte(s)${criteria?.childrenAges?.length ? ` + ${criteria.childrenAges.length} enfant(s) (${criteria.childrenAges.join(', ')} ans)` : ''}
 - Hébergements souhaités : ${accomTypes} (Gamme : ${hotelStandingsText})
 - Restauration souhaitée : ${diningStylesText}
+- Formules de voyages organisés à rechercher : ${organizedFormatsText}
 
 ÉTAPES FIXÉES DU CIRCUIT (conserve ces dayNumber, locationName, coordinates et transferFromPrev) :
 ${daysOutline}
 
-RÈGLES ANTI-INVENTION :
-- Propose 3 à 4 vrais hébergements par nuitée (sauf le dernier jour retour), des activités concrètes (avec isPaid, estimatedPricePerPersonEur, providerName, providerUrl, photoQuery), et 2 à 3 vrais restaurants pour midi et soir.
-- Laisse rating: "", reviewSnippet: "" et url: "" si tu n'as pas vérifié l'information en ligne (NE JAMAIS INVENTER).
-- Laisse toAvoid: [] s'il n'y a aucun piège notable ce jour-là (0 à 2 max).
+EXIGENCES DE NIVEAU COMPLET (4 VOLETS OBLIGATOIRES) :
+1. JOURNÉES COMPLÈTES (circuitPatch.days) :
+   - Activités concrètes avec isPaid, isMajorExpense, estimatedPricePerPersonEur, providerName, providerUrl, photoQuery, et au moins 2 prestataires vérifiés dans providers[] pour chaque activité payante multi-opérateurs.
+   - 3 vrais restaurants pour le midi et 3 pour le soir (adaptés à ${diningStylesText}).
+   - 3 à 4 vrais hébergements par nuitée (sauf le dernier jour retour) dans les gammes demandées.
+   - toAvoid[] : 0 à 2 pièges réels ou prestataires à éviter si pertinent (laisser [] sinon).
+2. PARTIE TRANSPORTS COMPLÈTE (circuitPatch.flightPlan + circuitPatch.budgetEstimateEur) :
+   - Précise isOpenJaw, arrivalAirport, departureAirport, airlines, airlineDetails (URLs officielles), domesticFlights (vols intérieurs avec codes IATA, compagnie locale, durée, tarif et raison), transportBreakdown (une fiche détaillée par mode de transport réellement utilisé : avion, train, voiture/4x4, bus, ferry…), typicalStops, avgFlightDuration, estimatedPricePerPersonEur, flightChoiceRationale (explication claire du choix des aéroports/vols) et bookingTip.
+   - Mets à jour circuitPatch.budgetEstimateEur (flightsTotal, accommodationTotal, localTransportTotal, activitiesAndFoodTotal, grandTotal).
+3. PARTIE AGENCES & VOYAGISTES APPROFONDIE (organizedToursComparison) :
+   - Effectue une recherche web approfondie auprès des voyagistes français (spécialistes indépendants + grands tour-opérateurs) ET des agences locales basées dans le pays (${criteria?.destination || ''}), y compris les offres uniquement sur devis (isQuoteOnly: true) et les départs à d'autres dates (datesMatch: "exact" | "flexible" | "other_dates", avec datesNote).
+   - Indique clairement operatorOrigin ("france" | "local"), operatorCountry, tourFormat, includes, excludes et l'URL officielle vérifiée.
+4. RÈGLES ANTI-INVENTION :
+   - Laisse rating: "", reviewSnippet: "" et url: "" / websiteUrl: "" si tu n'as pas vérifié l'information en ligne (NE JAMAIS INVENTER).
 
 IMPORTANT : Réponds UNIQUEMENT avec un bloc JSON valide (\`\`\`json ... \`\`\`) respectant EXACTEMENT cette structure :
 \`\`\`json
 {
   "circuitId": "${circuit?.id || 'classique'}",
-  "changeSummary": "Détail complet jour par jour généré pour ${circuit?.title || 'ce circuit'}",
+  "changeSummary": "Dossier complet généré (étapes, transports et agences) pour ${circuit?.title || 'ce circuit'}",
+  "organizedToursComparison": [
+    {
+      "operatorName": "Nom réel du voyagiste",
+      "operatorOrigin": "france | local",
+      "operatorCountry": "France (ou pays local)",
+      "tourTitle": "Titre réel du circuit ou offre sur mesure",
+      "tourFormat": "Privatif / Sur mesure | Petit groupe | Groupe accompagné | Autotour / Liberté | Trek / Aventure",
+      "durationDays": ${circuit?.days?.length || criteria?.durationDays || 10},
+      "estimatedPricePerPersonEur": 2890,
+      "isQuoteOnly": false,
+      "datesMatch": "exact | flexible | other_dates",
+      "datesNote": "Disponibilités",
+      "includes": "Vols, hébergements, transferts, guide",
+      "excludes": "Repas libres, assurances",
+      "styleNote": "Style du circuit",
+      "url": ""
+    }
+  ],
   "circuitPatch": {
+    "flightPlan": {
+      "isOpenJaw": false,
+      "arrivalAirport": { "iata": "XXX", "name": "Nom aéroport", "city": "Ville" },
+      "departureAirport": { "iata": "XXX", "name": "Nom aéroport", "city": "Ville" },
+      "airlines": ["Air France"],
+      "airlineDetails": [{ "name": "Air France", "url": "https://www.airfrance.fr/" }],
+      "domesticFlights": [],
+      "transportBreakdown": [
+        {
+          "mode": "flight",
+          "label": "Avion",
+          "role": "Vol international A/R",
+          "routes": ["CDG → XXX"],
+          "operators": [{ "name": "Air France", "url": "https://www.airfrance.fr/" }],
+          "estimatedBudgetEur": 800,
+          "tips": "Conseil concret."
+        }
+      ],
+      "typicalStops": "Direct ou 1 escale",
+      "avgFlightDuration": "8h30 - 11h00",
+      "estimatedPricePerPersonEur": { "min": 650, "max": 950 },
+      "flightChoiceRationale": "Explication en 2 phrases du choix des aéroports et compagnies.",
+      "bookingTip": "Conseil sur les billets d'avion."
+    },
+    "budgetEstimateEur": {
+      "flightsTotal": 1600,
+      "accommodationTotal": 1800,
+      "localTransportTotal": 650,
+      "activitiesAndFoodTotal": 950,
+      "grandTotal": 5000
+    },
     "days": [
       {
         "dayNumber": 1,

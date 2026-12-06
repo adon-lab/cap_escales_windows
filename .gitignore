@@ -25,3 +25,6 @@ android/build/
 android/*.keystore
 android/*.idsig
 Android_APK/
+
+# Artifacts Installeur Windows
+Installer_Output/

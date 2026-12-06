@@ -6,6 +6,46 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [2.12.3] — 2026-12-06
+### Nouveautés & Ajustement mineur
+- **Installeur Windows (`.exe` Setup)** (`installer/CapEtEscales.iss`, `installer/build-installer.ps1`, `.github/workflows/release.yml`) :
+  - Ajout d'un installeur Windows complet en français (Inno Setup 6) avec raccourcis Menu Démarrer / Bureau et désinstalleur, généré localement et automatiquement attaché aux releases GitHub.
+- Suppression du texte redondant sous les deux cartes de choix du mode de génération (`index.html`).
+
+---
+
+## [2.12.2] — 2026-12-06
+### Améliorations ergonomiques (Budget remonté & cartes de mode de génération)
+- **Budget remonté au niveau des aéroports** (`index.html`) :
+  - Le bloc *Niveau de budget* et *Plafond souhaité* est désormais placé directement en face de *Où habitez-vous ? / Aéroport de départ* dans les deux sous-onglets de préparation.
+- **Choix du mode de génération agrandi et clarifié** (`index.html`, `components.css`) :
+  - Deux grandes cartes comparatives explicites (**📦 3 circuits complets d'un coup** vs **⚡ En 2 temps — aperçu puis 1 par 1**) détaillant clairement les avantages, délais et échanges attendus avec votre assistant IA.
+
+---
+
+## [2.12.1] — 2026-12-06
+### Correctifs & Améliorations (Bouton « ⚡ Générer le détail » par circuit & dossier complet en 2 temps)
+- **Détection fiable des circuits en aperçu léger** (`validators.js`, `circuitsView.js`, `geminiApi.js`) :
+  - Correction d'un bug où le libellé d'attente par défaut empêchait `isOverviewOnly` d'être détecté : les boutons **« ⚡ Générer le détail »** apparaissent désormais systématiquement sur chacune des 3 cartes comparatives et dans l'en-tête du circuit sélectionné en mode 2 temps.
+- **Dossier complet en Phase 2** (`geminiApi.js`) :
+  - La génération du détail pour le circuit choisi produit désormais le même niveau complet qu'une génération complète : étapes jour par jour (prestataires multiples, 3 restaurants midi/soir, 3–4 hébergements), **transports détaillés** (`flightPlan` complet, vols intérieurs, `transportBreakdown`, explication des choix) et **agences / voyagistes** français et locaux (`organizedToursComparison`).
+
+---
+
+## [2.12.0] — 2026-12-06
+### Nouveautés & Correctifs (Préparation en 2 sous-onglets, Icônes trajets sur carte, Détail 2 temps)
+- **Préparation simplifiée en 2 sous-onglets** (`index.html`, `formController.js`, `geminiApi.js`, `components.css`) :
+  - **✨ Laisse la magie s'opérer** (par défaut) : uniquement l'essentiel (destination, dates, voyageurs, type de voyage à choix multiple, budget, « Où habitez-vous ? » avec aéroports dans un rayon de 500 km).
+  - **🧭 C'est moi le patron** : l'ensemble des réglages détaillés (étapes, transports cumulables, hébergements, restauration, rythme, guide, attentes) sans la case redondante.
+  - **Type de voyage à choix multiple** (Seul(e), En couple, En famille, Entre amis, Petit groupe, En groupe, Voyage organisé) et rayon d'aéroports par défaut à **500 km** partagés entre les deux sous-onglets.
+- **Carte interactive — Pastilles de liaison corrigées & icônes de transport** (`mapController.js`, `components.css`) :
+  - Correction du bug d'affichage des pastilles de durée/distance sur les trajets (pilule complète lisible au lieu d'un cercle tronqué).
+  - Ajout d'une icône selon le type de trajet (`✈️` Vol, `🚆` Train, `🚗` Voiture, `⛴️` Bateau, `🚌` Bus, `🚲` Vélo) sur les pastilles et en vue d'ensemble.
+- **Mode 2 temps (1 par 1) — Bouton sur l'en-tête du voyage sélectionné** (`circuitsView.js`) :
+  - Ajout d'un bouton **« ⚡ Générer le détail complet pour ce voyage »** directement dans l'en-tête du circuit sélectionné (en plus du bouton sur chaque carte comparative).
+
+---
+
 ## [2.11.2] — 2026-12-06
 ### Correctifs (Mode 2 temps & tolérance de lecture de la réponse IA)
 - **Schéma JSON explicite pour le mode 2 temps** (`geminiApi.js`) :
