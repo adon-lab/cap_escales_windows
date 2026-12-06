@@ -303,7 +303,7 @@ export function renderFlightsTab(container, { criteria, circuit, onOpenSettings,
         firstStopName: circuit.days?.[0]?.locationName || criteria.destination
       })
     : null;
-  const carComboHtml = carComboPlan ? renderDetailedCarItinerarySection(carComboPlan) : '';
+  const carComboHtml = carComboPlan ? renderDetailedCarItinerarySection(carComboPlan, vehicleBookingTip) : '';
 
   const activeSubTab = store.activeTransportSubTab === 'secondary' ? 'secondary' : 'primary';
   const extraModesCount = selectedComboModes.filter((m) => m !== 'flight').length;
@@ -1163,7 +1163,7 @@ async function copyTextSafe(text) {
  * les liens Google Maps pré-remplis (tracé global + tronçons + jour par jour)
  * et les raccourcis ViaMichelin (ouverture + copie des étapes).
  */
-function renderDetailedCarItinerarySection(plan) {
+function renderDetailedCarItinerarySection(plan, vehicleTip = '') {
   if (!plan || !Array.isArray(plan.stages) || plan.stages.length < 2) return '';
 
   const stageCount = plan.stages.length;
@@ -1407,7 +1407,8 @@ function renderNonFlightTransport(container, { criteria, circuit, mode, modeMeta
           : 'Estimation transport principal';
 
   const domesticFlightsHtml = renderDomesticFlightsSection(fp.domesticFlights, criteria, totalTravelers);
-  const detailedCarPlanHtml = carPlan ? renderDetailedCarItinerarySection(carPlan) : '';
+  const rawCarTip = String(fp?.bookingTip || '').trim();
+  const detailedCarPlanHtml = carPlan ? renderDetailedCarItinerarySection(carPlan, rawCarTip) : '';
   const combinedTransportHtml = renderCombinedTransportDetailsSection({ criteria, circuit, fp });
   const activeSubTab = store.activeTransportSubTab === 'secondary' ? 'secondary' : 'primary';
 

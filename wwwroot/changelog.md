@@ -6,6 +6,15 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [2.12.9] — 2026-12-06
+### Correctifs & Améliorations
+- **Correctif import JSON en mode Voiture seule** (`flightsView.js`) :
+  - Correction de l'erreur `ReferenceError: vehicleTip is not defined` dans `renderDetailedCarItinerarySection()` lors de l'affichage d'un circuit en voiture seule.
+- **Choix « Voiture personnelle » vs « Voiture de location »** (`index.html`, `formController.js`, `geminiApi.js`) :
+  - Ajout d'un sélecteur dédié dans le panneau Voiture : en mode *Voiture personnelle*, le champ de ville de loueur est masqué et l'IA estime uniquement carburant, péages et parkings depuis l'adresse exacte ; en mode *Voiture de location*, la ville de prise en charge et la recherche de loueurs restent actives.
+
+---
+
 ## [2.12.8] — 2026-12-06
 ### Nouveautés & Améliorations
 - **Mise à jour : bouton d'accès aux releases GitHub** (`index.html`, `app.js`, `MainForm.cs`, `.github/workflows/release.yml`) :

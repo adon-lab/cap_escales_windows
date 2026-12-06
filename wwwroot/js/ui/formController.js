@@ -323,6 +323,8 @@ export class FormController {
       quickTrainStations: document.getElementById('quickTrainStations'),
       trainStationMeta: document.getElementById('trainStationMeta'),
       carRentalPanel: document.getElementById('carRentalPanel'),
+      carUsageControl: document.getElementById('carUsageControl'),
+      carRentalCityWrapper: document.getElementById('carRentalCityWrapper'),
       inputCarRentalCity: document.getElementById('inputCarRentalCity'),
       formCoherenceWarning: document.getElementById('formCoherenceWarning'),
       formErrorBox: document.getElementById('formErrorBox'),
@@ -417,6 +419,15 @@ export class FormController {
     if (this.els.inputCarRentalCity) {
       this.els.inputCarRentalCity.addEventListener('input', () => {
         this._carCityManuallyEdited = Boolean(this.els.inputCarRentalCity.value.trim());
+        this.updateLiveSummary();
+      });
+    }
+    if (this.els.carUsageControl) {
+      this.els.carUsageControl.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-car-usage]');
+        if (!btn) return;
+        this.setCarUsageMode(btn.dataset.carUsage);
+        this.updateLiveSummary();
       });
     }
     if (this.els.quickTrainStations) {
@@ -965,6 +976,27 @@ export class FormController {
     this.updateLiveSummary();
   }
 
+  getCarUsageMode() {
+    return this.els.carUsageControl?.querySelector('[data-car-usage].active')?.dataset.carUsage === 'rental'
+      ? 'rental'
+      : 'personal';
+  }
+
+  setCarUsageMode(mode = 'personal') {
+    const valid = mode === 'rental' ? 'rental' : 'personal';
+    if (this.els.carUsageControl) {
+      this.els.carUsageControl.querySelectorAll('[data-car-usage]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.carUsage === valid);
+      });
+    }
+    if (this.els.carRentalCityWrapper) {
+      this.els.carRentalCityWrapper.hidden = valid !== 'rental';
+    }
+    if (valid === 'rental' && this.els.inputCarRentalCity && !this.els.inputCarRentalCity.value.trim()) {
+      this.els.inputCarRentalCity.value = this.els.homeCity?.value.trim() || '';
+    }
+  }
+
   syncTransportPanelsVisibility(activeModes = this.getSelectedPrimaryTransports()) {
     const isOther = activeModes.includes('other');
     const hasFlight = !isOther && activeModes.includes('flight');
@@ -992,13 +1024,14 @@ export class FormController {
     if (this.els.carArrivalFieldGroup) {
       this.els.carArrivalFieldGroup.hidden = !hasCar;
     }
+    this.setCarUsageMode(this.getCarUsageMode());
     if (hasFlight) {
       this.refreshNearbyAirports(false);
     }
     if (hasTrain) {
       this.refreshNearbyTrainStations(!this.els.inputTrainStation?.value.trim());
     }
-    if (hasCar && this.els.inputCarRentalCity && !this.els.inputCarRentalCity.value.trim()) {
+    if (hasCar && this.getCarUsageMode() === 'rental' && this.els.inputCarRentalCity && !this.els.inputCarRentalCity.value.trim()) {
       this.els.inputCarRentalCity.value = this.els.homeCity?.value.trim() || '';
     }
   }
@@ -1106,8 +1139,12 @@ export class FormController {
     if (primaryModes.includes('train') && c.trainDepartureStation) {
       parts.push(`Gare ${c.trainDepartureStation}`);
     }
-    if (primaryModes.includes('car') && c.carRentalCity) {
-      parts.push(`Loueur ${c.carRentalCity}`);
+    if (primaryModes.includes('car')) {
+      if (c.carUsageMode === 'rental') {
+        parts.push(c.carRentalCity ? `Voiture de location (${c.carRentalCity})` : 'Voiture de location');
+      } else {
+        parts.push('Voiture personnelle');
+      }
     }
 
     if (c.budgetCapEur) {
@@ -1604,7 +1641,8 @@ export class FormController {
     const otherTransportDescription = isOtherTransport ? (this.els.otherTransportInput?.value.trim() || '') : '';
     const homeCity = this.els.homeCity?.value.trim() || '';
     const trainStation = this.els.inputTrainStation?.value.trim() || '';
-    const carRentalCity = this.els.inputCarRentalCity?.value.trim() || '';
+    const carUsageMode = this.getCarUsageMode();
+    const carRentalCity = carUsageMode === 'rental' ? (this.els.inputCarRentalCity?.value.trim() || '') : '';
 
     // N'associe un aéroport (ex: LYS) que lorsque l'avion est sélectionné ; sinon utilise gare/ville de départ.
     let originLabel = '';
@@ -1695,7 +1733,8 @@ export class FormController {
       generationMode: this.getGenerationMode(),
       selectedPrimaryTransports: this.getSelectedPrimaryTransports(),
       trainDepartureStation: this.els.inputTrainStation?.value.trim() || '',
-      carRentalCity: this.els.inputCarRentalCity?.value.trim() || '',
+      carUsageMode,
+      carRentalCity,
       organizedTourFormats: this.getOrganizedTourFormats(),
       organizedBudgetScales: ['eco', 'mid', 'comfort', 'luxury', 'quote']
     };
@@ -1717,6 +1756,7 @@ export class FormController {
     if (this.els.inputTrainStation) {
       this.els.inputTrainStation.value = criteria.trainDepartureStation || '';
     }
+    this.setCarUsageMode(criteria.carUsageMode || (criteria.carRentalCity ? 'rental' : 'personal'));
     if (this.els.inputCarRentalCity) {
       this.els.inputCarRentalCity.value = criteria.carRentalCity || '';
       this._carCityManuallyEdited = Boolean(criteria.carRentalCity);
@@ -2008,6 +2048,7 @@ export class FormController {
     this.els.budgetCap.value = '';
     this.setSelectedPrimaryTransports(['flight'], true);
     if (this.els.inputTrainStation) this.els.inputTrainStation.value = '';
+    this.setCarUsageMode('personal');
     if (this.els.inputCarRentalCity) {
       this.els.inputCarRentalCity.value = '';
       this._carCityManuallyEdited = false;
