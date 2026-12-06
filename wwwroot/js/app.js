@@ -1609,12 +1609,12 @@ class VacancesApp {
 
     document.getElementById('btnErrorUseGeminiWeb').addEventListener('click', openWebAiFlow);
 
-    // Raccourcis Mode Démo (depuis le formulaire ou l'écran d'accueil)
-    document.getElementById('btnQuickDemoIceland').addEventListener('click', () => {
+    // Raccourcis Mode Démo (optionnels si présents)
+    document.getElementById('btnQuickDemoIceland')?.addEventListener('click', () => {
       this.launchDemoExample('islande');
     });
 
-    document.getElementById('btnQuickDemoCostaRica').addEventListener('click', () => {
+    document.getElementById('btnQuickDemoCostaRica')?.addEventListener('click', () => {
       this.launchDemoExample('costa_rica');
     });
 
@@ -1737,11 +1737,11 @@ class VacancesApp {
       }
     });
 
-    document.getElementById('btnErrorOpenSettings').addEventListener('click', () => {
+    document.getElementById('btnErrorOpenSettings')?.addEventListener('click', () => {
       this.modalController.openSettingsModal();
     });
 
-    document.getElementById('btnErrorFallbackDemo').addEventListener('click', () => {
+    document.getElementById('btnErrorFallbackDemo')?.addEventListener('click', () => {
       this.launchDemoExample('islande');
     });
   }

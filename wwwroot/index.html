@@ -40,7 +40,7 @@
           </svg>
         </div>
         <div class="splash-titles">
-          <span class="splash-version-pill">Version 2.12.9 • Application Bureau Windows</span>
+          <span class="splash-version-pill">Version 2.12.10 • Application Bureau Windows</span>
           <h1 id="splashTitle">Cap &amp; Escales</h1>
           <p class="splash-tagline">Assistant de planification de vacances, circuits IA &amp; recherche de transports</p>
           <p class="splash-author">Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés</p>
@@ -339,7 +339,7 @@
       <div class="prep-mode-tabs" id="prepModeTabs" role="tablist" aria-label="Mode de préparation du voyage">
         <button type="button" class="prep-mode-tab active" role="tab" aria-selected="true" data-prep-mode="magic">
           <span class="prep-mode-tab-title">✨ Laisse la magie s'opérer</span>
-          <small>L'essentiel en 30 secondes : destination, dates, voyageurs, type de voyage, budget et aéroport</small>
+          <small>L'essentiel en 30 secondes : destination, dates, voyageurs, type de voyage, budget et transports</small>
         </button>
         <button type="button" class="prep-mode-tab" role="tab" aria-selected="false" data-prep-mode="boss">
           <span class="prep-mode-tab-title">🧭 C'est moi le patron</span>
@@ -347,36 +347,35 @@
         </button>
       </div>
 
-      <!-- Fil d'Ariane / Navigation rapide des 5 étapes de préparation -->
-      <div class="prep-stepper boss-only" id="prepStepper" role="navigation" aria-label="Étapes de préparation">
-        <a href="#prepStepDestination" class="prep-stepper-item active" data-step-target="prepStepDestination">
-          <span class="prep-step-num">1</span>
-          <span>Destination, Étapes &amp; Dates</span>
-        </a>
-        <span class="prep-stepper-arrow" aria-hidden="true">›</span>
-        <a href="#prepStepTrajet" class="prep-stepper-item" data-step-target="prepStepTrajet">
-          <span class="prep-step-num">2</span>
-          <span>Trajet &amp; Transports</span>
-        </a>
-        <span class="prep-stepper-arrow" aria-hidden="true">›</span>
-        <a href="#prepStepHebergement" class="prep-stepper-item" data-step-target="prepStepHebergement">
-          <span class="prep-step-num">3</span>
-          <span>Hébergement &amp; Restos</span>
-        </a>
-        <span class="prep-stepper-arrow" aria-hidden="true">›</span>
-        <a href="#prepStepVisites" class="prep-stepper-item" data-step-target="prepStepVisites">
-          <span class="prep-step-num">4</span>
-          <span>Visites &amp; Attentes</span>
-        </a>
-        <span class="prep-stepper-arrow" aria-hidden="true">›</span>
-        <a href="#prepStepOptions" class="prep-stepper-item" data-step-target="prepStepOptions">
-          <span class="prep-step-num">5</span>
-          <span>Budget &amp; Options</span>
-        </a>
-      </div>
-
       <!-- Formulaire principal structuré en 5 blocs distincts -->
       <form id="tripForm" class="prep-form prep-mode--magic" novalidate>
+        <!-- Fil d'Ariane / Navigation rapide des 5 étapes de préparation (masqué en mode Magie) -->
+        <div class="prep-stepper boss-only" id="prepStepper" role="navigation" aria-label="Étapes de préparation">
+          <a href="#prepStepDestination" class="prep-stepper-item active" data-step-target="prepStepDestination">
+            <span class="prep-step-num">1</span>
+            <span>Destination, Étapes &amp; Dates</span>
+          </a>
+          <span class="prep-stepper-arrow" aria-hidden="true">›</span>
+          <a href="#prepStepTrajet" class="prep-stepper-item" data-step-target="prepStepTrajet">
+            <span class="prep-step-num">2</span>
+            <span>Trajet &amp; Transports</span>
+          </a>
+          <span class="prep-stepper-arrow" aria-hidden="true">›</span>
+          <a href="#prepStepHebergement" class="prep-stepper-item" data-step-target="prepStepHebergement">
+            <span class="prep-step-num">3</span>
+            <span>Hébergement &amp; Restos</span>
+          </a>
+          <span class="prep-stepper-arrow" aria-hidden="true">›</span>
+          <a href="#prepStepVisites" class="prep-stepper-item" data-step-target="prepStepVisites">
+            <span class="prep-step-num">4</span>
+            <span>Visites &amp; Attentes</span>
+          </a>
+          <span class="prep-stepper-arrow" aria-hidden="true">›</span>
+          <a href="#prepStepOptions" class="prep-stepper-item" data-step-target="prepStepOptions">
+            <span class="prep-step-num">5</span>
+            <span>Budget &amp; Options</span>
+          </a>
+        </div>
         <!-- ÉTAPE 1 : Destination, Dates & Voyageurs -->
         <section id="prepStepDestination" class="card prep-step-card">
           <div class="prep-step-header boss-only">
@@ -1298,6 +1297,11 @@
         <!-- Onglet 2 : Voyage obtenu, Disclaimer IA, Météo/Risques, 3 circuits, Carte Leaflet & Étapes jour par jour -->
         <section id="tabCircuits" class="tab-panel active" role="tabpanel">
           <div id="circuitSubTabItineraryPanel">
+          <div id="circuitsCardsGrid" class="circuits-grid"></div>
+
+          <!-- Alertes Météo (période déconseillée / favorable) & Risques inhérents au pays -->
+          <div id="advisoriesBanner" class="advisories-stack"></div>
+
           <!-- Disclaimer IA : aide à la préparation sans garantie (onglet 2 uniquement) -->
           <div class="ai-disclaimer-banner" role="note">
             <span class="ai-disclaimer-icon" aria-hidden="true">ℹ️</span>
@@ -1307,13 +1311,8 @@
             </div>
           </div>
 
-          <!-- Alertes Météo (période déconseillée / favorable) & Risques inhérents au pays -->
-          <div id="advisoriesBanner" class="advisories-stack"></div>
-
-          <div id="circuitsCardsGrid" class="circuits-grid"></div>
-
           <div id="selectedCircuitDetail" class="circuit-detail-wrapper">
-            <div class="detail-header card" id="selectedCircuitHeader"></div>
+            <div class="detail-header card" id="selectedCircuitHeader" hidden></div>
 
             <div class="detail-split">
               <!-- Carte interactive Leaflet -->
@@ -2045,7 +2044,7 @@
         <!-- Rubrique 6 : Mentions légales -->
         <div class="help-tab-panel" data-help-panel="legal" hidden>
           <div class="help-callout-box">
-            <strong>Cap &amp; Escales — Version 2.12.9 • Application Bureau Windows</strong>
+            <strong>Cap &amp; Escales — Version 2.12.10 • Application Bureau Windows</strong>
             <p>Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés.</p>
           </div>
           <div class="help-guide-grid">

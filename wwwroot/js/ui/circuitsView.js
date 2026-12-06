@@ -1162,17 +1162,6 @@ export function renderCircuitsTab({
               <strong>${escapeHtml(circuit.weatherBadge)}</strong>
             </div>
           </div>
-          ${
-            cardIsOverview
-              ? `
-            <div class="circuit-card-expand-wrap no-print">
-              <button type="button" class="btn btn-coral btn-sm btn-full js-card-expand-circuit" data-circuit-id="${escapeHtml(circuit.id)}">
-                ⚡ Générer le détail
-              </button>
-            </div>
-          `
-              : ''
-          }
         </article>
       `;
     })
@@ -1207,76 +1196,10 @@ export function renderCircuitsTab({
     });
   });
 
-  // 2. En-tête du circuit sélectionné (hauteur harmonisée entre les solutions)
-  const buildCircuitHeaderHtml = (targetCircuit) => {
-    const cFp = targetCircuit.flightPlan;
-    const cRouteBadge = cFp.isOpenJaw
-      ? `<span class="tag tag-coral">Multi-destinations : ${escapeHtml(cFp.arrivalAirport.iata)} → ${escapeHtml(cFp.departureAirport.iata)}</span>`
-      : `<span class="tag tag-ocean">Aller-Retour : ${escapeHtml(cFp.arrivalAirport.iata)}</span>`;
-    const isOv = isCircuitOverviewOnly(targetCircuit);
-
-    return `
-      <div>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <span class="tag tag-lagoon">${escapeHtml(targetCircuit.style)}</span>
-          ${cRouteBadge}
-          ${
-            isOv
-              ? `<button type="button" class="btn btn-coral btn-xs js-header-expand-circuit no-print" data-circuit-id="${escapeHtml(targetCircuit.id)}">⚡ Générer le détail</button>`
-              : ''
-          }
-        </div>
-        <h3>${escapeHtml(targetCircuit.title)}</h3>
-        <p>${escapeHtml(targetCircuit.tagline)}</p>
-      </div>
-      <div class="detail-header-stats">
-        <div class="stat-pill">
-          <small>Distance totale</small>
-          <strong>${targetCircuit.totalDistanceKm} km</strong>
-        </div>
-        <div class="stat-pill">
-          <small>Durée</small>
-          <strong>${targetCircuit.days.length} jours</strong>
-        </div>
-        <div class="stat-pill">
-          <small>Budget global estimé</small>
-          <strong>${formatEur(targetCircuit.budgetEstimateEur.grandTotal)}</strong>
-        </div>
-      </div>
-    `;
-  };
-
-  headerContainer.innerHTML = buildCircuitHeaderHtml(selectedCircuit);
-  headerContainer.querySelectorAll('.js-header-expand-circuit').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const expandEl = document.getElementById('overviewExpandCard');
-      if (expandEl) {
-        expandEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        expandEl.classList.add('is-highlighted');
-        setTimeout(() => expandEl.classList.remove('is-highlighted'), 1400);
-      }
-    });
-  });
-  if ((plan.circuits || []).length > 1) {
-    const measuredW =
-      headerContainer.getBoundingClientRect().width ||
-      headerContainer.parentElement?.getBoundingClientRect().width ||
-      Math.min(window.innerWidth - 56, 1404);
-    const probe = document.createElement('div');
-    probe.className = headerContainer.className;
-    probe.style.cssText = `position:fixed;left:-99999px;top:0;visibility:hidden;pointer-events:none;width:${measuredW}px;min-height:0;box-sizing:border-box;`;
-    document.body.appendChild(probe);
-    let maxH = 0;
-    plan.circuits.forEach((c) => {
-      probe.innerHTML = buildCircuitHeaderHtml(c);
-      const h = probe.getBoundingClientRect().height;
-      if (h > maxH) maxH = h;
-    });
-    document.body.removeChild(probe);
-    if (maxH > 0) {
-      headerContainer.style.minHeight = `${Math.ceil(maxH)}px`;
-    }
-  } else {
+  // 2. Masque le bandeau redondant dans le détail du circuit sélectionné (les 3 pavés au-dessus portent déjà l'essentiel)
+  if (headerContainer) {
+    headerContainer.innerHTML = '';
+    headerContainer.hidden = true;
     headerContainer.style.minHeight = '';
   }
 

@@ -6,6 +6,18 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [2.12.10] — 2026-12-06
+### Correctifs & Ergonomie
+- **Réparation de la navigation par onglets** (`app.js`) :
+  - Sécurisation optionnelle des écouteurs sur les anciens boutons d'exemples supprimés afin de ne plus interrompre l'attachement des onglets principaux dans `bindEvents()`.
+- **Menu en mode « Laisse la magie s'opérer »** (`index.html`) :
+  - Déplacement de la barre à 5 étapes (`#prepStepper`) à l'intérieur de `#tripForm` pour la masquer automatiquement en mode *Magie* et la réserver au mode *C'est moi le patron*.
+- **Lecture rapide des circuits** (`index.html`, `circuitsView.js`) :
+  - Placement des 3 gros pavés de circuits (`#circuitsCardsGrid`) au-dessus des bandeaux d'avertissement/météo/risques.
+  - Suppression du bandeau en-tête redondant `#selectedCircuitHeader` et des boutons `⚡ Générer le détail` en doublon sur les 3 pavés.
+
+---
+
 ## [2.12.9] — 2026-12-06
 ### Correctifs & Améliorations
 - **Correctif import JSON en mode Voiture seule** (`flightsView.js`) :
