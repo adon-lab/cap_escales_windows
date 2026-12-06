@@ -357,6 +357,35 @@ class AppStore {
     this.syncCustomBookingsToActiveCircuit();
   }
 
+  mergeOrganizedTours(newTours = []) {
+    if (!this.plan || !Array.isArray(newTours) || newTours.length === 0) {
+      return { addedCount: 0, totalCount: this.plan?.organizedToursComparison?.length || 0 };
+    }
+    const existing = Array.isArray(this.plan.organizedToursComparison)
+      ? [...this.plan.organizedToursComparison]
+      : [];
+    const seenUrls = new Set(existing.map((t) => String(t.url || '').trim().replace(/\/+$/, '').toLowerCase()).filter(Boolean));
+    const seenKeys = new Set(
+      existing.map((t) => `${String(t.operatorName || '').trim().toLowerCase()}||${String(t.tourTitle || '').trim().toLowerCase()}`)
+    );
+
+    let addedCount = 0;
+    newTours.forEach((t) => {
+      if (!t || !t.operatorName || !t.tourTitle) return;
+      const urlKey = String(t.url || '').trim().replace(/\/+$/, '').toLowerCase();
+      const titleKey = `${String(t.operatorName || '').trim().toLowerCase()}||${String(t.tourTitle || '').trim().toLowerCase()}`;
+      if ((urlKey && seenUrls.has(urlKey)) || seenKeys.has(titleKey)) return;
+      if (urlKey) seenUrls.add(urlKey);
+      seenKeys.add(titleKey);
+      existing.push(t);
+      addedCount += 1;
+    });
+
+    this.plan.organizedToursComparison = existing;
+    this.syncCurrentTripIfSaved();
+    return { addedCount, totalCount: existing.length };
+  }
+
   toggleChecklistItem(itemKey) {
     this.checklistState[itemKey] = !this.checklistState[itemKey];
     this.syncCurrentTripIfSaved();

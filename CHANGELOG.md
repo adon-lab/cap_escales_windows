@@ -6,6 +6,14 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [2.9.1] — 2026-12-06
+### Nouveauté (Recherche approfondie dédiée dans l'onglet 6. Voyagistes)
+- **Bouton « 🔍 Approfondir la recherche de voyagistes » dans l'onglet `6. Voyagistes`** (`circuitsView.js`, `geminiApi.js`, `validators.js`, `store.js`, `app.js`, `components.css`) :
+  - Permet de lancer une recherche web **100 % dédiée aux voyagistes** sans régénérer tout le voyage, en ciblant en priorité les **agences indépendantes/spécialisées françaises** (ex. *Samsara Voyages*, *Makila*, *Sensations du Monde*…) et les **agences locales du pays choisi**, y compris sur devis et autres dates.
+  - Possibilité de préciser des agences ou critères particuliers avant l'envoi, puis de fusionner automatiquement les nouveaux résultats dans la liste existante sans doublons.
+
+---
+
 ## [2.9.0] — 2026-12-06
 ### Nouveautés (Recherche approfondie de voyages organisés : formules, devis, autres dates & origine)
 - **Nouvelle option dans l'onglet 1 — Préparer** (`index.html`, `formController.js`, `store.js`) :

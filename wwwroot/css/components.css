@@ -7989,6 +7989,51 @@ textarea.form-textarea:focus {
   color: #fde68a;
 }
 
+.comparison-header-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.deep-tours-panel {
+  margin-top: 12px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--sand-50);
+  border: 1.5px solid var(--ocean-200);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.deep-tours-panel[hidden] {
+  display: none !important;
+}
+
+.deep-tours-panel-head strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ocean-900);
+}
+
+.deep-tours-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+[data-theme="dark"] .deep-tours-panel {
+  background: #17212a;
+  border-color: #2b4254;
+}
+
+[data-theme="dark"] .deep-tours-panel-head strong {
+  color: #dbe8f3;
+}
+
 .planning-day-info {
   display: flex;
   align-items: center;

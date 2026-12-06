@@ -520,3 +520,73 @@ export function validateAndNormalizePlan(rawPlan) {
       : []
   };
 }
+
+/**
+ * Extrait et valide les résultats d'une recherche approfondie de voyagistes (JSON).
+ */
+export function parseDeepToursJson(rawText, destination = '', defaultDays = 10) {
+  const txt = String(rawText || '').trim();
+  if (!txt) {
+    throw new Error('Collez d’abord la réponse obtenue depuis votre assistant IA.');
+  }
+  let cleaned = txt;
+  const fenceMatch = txt.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fenceMatch) {
+    cleaned = fenceMatch[1].trim();
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(cleaned);
+  } catch {
+    const objStart = cleaned.indexOf('{');
+    const objEnd = cleaned.lastIndexOf('}');
+    const arrStart = cleaned.indexOf('[');
+    const arrEnd = cleaned.lastIndexOf(']');
+    if (objStart >= 0 && objEnd > objStart) {
+      parsed = JSON.parse(cleaned.slice(objStart, objEnd + 1));
+    } else if (arrStart >= 0 && arrEnd > arrStart) {
+      parsed = JSON.parse(cleaned.slice(arrStart, arrEnd + 1));
+    } else {
+      throw new Error('Réponse non reconnue. Copiez bien tout le bloc de réponse de votre assistant IA.');
+    }
+  }
+
+  const list = Array.isArray(parsed)
+    ? parsed
+    : Array.isArray(parsed?.organizedToursComparison)
+      ? parsed.organizedToursComparison
+      : Array.isArray(parsed?.tours)
+        ? parsed.tours
+        : [];
+
+  const valid = list
+    .filter((t) => t && t.operatorName && t.tourTitle && isValidDirectTourPageUrl(t.url))
+    .map((t) => {
+      const price = Math.max(0, Number(t.estimatedPricePerPersonEur) || 0);
+      const originRaw = String(t.operatorOrigin || '').trim().toLowerCase();
+      const operatorOrigin = originRaw === 'france' || originRaw === 'local' ? originRaw : '';
+      return {
+        operatorName: String(t.operatorName || 'Voyagiste').trim(),
+        operatorOrigin,
+        operatorCountry: String(t.operatorCountry || '').trim(),
+        tourTitle: String(t.tourTitle || `Circuit organisé — ${destination}`).trim(),
+        tourFormat: String(t.tourFormat || '').trim(),
+        durationDays: Math.max(1, Number(t.durationDays) || defaultDays || 10),
+        estimatedPricePerPersonEur: price,
+        isQuoteOnly: Boolean(t.isQuoteOnly) || price === 0,
+        datesMatch: ['exact', 'flexible', 'other_dates'].includes(String(t.datesMatch || '').toLowerCase())
+          ? String(t.datesMatch).toLowerCase()
+          : 'flexible',
+        datesNote: String(t.datesNote || '').trim(),
+        includes: t.includes || 'Hébergements, transport sur place, encadrement selon formule',
+        excludes: t.excludes || 'Dépenses personnelles, assurances',
+        styleNote: t.styleNote || 'Circuit organisé',
+        url: t.url || ''
+      };
+    });
+
+  if (valid.length === 0) {
+    throw new Error('Aucun voyagiste avec un lien officiel valide n’a été trouvé dans cette réponse.');
+  }
+  return valid;
+}

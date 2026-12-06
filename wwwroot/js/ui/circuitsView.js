@@ -23,8 +23,10 @@ import {
   resolveTourOperatorUrl,
   sanitizeExternalUrl
 } from '../services/bookingLinks.js';
-import { store } from '../state/store.js';
+import { buildDeepToursSearchPrompt } from '../services/geminiApi.js';
+import { getWebAiAssistant, store } from '../state/store.js';
 import { escapeHtml, formatDateFr, formatEur, formatTravelersSummary } from '../utils/formatters.js';
+import { parseDeepToursJson } from '../utils/validators.js';
 
 const STYLE_TAG_CLASSES = ['tag-ocean', 'tag-lagoon', 'tag-coral'];
 
@@ -302,7 +304,10 @@ function matchesBudgetScale(pricePerPers, scale) {
  * Affiche le comparatif entre le circuit sur mesure sélectionné et tous les circuits organisés trouvés,
  * avec filtres par origine (France / Agence locale), formule et tranches de budget (y compris sur devis).
  */
-export function renderOrganizedToursComparison(container, { plan, criteria, selectedCircuit }) {
+export function renderOrganizedToursComparison(
+  container,
+  { plan, criteria, selectedCircuit, onToursMerged = null, onToast = () => {} }
+) {
   const rawTours = filterVerifiedOrganizedTours(plan.organizedToursComparison || [], plan.destination);
   const allTours = rawTours.map((t) => {
     const origin = inferTourOperatorOrigin(t.operatorName, t.url, t.operatorOrigin, plan.destination);
@@ -313,6 +318,110 @@ export function renderOrganizedToursComparison(container, { plan, criteria, sele
     };
   });
 
+  const deepToursPanelHtml = `
+    <div id="deepToursSearchPanel" class="deep-tours-panel no-print" hidden>
+      <div class="deep-tours-panel-head">
+        <strong>🔍 Recherche approfondie dédiée aux voyagistes (${escapeHtml(plan.destination)})</strong>
+        <p class="field-meta">Lance une recherche ciblée uniquement sur les voyagistes français (y compris agences spécialisées indépendantes) et agences locales du pays, même sur devis ou autres dates, puis ajoute les résultats à votre liste.</p>
+      </div>
+      <div class="personal-note-field">
+        <label class="personal-note-field-label" for="inputDeepToursHint">Agences ou critères particuliers à tester (optionnel)</label>
+        <input type="text" id="inputDeepToursHint" placeholder="Ex : Samsara Voyages, agences safari locales francophones, circuits familiaux…" />
+      </div>
+      <div class="deep-tours-actions-row">
+        <button type="button" id="btnLaunchDeepToursAi" class="btn btn-coral btn-sm">🚀 1. Lancer la recherche approfondie dans mon IA</button>
+      </div>
+      <div id="deepToursStatus" class="field-meta" style="display:none;"></div>
+      <div class="personal-note-field" style="margin-top:8px;">
+        <label class="personal-note-field-label" for="textareaDeepToursImport">2. Collez ici la réponse de votre assistant IA</label>
+        <textarea id="textareaDeepToursImport" rows="4" placeholder="Collez ici toute la réponse générée par votre assistant IA…"></textarea>
+      </div>
+      <div class="deep-tours-actions-row">
+        <button type="button" id="btnPasteDeepTours" class="btn btn-outline btn-sm">📋 Coller</button>
+        <button type="button" id="btnImportDeepTours" class="btn btn-primary btn-sm">✅ Ajouter les voyagistes trouvés</button>
+      </div>
+    </div>
+  `;
+
+  const bindDeepToursHandlers = () => {
+    const toggleBtn = container.querySelector('#btnToggleDeepToursSearch');
+    const panel = container.querySelector('#deepToursSearchPanel');
+    const hintInput = container.querySelector('#inputDeepToursHint');
+    const launchBtn = container.querySelector('#btnLaunchDeepToursAi');
+    const statusEl = container.querySelector('#deepToursStatus');
+    const textareaEl = container.querySelector('#textareaDeepToursImport');
+    const pasteBtn = container.querySelector('#btnPasteDeepTours');
+    const importBtn = container.querySelector('#btnImportDeepTours');
+
+    toggleBtn?.addEventListener('click', () => {
+      if (!panel) return;
+      panel.hidden = !panel.hidden;
+    });
+
+    launchBtn?.addEventListener('click', async () => {
+      const promptText = buildDeepToursSearchPrompt(criteria, allTours, hintInput?.value || '');
+      const ai = getWebAiAssistant(store.settings?.preferredWebAi || 'gemini');
+      try {
+        await navigator.clipboard.writeText(promptText);
+      } catch {
+        // ignore
+      }
+      window.dispatchEvent(
+        new CustomEvent('cap:patch-ai-prompt-ready', {
+          detail: { prompt: promptText, providerId: ai.id }
+        })
+      );
+      if (!document.documentElement.classList.contains('is-android-app')) {
+        window.open(ai.url, '_blank', 'noopener,noreferrer');
+      }
+      if (statusEl) {
+        statusEl.style.display = 'block';
+        statusEl.textContent = `Demande copiée ! Collez-la dans ${ai.shortName} (Ctrl+V), attendez la réponse, puis collez-la ci-dessous.`;
+      }
+      onToast(`Recherche approfondie copiée ! ${ai.shortName} ouvert.`, 'success');
+    });
+
+    pasteBtn?.addEventListener('click', async () => {
+      try {
+        const clip = await navigator.clipboard.readText();
+        if (clip && textareaEl) {
+          textareaEl.value = clip;
+          onToast('Réponse collée depuis le presse-papiers.', 'info');
+        }
+      } catch {
+        textareaEl?.focus();
+      }
+    });
+
+    importBtn?.addEventListener('click', () => {
+      try {
+        const parsed = parseDeepToursJson(
+          textareaEl?.value || '',
+          plan.destination,
+          selectedCircuit?.days?.length || criteria?.durationDays || 10
+        );
+        const { addedCount, totalCount } = store.mergeOrganizedTours(parsed);
+        onToast(
+          addedCount > 0
+            ? `+${addedCount} nouveau${addedCount > 1 ? 'x' : ''} voyagiste${addedCount > 1 ? 's' : ''} ajouté${addedCount > 1 ? 's' : ''} (${totalCount} au total) !`
+            : `Ces voyagistes sont déjà dans votre liste (${totalCount} au total).`,
+          addedCount > 0 ? 'success' : 'info'
+        );
+        if (typeof onToursMerged === 'function') {
+          onToursMerged();
+        } else {
+          renderOrganizedToursComparison(container, { plan, criteria, selectedCircuit, onToursMerged, onToast });
+        }
+      } catch (err) {
+        if (statusEl) {
+          statusEl.style.display = 'block';
+          statusEl.textContent = err.message;
+        }
+        onToast(err.message, 'error');
+      }
+    });
+  };
+
   if (allTours.length === 0) {
     container.innerHTML = `
       <div class="card comparison-card tours-empty-card">
@@ -322,11 +431,13 @@ export function renderOrganizedToursComparison(container, { plan, criteria, sele
           Pour garantir la fiabilité des informations, Cap &amp; Escales n'affiche un voyage organisé que lorsque le lien pointe
           <strong>vers le site officiel du voyagiste</strong> (fiche circuit, offre sur devis ou page destination).
         </p>
-        <p class="field-meta" style="margin-top:6px;">
-          Astuce : si vous générez un voyage avec un assistant IA disposant de la recherche web en direct, il testera les voyagistes français et locaux (y compris sur devis et autres dates).
-        </p>
+        <div class="deep-tours-actions-row no-print" style="margin-top:10px;">
+          <button type="button" id="btnToggleDeepToursSearch" class="btn btn-primary btn-sm">🔍 Approfondir la recherche de voyagistes</button>
+        </div>
+        ${deepToursPanelHtml}
       </div>
     `;
+    bindDeepToursHandlers();
     return;
   }
 
@@ -369,14 +480,19 @@ export function renderOrganizedToursComparison(container, { plan, criteria, sele
   container.innerHTML = `
     <div class="card comparison-card">
       <div class="comparison-header">
-        <div>
-          <span class="tag tag-ocean">Comparatif marché — ${displayedTours.length} voyage${displayedTours.length > 1 ? 's' : ''} organisé${displayedTours.length > 1 ? 's' : ''}</span>
-          <h3>Comparer avec des voyages organisés (${escapeHtml(plan.destination)})</h3>
-          <p class="field-meta">
-            Référence actuelle : votre circuit sur mesure <strong>« ${escapeHtml(selectedCircuit.title)} »</strong>
-            estimé à <strong>~${formatEur(customPerPers)} / pers.</strong> (${formatEur(customTotal)} pour ${totalTravelers} pers.).
-          </p>
+        <div class="comparison-header-top">
+          <div>
+            <span class="tag tag-ocean">Comparatif marché — ${displayedTours.length} voyage${displayedTours.length > 1 ? 's' : ''} organisé${displayedTours.length > 1 ? 's' : ''}</span>
+            <h3>Comparer avec des voyages organisés (${escapeHtml(plan.destination)})</h3>
+            <p class="field-meta">
+              Référence actuelle : votre circuit sur mesure <strong>« ${escapeHtml(selectedCircuit.title)} »</strong>
+              estimé à <strong>~${formatEur(customPerPers)} / pers.</strong> (${formatEur(customTotal)} pour ${totalTravelers} pers.).
+            </p>
+          </div>
+          <button type="button" id="btnToggleDeepToursSearch" class="btn btn-primary btn-sm no-print">🔍 Approfondir la recherche de voyagistes</button>
         </div>
+
+        ${deepToursPanelHtml}
 
         <div class="tours-origin-filter-bar no-print" role="group" aria-label="Filtrer par origine du voyagiste">
           <button type="button" class="mini-check-pill js-tour-origin-btn ${activeOrigin === 'all' ? 'active' : ''}" data-origin="all">
@@ -515,14 +631,14 @@ export function renderOrganizedToursComparison(container, { plan, criteria, sele
   container.querySelectorAll('.js-tour-origin-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       store.organizedOriginFilter = btn.dataset.origin || 'all';
-      renderOrganizedToursComparison(container, { plan, criteria, selectedCircuit });
+      renderOrganizedToursComparison(container, { plan, criteria, selectedCircuit, onToursMerged, onToast });
     });
   });
 
   container.querySelectorAll('.js-tour-format-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       store.organizedFormatFilter = btn.dataset.format || 'all';
-      renderOrganizedToursComparison(container, { plan, criteria, selectedCircuit });
+      renderOrganizedToursComparison(container, { plan, criteria, selectedCircuit, onToursMerged, onToast });
     });
   });
 
@@ -530,7 +646,7 @@ export function renderOrganizedToursComparison(container, { plan, criteria, sele
   if (allBox) {
     allBox.addEventListener('change', () => {
       store.organizedBudgetFilters = allBox.checked ? [...allKeys] : ['mid'];
-      renderOrganizedToursComparison(container, { plan, criteria, selectedCircuit });
+      renderOrganizedToursComparison(container, { plan, criteria, selectedCircuit, onToursMerged, onToast });
     });
   }
 
@@ -538,9 +654,11 @@ export function renderOrganizedToursComparison(container, { plan, criteria, sele
     box.addEventListener('change', () => {
       const checked = Array.from(container.querySelectorAll('.js-tour-scale-box:checked')).map((b) => b.value);
       store.organizedBudgetFilters = checked.length > 0 ? checked : [box.value];
-      renderOrganizedToursComparison(container, { plan, criteria, selectedCircuit });
+      renderOrganizedToursComparison(container, { plan, criteria, selectedCircuit, onToursMerged, onToast });
     });
   });
+
+  bindDeepToursHandlers();
 }
 
 function renderVerifiedReviewBlock(item, placeName, locationName, destination, category = 'activity') {

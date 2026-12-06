@@ -919,3 +919,66 @@ export function applyCircuitPatchToPlan(plan, circuitId, patchObj) {
     newDurationDays: updatedCircuit?.days?.length || null
   };
 }
+
+/**
+ * Construit un prompt dédié 100 % à la recherche approfondie de voyagistes
+ * (agences indépendantes/spécialisées françaises + grands tour-opérateurs + agences locales du pays).
+ */
+export function buildDeepToursSearchPrompt(criteria, existingTours = [], extraNote = '') {
+  const tourFormatLabelsMap = {
+    private: 'Privatif / Sur mesure',
+    small_group: 'Petit groupe (4–14 pers.)',
+    group: 'Groupe accompagné',
+    self_drive: 'Autotour / Liberté',
+    adventure: 'Trek / Aventure guidée'
+  };
+  const selectedTourFormats =
+    Array.isArray(criteria?.organizedTourFormats) && criteria.organizedTourFormats.length > 0
+      ? criteria.organizedTourFormats
+      : ['private', 'small_group', 'group', 'self_drive', 'adventure'];
+  const organizedFormatsText = selectedTourFormats.map((f) => tourFormatLabelsMap[f] || f).join(', ');
+  const existingNames = Array.isArray(existingTours) && existingTours.length > 0
+    ? [...new Set(existingTours.map((t) => t.operatorName).filter(Boolean))].join(', ')
+    : 'Aucun pour le moment';
+
+  return `Tu es un expert en recherche web de voyagistes et agences de voyages francophones et locales.
+Effectue une RECHERCHE WEB TRÈS APPROFONDIE ET EXHAUSTIVE dédiée UNIQUEMENT aux voyages organisés et séjours sur mesure pour :
+- Destination : ${criteria?.destination || 'Destination choisie'}
+- Durée indicative : ${criteria?.durationDays || 10} jours
+- Dates souhaitées : du ${formatDateFr(criteria?.startDate)} au ${formatDateFr(criteria?.endDate)}
+- Formules recherchées : ${organizedFormatsText}
+${extraNote && String(extraNote).trim() ? `- Demandes / agences spécifiques à tester en priorité : ${String(extraNote).trim()}\n` : ''}
+- Voyagistes déjà listés (évite les doublons exacts et cherche EN PRIORITÉ d'autres opérateurs) : ${existingNames}
+
+CONSIGNES DE RECHERCHE :
+1. Teste un MAXIMUM de voyagistes (vise 15 à 25+ résultats réels vérifiés, sans limite) :
+   - Agences françaises spécialisées et indépendantes (ex : Samsara Voyages, Makila Voyages, Sensations du Monde, Shanti Travel, Continents Insolites, Huwans, La Balaguère, Tirawa, Tamera, Atalante, Chamina Voyages, Voyages Confidentiels, Viventura, Puraventura, Alma Latina, etc. selon la destination) ;
+   - Grands voyagistes français (Voyageurs du Monde, Comptoir des Voyages, Terres d'Aventure, Nomade Aventure, Allibert Trekking, Evaneos, Marco Vasco, Kuoni, TUI / Nouvelles Frontières, Salaün Holidays, Arts et Vie, Havas Voyages, Club Aventure…) ;
+   - Agences LOCALES / RÉCEPTIVES basées directement dans le pays choisi (${criteria?.destination || 'sur place'}).
+2. INCLUS AUSSI les voyagistes qui ne proposent que des voyages **sur devis** ("isQuoteOnly": true, "estimatedPricePerPersonEur": 0) ET les circuits dont les **dates de départ ne correspondent pas exactement** ("datesMatch": "other_dates" ou "flexible", avec "datesNote").
+3. Ne mets une URL que si tu l'as vérifiée en ligne sur le site officiel du voyagiste (fiche circuit, page sur-mesure/devis ou page destination du voyagiste — JAMAIS Google/Bing).
+
+IMPORTANT : Réponds UNIQUEMENT avec un bloc de code JSON valide (\`\`\`json ... \`\`\`), sans aucun texte avant ni après :
+\`\`\`json
+{
+  "organizedToursComparison": [
+    {
+      "operatorName": "Nom réel du voyagiste (ex: Samsara Voyages)",
+      "operatorOrigin": "france | local",
+      "operatorCountry": "France (ou pays de l'agence locale)",
+      "tourTitle": "Titre réel du circuit ou offre sur mesure",
+      "tourFormat": "Privatif / Sur mesure | Petit groupe | Groupe accompagné | Autotour / Liberté | Trek / Aventure",
+      "durationDays": ${criteria?.durationDays || 10},
+      "estimatedPricePerPersonEur": 0,
+      "isQuoteOnly": true,
+      "datesMatch": "exact | flexible | other_dates",
+      "datesNote": "Dates flexibles toute l'année (ou autres dates disponibles)",
+      "includes": "Ce qui est inclus",
+      "excludes": "Ce qui n'est pas inclus",
+      "styleNote": "Courte description du style de voyage",
+      "url": "https://www.exemple-voyagiste.com/..."
+    }
+  ]
+}
+\`\`\``;
+}

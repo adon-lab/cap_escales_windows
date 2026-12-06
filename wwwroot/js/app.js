@@ -2277,7 +2277,9 @@ class VacancesApp {
     renderOrganizedToursComparison(this.els.organizedToursSection, {
       plan,
       criteria,
-      selectedCircuit
+      selectedCircuit,
+      onToursMerged: () => this.renderCurrentResults(),
+      onToast: (msg, variant) => this.modalController.showToast(msg, variant)
     });
 
     // Mise à jour carte Leaflet (différée d'une frame pour garantir la visibilité du conteneur)
