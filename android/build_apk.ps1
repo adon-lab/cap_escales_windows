@@ -1,5 +1,5 @@
 param(
-    [string]$ApkName = 'CapEtEscales-v2.12.10.apk'
+    [string]$ApkName = 'CapEtEscales-v2.12.11.apk'
 )
 
 $ErrorActionPreference = 'Stop'

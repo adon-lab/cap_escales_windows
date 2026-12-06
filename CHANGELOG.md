@@ -6,6 +6,17 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [2.12.11] — 2026-12-06
+### Correctifs & Ergonomie
+- **Vérification de mise à jour instantanée sans rate-limit** (`MainForm.cs`, `app.js`) :
+  - `HandleCheckAppUpdateAsync()` interroge en priorité `github.com/.../releases/latest` (~300 ms, sans limite HTTP 403) avec timeout de 10 s et ne consulte l'API GitHub (timeout 3 s) que lorsqu'une nouvelle version est détectée.
+  - Ajout d'un lien direct vers les releases GitHub si la vérification échoue.
+- **Espacement des bandeaux & déplacement de l'avertissement IA** (`index.html`, `layout.css`, `components.css`) :
+  - Déplacement du bandeau d'avertissement IA vers l'onglet **1. Préparer**.
+  - Espacement vertical uniforme (`16 px` entre les pavés, les bandeaux météo/risques et le détail, `10 px` entre les bandeaux d'alerte).
+
+---
+
 ## [2.12.10] — 2026-12-06
 ### Correctifs & Ergonomie
 - **Réparation de la navigation par onglets** (`app.js`) :

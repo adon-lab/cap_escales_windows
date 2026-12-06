@@ -818,7 +818,19 @@ class VacancesApp {
     if (!res || !res.ok) {
       if (!silent) {
         const errTxt = `Impossible de vérifier les mises à jour (${res?.error || 'hors ligne'}).`;
-        if (statusEl) statusEl.textContent = errTxt;
+        if (statusEl) {
+          statusEl.textContent = '';
+          const span = document.createElement('span');
+          span.textContent = `${errTxt} `;
+          statusEl.appendChild(span);
+          const relLink = document.createElement('a');
+          relLink.href = 'https://github.com/adon-lab/cap_escales_windows/releases';
+          relLink.target = '_blank';
+          relLink.rel = 'noopener noreferrer';
+          relLink.className = 'btn btn-outline btn-xs';
+          relLink.textContent = '📦 Ouvrir les releases GitHub ↗';
+          statusEl.appendChild(relLink);
+        }
         this.modalController.showToast(errTxt, 'warning');
       }
       return;
@@ -909,7 +921,7 @@ class VacancesApp {
       Number.isFinite(timeoutMs) && timeoutMs > 0
         ? timeoutMs
         : payload?.type === 'check_app_update'
-          ? 15_000
+          ? 20_000
           : payload?.type === 'install_app_update'
             ? 600_000
             : 120_000;

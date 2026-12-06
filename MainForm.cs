@@ -1351,26 +1351,19 @@ public sealed class MainForm : Form
 
     private async Task HandleCheckAppUpdateAsync(CoreWebView2 core, string requestId)
     {
-        const string currentVersion = "2.12.10";
-        const string apiLatestUrl = "https://api.github.com/repos/adon-lab/cap_escales_windows/releases/latest";
+        const string currentVersion = "2.12.11";
         const string webLatestUrl = "https://github.com/adon-lab/cap_escales_windows/releases/latest";
+        const string apiLatestUrl = "https://api.github.com/repos/adon-lab/cap_escales_windows/releases/latest";
         try
         {
-            using var req = new HttpRequestMessage(HttpMethod.Get, apiLatestUrl);
+            // Interroge d'abord github.com/releases/latest (~300 ms, sans rate-limit HTTP 403)
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            using var req = new HttpRequestMessage(HttpMethod.Get, webLatestUrl);
             req.Headers.UserAgent.ParseAdd($"CapEtEscales-Windows/{currentVersion}");
-            req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
+            req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
-            var resp = await SharedHttpClient.SendAsync(req);
-            if (!resp.IsSuccessStatusCode && resp.StatusCode != System.Net.HttpStatusCode.NotFound)
-            {
-                resp.Dispose();
-                using var fallbackReq = new HttpRequestMessage(HttpMethod.Get, webLatestUrl);
-                fallbackReq.Headers.UserAgent.ParseAdd($"CapEtEscales-Windows/{currentVersion}");
-                fallbackReq.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-                resp = await SharedHttpClient.SendAsync(fallbackReq);
-            }
-            using var finalResp = resp;
-            if (finalResp.StatusCode == System.Net.HttpStatusCode.NotFound)
+            using var resp = await SharedHttpClient.SendAsync(req, cts.Token);
+            if (resp.StatusCode == System.Net.HttpStatusCode.NotFound)
             {
                 core.PostWebMessageAsJson(JsonSerializer.Serialize(new
                 {
@@ -1385,8 +1378,8 @@ public sealed class MainForm : Form
                 return;
             }
 
-            var bodyText = await finalResp.Content.ReadAsStringAsync();
-            if (!finalResp.IsSuccessStatusCode)
+            var bodyText = await resp.Content.ReadAsStringAsync(cts.Token);
+            if (!resp.IsSuccessStatusCode)
             {
                 core.PostWebMessageAsJson(JsonSerializer.Serialize(new
                 {
@@ -1394,50 +1387,18 @@ public sealed class MainForm : Form
                     requestId,
                     ok = false,
                     currentVersion,
-                    error = $"HTTP {(int)finalResp.StatusCode}"
+                    error = $"HTTP {(int)resp.StatusCode}"
                 }));
                 return;
             }
 
             var tagName = string.Empty;
-            var dynamicAssetName = string.Empty;
-            var dynamicDownloadUrl = string.Empty;
             try
             {
                 using var doc = JsonDocument.Parse(bodyText);
                 if (doc.RootElement.TryGetProperty("tag_name", out var tagProp))
                 {
                     tagName = tagProp.GetString() ?? string.Empty;
-                }
-                if (doc.RootElement.TryGetProperty("assets", out var assetsProp) && assetsProp.ValueKind == JsonValueKind.Array)
-                {
-                    string? fallbackExeName = null;
-                    string? fallbackExeUrl = null;
-                    foreach (var asset in assetsProp.EnumerateArray())
-                    {
-                        var name = asset.TryGetProperty("name", out var nProp) ? (nProp.GetString() ?? string.Empty) : string.Empty;
-                        var url = asset.TryGetProperty("browser_download_url", out var uProp) ? (uProp.GetString() ?? string.Empty) : string.Empty;
-                        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(url)) continue;
-                        if (name.StartsWith("CapEtEscale-portable-", StringComparison.OrdinalIgnoreCase) &&
-                            name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
-                        {
-                            dynamicAssetName = name;
-                            dynamicDownloadUrl = url;
-                            break;
-                        }
-                        if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
-                            !name.Contains("Setup", StringComparison.OrdinalIgnoreCase) &&
-                            fallbackExeUrl == null)
-                        {
-                            fallbackExeName = name;
-                            fallbackExeUrl = url;
-                        }
-                    }
-                    if (string.IsNullOrWhiteSpace(dynamicDownloadUrl) && !string.IsNullOrWhiteSpace(fallbackExeUrl))
-                    {
-                        dynamicAssetName = fallbackExeName!;
-                        dynamicDownloadUrl = fallbackExeUrl!;
-                    }
                 }
             }
             catch
@@ -1447,7 +1408,7 @@ public sealed class MainForm : Form
 
             if (string.IsNullOrWhiteSpace(tagName))
             {
-                var finalUri = finalResp.RequestMessage?.RequestUri?.ToString() ?? string.Empty;
+                var finalUri = resp.RequestMessage?.RequestUri?.ToString() ?? string.Empty;
                 const string marker = "/releases/tag/";
                 var idx = finalUri.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
                 if (idx >= 0)
@@ -1463,11 +1424,52 @@ public sealed class MainForm : Form
 
             var latestVersion = tagName.TrimStart('v', 'V');
             var releaseUrl = $"https://github.com/adon-lab/cap_escales_windows/releases/tag/{tagName}";
+            var updateAvailable = CompareSemVer(latestVersion, currentVersion) > 0;
+            var dynamicAssetName = string.Empty;
+            var dynamicDownloadUrl = string.Empty;
+
+            // Uniquement si une mise à jour existe, tente brièvement (3 s) de lire le nom exact d'asset via l'API GitHub
+            if (updateAvailable)
+            {
+                try
+                {
+                    using var apiCts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+                    using var apiReq = new HttpRequestMessage(HttpMethod.Get, apiLatestUrl);
+                    apiReq.Headers.UserAgent.ParseAdd($"CapEtEscales-Windows/{currentVersion}");
+                    apiReq.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
+                    using var apiResp = await SharedHttpClient.SendAsync(apiReq, apiCts.Token);
+                    if (apiResp.IsSuccessStatusCode)
+                    {
+                        var apiBody = await apiResp.Content.ReadAsStringAsync(apiCts.Token);
+                        using var apiDoc = JsonDocument.Parse(apiBody);
+                        if (apiDoc.RootElement.TryGetProperty("assets", out var assetsProp) && assetsProp.ValueKind == JsonValueKind.Array)
+                        {
+                            foreach (var asset in assetsProp.EnumerateArray())
+                            {
+                                var name = asset.TryGetProperty("name", out var nProp) ? (nProp.GetString() ?? string.Empty) : string.Empty;
+                                var url = asset.TryGetProperty("browser_download_url", out var uProp) ? (uProp.GetString() ?? string.Empty) : string.Empty;
+                                if (name.StartsWith("CapEtEscale-portable-", StringComparison.OrdinalIgnoreCase) &&
+                                    name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
+                                    !string.IsNullOrWhiteSpace(url))
+                                {
+                                    dynamicAssetName = name;
+                                    dynamicDownloadUrl = url;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+                catch
+                {
+                    // Repli silencieux sur le nom standardisé CapEtEscale-portable-{tagName}.exe
+                }
+            }
+
             var assetName = !string.IsNullOrWhiteSpace(dynamicAssetName) ? dynamicAssetName : $"CapEtEscale-portable-{tagName}.exe";
             var downloadUrl = !string.IsNullOrWhiteSpace(dynamicDownloadUrl)
                 ? dynamicDownloadUrl
                 : $"https://github.com/adon-lab/cap_escales_windows/releases/download/{tagName}/{assetName}";
-            var updateAvailable = CompareSemVer(latestVersion, currentVersion) > 0;
 
             core.PostWebMessageAsJson(JsonSerializer.Serialize(new
             {
@@ -1574,7 +1576,7 @@ public sealed class MainForm : Form
             var tempExe = currentExe + ".new";
             using (var dlClient = new HttpClient { Timeout = TimeSpan.FromMinutes(5) })
             {
-                dlClient.DefaultRequestHeaders.UserAgent.ParseAdd("CapEtEscales-Windows/2.12.10");
+                dlClient.DefaultRequestHeaders.UserAgent.ParseAdd("CapEtEscales-Windows/2.12.11");
                 using var resp = await dlClient.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead);
                 resp.EnsureSuccessStatusCode();
                 await using var src = await resp.Content.ReadAsStreamAsync();
@@ -1588,7 +1590,7 @@ public sealed class MainForm : Form
             try
             {
                 using var shaClient = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
-                shaClient.DefaultRequestHeaders.UserAgent.ParseAdd("CapEtEscales-Windows/2.12.10");
+                shaClient.DefaultRequestHeaders.UserAgent.ParseAdd("CapEtEscales-Windows/2.12.11");
                 var shaText = await shaClient.GetStringAsync(shaUrl);
                 var expectedHash = shaText.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.Trim() ?? string.Empty;
                 if (expectedHash.Length == 64)
@@ -1669,7 +1671,7 @@ public sealed class MainForm : Form
     {
         var results = new System.Collections.Concurrent.ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         using var checkClient = new HttpClient { Timeout = TimeSpan.FromSeconds(6) };
-        checkClient.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) CapEtEscales/2.12.10");
+        checkClient.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) CapEtEscales/2.12.11");
         using var sem = new SemaphoreSlim(6);
 
         var tasks = urls.Distinct(StringComparer.OrdinalIgnoreCase).Take(40).Select(async url =>

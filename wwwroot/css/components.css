@@ -2888,7 +2888,12 @@ textarea.form-textarea:focus {
 .advisories-stack {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
+  margin: 0;
+}
+
+.advisories-stack:empty {
+  display: none;
 }
 
 .advisory-weather {
@@ -2898,6 +2903,7 @@ textarea.form-textarea:focus {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  margin: 0;
 }
 
 .advisory-weather--danger {
@@ -5414,6 +5420,10 @@ textarea.form-textarea:focus {
   color: var(--text-primary);
   font-size: 0.81rem;
   line-height: 1.45;
+}
+
+.prepare-workspace .ai-disclaimer-banner {
+  margin-top: 16px;
 }
 
 .ai-disclaimer-icon {

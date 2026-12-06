@@ -300,6 +300,12 @@ html {
 }
 
 /* Grilles internes */
+#circuitSubTabItineraryPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
 .circuits-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
