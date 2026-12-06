@@ -1226,7 +1226,7 @@ public sealed class MainForm : Form
                 openFolder = true,
                 appUpdate = true,
                 manualPath = _userManualPath,
-                version = "2.8.1"
+                version = "2.8.2"
             }));
         }
         catch
@@ -1260,7 +1260,7 @@ public sealed class MainForm : Form
 
     private async Task HandleCheckAppUpdateAsync(CoreWebView2 core, string requestId)
     {
-        const string currentVersion = "2.8.1";
+        const string currentVersion = "2.8.2";
         const string latestUrl = "https://github.com/adon-lab/cap_escales_windows/releases/latest";
         try
         {
@@ -1407,7 +1407,7 @@ public sealed class MainForm : Form
             var tempExe = currentExe + ".new";
             using (var dlClient = new HttpClient { Timeout = TimeSpan.FromMinutes(5) })
             {
-                dlClient.DefaultRequestHeaders.UserAgent.ParseAdd("CapEtEscales-Windows/2.8.1");
+                dlClient.DefaultRequestHeaders.UserAgent.ParseAdd("CapEtEscales-Windows/2.8.2");
                 using var resp = await dlClient.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead);
                 resp.EnsureSuccessStatusCode();
                 await using var src = await resp.Content.ReadAsStreamAsync();

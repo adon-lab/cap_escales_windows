@@ -6,6 +6,13 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [2.8.2] — 2026-12-06
+### Amélioration UI (Bouton Mise à jour dans le bandeau supérieur)
+- **Bouton « Mise à jour » directement accessible dans le bandeau supérieur** (`index.html`, `app.js`) :
+  - Déplacement du bouton `#btnCheckAppUpdate` depuis *Aide → Mentions légales* vers la barre d'actions de l'en-tête principal (juste à côté de *Aide*), avec pastille d'alerte `#headerUpdateDot` lorsqu'une nouvelle version est disponible et notification toast lors de la vérification manuelle.
+
+---
+
 ## [2.8.1] — 2026-12-06
 ### Correctifs (Vérification des mises à jour sans erreur 403 & Release GitHub Actions)
 - **Correctif erreur `HTTP 403` lors de la vérification des mises à jour** (`MainForm.cs`, `MainActivity.java`) :

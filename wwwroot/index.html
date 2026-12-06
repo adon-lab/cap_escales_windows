@@ -47,7 +47,7 @@
           </svg>
         </div>
         <div class="splash-titles">
-          <span class="splash-version-pill">Version 2.8.1 • Application Bureau Windows</span>
+          <span class="splash-version-pill">Version 2.8.2 • Application Bureau Windows</span>
           <h1 id="splashTitle">Cap &amp; Escales</h1>
           <p class="splash-tagline">Assistant de planification de vacances, circuits IA &amp; recherche de transports</p>
           <p class="splash-author">Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés</p>
@@ -168,6 +168,16 @@
             <line x1="12" y1="17" x2="12.01" y2="17" />
           </svg>
           <span>Aide</span>
+        </button>
+
+        <button type="button" id="btnCheckAppUpdate" class="btn btn-ghost" title="Vérifier si une nouvelle version de Cap &amp; Escales est disponible">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10" />
+            <polyline points="1 20 1 14 7 14" />
+            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
+          </svg>
+          <span>Mise à jour</span>
+          <span id="headerUpdateDot" class="count-badge" hidden>!</span>
         </button>
 
         <button type="button" id="btnOpenSettings" class="btn btn-outline" title="Régler votre assistant IA et vos préférences">
@@ -1987,12 +1997,8 @@
         <!-- Rubrique 6 : Mentions légales -->
         <div class="help-tab-panel" data-help-panel="legal" hidden>
           <div class="help-callout-box">
-            <strong>Cap &amp; Escales — Version 2.8.1 • Application Bureau Windows</strong>
+            <strong>Cap &amp; Escales — Version 2.8.2 • Application Bureau Windows</strong>
             <p>Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés.</p>
-            <div class="help-update-row">
-              <button type="button" id="btnCheckAppUpdate" class="btn btn-outline btn-sm">🔄 Vérifier les mises à jour</button>
-              <div id="appUpdateStatus" class="help-update-status" aria-live="polite"></div>
-            </div>
           </div>
           <div class="help-guide-grid">
             <div class="help-guide-card">

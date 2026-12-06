@@ -760,8 +760,10 @@ class VacancesApp {
     const statusEl = document.getElementById('appUpdateStatus');
     const bannerEl = document.getElementById('appUpdateBanner');
     const bannerMsgEl = document.getElementById('appUpdateBannerMsg');
-    if (!silent && statusEl) {
-      statusEl.textContent = 'Recherche de mise à jour en cours…';
+    const headerDotEl = document.getElementById('headerUpdateDot');
+    if (!silent) {
+      if (statusEl) statusEl.textContent = 'Recherche de mise à jour en cours…';
+      this.modalController.showToast('Recherche de mise à jour en cours…', 'info');
     }
     if (!window.chrome?.webview?.postMessage) {
       if (!silent && statusEl) {
@@ -783,6 +785,7 @@ class VacancesApp {
       const msg = `La version v${res.latestVersion} est disponible (actuelle : v${res.currentVersion}).`;
       if (bannerMsgEl) bannerMsgEl.textContent = msg;
       if (bannerEl) bannerEl.hidden = false;
+      if (headerDotEl) headerDotEl.hidden = false;
       if (statusEl) {
         statusEl.innerHTML = `<span>✨ <strong>v${res.latestVersion}</strong> disponible !</span>`;
         const btn = document.createElement('button');
