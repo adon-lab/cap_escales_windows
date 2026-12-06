@@ -6,6 +6,14 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [2.12.4] — 2026-12-06
+### Correctif (Barre récapitulative dynamique)
+- **Barre récapitulative du bas de préparation (`#prepLiveSummary`)** (`formController.js`) :
+  - S'adapte désormais dynamiquement au sous-onglet actif (*Laisse la magie s'opérer* vs *C'est moi le patron*) et reflète en direct toutes les options choisies (destination, durée, type de voyage, aéroport de départ, budget/plafond, mode de génération).
+  - S'efface et affiche un message neutre lors du clic sur *Réinitialiser tous les critères* (avec remise à zéro correcte des boutons *Rythme* et *Budget*).
+
+---
+
 ## [2.12.3] — 2026-12-06
 ### Nouveautés & Ajustement mineur
 - **Installeur Windows (`.exe` Setup)** (`installer/CapEtEscales.iss`, `installer/build-installer.ps1`, `.github/workflows/release.yml`) :

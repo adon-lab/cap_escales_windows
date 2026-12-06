@@ -1245,7 +1245,7 @@ public sealed class MainForm : Form
                 openFolder = true,
                 appUpdate = true,
                 manualPath = _userManualPath,
-                version = "2.12.3"
+                version = "2.12.4"
             }));
         }
         catch
@@ -1279,7 +1279,7 @@ public sealed class MainForm : Form
 
     private async Task HandleCheckAppUpdateAsync(CoreWebView2 core, string requestId)
     {
-        const string currentVersion = "2.12.3";
+        const string currentVersion = "2.12.4";
         const string latestUrl = "https://github.com/adon-lab/cap_escales_windows/releases/latest";
         try
         {
@@ -1426,7 +1426,7 @@ public sealed class MainForm : Form
             var tempExe = currentExe + ".new";
             using (var dlClient = new HttpClient { Timeout = TimeSpan.FromMinutes(5) })
             {
-                dlClient.DefaultRequestHeaders.UserAgent.ParseAdd("CapEtEscales-Windows/2.12.3");
+                dlClient.DefaultRequestHeaders.UserAgent.ParseAdd("CapEtEscales-Windows/2.12.4");
                 using var resp = await dlClient.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead);
                 resp.EnsureSuccessStatusCode();
                 await using var src = await resp.Content.ReadAsStreamAsync();
@@ -1476,7 +1476,7 @@ public sealed class MainForm : Form
     {
         var results = new System.Collections.Concurrent.ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         using var checkClient = new HttpClient { Timeout = TimeSpan.FromSeconds(6) };
-        checkClient.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) CapEtEscales/2.12.3");
+        checkClient.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) CapEtEscales/2.12.4");
         using var sem = new SemaphoreSlim(6);
 
         var tasks = urls.Distinct(StringComparer.OrdinalIgnoreCase).Take(40).Select(async url =>

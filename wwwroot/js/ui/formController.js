@@ -172,6 +172,7 @@ export class FormController {
   constructor(onSubmit) {
     this.onSubmit = onSubmit;
     this.prepMode = 'magic'; // 'magic' | 'boss'
+    this.isResetState = false;
     this.dateMode = 'duration'; // 'duration' | 'range'
     this.transportMode = 'flight'; // 'flight' | 'train' | 'car' | 'cruise' | 'mixed'
     this.adults = 2;
@@ -627,10 +628,14 @@ export class FormController {
     });
 
     // Mise à jour continue du bandeau récapitulatif dans le launchpad
-    const refreshSummary = () => requestAnimationFrame(() => this.updateLiveSummary());
+    const refreshSummary = () => {
+      this.isResetState = false;
+      requestAnimationFrame(() => this.updateLiveSummary());
+    };
     this.els.form.addEventListener('input', refreshSummary);
     this.els.form.addEventListener('change', refreshSummary);
     this.els.form.addEventListener('click', (e) => {
+      if (e.target.closest('#btnResetTripForm')) return;
       if (e.target.closest('button, label, input')) {
         refreshSummary();
       }
@@ -644,6 +649,7 @@ export class FormController {
   setPrepMode(mode = 'magic') {
     const valid = mode === 'boss' ? 'boss' : 'magic';
     this.prepMode = valid;
+    this.isResetState = false;
     if (this.els.prepModeTabs) {
       this.els.prepModeTabs.querySelectorAll('[data-prep-mode]').forEach((btn) => {
         const isAct = btn.dataset.prepMode === valid;
@@ -802,6 +808,7 @@ export class FormController {
           ? '2 échanges plus courts et plus fiables : d\'abord l\'aperçu des 3 circuits (carte, étapes, budget), puis le détail jour par jour uniquement pour le circuit choisi.'
           : '1 seul échange avec votre IA, mais réponse plus longue (3 circuits complets générés d\'un coup).';
     }
+    this.updateLiveSummary();
   }
 
   getSelectedTransportModes() {
@@ -828,28 +835,65 @@ export class FormController {
 
   updateLiveSummary() {
     if (!this.els.prepLiveSummary) return;
+    if (this.isResetState) {
+      this.els.prepLiveSummary.textContent = 'Critères réinitialisés — choisissez votre destination pour démarrer';
+      return;
+    }
+
     const c = this.getCriteria();
     const dest = c.destination || 'Destination à choisir';
-    const comboNames = (c.transportModes || []).map((k) => TRANSPORT_COMBO_LABELS[k] || k);
-    const modeText =
-      c.transportMode === 'other'
-        ? (c.otherTransportDescription ? `Autre : ${c.otherTransportDescription.slice(0, 40)}${c.otherTransportDescription.length > 40 ? '…' : ''}` : 'Autre transport')
-        : (comboNames.length > 0 ? comboNames.join(' + ') : 'Avion');
     const profileLabels = (c.travelerProfiles || [c.travelerProfile])
       .map((p) => TRAVELER_PROFILE_META[p]?.label || p)
       .filter(Boolean);
     const profileLabel = profileLabels.length > 0 ? profileLabels.join(' + ') : 'En couple';
-    const advLabel = c.adventureProfile && c.adventureProfile !== 'balanced'
-      ? ` • ${ADVENTURE_PROFILE_META[c.adventureProfile]?.label || ''}`
-      : '';
     const travelers = `${c.adults} adulte${c.adults > 1 ? 's' : ''}${c.childrenAges.length > 0 ? ` + ${c.childrenAges.length} enfant${c.childrenAges.length > 1 ? 's' : ''}` : ''}`;
-    const standing = c.hotelStandings?.[0] ? ` • ${c.hotelStandings.slice(0, 2).join(', ')}` : '';
-    const accomOpts = c.accommodationOptions?.length ? ` (${c.accommodationOptions.join(', ')})` : '';
-    const dining = c.diningStyles?.[0] ? ` • ${c.diningStyles[0]}` : '';
-    const hiking = c.hikingLevel && c.hikingLevel !== 'moderate' ? ` • ${HIKING_LEVEL_META[c.hikingLevel]?.shortLabel || ''}` : '';
-    const magic = c.magicOpere ? ' • ✨ Magie IA' : ` • ${c.tripExpectations.length} priorité${c.tripExpectations.length > 1 ? 's' : ''}`;
-    const eco = c.ecoResponsible ? ' • 🌿 Éco' : '';
-    this.els.prepLiveSummary.textContent = `${dest} • ${c.durationDays} jours • ${profileLabel} (${travelers}) • ${modeText}${advLabel}${standing}${accomOpts}${dining}${hiking}${magic}${eco}`;
+
+    const parts = [dest, `${c.durationDays} jours`, `${profileLabel} (${travelers})`];
+
+    const originShort = c.originIata || c.originLabel || c.homeCity;
+    if (originShort) {
+      parts.push(`Départ ${originShort}`);
+    }
+
+    if (c.budgetCapEur) {
+      parts.push(`Budget ${c.budgetLevel} (≤ ${Number(c.budgetCapEur).toLocaleString('fr-FR')} €)`);
+    } else if (c.budgetLevel) {
+      parts.push(`Budget ${c.budgetLevel}`);
+    }
+
+    if (this.prepMode === 'boss') {
+      const comboNames = (c.transportModes || []).map((k) => TRANSPORT_COMBO_LABELS[k] || k);
+      const modeText =
+        c.transportMode === 'other'
+          ? (c.otherTransportDescription ? `Autre : ${c.otherTransportDescription.slice(0, 40)}${c.otherTransportDescription.length > 40 ? '…' : ''}` : 'Autre transport')
+          : (comboNames.length > 0 ? comboNames.join(' + ') : 'Avion');
+      parts.push(modeText);
+
+      if (c.adventureProfile && c.adventureProfile !== 'balanced') {
+        parts.push(ADVENTURE_PROFILE_META[c.adventureProfile]?.label || '');
+      }
+      if (c.hotelStandings?.[0]) {
+        const accomOpts = c.accommodationOptions?.length ? ` (${c.accommodationOptions.join(', ')})` : '';
+        parts.push(`${c.hotelStandings.slice(0, 2).join(', ')}${accomOpts}`);
+      }
+      if (c.diningStyles?.[0]) {
+        parts.push(c.diningStyles[0]);
+      }
+      if (c.hikingLevel && c.hikingLevel !== 'moderate') {
+        parts.push(HIKING_LEVEL_META[c.hikingLevel]?.shortLabel || '');
+      }
+      if (c.tripExpectations?.length > 0) {
+        parts.push(`${c.tripExpectations.length} priorité${c.tripExpectations.length > 1 ? 's' : ''}`);
+      }
+      if (c.ecoResponsible) {
+        parts.push('🌿 Éco');
+      }
+    } else {
+      parts.push('✨ Magie IA');
+    }
+
+    parts.push(c.generationMode === 'two_step' ? '⚡ En 2 temps' : '📦 3 d\'un coup');
+    this.els.prepLiveSummary.textContent = parts.filter(Boolean).join(' • ');
 
     if (this.els.formCoherenceWarning) {
       const wishesLower = String(c.customWishes || '').toLowerCase();
@@ -1437,6 +1481,7 @@ export class FormController {
    */
   applyCriteria(criteria) {
     if (!criteria) return;
+    this.isResetState = false;
     if (criteria.transportMode) {
       this.setTransportMode(criteria.transportMode, false);
     } else {
@@ -1695,7 +1740,7 @@ export class FormController {
 
     if (this.els.paceControl) {
       this.els.paceControl.querySelectorAll('.seg-btn').forEach((btn) => {
-        btn.classList.toggle('active', btn.dataset.pace === 'balanced');
+        btn.classList.toggle('active', btn.dataset.pace === 'Équilibré');
       });
     }
     this.setPlanningDetailLevel(3);
@@ -1705,13 +1750,14 @@ export class FormController {
 
     if (this.els.budgetControl) {
       this.els.budgetControl.querySelectorAll('.seg-btn').forEach((btn) => {
-        btn.classList.toggle('active', btn.dataset.budget === 'mid');
+        btn.classList.toggle('active', btn.dataset.budget === 'Moyen');
       });
     }
     this.els.budgetCap.value = '';
     this.setGenerationMode('all_at_once');
     this.setOrganizedTourFormats(['private', 'small_group', 'group', 'self_drive', 'adventure']);
     this.updateDateSummary();
+    this.isResetState = true;
     this.updateLiveSummary();
     this.clearErrors();
   }
