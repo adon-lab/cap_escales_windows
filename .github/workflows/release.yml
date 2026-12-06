@@ -34,6 +34,9 @@ jobs:
           # Génère l'empreinte SHA-256 pour la vérification d'intégrité de l'auto-mise à jour
           $hash = (Get-FileHash "release_out/$portableName" -Algorithm SHA256).Hash.ToLowerInvariant()
           Set-Content -Path "release_out/$portableName.sha256" -Value "$hash  $portableName" -NoNewline -Encoding Ascii
+          # Alias de compatibilité pour les versions antérieures qui téléchargent CapEtEscales.exe
+          Copy-Item -Path "release_out/$portableName" -Destination "release_out/CapEtEscales.exe" -Force
+          Set-Content -Path "release_out/CapEtEscales.exe.sha256" -Value "$hash  CapEtEscales.exe" -NoNewline -Encoding Ascii
 
       - name: Build Windows Installer (Inno Setup)
         shell: pwsh
@@ -49,4 +52,4 @@ jobs:
         run: |
           $tag = $env:GITHUB_REF_NAME
           $ver = $tag -replace '^v',''
-          gh release create $tag "release_out/CapEtEscale-portable-v$ver.exe" "release_out/CapEtEscale-portable-v$ver.exe.sha256" "release_out/CapEtEscales-Setup-v$ver.exe" --title "Cap & Escales $tag" --generate-notes
+          gh release create $tag "release_out/CapEtEscale-portable-v$ver.exe" "release_out/CapEtEscale-portable-v$ver.exe.sha256" "release_out/CapEtEscales.exe" "release_out/CapEtEscales.exe.sha256" "release_out/CapEtEscales-Setup-v$ver.exe" --title "Cap & Escales $tag" --generate-notes

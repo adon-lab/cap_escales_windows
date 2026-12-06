@@ -6,6 +6,19 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [2.12.7] — 2026-12-06
+### Correctifs & Nouveautés
+- **Mise à jour automatique résiliente (fix 404)** (`MainForm.cs`, `.github/workflows/release.yml`) :
+  - Résolution dynamique de l'exécutable portable dans `assets[]` via l'API GitHub Releases (`CapEtEscale-portable-*.exe`) pour ne plus dépendre d'un nom figé.
+  - Publication dans les releases GitHub de l'alias `CapEtEscales.exe` + `.sha256` en plus de `CapEtEscale-portable-vX.Y.Z.exe` + `.sha256` pour assurer la rétrocompatibilité des versions antérieures.
+- **Transports multi-choix, retour sans avion & adresse exacte** (`index.html`, `formController.js`, `airports.js`, `geminiApi.js`, `flightsView.js`, `circuitsView.js`, `modalController.js`, `validators.js`) :
+  - Sélection multiple **Avion / Train / Voiture** dans les deux modes de préparation avec détection automatique des gares TGV proches et ville de location de voiture.
+  - Prise en compte de l'adresse exacte (*Où habitez-vous ?*) pour le départ et le retour obligatoire sans avion, suppression des valeurs par défaut « Lyon » et durée « 10 », date du jour par défaut sans durée.
+- **Carte interactive sans empilement & tracés différenciés** (`mapController.js`, `components.css`, `map.html`) :
+  - Tracés distincts par mode (route continue OSRM bleue, voie ferrée double couche violet/blanc ancrée sur les gares `🚉`, arc corail avion) avec drapeaux `🚩`/`🏁`, anti-collision des bulles et suppression des liens Google Maps sur la carte.
+
+---
+
 ## [2.12.6] — 2026-12-06
 ### Correctifs & Documentation
 - **Barre d'onglets au redimensionnement** (`layout.css`) :
