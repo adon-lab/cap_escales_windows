@@ -239,6 +239,7 @@ export class FormController {
       tripExpectationsHint: document.getElementById('tripExpectationsHint'),
       budgetControl: document.getElementById('budgetControl'),
       budgetCap: document.getElementById('inputBudgetCap'),
+      organizedTourFormatsControl: document.getElementById('organizedTourFormatsControl'),
       formErrorBox: document.getElementById('formErrorBox'),
       prepLiveSummary: document.getElementById('prepLiveSummary'),
       btnGenerate: document.getElementById('btnGenerate'),
@@ -570,6 +571,17 @@ export class FormController {
       });
     }
 
+    if (this.els.organizedTourFormatsControl) {
+      this.els.organizedTourFormatsControl.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-tour-format]');
+        if (!btn) return;
+        const activeCount = this.els.organizedTourFormatsControl.querySelectorAll('[data-tour-format].active').length;
+        if (btn.classList.contains('active') && activeCount <= 1) return;
+        btn.classList.toggle('active');
+        this.updateLiveSummary();
+      });
+    }
+
     // Soumission du formulaire
     this.els.form.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -655,6 +667,26 @@ export class FormController {
 
   getHikingLevel() {
     return this.els.hikingLevelControl?.querySelector('[data-hiking].active')?.dataset.hiking || 'moderate';
+  }
+
+  getOrganizedTourFormats() {
+    if (!this.els.organizedTourFormatsControl) {
+      return ['private', 'small_group', 'group', 'self_drive', 'adventure'];
+    }
+    const list = Array.from(
+      this.els.organizedTourFormatsControl.querySelectorAll('[data-tour-format].active')
+    ).map((b) => b.dataset.tourFormat);
+    return list.length > 0 ? list : ['private', 'small_group', 'group', 'self_drive', 'adventure'];
+  }
+
+  setOrganizedTourFormats(formats = ['private', 'small_group', 'group', 'self_drive', 'adventure']) {
+    if (!this.els.organizedTourFormatsControl) return;
+    const target = Array.isArray(formats) && formats.length > 0
+      ? formats
+      : ['private', 'small_group', 'group', 'self_drive', 'adventure'];
+    this.els.organizedTourFormatsControl.querySelectorAll('[data-tour-format]').forEach((btn) => {
+      btn.classList.toggle('active', target.includes(btn.dataset.tourFormat));
+    });
   }
 
   setHikingLevel(level = 'moderate') {
@@ -1272,7 +1304,8 @@ export class FormController {
       budgetLevel,
       budgetCapEur: rawCap ? Number(rawCap) : null,
       compareMultiBudgets: true,
-      organizedBudgetScales: ['eco', 'mid', 'comfort', 'luxury']
+      organizedTourFormats: this.getOrganizedTourFormats(),
+      organizedBudgetScales: ['eco', 'mid', 'comfort', 'luxury', 'quote']
     };
   }
 
@@ -1450,6 +1483,7 @@ export class FormController {
     }
 
     this.els.budgetCap.value = criteria.budgetCapEur ? String(criteria.budgetCapEur) : '';
+    this.setOrganizedTourFormats(criteria.organizedTourFormats);
     this.updateDateSummary();
     this.updateLiveSummary();
     this.clearErrors();
@@ -1549,6 +1583,7 @@ export class FormController {
       });
     }
     this.els.budgetCap.value = '';
+    this.setOrganizedTourFormats(['private', 'small_group', 'group', 'self_drive', 'adventure']);
     this.updateDateSummary();
     this.updateLiveSummary();
     this.clearErrors();

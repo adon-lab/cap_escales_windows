@@ -835,7 +835,7 @@ public class MainActivity extends Activity {
             obj.put("defaultFolder", getSavedFolderDisplayPath());
             obj.put("appUpdate", true);
             obj.put("platform", "android");
-            obj.put("version", "2.8.2");
+            obj.put("version", "2.9.0");
             deliverToWeb(obj);
         } catch (JSONException ignored) {
         }
@@ -875,7 +875,7 @@ public class MainActivity extends Activity {
     }
 
     private void executeCheckAppUpdate(final String requestId) {
-        final String currentVersion = "2.8.2";
+        final String currentVersion = "2.9.0";
         final String latestUrl = "https://github.com/adon-lab/cap_escales_windows/releases/latest";
         networkExecutor.execute(() -> {
             HttpsURLConnection conn = null;

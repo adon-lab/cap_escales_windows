@@ -6,6 +6,18 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [2.9.0] — 2026-12-06
+### Nouveautés (Recherche approfondie de voyages organisés : formules, devis, autres dates & origine)
+- **Nouvelle option dans l'onglet 1 — Préparer** (`index.html`, `formController.js`, `store.js`) :
+  - Ajout du sélecteur multi-choix **« Formules de voyages organisés à rechercher »** (*Privatif / Sur mesure*, *Petit groupe*, *Groupe accompagné*, *Autotour / Liberté*, *Trek / Aventure*).
+- **Recherche très approfondie sans plafond artificiel** (`geminiApi.js`, `bookingLinks.js`, `validators.js`) :
+  - L'assistant IA est désormais invité à tester un maximum de **voyagistes français** ET d'**agences locales du pays choisi**, à retourner autant de résultats vérifiés que possible (10 à 20+), en incluant également les offres **uniquement sur devis** et les **départs à d'autres dates**.
+- **Onglet 6. Voyagistes enrichi** (`circuitsView.js`, `components.css`, `demoData.js`) :
+  - Ajout de filtres par **origine** (*Tous*, *🇫🇷 Voyagistes français*, *🌍 Agences locales*), par **formule** et d'une tranche **Sur devis**.
+  - Affichage clair sur chaque carte du badge **🇫🇷 Voyagiste français** ou **🌍 Agence locale (<pays>)**, de la formule, du tarif ou mention *Sur devis*, et des précisions de dates.
+
+---
+
 ## [2.8.2] — 2026-12-06
 ### Amélioration UI (Bouton Mise à jour dans le bandeau supérieur)
 - **Bouton « Mise à jour » directement accessible dans le bandeau supérieur** (`index.html`, `app.js`) :

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="fr.arnauddonne.capetescales.directai"
-    android:versionCode="20802"
-    android:versionName="2.8.2">
+    android:versionCode="20900"
+    android:versionName="2.9.0">
 
     <uses-sdk
         android:minSdkVersion="26"

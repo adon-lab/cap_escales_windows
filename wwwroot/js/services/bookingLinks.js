@@ -713,26 +713,45 @@ export function isValidDirectTourPageUrl(rawUrl) {
     if (!host || /(^|\.)(google|bing|yahoo|duckduckgo|qwant|ecosia|vertexaisearch)\./i.test(host)) {
       return false;
     }
-    if (isHomepageOnlyUrl(clean)) return false;
-
     const path = parsed.pathname.replace(/\/+$/, '').toLowerCase();
-    if (
-      /^\/(circuits|voyages|voyage|voyage-aventure|voyage-sur-mesure|sejours)\/[a-z0-9-]{2,32}$/i.test(path) ||
-      /^\/ps-[a-z0-9-]+$/i.test(path) ||
-      /^\/voyage-sur-mesure\/voyage-[a-z0-9-]+$/i.test(path)
-    ) {
-      return false;
-    }
-
-    const segments = path.split('/').filter(Boolean);
-    if (segments.length < 2) return false;
-    const lastSeg = segments[segments.length - 1] || '';
-    const hasCodeOrDigits = /\d/.test(lastSeg) || /\d/.test(segments[segments.length - 2] || '');
-    const isDescriptiveSlug = lastSeg.length >= 18 && (lastSeg.match(/-/g) || []).length >= 2;
-    return segments.length >= 3 || hasCodeOrDigits || isDescriptiveSlug || (parsed.search && parsed.search.length > 4);
+    // Accepter les fiches circuits, pages sur-mesure/devis et pages destination des voyagistes (exclure uniquement la racine pure)
+    return Boolean(path && path !== '/') || Boolean(parsed.search && parsed.search.length > 2);
   } catch {
     return false;
   }
+}
+
+const KNOWN_FRENCH_OPERATORS = [
+  'voyageurs du monde', 'comptoir des voyages', 'terres daventure', "terres d'aventure", 'terdav',
+  'nomade aventure', 'allibert trekking', 'evaneos', 'marco vasco', 'huwans', 'la balaguere',
+  'tirawa', 'tamera', 'atalante', 'chamina voyages', 'kuoni', 'tui', 'nouvelles frontieres',
+  'salaun holidays', 'arts et vie', 'havas voyages', 'club aventure', 'voyages confidentiels',
+  'leclerc voyages', 'carrefour voyages', 'fram', 'club med', 'marmara', 'look voyages',
+  'promovacances', 'continents insolites', 'grand angle', '66 degres nord', '66 nord'
+];
+
+export function inferTourOperatorOrigin(operatorName = '', url = '', explicitOrigin = '', destination = '') {
+  const exp = String(explicitOrigin || '').trim().toLowerCase();
+  if (exp === 'france' || exp === 'fr' || exp === 'french') return 'france';
+  if (exp === 'local' || exp === 'destination' || exp === 'receptif') return 'local';
+
+  const normOp = normalizeText(operatorName);
+  if (KNOWN_FRENCH_OPERATORS.some((k) => normOp.includes(k))) {
+    return 'france';
+  }
+  try {
+    const host = new URL(String(url || '')).hostname.toLowerCase();
+    if (host.endsWith('.fr') || KNOWN_FRENCH_OPERATORS.some((k) => host.includes(k.replace(/\s+/g, '')))) {
+      return 'france';
+    }
+  } catch {
+    // ignore
+  }
+  const normDest = normalizeText(destination);
+  if (normDest && normOp.includes(normDest)) {
+    return 'local';
+  }
+  return 'local';
 }
 
 function extractSignificantKeywords(text, destination = '') {

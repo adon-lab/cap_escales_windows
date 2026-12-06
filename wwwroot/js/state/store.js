@@ -241,7 +241,9 @@ class AppStore {
     this.flightStopsFilter = 'any'; // 'any' | 'direct' | 'one_stop' | 'two_plus_stops'
     this.flightCabinClass = 'economy'; // 'economy' | 'premium_economy' | 'business' | 'first'
     this.activeDepartureIata = null;
-    this.organizedBudgetFilters = ['eco', 'mid', 'comfort', 'luxury'];
+    this.organizedBudgetFilters = ['eco', 'mid', 'comfort', 'luxury', 'quote'];
+    this.organizedOriginFilter = 'all';
+    this.organizedFormatFilter = 'all';
     this.liveFlightsCache = {};
   }
 
@@ -299,7 +301,9 @@ class AppStore {
     this.organizedBudgetFilters =
       Array.isArray(criteria?.organizedBudgetScales) && criteria.organizedBudgetScales.length > 0
         ? [...criteria.organizedBudgetScales]
-        : ['eco', 'mid', 'comfort', 'luxury'];
+        : ['eco', 'mid', 'comfort', 'luxury', 'quote'];
+    this.organizedOriginFilter = 'all';
+    this.organizedFormatFilter = 'all';
     this.liveFlightsCache = {};
     this.syncCustomBookingsToActiveCircuit();
   }

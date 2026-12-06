@@ -7897,6 +7897,98 @@ textarea.form-textarea:focus {
   color: #e6f1f8;
 }
 
+/* ==========================================================================
+   Onglet 6. Voyagistes — Filtres d'origine/formule & badges France / Local
+   ========================================================================== */
+.tours-origin-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.tours-origin-filter-bar .mini-check-pill {
+  cursor: pointer;
+}
+
+.tours-origin-filter-bar .mini-check-pill.active {
+  background: var(--ocean-700);
+  border-color: var(--ocean-700);
+  color: #ffffff;
+}
+
+.tour-meta-badges-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 6px;
+}
+
+.tour-origin-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.tour-origin-badge--france {
+  background: #e0f2fe;
+  color: #075985;
+  border: 1px solid #bae6fd;
+}
+
+.tour-origin-badge--local {
+  background: #d1fae5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
+}
+
+.tour-dates-note {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  margin: 4px 0 6px;
+  padding: 5px 9px;
+  border-radius: var(--radius-sm);
+  background: var(--sand-50);
+  border-left: 3px solid var(--ocean-400);
+}
+
+.tour-dates-note--other {
+  border-left-color: #d97706;
+  background: #fffbeb;
+  color: #92400e;
+}
+
+[data-theme="dark"] .tour-origin-badge--france {
+  background: rgba(14, 116, 144, 0.28);
+  color: #bae6fd;
+  border-color: rgba(56, 189, 248, 0.35);
+}
+
+[data-theme="dark"] .tour-origin-badge--local {
+  background: rgba(16, 185, 129, 0.22);
+  color: #a7f3d0;
+  border-color: rgba(52, 211, 153, 0.35);
+}
+
+[data-theme="dark"] .tour-dates-note {
+  background: #1b242c;
+  color: #cbd5e1;
+}
+
+[data-theme="dark"] .tour-dates-note--other {
+  background: rgba(217, 119, 6, 0.16);
+  color: #fde68a;
+}
+
 .planning-day-info {
   display: flex;
   align-items: center;

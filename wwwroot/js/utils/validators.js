@@ -417,16 +417,29 @@ export function validateAndNormalizePlan(rawPlan) {
   const organizedToursComparison = Array.isArray(rawPlan.organizedToursComparison)
     ? rawPlan.organizedToursComparison
         .filter((t) => t && t.operatorName && t.tourTitle && isValidDirectTourPageUrl(t.url))
-        .map((t) => ({
-          operatorName: t.operatorName || 'Voyagiste',
-          tourTitle: t.tourTitle || `Circuit organisé — ${rawPlan.destination || ''}`,
-          durationDays: Math.max(1, Number(t.durationDays) || circuits[0]?.days?.length || 10),
-          estimatedPricePerPersonEur: Math.max(0, Number(t.estimatedPricePerPersonEur) || 0),
-          includes: t.includes || 'Hébergements, transport sur place, encadrement selon formule',
-          excludes: t.excludes || 'Dépenses personnelles, assurances',
-          styleNote: t.styleNote || 'Circuit organisé',
-          url: t.url || ''
-        }))
+        .map((t) => {
+          const price = Math.max(0, Number(t.estimatedPricePerPersonEur) || 0);
+          const originRaw = String(t.operatorOrigin || '').trim().toLowerCase();
+          const operatorOrigin = originRaw === 'france' || originRaw === 'local' ? originRaw : '';
+          return {
+            operatorName: String(t.operatorName || 'Voyagiste').trim(),
+            operatorOrigin,
+            operatorCountry: String(t.operatorCountry || '').trim(),
+            tourTitle: String(t.tourTitle || `Circuit organisé — ${rawPlan.destination || ''}`).trim(),
+            tourFormat: String(t.tourFormat || '').trim(),
+            durationDays: Math.max(1, Number(t.durationDays) || circuits[0]?.days?.length || 10),
+            estimatedPricePerPersonEur: price,
+            isQuoteOnly: Boolean(t.isQuoteOnly) || price === 0,
+            datesMatch: ['exact', 'flexible', 'other_dates'].includes(String(t.datesMatch || '').toLowerCase())
+              ? String(t.datesMatch).toLowerCase()
+              : 'flexible',
+            datesNote: String(t.datesNote || '').trim(),
+            includes: t.includes || 'Hébergements, transport sur place, encadrement selon formule',
+            excludes: t.excludes || 'Dépenses personnelles, assurances',
+            styleNote: t.styleNote || 'Circuit organisé',
+            url: t.url || ''
+          };
+        })
     : [];
 
   return {

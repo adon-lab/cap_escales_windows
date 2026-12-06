@@ -47,7 +47,7 @@
           </svg>
         </div>
         <div class="splash-titles">
-          <span class="splash-version-pill">Version 2.8.2 • Application Bureau Windows</span>
+          <span class="splash-version-pill">Version 2.9.0 • Application Bureau Windows</span>
           <h1 id="splashTitle">Cap &amp; Escales</h1>
           <p class="splash-tagline">Assistant de planification de vacances, circuits IA &amp; recherche de transports</p>
           <p class="splash-author">Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés</p>
@@ -1049,6 +1049,20 @@
                   <input type="number" id="inputBudgetCap" min="300" step="100" placeholder="Ex : 4500" />
                 </div>
               </div>
+
+              <div class="field-group">
+                <span class="field-label">Formules de voyages organisés à rechercher</span>
+                <div class="chips-grid" id="organizedTourFormatsControl" role="group" aria-label="Formules de voyages organisés à rechercher">
+                  <button type="button" class="choice-chip active" data-tour-format="private">👑 Privatif / Sur mesure</button>
+                  <button type="button" class="choice-chip active" data-tour-format="small_group">👥 Petit groupe</button>
+                  <button type="button" class="choice-chip active" data-tour-format="group">🚌 Groupe accompagné</button>
+                  <button type="button" class="choice-chip active" data-tour-format="self_drive">🚗 Autotour / Liberté</button>
+                  <button type="button" class="choice-chip active" data-tour-format="adventure">🧭 Trek / Aventure</button>
+                </div>
+                <p class="field-meta" id="organizedTourFormatsHint">
+                  Recherche approfondie auprès des voyagistes français et des agences locales du pays (y compris sur devis et autres dates).
+                </p>
+              </div>
             </div>
 
             <div class="prep-col">
@@ -1997,7 +2011,7 @@
         <!-- Rubrique 6 : Mentions légales -->
         <div class="help-tab-panel" data-help-panel="legal" hidden>
           <div class="help-callout-box">
-            <strong>Cap &amp; Escales — Version 2.8.2 • Application Bureau Windows</strong>
+            <strong>Cap &amp; Escales — Version 2.9.0 • Application Bureau Windows</strong>
             <p>Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés.</p>
           </div>
           <div class="help-guide-grid">

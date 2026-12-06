@@ -290,6 +290,19 @@ Pour flightPlan : renseigne dans arrivalAirport / departureAirport les villes/é
   };
   const hikingMeta = hikingMap[criteria.hikingLevel || 'moderate'] || hikingMap.moderate;
 
+  const tourFormatLabelsMap = {
+    private: 'Privatif / Sur mesure',
+    small_group: 'Petit groupe (4–14 pers.)',
+    group: 'Groupe accompagné',
+    self_drive: 'Autotour / Liberté',
+    adventure: 'Trek / Aventure guidée'
+  };
+  const selectedTourFormats =
+    Array.isArray(criteria.organizedTourFormats) && criteria.organizedTourFormats.length > 0
+      ? criteria.organizedTourFormats
+      : ['private', 'small_group', 'group', 'self_drive', 'adventure'];
+  const organizedFormatsText = selectedTourFormats.map((f) => tourFormatLabelsMap[f] || f).join(', ');
+
   return `Tu es un expert en création de voyages sur mesure et logistique de transport francophone.
 Conçois exactement 3 propositions de circuits DISTINCTS et complémentaires en français pour les critères suivants :
 
@@ -321,11 +334,23 @@ Consignes impératives :
    - overallRiskLevel : "faible", "modere", "eleve" ou "deconseille".
    - Renseigne 2 à 3 points concis pour chaque catégorie : security (zones à éviter, délinquance, frontières), health (vaccins obligatoires/recommandés, paludisme, dengue, eau, altitude), naturalAndRoads (séismes, volcans, cyclones, faune, conduite de nuit, routes), practicalRules (visa/AVE/ESTA, lois locales, arnaques courantes, assurances).
    - Mets officialAdvisoryUrl à l'URL France Diplomatie si connue (sinon "").
-4. COMPARATIF CIRCUITS ORGANISÉS EXISTANTS (organizedToursComparison) : RÈGLE STRICTE ANTI-INVENTION :
-   - Propose des circuits provenant de PLUSIEURS organismes de voyages DIFFÉRENTS (au moins 3 voyagistes distincts lorsque disponibles en ligne : Terres d'Aventure, Nomade Aventure, Voyageurs du Monde, Comptoir des Voyages, Allibert Trekking, Evaneos, TUI, Kuoni...) en ciblant l'échelle demandée : ${organizedScaleText}.
-   - Ne propose un circuit dans organizedToursComparison QUE SI tu as vérifié en ligne la fiche exacte du voyage sur le site officiel du voyagiste ET que l'URL directe (url), le titre exact (tourTitle), la durée (durationDays), le tarif indicatif (estimatedPricePerPersonEur) et les inclusions/exclusions (includes/excludes) correspondent EXACTEMENT à cette fiche réelle.
-   - INTERDICTION ABSOLUE d'inventer un circuit, de mettre une page d'accueil ou page pays générique (ex: https://www.evaneos.fr/ ou https://www.terdav.com/ps-islande), une URL Google ou une URL vide "".
-   - Si tu ne peux pas vérifier en ligne de fiches exactes avec leur URL directe, renvoie IMPÉRATIVEMENT "organizedToursComparison": [] (mieux vaut 0 circuit qu'un lien faux ou approximatif).
+4. COMPARATIF CIRCUITS ORGANISÉS EXISTANTS (organizedToursComparison) — RECHERCHE TRÈS APPROFONDIE & EXHAUSTIVE :
+   - Effectue une recherche web TRÈS APPROFONDIE et la plus EXHAUSTIVE POSSIBLE (vise 10 à 20+ résultats réels, sans te limiter à 3 ou 6 circuits) en testant un maximum d'opérateurs :
+     • Voyagistes FRANÇAIS (Voyageurs du Monde, Comptoir des Voyages, Terres d'Aventure, Nomade Aventure, Allibert Trekking, Evaneos, Marco Vasco, Huwans, La Balaguère, Tirawa, Tamera, Atalante, Chamina Voyages, Kuoni, TUI / Nouvelles Frontières, Salaün Holidays, Arts et Vie, Havas Voyages, Club Aventure, Voyages Confidentiels, etc.) ;
+     • Agences LOCALES / RÉCEPTIVES basées dans le pays choisi (${criteria.destination}) proposant des circuits francophones ou anglophones.
+   - Cible les formules souhaitées : ${organizedFormatsText}, et couvre plusieurs gammes de prix (${organizedScaleText}).
+   - TRÈS IMPORTANT :
+     • INCLUS AUSSI les voyagistes qui ne proposent que des voyages **sur devis** (mets "isQuoteOnly": true et "estimatedPricePerPersonEur": 0) ;
+     • INCLUS AUSSI les circuits réels dont les **dates de départ ne correspondent pas exactement** aux dates demandées (mets "datesMatch": "other_dates" ou "flexible" et précise dans "datesNote" les dates/saisons disponibles).
+   - RÈGLE ANTI-INVENTION : ne mets un résultat dans organizedToursComparison QUE SI tu as vérifié en ligne l'existence réelle du voyagiste et du circuit/offre pour ${criteria.destination}, avec une URL réelle sur le site officiel du voyagiste (fiche circuit, page voyage sur-mesure/devis ou page destination du voyagiste — JAMAIS Google/Bing ni URL inventée).
+   - Pour chaque entrée, renseigne obligatoirement :
+     • operatorOrigin : "france" (voyagiste français) ou "local" (agence basée dans le pays choisi : ${criteria.destination}),
+     • operatorCountry : "France" ou le nom du pays de l'agence locale,
+     • tourFormat : "Privatif / Sur mesure" | "Petit groupe" | "Groupe accompagné" | "Autotour / Liberté" | "Trek / Aventure",
+     • isQuoteOnly : true si tarif uniquement sur devis, sinon false,
+     • datesMatch : "exact" | "flexible" | "other_dates",
+     • datesNote : courte précision sur les dates (ex: "Dates flexibles toute l'année" ou "Départs programmés à d'autres dates : juin à sept."),
+     • url : URL réelle vérifiée sur le site officiel du voyagiste.
 5. Chaque circuit sur mesure comporte exactement ${criteria.durationDays} jours (dayNumber de 1 à ${criteria.durationDays}), avec de vraies coordonnées GPS (lat, lng).
 6. TRANSPORT : ${transportInstructionsByMode[transportMode] || transportInstructionsByMode.flight}
 7. HÉBERGEMENTS RÉELS (accommodationOptions) : sur chaque nuitée (sauf le dernier jour retour où estimatedNightEur = 0 ; en croisière indique le navire/catégorie de cabine ou l'hôtel d'étape), propose 3 à 4 VRAIS établissements existants et réputés dans la ville/zone d'étape correspondant aux types souhaités (${criteria.accommodations.join(', ')}) ET à la gamme demandée (${hotelStandingsText}${accomOptionsText} — varie les adresses pour refléter ces gammes ; privilégie les options cochées comme Insolite, Écologique, Piscine ou Spa lorsqu'elles sont demandées), avec roomConfig adaptée au groupe, estimatedNightEur réaliste, websiteUrl officielle si connue (sinon ""), rating basé UNIQUEMENT sur des avis de voyageurs validés comptant PLUS DE 50 avis (TripAdvisor / Booking, ex: "4.6/5 (340 avis)") et reviewSnippet (court résumé d'avis vérifiés de voyageurs).
@@ -371,7 +396,7 @@ export function buildGeminiWebPrompt(criteria) {
 RECHERCHE WEB : Utilise ta capacité de recherche web pour vérifier :
 - la météo réelle aux dates choisies (et indiquer clairement si la période est déconseillée),
 - les risques actuels du pays (sécurité, santé/vaccins, risques naturels/route — référence France Diplomatie),
-- des circuits organisés existants UNIQUEMENT si tu peux vérifier en ligne leur fiche exacte sur le site du voyagiste (titre exact, durée exacte, tarif exact, inclusions exactes et URL directe de la fiche — jamais une page pays/accueil, jamais de lien approximatif ; sinon renvoie []),
+- des circuits organisés et offres sur mesure existants de façon TRÈS APPROFONDIE (teste le maximum de voyagistes français ET d'agences locales du pays, y compris les offres uniquement sur devis et les départs à d'autres dates, pour les formules demandées ; renseigne leur URL officielle vérifiée, operatorOrigin "france"|"local", operatorCountry, tourFormat, isQuoteOnly, datesMatch et datesNote — retourne autant de résultats vérifiés que possible),
 - les éventuels vols intérieurs du circuit (domesticFlights avec codes IATA, compagnie locale et tarif),
 - de vrais noms d'hôtels/gîtes dans les gammes demandées, au moins 2 prestataires les mieux notés (> 50 avis vérifiés) par activité multi-opérateurs, les visites/pièges à éviter et prestataires mal notés (> 50 avis négatifs/mitigés) par journée, restaurants midi/soir (> 50 avis vérifiés) et compagnies de transport.
 Ne mets une URL de circuit organisé que si tu as vérifié qu'elle existe et correspond EXACTEMENT au descriptif ; sinon n'inclus pas ce circuit.
@@ -403,13 +428,19 @@ IMPORTANT : Réponds UNIQUEMENT avec un bloc de code JSON valide (\`\`\`json ...
   "organizedToursComparison": [
     {
       "operatorName": "Nom réel du voyagiste (ex: Nomade Aventure)",
-      "tourTitle": "Titre réel d'un circuit organisé comparable",
+      "operatorOrigin": "france | local",
+      "operatorCountry": "France (ou pays de l'agence locale)",
+      "tourTitle": "Titre réel d'un circuit ou offre sur mesure comparable",
+      "tourFormat": "Privatif / Sur mesure | Petit groupe | Groupe accompagné | Autotour / Liberté | Trek / Aventure",
       "durationDays": ${criteria.durationDays},
       "estimatedPricePerPersonEur": 2890,
+      "isQuoteOnly": false,
+      "datesMatch": "exact | flexible | other_dates",
+      "datesNote": "Départs flexibles toute l'année (ou autres dates disponibles)",
       "includes": "Vols A/R, hébergements, guide francophone, transferts",
       "excludes": "Repas libres, pourboires, assurances",
       "styleNote": "Circuit accompagné en petit groupe",
-      "url": ""
+      "url": "https://www.exemple-voyagiste.fr/..."
     }
   ],
   "circuits": [

@@ -17,6 +17,7 @@ import {
   filterVerifiedOrganizedTours,
   getStepStayDates,
   getTransportModeMeta,
+  inferTourOperatorOrigin,
   resolveProviderUrl,
   resolveRestaurantUrl,
   resolveTourOperatorUrl,
@@ -293,15 +294,25 @@ function matchesBudgetScale(pricePerPers, scale) {
   if (scale === 'mid') return pricePerPers >= 2000 && pricePerPers <= 3500;
   if (scale === 'comfort') return pricePerPers > 3500 && pricePerPers <= 5000;
   if (scale === 'luxury') return pricePerPers > 5000;
+  if (scale === 'quote') return !(pricePerPers > 0);
   return true;
 }
 
 /**
- * Affiche le comparatif entre le circuit sur mesure sélectionné et 6+ circuits organisés existants,
- * avec cases à cocher multi-budgets interactives.
+ * Affiche le comparatif entre le circuit sur mesure sélectionné et tous les circuits organisés trouvés,
+ * avec filtres par origine (France / Agence locale), formule et tranches de budget (y compris sur devis).
  */
 export function renderOrganizedToursComparison(container, { plan, criteria, selectedCircuit }) {
-  const allTours = filterVerifiedOrganizedTours(plan.organizedToursComparison || [], plan.destination);
+  const rawTours = filterVerifiedOrganizedTours(plan.organizedToursComparison || [], plan.destination);
+  const allTours = rawTours.map((t) => {
+    const origin = inferTourOperatorOrigin(t.operatorName, t.url, t.operatorOrigin, plan.destination);
+    return {
+      ...t,
+      _origin: origin,
+      _countryLabel: origin === 'france' ? 'France' : (t.operatorCountry || plan.destination || 'Pays choisi')
+    };
+  });
+
   if (allTours.length === 0) {
     container.innerHTML = `
       <div class="card comparison-card tours-empty-card">
@@ -309,30 +320,38 @@ export function renderOrganizedToursComparison(container, { plan, criteria, sele
         <h3>Aucun circuit organisé vérifié disponible pour cette recherche</h3>
         <p class="field-meta">
           Pour garantir la fiabilité des informations, Cap &amp; Escales n'affiche un voyage organisé que lorsque le lien pointe
-          <strong>directement vers la fiche exacte du circuit sur le site du voyagiste</strong> et correspond exactement au descriptif affiché.
+          <strong>vers le site officiel du voyagiste</strong> (fiche circuit, offre sur devis ou page destination).
         </p>
         <p class="field-meta" style="margin-top:6px;">
-          Astuce : si vous générez un voyage avec un assistant IA disposant de la recherche web en direct, il vérifiera les fiches opérateurs actives et renseignera uniquement celles dont l'adresse exacte est confirmée.
+          Astuce : si vous générez un voyage avec un assistant IA disposant de la recherche web en direct, il testera les voyagistes français et locaux (y compris sur devis et autres dates).
         </p>
       </div>
     `;
     return;
   }
 
-  const allKeys = ['eco', 'mid', 'comfort', 'luxury'];
+  const allKeys = ['eco', 'mid', 'comfort', 'luxury', 'quote'];
   const activeScales =
     Array.isArray(store.organizedBudgetFilters) && store.organizedBudgetFilters.length > 0
       ? store.organizedBudgetFilters
       : allKeys;
+  const activeOrigin = store.organizedOriginFilter || 'all';
+  const activeFormat = store.organizedFormatFilter || 'all';
 
-  const isMultiChecked = activeScales.length > 1;
-  const filteredTours = allTours.filter((t) =>
-    activeScales.some((scale) => matchesBudgetScale(t.estimatedPricePerPersonEur, scale))
-  );
+  const franceCount = allTours.filter((t) => t._origin === 'france').length;
+  const localCount = allTours.filter((t) => t._origin === 'local').length;
+  const availableFormats = [...new Set(allTours.map((t) => t.tourFormat).filter(Boolean))];
+
+  const filteredTours = allTours.filter((t) => {
+    const okBudget = activeScales.some((scale) => matchesBudgetScale(t.estimatedPricePerPersonEur, scale));
+    const okOrigin = activeOrigin === 'all' || t._origin === activeOrigin;
+    const okFormat = activeFormat === 'all' || t.tourFormat === activeFormat;
+    return okBudget && okOrigin && okFormat;
+  });
   const displayedTours = filteredTours.length > 0 ? filteredTours : allTours;
   const fallbackNotice =
     filteredTours.length === 0
-      ? '<p class="field-meta" style="color:var(--coral-600);font-weight:600;">Aucun circuit exactement dans les tranches cochées — affichage de tous les circuits disponibles ci-dessous.</p>'
+      ? '<p class="field-meta" style="color:var(--coral-600);font-weight:600;">Aucun circuit ne correspond exactement à ces filtres — affichage de tous les circuits disponibles ci-dessous.</p>'
       : '';
 
   const totalTravelers = Math.max(1, (criteria.adults || 2) + (criteria.childrenAges?.length || 0));
@@ -343,20 +362,51 @@ export function renderOrganizedToursComparison(container, { plan, criteria, sele
     { id: 'eco', label: 'Économique (< 2 000 €)' },
     { id: 'mid', label: 'Intermédiaire (2 000–3 500 €)' },
     { id: 'comfort', label: 'Confort (3 500–5 000 €)' },
-    { id: 'luxury', label: 'Luxe (> 5 000 €)' }
+    { id: 'luxury', label: 'Luxe (> 5 000 €)' },
+    { id: 'quote', label: 'Sur devis' }
   ];
 
   container.innerHTML = `
     <div class="card comparison-card">
       <div class="comparison-header">
         <div>
-          <span class="tag tag-ocean">Comparatif marché — ${displayedTours.length} circuit${displayedTours.length > 1 ? 's' : ''} organisé${displayedTours.length > 1 ? 's' : ''}</span>
-          <h3>Comparer avec des circuits organisés existants (${escapeHtml(plan.destination)})</h3>
+          <span class="tag tag-ocean">Comparatif marché — ${displayedTours.length} voyage${displayedTours.length > 1 ? 's' : ''} organisé${displayedTours.length > 1 ? 's' : ''}</span>
+          <h3>Comparer avec des voyages organisés (${escapeHtml(plan.destination)})</h3>
           <p class="field-meta">
             Référence actuelle : votre circuit sur mesure <strong>« ${escapeHtml(selectedCircuit.title)} »</strong>
             estimé à <strong>~${formatEur(customPerPers)} / pers.</strong> (${formatEur(customTotal)} pour ${totalTravelers} pers.).
           </p>
         </div>
+
+        <div class="tours-origin-filter-bar no-print" role="group" aria-label="Filtrer par origine du voyagiste">
+          <button type="button" class="mini-check-pill js-tour-origin-btn ${activeOrigin === 'all' ? 'active' : ''}" data-origin="all">
+            Tous les voyagistes (${allTours.length})
+          </button>
+          <button type="button" class="mini-check-pill js-tour-origin-btn ${activeOrigin === 'france' ? 'active' : ''}" data-origin="france">
+            🇫🇷 Voyagistes français (${franceCount})
+          </button>
+          <button type="button" class="mini-check-pill js-tour-origin-btn ${activeOrigin === 'local' ? 'active' : ''}" data-origin="local">
+            🌍 Agences locales — ${escapeHtml(plan.destination)} (${localCount})
+          </button>
+        </div>
+
+        ${
+          availableFormats.length > 1
+            ? `<div class="tours-origin-filter-bar no-print" role="group" aria-label="Filtrer par formule">
+                <button type="button" class="mini-check-pill js-tour-format-btn ${activeFormat === 'all' ? 'active' : ''}" data-format="all">
+                  Toutes formules
+                </button>
+                ${availableFormats
+                  .map(
+                    (fmt) => `
+                  <button type="button" class="mini-check-pill js-tour-format-btn ${activeFormat === fmt ? 'active' : ''}" data-format="${escapeHtml(fmt)}">
+                    ${escapeHtml(fmt)}
+                  </button>`
+                  )
+                  .join('')}
+              </div>`
+            : ''
+        }
 
         <div class="budget-filter-bar no-print" role="group" aria-label="Comparer différents budgets de tour-opérateurs">
           <label class="mini-check-pill" style="background:var(--ocean-100);border-color:var(--ocean-700);">
@@ -375,7 +425,6 @@ export function renderOrganizedToursComparison(container, { plan, criteria, sele
             })
             .join('')}
         </div>
-        ${isMultiChecked ? '' : '<p class="field-meta">Cochez plusieurs tranches ci-dessus pour comparer différents niveaux de budget en parallèle.</p>'}
         ${fallbackNotice}
       </div>
 
@@ -392,7 +441,24 @@ export function renderOrganizedToursComparison(container, { plan, criteria, sele
                   : diffGroup < -150
                     ? `<span class="tag tag-amber">Organisé ~${formatEur(Math.abs(diffGroup))} moins cher (vérifier les inclusions)</span>`
                     : `<span class="tag tag-sand">Budget comparable</span>`
-                : '';
+                : `<span class="tag tag-sand">Tarif uniquement sur devis</span>`;
+
+            const originBadgeHtml =
+              tour._origin === 'france'
+                ? `<span class="tour-origin-badge tour-origin-badge--france">🇫🇷 Voyagiste français</span>`
+                : `<span class="tour-origin-badge tour-origin-badge--local">🌍 Agence locale (${escapeHtml(tour._countryLabel)})</span>`;
+
+            const formatBadgeHtml = tour.tourFormat
+              ? `<span class="pill-muted">${escapeHtml(tour.tourFormat)}</span>`
+              : '';
+
+            const datesBadgeText = tour.datesNote
+              ? tour.datesNote
+              : tour.datesMatch === 'other_dates'
+                ? 'Départs à d\'autres dates disponibles'
+                : tour.datesMatch === 'exact'
+                  ? 'Dates compatibles avec votre recherche'
+                  : '';
 
             return `
               <article class="tour-compare-card">
@@ -400,8 +466,17 @@ export function renderOrganizedToursComparison(container, { plan, criteria, sele
                   <strong class="tour-operator-name">${escapeHtml(tour.operatorName)}</strong>
                   <span class="pill-muted">${tour.durationDays} jours</span>
                 </div>
+                <div class="tour-meta-badges-row">
+                  ${originBadgeHtml}
+                  ${formatBadgeHtml}
+                </div>
                 <h4>${escapeHtml(tour.tourTitle)}</h4>
                 <small class="tour-style-note">${escapeHtml(tour.styleNote)}</small>
+                ${
+                  datesBadgeText
+                    ? `<div class="tour-dates-note ${tour.datesMatch === 'other_dates' ? 'tour-dates-note--other' : ''}">📅 ${escapeHtml(datesBadgeText)}</div>`
+                    : ''
+                }
 
                 <div class="tour-price-box">
                   <div>
@@ -424,10 +499,10 @@ export function renderOrganizedToursComparison(container, { plan, criteria, sele
 
                 <div class="tour-link-actions no-print">
                   <a href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm btn-full">
-                    <span>Voir ce circuit sur ${escapeHtml(tour.operatorName)}</span>
+                    <span>Voir ce voyage sur ${escapeHtml(tour.operatorName)}</span>
                     ${EXTERNAL_LINK_SVG}
                   </a>
-                  <span class="tour-link-subnote">Fiche directe vérifiée sur ${escapeHtml(link.domain || tour.operatorName)}</span>
+                  <span class="tour-link-subnote">Page officielle sur ${escapeHtml(link.domain || tour.operatorName)}</span>
                 </div>
               </article>
             `;
@@ -436,6 +511,20 @@ export function renderOrganizedToursComparison(container, { plan, criteria, sele
       </div>
     </div>
   `;
+
+  container.querySelectorAll('.js-tour-origin-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      store.organizedOriginFilter = btn.dataset.origin || 'all';
+      renderOrganizedToursComparison(container, { plan, criteria, selectedCircuit });
+    });
+  });
+
+  container.querySelectorAll('.js-tour-format-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      store.organizedFormatFilter = btn.dataset.format || 'all';
+      renderOrganizedToursComparison(container, { plan, criteria, selectedCircuit });
+    });
+  });
 
   const allBox = container.querySelector('.js-tour-all-budgets');
   if (allBox) {
