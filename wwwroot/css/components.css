@@ -8034,6 +8034,134 @@ textarea.form-textarea:focus {
   color: #dbe8f3;
 }
 
+.custom-map-pin--range {
+  width: auto !important;
+  min-width: 34px;
+  padding: 0 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.review-unverified-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  background: var(--sand-100);
+  color: var(--text-muted);
+  border: 1px solid var(--border-subtle);
+}
+
+.form-coherence-warning {
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: #fffbeb;
+  border: 1px solid #f59e0b;
+  color: #92400e;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+[data-theme="dark"] .review-unverified-pill {
+  background: #1b242c;
+  color: #94a3b8;
+  border-color: #2c3a46;
+}
+
+[data-theme="dark"] .form-coherence-warning {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #fde68a;
+}
+
+.overview-expand-card {
+  padding: 16px 18px;
+  margin-bottom: 14px;
+  border: 1.5px solid var(--ocean-400);
+  background: linear-gradient(135deg, #eef7fc 0%, #f8fbfd 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.overview-expand-head h4 {
+  margin: 6px 0 4px;
+}
+
+[data-theme="dark"] .overview-expand-card {
+  background: linear-gradient(135deg, rgba(11, 110, 153, 0.22) 0%, #17212a 100%);
+  border-color: #2b4254;
+}
+
+.overview-expand-card.is-highlighted {
+  box-shadow: 0 0 0 3px rgba(235, 94, 40, 0.35), 0 10px 26px rgba(14, 165, 233, 0.16);
+  transition: box-shadow 0.25s ease;
+}
+
+.circuit-card-expand-wrap {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border-subtle, #e2e8f0);
+}
+
+[data-theme="dark"] .circuit-card-expand-wrap {
+  border-top-color: #2b4254;
+}
+
+.btn-full {
+  width: 100%;
+  justify-content: center;
+}
+
+.day-overview-summary {
+  margin: 0 0 10px;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: var(--text-main);
+}
+
+.day-overview-empty-hint {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(14, 165, 233, 0.08);
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+[data-theme="dark"] .day-overview-empty-hint {
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.link-dead {
+  text-decoration: line-through !important;
+  opacity: 0.72;
+}
+
+.link-dead-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+  vertical-align: middle;
+}
+
+[data-theme="dark"] .link-dead-badge {
+  background: rgba(220, 38, 38, 0.22);
+  color: #fecaca;
+  border-color: rgba(248, 113, 113, 0.4);
+}
+
 .planning-day-info {
   display: flex;
   align-items: center;

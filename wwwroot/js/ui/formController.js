@@ -240,6 +240,9 @@ export class FormController {
       budgetControl: document.getElementById('budgetControl'),
       budgetCap: document.getElementById('inputBudgetCap'),
       organizedTourFormatsControl: document.getElementById('organizedTourFormatsControl'),
+      generationModeControl: document.getElementById('generationModeControl'),
+      generationModeHint: document.getElementById('generationModeHint'),
+      formCoherenceWarning: document.getElementById('formCoherenceWarning'),
       formErrorBox: document.getElementById('formErrorBox'),
       prepLiveSummary: document.getElementById('prepLiveSummary'),
       btnGenerate: document.getElementById('btnGenerate'),
@@ -281,7 +284,7 @@ export class FormController {
     this.els.startDate.min = toIsoDate(today);
     this.els.startDate.value = startIso;
     this.els.duration.value = 10;
-    this.els.endDate.value = addDaysToIso(startIso, 10);
+    this.els.endDate.value = addDaysToIso(startIso, 9);
     this.updateDateSummary();
   }
 
@@ -360,13 +363,13 @@ export class FormController {
       });
     });
 
-    // Synchronisation dates
+    // Synchronisation dates (durée inclusive : 30/07 -> 14/08 = 16 jours / 15 nuits)
     this.els.startDate.addEventListener('change', () => {
       if (this.dateMode === 'duration') {
-        const dur = Math.max(3, Number(this.els.duration.value) || 10);
-        this.els.endDate.value = addDaysToIso(this.els.startDate.value, dur);
+        const dur = Math.max(2, Number(this.els.duration.value) || 10);
+        this.els.endDate.value = addDaysToIso(this.els.startDate.value, dur - 1);
       } else if (this.els.endDate.value <= this.els.startDate.value) {
-        this.els.endDate.value = addDaysToIso(this.els.startDate.value, 7);
+        this.els.endDate.value = addDaysToIso(this.els.startDate.value, 6);
       }
       this.updateDateSummary();
     });
@@ -374,16 +377,16 @@ export class FormController {
     this.els.duration.addEventListener('input', () => {
       const dur = Math.min(45, Math.max(2, Number(this.els.duration.value) || 10));
       if (this.els.startDate.value) {
-        this.els.endDate.value = addDaysToIso(this.els.startDate.value, dur);
+        this.els.endDate.value = addDaysToIso(this.els.startDate.value, dur - 1);
       }
       this.updateDateSummary();
     });
 
     this.els.endDate.addEventListener('change', () => {
       if (this.els.startDate.value && this.els.endDate.value) {
-        const diff = diffDaysIso(this.els.startDate.value, this.els.endDate.value);
-        if (diff >= 2) {
-          this.els.duration.value = diff;
+        const nights = diffDaysIso(this.els.startDate.value, this.els.endDate.value);
+        if (nights >= 1) {
+          this.els.duration.value = nights + 1;
         }
       }
       this.updateDateSummary();
@@ -582,6 +585,14 @@ export class FormController {
       });
     }
 
+    if (this.els.generationModeControl) {
+      this.els.generationModeControl.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-gen-mode]');
+        if (!btn) return;
+        this.setGenerationMode(btn.dataset.genMode);
+      });
+    }
+
     // Soumission du formulaire
     this.els.form.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -701,6 +712,25 @@ export class FormController {
     }
   }
 
+  getGenerationMode() {
+    return this.els.generationModeControl?.querySelector('[data-gen-mode].active')?.dataset.genMode || 'all_at_once';
+  }
+
+  setGenerationMode(mode = 'all_at_once') {
+    const valid = mode === 'two_step' ? 'two_step' : 'all_at_once';
+    if (this.els.generationModeControl) {
+      this.els.generationModeControl.querySelectorAll('[data-gen-mode]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.genMode === valid);
+      });
+    }
+    if (this.els.generationModeHint) {
+      this.els.generationModeHint.textContent =
+        valid === 'two_step'
+          ? '2 échanges plus courts et plus fiables : d\'abord l\'aperçu des 3 circuits (carte, étapes, budget), puis le détail jour par jour uniquement pour le circuit choisi.'
+          : '1 seul échange avec votre IA, mais réponse plus longue (3 circuits complets générés d\'un coup).';
+    }
+  }
+
   getSelectedTransportModes() {
     if (this.transportMode === 'other') {
       return ['other'];
@@ -744,6 +774,19 @@ export class FormController {
     const magic = c.magicOpere ? ' • ✨ Magie IA' : ` • ${c.tripExpectations.length} priorité${c.tripExpectations.length > 1 ? 's' : ''}`;
     const eco = c.ecoResponsible ? ' • 🌿 Éco' : '';
     this.els.prepLiveSummary.textContent = `${dest} • ${c.durationDays} jours • ${profileLabel} (${travelers}) • ${modeText}${advLabel}${standing}${accomOpts}${dining}${hiking}${magic}${eco}`;
+
+    if (this.els.formCoherenceWarning) {
+      const wishesLower = String(c.customWishes || '').toLowerCase();
+      const mentionsGuide = /\b(guide|chauffeur[- ]guide|accompagnateur)\b/.test(wishesLower) && !/\bsans guide\b/.test(wishesLower);
+      if (c.localGuideMode === 'none' && mentionsGuide) {
+        this.els.formCoherenceWarning.hidden = false;
+        this.els.formCoherenceWarning.textContent =
+          '⚠️ Attention : « Sans guide » est sélectionné à l\'étape 4, alors que vos envies mentionnent un guide. Pensez à ajuster l\'option « Guide sur place » si vous souhaitez un accompagnement.';
+      } else {
+        this.els.formCoherenceWarning.hidden = true;
+        this.els.formCoherenceWarning.textContent = '';
+      }
+    }
   }
 
   updateTripExpectationsHint() {
@@ -1042,16 +1085,17 @@ export class FormController {
       return;
     }
 
-    const days = diffDaysIso(start, end);
-    if (days <= 0) {
+    const nights = diffDaysIso(start, end);
+    const days = nights + 1;
+    if (nights < 1) {
       this.els.dateSummaryMeta.textContent = 'La date de retour doit être postérieure au départ.';
       return;
     }
 
     if (this.dateMode === 'duration') {
-      this.els.dateSummaryMeta.textContent = `Retour estimé le ${formatDateFr(end, true)} (${days} jours)`;
+      this.els.dateSummaryMeta.textContent = `Retour estimé le ${formatDateFr(end, true)} (${days} jours / ${nights} nuits)`;
     } else {
-      this.els.dateSummaryMeta.textContent = `Durée du séjour : ${days} jours (${days - 1} nuits)`;
+      this.els.dateSummaryMeta.textContent = `Durée du séjour : ${days} jours (${nights} nuits)`;
     }
     this.updateMajorStopsMeta();
   }
@@ -1143,7 +1187,7 @@ export class FormController {
 
     const tripDuration = this.dateMode === 'duration'
       ? Number(this.els.duration.value) || 10
-      : diffDaysIso(this.els.startDate.value, this.els.endDate.value) || 10;
+      : (diffDaysIso(this.els.startDate.value, this.els.endDate.value) + 1) || 10;
 
     if (totalAssignedDays > tripDuration) {
       this.els.majorStopsMeta.classList.add('meta-warning');
@@ -1202,9 +1246,9 @@ export class FormController {
     let durationDays = Number(this.els.duration.value) || 10;
 
     if (this.dateMode === 'duration' && startDate) {
-      endDate = addDaysToIso(startDate, durationDays);
+      endDate = addDaysToIso(startDate, Math.max(1, durationDays - 1));
     } else if (startDate && endDate) {
-      durationDays = diffDaysIso(startDate, endDate);
+      durationDays = diffDaysIso(startDate, endDate) + 1;
     }
 
     const accommodations = Array.from(
@@ -1304,6 +1348,7 @@ export class FormController {
       budgetLevel,
       budgetCapEur: rawCap ? Number(rawCap) : null,
       compareMultiBudgets: true,
+      generationMode: this.getGenerationMode(),
       organizedTourFormats: this.getOrganizedTourFormats(),
       organizedBudgetScales: ['eco', 'mid', 'comfort', 'luxury', 'quote']
     };
@@ -1362,7 +1407,7 @@ export class FormController {
     if (criteria.endDate) {
       this.els.endDate.value = criteria.endDate;
     } else if (criteria.startDate && criteria.durationDays) {
-      this.els.endDate.value = addDaysToIso(criteria.startDate, criteria.durationDays);
+      this.els.endDate.value = addDaysToIso(criteria.startDate, Math.max(1, criteria.durationDays - 1));
     }
 
     const restoredAdults = Number.isInteger(criteria.adults) ? criteria.adults : 2;
@@ -1483,6 +1528,7 @@ export class FormController {
     }
 
     this.els.budgetCap.value = criteria.budgetCapEur ? String(criteria.budgetCapEur) : '';
+    this.setGenerationMode(criteria.generationMode || 'all_at_once');
     this.setOrganizedTourFormats(criteria.organizedTourFormats);
     this.updateDateSummary();
     this.updateLiveSummary();
@@ -1583,6 +1629,7 @@ export class FormController {
       });
     }
     this.els.budgetCap.value = '';
+    this.setGenerationMode('all_at_once');
     this.setOrganizedTourFormats(['private', 'small_group', 'group', 'self_drive', 'adventure']);
     this.updateDateSummary();
     this.updateLiveSummary();

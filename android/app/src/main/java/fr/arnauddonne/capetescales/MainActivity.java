@@ -749,6 +749,12 @@ public class MainActivity extends Activity {
                     break;
                 }
 
+                case "check_urls_batch": {
+                    org.json.JSONArray arr = root.optJSONArray("urls");
+                    executeCheckUrlsBatch(requestId, arr);
+                    break;
+                }
+
                 default:
                     break;
             }
@@ -835,7 +841,7 @@ public class MainActivity extends Activity {
             obj.put("defaultFolder", getSavedFolderDisplayPath());
             obj.put("appUpdate", true);
             obj.put("platform", "android");
-            obj.put("version", "2.9.1");
+            obj.put("version", "2.11.2");
             deliverToWeb(obj);
         } catch (JSONException ignored) {
         }
@@ -875,7 +881,7 @@ public class MainActivity extends Activity {
     }
 
     private void executeCheckAppUpdate(final String requestId) {
-        final String currentVersion = "2.9.1";
+        final String currentVersion = "2.11.2";
         final String latestUrl = "https://github.com/adon-lab/cap_escales_windows/releases/latest";
         networkExecutor.execute(() -> {
             HttpsURLConnection conn = null;
@@ -1073,6 +1079,67 @@ public class MainActivity extends Activity {
                 }
             } finally {
                 if (conn != null) conn.disconnect();
+            }
+        });
+    }
+
+    private void executeCheckUrlsBatch(final String requestId, final org.json.JSONArray urlsArr) {
+        networkExecutor.execute(() -> {
+            JSONObject results = new JSONObject();
+            if (urlsArr != null) {
+                int max = Math.min(urlsArr.length(), 40);
+                for (int i = 0; i < max; i++) {
+                    String u = urlsArr.optString(i, "").trim();
+                    if (u.isEmpty()) continue;
+                    String statusLabel = "unverified";
+                    java.net.HttpURLConnection c = null;
+                    try {
+                        URL parsed = new URL(u);
+                        String proto = parsed.getProtocol();
+                        if (!"http".equalsIgnoreCase(proto) && !"https".equalsIgnoreCase(proto)) {
+                            results.put(u, "dead");
+                            continue;
+                        }
+                        c = (java.net.HttpURLConnection) parsed.openConnection();
+                        c.setInstanceFollowRedirects(true);
+                        c.setRequestMethod("HEAD");
+                        c.setConnectTimeout(5000);
+                        c.setReadTimeout(5000);
+                        c.setRequestProperty("User-Agent", "Mozilla/5.0 CapEtEscales/2.11.2");
+                        int code = c.getResponseCode();
+                        if (code == 405) {
+                            c.disconnect();
+                            c = (java.net.HttpURLConnection) parsed.openConnection();
+                            c.setInstanceFollowRedirects(true);
+                            c.setRequestMethod("GET");
+                            c.setConnectTimeout(5000);
+                            c.setReadTimeout(5000);
+                            c.setRequestProperty("User-Agent", "Mozilla/5.0 CapEtEscales/2.11.2");
+                            code = c.getResponseCode();
+                        }
+                        if (code >= 200 && code < 400) statusLabel = "ok";
+                        else if (code == 404 || code == 410) statusLabel = "dead";
+                    } catch (java.net.UnknownHostException uhe) {
+                        statusLabel = "dead";
+                    } catch (Exception ignored) {
+                        statusLabel = "unverified";
+                    } finally {
+                        if (c != null) c.disconnect();
+                    }
+                    try {
+                        results.put(u, statusLabel);
+                    } catch (JSONException ignored) {
+                    }
+                }
+            }
+            try {
+                JSONObject res = new JSONObject();
+                res.put("type", "check_urls_batch_result");
+                res.put("requestId", requestId);
+                res.put("ok", true);
+                res.put("results", results);
+                deliverToWeb(res);
+            } catch (JSONException ignored) {
             }
         });
     }

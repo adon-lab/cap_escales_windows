@@ -47,7 +47,7 @@
           </svg>
         </div>
         <div class="splash-titles">
-          <span class="splash-version-pill">Version 2.9.1 • Application Bureau Windows</span>
+          <span class="splash-version-pill">Version 2.11.2 • Application Bureau Windows</span>
           <h1 id="splashTitle">Cap &amp; Escales</h1>
           <p class="splash-tagline">Assistant de planification de vacances, circuits IA &amp; recherche de transports</p>
           <p class="splash-author">Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés</p>
@@ -1077,6 +1077,17 @@
                 </label>
               </div>
 
+              <div class="field-group">
+                <span class="field-label">Mode de génération du voyage</span>
+                <div class="segmented-control" id="generationModeControl" role="radiogroup" aria-label="Mode de génération du voyage">
+                  <button type="button" class="seg-btn active" data-gen-mode="all_at_once">📦 3 circuits d'un coup</button>
+                  <button type="button" class="seg-btn" data-gen-mode="two_step">⚡ En 2 temps (1 par 1)</button>
+                </div>
+                <p class="field-meta" id="generationModeHint">
+                  1 seul échange avec votre IA, mais réponse plus longue (3 circuits complets générés d'un coup).
+                </p>
+              </div>
+
               <div class="prep-ready-note">
                 <strong>Comment se déroule la génération ?</strong>
                 <p>
@@ -1089,7 +1100,8 @@
           </div>
         </section>
 
-        <!-- Message d'erreur validation formulaire -->
+        <!-- Alerte de cohérence (non bloquante) + Erreur validation formulaire -->
+        <div id="formCoherenceWarning" class="form-coherence-warning" role="status" hidden></div>
         <div id="formErrorBox" class="alert alert-error" role="alert" hidden></div>
 
         <!-- Bandeau de lancement mis en valeur -->
@@ -1284,8 +1296,8 @@
                   </div>
                   <div class="map-header-actions">
                     <div id="mapProviderSwitch" class="map-provider-switch" role="group" aria-label="Fond de carte">
-                      <button type="button" class="map-switch-btn active" data-map-provider="osm" title="Afficher le fond de carte OpenStreetMap">🗺️ OpenStreetMap</button>
-                      <button type="button" class="map-switch-btn" data-map-provider="google" title="Afficher le fond de carte Google Maps">📍 Google Maps</button>
+                      <button type="button" class="map-switch-btn" data-map-provider="osm" title="Afficher le fond de carte OpenStreetMap">🗺️ OpenStreetMap</button>
+                      <button type="button" class="map-switch-btn active" data-map-provider="google" title="Afficher le fond de carte Google Maps en français">📍 Google Maps (FR)</button>
                     </div>
                     <button type="button" id="btnRecenterMap" class="btn btn-ghost btn-sm" title="Recentrer sur tout le parcours">Recentrer</button>
                     <button type="button" id="btnMapFullscreen" class="btn btn-outline btn-sm" title="Afficher la carte en plein écran">⛶ Plein écran</button>
@@ -2011,7 +2023,7 @@
         <!-- Rubrique 6 : Mentions légales -->
         <div class="help-tab-panel" data-help-panel="legal" hidden>
           <div class="help-callout-box">
-            <strong>Cap &amp; Escales — Version 2.9.1 • Application Bureau Windows</strong>
+            <strong>Cap &amp; Escales — Version 2.11.2 • Application Bureau Windows</strong>
             <p>Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés.</p>
           </div>
           <div class="help-guide-grid">

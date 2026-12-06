@@ -194,6 +194,7 @@ class VacancesApp {
     this.switchTab('prepare', { scrollTop: false });
     this.notifyHostTripState();
     this.latestUpdateInfo = null;
+    this.urlCheckCache = new Map();
     window.__capCheckAppUpdate = () => this.checkAppUpdate(false);
     setTimeout(() => this.checkAppUpdate(true), 3500);
   }
@@ -704,7 +705,8 @@ class VacancesApp {
             msg.type === 'open_folder_result' ||
             msg.type === 'open_user_manual_result' ||
             msg.type === 'check_app_update_result' ||
-            msg.type === 'install_app_update_result') &&
+            msg.type === 'install_app_update_result' ||
+            msg.type === 'check_urls_batch_result') &&
           msg.requestId
         ) {
           const pending = this.pendingHostFileRequests.get(msg.requestId);
@@ -2270,7 +2272,13 @@ class VacancesApp {
       },
       onPreviewAttachment: (att) => {
         this.modalController.openImagePreviewModal(att);
-      }
+      },
+      onCircuitExpanded: (updatedPlan) => {
+        store.plan = updatedPlan;
+        store.syncCurrentTripIfSaved();
+        this.renderCurrentResults();
+      },
+      onToast: (msg, variant) => this.modalController.showToast(msg, variant)
     });
 
     // Onglet 3 : Comparatif circuits organisés (6+ tour-opérateurs)
@@ -2405,6 +2413,68 @@ class VacancesApp {
       onToast: (msg, variant) => this.modalController.showToast(msg, variant)
     });
     this.notifyHostTripState();
+    clearTimeout(this._urlCheckTimer);
+    this._urlCheckTimer = setTimeout(() => this.verifyRenderedLinksAsync(), 450);
+  }
+
+  async verifyRenderedLinksAsync() {
+    if (!window.chrome?.webview?.postMessage) return;
+    const containers = [
+      document.getElementById('tabCircuits'),
+      document.getElementById('tabTours'),
+      document.getElementById('tabFlights')
+    ].filter(Boolean);
+    if (containers.length === 0) return;
+
+    const ignoredHosts = /(^|\.)(google\.|booking\.com|tripadvisor\.|airbnb\.|skyscanner\.|kayak\.|momondo\.|diplomatie\.gouv\.fr|openstreetmap\.org)/i;
+    const linksByUrl = new Map();
+    containers.forEach((root) => {
+      root.querySelectorAll('a[href^="http"]').forEach((a) => {
+        const href = String(a.getAttribute('href') || '').trim();
+        if (!href) return;
+        try {
+          const host = new URL(href).hostname;
+          if (ignoredHosts.test(host)) return;
+        } catch {
+          return;
+        }
+        if (!linksByUrl.has(href)) linksByUrl.set(href, []);
+        linksByUrl.get(href).push(a);
+      });
+    });
+
+    const applyStatus = (url, status) => {
+      if (status !== 'dead') return;
+      (linksByUrl.get(url) || []).forEach((a) => {
+        if (a.classList.contains('link-dead')) return;
+        a.classList.add('link-dead');
+        const badge = document.createElement('span');
+        badge.className = 'link-dead-badge';
+        badge.title = 'Ce lien semble inaccessible (erreur 404 ou domaine introuvable)';
+        badge.textContent = '⚠️ Lien mort';
+        a.insertAdjacentElement('afterend', badge);
+      });
+    };
+
+    const toVerify = [];
+    for (const url of linksByUrl.keys()) {
+      if (this.urlCheckCache.has(url)) {
+        applyStatus(url, this.urlCheckCache.get(url));
+      } else {
+        toVerify.push(url);
+      }
+    }
+    if (toVerify.length === 0) return;
+
+    const res = await this.requestHostFileAction({
+      type: 'check_urls_batch',
+      urls: toVerify.slice(0, 40)
+    });
+    if (!res || !res.ok || !res.results) return;
+    Object.entries(res.results).forEach(([url, status]) => {
+      this.urlCheckCache.set(url, status);
+      applyStatus(url, status);
+    });
   }
 }
 

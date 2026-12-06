@@ -392,6 +392,22 @@ export function renderFlightsTab(container, { criteria, circuit, onOpenSettings,
           cabinClass
         })}
 
+        <div class="day-tip" style="margin-bottom:${airBookingTip ? '8px' : '0'};background:var(--ocean-50);border-left-color:var(--ocean-700);">
+          <strong>✈️ Pourquoi ce choix de vols &amp; d'aéroports ?</strong>
+          ${escapeHtml(
+            fp.flightChoiceRationale ||
+              `${
+                isOpenJaw
+                  ? `Itinéraire multi-destinations (arrivée à ${fp.arrivalAirport.city || fp.arrivalAirport.iata} et retour depuis ${fp.departureAirport.city || fp.departureAirport.iata}) pour éviter un long trajet retour inutile.`
+                  : `Aller-retour sur ${fp.arrivalAirport.city || fp.arrivalAirport.iata} (${fp.arrivalAirport.iata}), généralement le plus simple et le plus économique pour ce circuit.`
+              } Escales habituelles : ${fp.typicalStops || 'direct ou 1 escale'} (${fp.avgFlightDuration || 'durée variable'}).${
+                Array.isArray(fp.domesticFlights) && fp.domesticFlights.length > 0
+                  ? ` Complété par ${fp.domesticFlights.length} vol${fp.domesticFlights.length > 1 ? 's' : ''} intérieur${fp.domesticFlights.length > 1 ? 's' : ''} pour optimiser les temps de trajet.`
+                  : ''
+              }`
+          )}
+        </div>
+
         ${airBookingTip ? `<div class="day-tip" style="margin-bottom:0;"><strong>Conseil aérien :</strong> ${escapeHtml(airBookingTip)}</div>` : ''}
       </section>
 

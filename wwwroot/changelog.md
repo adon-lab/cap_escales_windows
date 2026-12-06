@@ -6,6 +6,53 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [2.11.2] — 2026-12-06
+### Correctifs (Mode 2 temps & tolérance de lecture de la réponse IA)
+- **Schéma JSON explicite pour le mode 2 temps** (`geminiApi.js`) :
+  - Ajout du squelette JSON complet (avec la clé racine `"circuits"`, `flightPlan`, `budgetEstimateEur` et `days`) directement dans la demande de phase 1 afin que les assistants IA ne renomment plus `"circuits"` en un autre libellé.
+- **Déballage et tolérance à l'import** (`validators.js`) :
+  - Prise en charge automatique des réponses encapsulées (`plan`, `tripPlan`, `voyage`, `data`, `result`, `response`) ou utilisant des alias courants (`itineraries`, `trips`, `propositions`, `voyages`, `options`, `routes`).
+  - Conservation du champ `transferFromPrev` lors de la normalisation pour préserver le tracé différencié par mode de transport sur la carte.
+
+---
+
+## [2.11.1] — 2026-12-06
+### Correctifs (Mode 2 temps : aperçu léger & détail par circuit)
+- **Détection automatique fiable du mode aperçu léger** (`validators.js`, `circuitsView.js`) :
+  - Un circuit dont aucune journée ne contient encore d'activités ni d'hébergements est désormais automatiquement reconnu comme aperçu léger (`isOverviewOnly`), même lorsque l'assistant IA omet le champ dans sa réponse.
+  - Conservation du champ `summary` de chaque journée lors de la normalisation pour afficher le résumé de l'étape dans les cartes de jours en mode aperçu léger.
+- **Bouton « 🔍 Rechercher le détail de ce circuit » sur chaque carte de circuit** (`circuitsView.js`, `components.css`) :
+  - Ajout d'un bouton dédié directement sur chacune des 3 cartes comparatives de circuits en mode 2 temps pour sélectionner le circuit et accéder immédiatement au panneau de génération du détail jour par jour.
+  - Amélioration de l'affichage des journées en aperçu léger (résumé de l'étape visible et message d'invitation à charger le détail complet).
+
+---
+
+## [2.11.0] — 2026-12-06
+### Nouveautés (Génération en 2 temps ou 3 d'un coup + Vérification HTTP automatique des liens)
+- **Choix du mode de génération dans l'onglet 1 — Préparer** (`index.html`, `formController.js`, `geminiApi.js`, `validators.js`, `circuitsView.js`, `app.js`, `components.css`) :
+  - **📦 3 circuits d'un coup** : comportement classique en 1 seul échange avec votre IA.
+  - **⚡ En 2 temps (1 par 1)** : génère d'abord un aperçu léger des 3 circuits (carte, étapes, budget, transports, infos clés) beaucoup plus rapide et fiable, puis affiche dans l'onglet *Voyage* un panneau dédié permettant de générer le détail complet (hôtels, restaurants, activités) uniquement pour le circuit retenu.
+- **Vérification HTTP automatique des liens morts** (`MainForm.cs`, `MainActivity.java`, `app.js`, `components.css`) :
+  - Test asynchrone en arrière-plan des URLs externes affichées dans *Voyage*, *Voyagistes* et *Transports* (sans bloquer l'interface, avec cache de session) et signalement visuel des liens inaccessibles (`404` / domaine inexistant) par un badge **`⚠️ Lien mort`**.
+
+---
+
+## [2.10.0] — 2026-12-06
+### Améliorations majeures (Carte intelligente, Durée inclusive, Fiabilité IA & Explication des vols)
+- **Carte interactive améliorée** (`mapController.js`, `index.html`, `components.css`) :
+  - **Tracé différencié par mode de transport** : le routage OSRM est utilisé uniquement pour les trajets routiers ; les **vols** sont tracés en arcs courbés en pointillés, les **trains/TGV** en ligne pointillée violette et les **ferries** en pointillés bleus.
+  - **Regroupement des marqueurs superposés** : les nuits consécutives au même endroit sont regroupées en un marqueur pilule lisible (`1–4`, `11–12`) listant toutes les journées au clic.
+  - **Affichage en français par défaut** : fond de carte **Google Maps (Plan FR)** activé par défaut (avec ajout de *CartoDB Voyager* dans le sélecteur) pour éviter les cartes en caractères chinois/locaux.
+- **Calcul inclusif de la durée (+1 jour)** (`formController.js`, `validators.js`) :
+  - Correction du calcul entre deux dates (ex. 30/07 → 14/08 = **16 jours / 15 nuits** partout dans l'app et le prompt).
+- **Prompt IA plus fiable, sans contradictions & badges de vérification** (`geminiApi.js`, `circuitsView.js`, `formController.js`, `index.html`, `components.css`) :
+  - Suppression de la pression à l'invention de notes/avis/URLs (autorisation explicite de laisser vide si non vérifié en ligne) et affichage d'un badge discret **`Avis non vérifié`** lorsque la note est absente.
+  - Correction de la numérotation du prompt, compatibilité du mode `Autre` avec les trajets multi-transports, et détection de conflit avant génération (ex. *Sans guide* coché alors que les envies demandent un guide).
+- **Explication du choix des vols** (`flightsView.js`, `geminiApi.js`, `validators.js`) :
+  - Ajout de l'encadré **« ✈️ Pourquoi ce choix de vols & d'aéroports ? »** dans l'onglet *Transports*.
+
+---
+
 ## [2.9.1] — 2026-12-06
 ### Nouveauté (Recherche approfondie dédiée dans l'onglet 6. Voyagistes)
 - **Bouton « 🔍 Approfondir la recherche de voyagistes » dans l'onglet `6. Voyagistes`** (`circuitsView.js`, `geminiApi.js`, `validators.js`, `store.js`, `app.js`, `components.css`) :

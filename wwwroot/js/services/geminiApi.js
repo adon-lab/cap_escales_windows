@@ -182,7 +182,7 @@ Pour flightPlan : renseigne dans arrivalAirport / departureAirport les villes/é
     : `Les voyageurs attendent en priorité : ${selectedExpectations.join(', ')}. Fais de ces attentes le fil rouge des 3 circuits tout en proposant 3 équilibres ou angles distincts.`;
 
   const ecoRule = criteria.ecoResponsible
-    ? `\n15. VOYAGE ÉCO-RESPONSABLE (OBLIGATOIRE) :
+    ? `\n19. VOYAGE ÉCO-RESPONSABLE (OBLIGATOIRE) :
    - Transports : privilégie les vols directs (limite les escales et évite les vols intérieurs dès qu'un train, bus ou ferry existe) et les mobilités douces / transports en commun / véhicules électriques ou hybrides sur place.
    - Hébergements : propose en priorité des écolodges, hôtels écolabellisés (Clef Verte, Green Globe, Écolabel Européen…), gîtes indépendants ou maisons d'hôtes familiales locales.
    - Activités : favorise les découvertes nature respectueuses, artisans locaux et sites hors surtourisme ; bannis les activités fortement polluantes (hélicoptère, jet-ski, quad motorisé) ou nuisibles à la faune sauvage.
@@ -252,10 +252,14 @@ Pour flightPlan : renseigne dans arrivalAirport / departureAirport les villes/é
     selectedTransportModes.length > 1
       ? `\n- Moyens de transport cumulés souhaités : ${comboLabelsStr} (À COMBINER OBLIGATOIREMENT dans l'itinéraire)`
       : '';
-  const combinedTransportRule = `16. DÉTAIL PAR MOYEN DE TRANSPORT CHOISI (flightPlan.transportBreakdown) :
-   Les voyageurs utilisent ${selectedTransportModes.length > 1 ? `PLUSIEURS moyens de transport combinés : ${comboLabelsStr}` : `le moyen de transport : ${comboLabelsStr}`}.
-   Tu DOIS renseigner le tableau flightPlan.transportBreakdown avec EXACTEMENT une fiche détaillée pour CHACUN des moyens sélectionnés (${selectedTransportModes.join(', ')}) :
-   - mode ("flight" | "train" | "car" | "bus" | "ferry" | "van" | "transfer" | "bike"), label (nom français), role (à quoi il sert dans le circuit, ex: "Vol international + 1 vol intérieur", "Location SUV sur place J2–J8", "Bus longue distance J9–J11"),
+  const combinedTransportRule = `18. DÉTAIL PAR MOYEN DE TRANSPORT CHOISI (flightPlan.transportBreakdown) :
+   ${
+     transportMode === 'other'
+       ? `Les voyageurs ont décrit un transport personnalisé (« ${otherTransportDesc || 'Libre'} »). Crée autant de fiches détaillées dans flightPlan.transportBreakdown qu'il y a de modes réellement utilisés (ex: une fiche "flight", une fiche "train", une fiche "car" si l'itinéraire combine plusieurs modes).`
+       : `Les voyageurs utilisent ${selectedTransportModes.length > 1 ? `PLUSIEURS moyens de transport combinés : ${comboLabelsStr}` : `le moyen de transport : ${comboLabelsStr}`}. Tu DOIS renseigner flightPlan.transportBreakdown avec une fiche détaillée pour CHACUN des moyens sélectionnés (${selectedTransportModes.join(', ')}).`
+   }
+   Chaque fiche contient :
+   - mode ("flight" | "train" | "car" | "bus" | "ferry" | "van" | "transfer" | "bike"), label (nom français), role (à quoi il sert dans le circuit, ex: "Vol international + 1 vol intérieur", "TGV Chengdu → Jiuzhaigou", "Location SUV sur place"),
    - routes (tableau des trajets précis effectués avec ce transport),
    - operators (noms et URLs officielles des compagnies/loueurs/opérateurs),
    - estimatedBudgetEur (part estimée du budget groupe pour ce moyen), tips (conseil pratique concret).`;
@@ -353,19 +357,16 @@ Consignes impératives :
      • url : URL réelle vérifiée sur le site officiel du voyagiste.
 5. Chaque circuit sur mesure comporte exactement ${criteria.durationDays} jours (dayNumber de 1 à ${criteria.durationDays}), avec de vraies coordonnées GPS (lat, lng).
 6. TRANSPORT : ${transportInstructionsByMode[transportMode] || transportInstructionsByMode.flight}
-7. HÉBERGEMENTS RÉELS (accommodationOptions) : sur chaque nuitée (sauf le dernier jour retour où estimatedNightEur = 0 ; en croisière indique le navire/catégorie de cabine ou l'hôtel d'étape), propose 3 à 4 VRAIS établissements existants et réputés dans la ville/zone d'étape correspondant aux types souhaités (${criteria.accommodations.join(', ')}) ET à la gamme demandée (${hotelStandingsText}${accomOptionsText} — varie les adresses pour refléter ces gammes ; privilégie les options cochées comme Insolite, Écologique, Piscine ou Spa lorsqu'elles sont demandées), avec roomConfig adaptée au groupe, estimatedNightEur réaliste, websiteUrl officielle si connue (sinon ""), rating basé UNIQUEMENT sur des avis de voyageurs validés comptant PLUS DE 50 avis (TripAdvisor / Booking, ex: "4.6/5 (340 avis)") et reviewSnippet (court résumé d'avis vérifiés de voyageurs).
+7. HÉBERGEMENTS RÉELS (accommodationOptions) : sur chaque nuitée (sauf le dernier jour retour où estimatedNightEur = 0 ; en croisière indique le navire/catégorie de cabine ou l'hôtel d'étape), propose 3 à 4 VRAIS établissements existants et réputés dans la ville/zone d'étape correspondant aux types souhaités (${criteria.accommodations.join(', ')}) ET à la gamme demandée (${hotelStandingsText}${accomOptionsText} — varie les adresses pour refléter ces gammes ; privilégie les options cochées comme Insolite, Écologique, Piscine ou Spa lorsqu'elles sont demandées), avec roomConfig adaptée au groupe, estimatedNightEur réaliste, websiteUrl officielle si vérifiée (sinon ""), rating et reviewSnippet UNIQUEMENT si tu as pu les vérifier en ligne (sinon laisse rating: "" et reviewSnippet: "" — NE JAMAIS INVENTER de note ni de nombre d'avis).
 8. ACTIVITÉS & PRESTATAIRES MULTIPLES (activities) : pour CHAQUE visite ou activité payante (musées, parcs nationaux, bains, excursions croisière, ferries, ET frais importants comme vol en hélicoptère, survol en avion, train panoramique payant, excursion guidée...), renseigne obligatoirement :
    - isPaid: true, estimatedPricePerPersonEur (prix réel estimé en € / personne),
    - isMajorExpense: true si le coût est important (>= 80 €/pers ou transport aérien/hélico/excursion majeure),
-   - providerName (nom réel du meilleur prestataire ou de l'organisme officiel), providerUrl (URL officielle réelle https://..., ou "" si incertain),
-   - providers : DÈS QU'UNE ACTIVITÉ / EXCURSION DANS LA ZONE PEUT ÊTRE ASSURÉE PAR PLUSIEURS PRESTATAIRES (bateau, kayak, snorkeling, baleines, rando glacier, tyrolienne, visite guidée, safari, cours de cuisine, 4x4…), renseigne OBLIGATOIREMENT "providers" avec AU MOINS 2 prestataires réels différents choisis parmi les MIEUX NOTÉS ayant PLUS DE 50 avis voyageurs validés ({ name, url, rating (avec volume d'avis > 50 ex: "4.9/5 (1 240 avis)"), estimatedPricePerPersonEur, highlight }). Laisse providers: [] uniquement s'il n'existe qu'un guichet officiel unique (ex: parc national).
-   - rating (note moyenne basée sur > 50 avis voyageurs validés ex: "4.8/5 (620 avis)"), reviewSnippet (court avis voyageur vérifié) et photoQuery (nom précis du monument/site emblématique pour charger sa photo touristique, ex: "Golden Gate Bridge").
-   Pour les activités gratuites (balade, plage, point de vue libre), mets isPaid: false, estimatedPricePerPersonEur: 0, providerName: "", providerUrl: "", providers: [], mais renseigne photoQuery et rating/reviewSnippet si c'est un site majeur.
-9. VISITES À NE PAS FAIRE & ACTIVITÉS / PRESTATAIRES MAL NOTÉS (toAvoid) : sur CHAQUE journée (days[i].toAvoid), renseigne jusqu'à 4 éléments concrets (3 à 4 si disponibles) concernant l'étape ou les activités du jour, appuyés UNIQUEMENT sur des avis de voyageurs validés comptant PLUS DE 50 avis négatifs ou très mitigés (Google Recherche, TripAdvisor, Trustpilot, GetYourGuide — jamais Google Maps) :
-   - les visites ou pièges à touristes qui ne valent pas le détour (category: "visite" ou "piege"),
-   - les activités ou prestataires/opérateurs réputés mal notés ou décevants dans cette zone (category: "activite", "prestataire" ou "restaurant"),
-   avec pour chaque entrée : name, category, rating (note + volume > 50 avis négatifs/mitigés ex: "2.9/5 (115 avis négatifs)"), reason (pourquoi éviter) et betterAlternative (quoi faire / quel prestataire choisir à la place).
-10. RESTAURANTS MIDI & SOIR (meals.lunch et meals.dinner) : sur CHAQUE étape, propose 3 VRAIES adresses de restaurants/cafés/stands pour le MIDI et 3 VRAIES adresses pour le SOIR respectant les styles demandés (${diningStylesText}), avec name réel, cuisine (type/spécialité), priceRangeEur (ex: "12–20 €/pers"), url officielle si connue (sinon ""), rating basé sur PLUS DE 50 avis voyageurs validés (avis Google / TripAdvisor, ex: "4.5/5 (290 avis)") et reviewSnippet (court retour d'avis vérifiés).
+   - providerName (nom réel du prestataire ou de l'organisme officiel), providerUrl (URL officielle vérifiée https://..., sinon ""),
+   - providers : lorsque plusieurs prestataires réels sont connus et vérifiés dans la zone, renseigne "providers" ({ name, url, rating, estimatedPricePerPersonEur, highlight }), sinon laisse providers: [].
+   - rating et reviewSnippet : UNIQUEMENT si vérifiés en ligne (sinon ""), et photoQuery (nom précis du monument/site emblématique pour charger sa photo touristique, ex: "Golden Gate Bridge").
+   Pour les activités gratuites (balade, plage, point de vue libre), mets isPaid: false, estimatedPricePerPersonEur: 0, providerName: "", providerUrl: "", providers: [], mais renseigne photoQuery si c'est un site majeur.
+9. VISITES À NE PAS FAIRE & PRESTATAIRES À ÉVITER (toAvoid) : sur chaque journée (days[i].toAvoid), renseigne 0 à 2 éléments concrets MAXIMUM uniquement s'il existe un piège à touristes ou prestataire problématique avéré dans cette zone (category: "visite"|"piege"|"activite"|"prestataire"|"restaurant", name, rating si vérifié sinon "", reason, betterAlternative). S'il n'y a rien de notable à éviter ce jour-là, laisse "toAvoid": [] (NE JAMAIS INVENTER).
+10. RESTAURANTS MIDI & SOIR (meals.lunch et meals.dinner) : sur chaque étape, propose 2 à 3 vraies adresses réelles de restaurants/cafés pour le MIDI et 2 à 3 pour le SOIR respectant les styles demandés (${diningStylesText}), avec name réel, cuisine, priceRangeEur (ex: "12–20 €/pers"), url officielle si vérifiée (sinon ""), rating et reviewSnippet uniquement si vérifiés en ligne (sinon "").
 11. ${childrenGuidance}
    - ${travelerProfileMeta.rule}
    - ${adventureMeta.rule}
@@ -373,13 +374,13 @@ Consignes impératives :
 13. ${planningDetailMeta.rule}
 14. ${localGuideMeta.rule}
 15. ${hikingMeta.rule}
-16. Génère une checklist de préparation (3 catégories, 3 à 4 éléments chacune) adaptée au pays, à la saison et au mode de transport.${ecoRule}
+16. Génère une checklist de préparation (3 catégories, 3 à 4 éléments chacune) adaptée au pays, à la saison et au mode de transport.
 17. ÉVÉNEMENTS, RÉSERVATIONS TRÈS ANTICIPÉES & ALERTES PERTURBATRICES (eventsAndFestivals, advanceBookingAlerts & majorDisruptiveEvents) :
     - Recherche sur la période EXACTEMENT demandée (${formatDateFr(criteria.startDate)} → ${formatDateFr(criteria.endDate)}) et dans les régions/étapes traversées :
       • eventsAndFestivals : 4 à 8 vraies suggestions concrètes (spectacles, concerts/résidences célèbres, festivals annuels récurrents comme Carnaval, Fête nationale, floraisons, événements culturels/sportifs ou fêtes locales sur les étapes) avec name, category ("festival"|"spectacle"|"concert"|"local"|"culture"|"sport"), dates, location, isRecurringAnnual (true/false), priceEstimate (ex: "Gratuit" ou "40–90 € / pers."), description détaillée, bookingTip concret et bookingUrl (URL officielle de billetterie/information si connue, sinon "").
       • advanceBookingAlerts : TOUTES les visites, musées, attractions, spectacles ou sites naturels du circuit nécessitant une réservation très longtemps à l'avance (semaines ou mois avant le départ : quotas limités, créneaux pris d'assaut, permis obligatoires — ex: Alhambra, Maison d'Anne Frank, Statue de la Liberté, Blue Lagoon, Manuel Antonio/Corcovado SINAC, Sagrada Família, Studio Ghibli, grands spectacles…) avec name, category ("musee"|"attraction"|"spectacle"|"nature"|"autre"), leadTime (ex: "2 à 3 mois à l'avance"), location, reason, tip et bookingUrl (URL officielle de réservation ou "").
       • majorDisruptiveEvents : avertissements sur tout événement majeur susceptible de perturber fortement le voyage sur cette période (Coupe du Monde, Jeux Olympiques, grand sommet international, salon géant, grande fête nationale / Golden Week saturant hôtels, transports et sites) avec name, severity ("eleve"|"modere"|"info"), dates, affectedArea, impact et advice (ou tableau vide [] s'il n'y en a aucun).
-${combinedTransportRule}
+${combinedTransportRule}${ecoRule}
 
 Réponds uniquement en JSON valide respectant strictement le schéma fourni.`;
 }
@@ -390,6 +391,9 @@ Réponds uniquement en JSON valide respectant strictement le schéma fourni.`;
  * compagnies, restaurants, circuits organisés existants, risques pays et alertes météo.
  */
 export function buildGeminiWebPrompt(criteria) {
+  if (criteria?.generationMode === 'two_step') {
+    return buildTwoStepOverviewPrompt(criteria);
+  }
   const basePrompt = buildTravelPrompt(criteria);
   return `${basePrompt}
 
@@ -490,6 +494,7 @@ IMPORTANT : Réponds UNIQUEMENT avec un bloc de code JSON valide (\`\`\`json ...
         "typicalStops": "Direct ou 1 escale",
         "avgFlightDuration": "3h30 - 5h00",
         "estimatedPricePerPersonEur": { "min": 250, "max": 450 },
+        "flightChoiceRationale": "Explication en 2 phrases du choix des aéroports (A/R ou Open-Jaw), des compagnies et des éventuels vols intérieurs.",
         "bookingTip": "Conseil court UNIQUEMENT sur les vols et billets d'avion (ne jamais parler de voiture ou véhicule ici)."
       },
       "budgetEstimateEur": {
@@ -908,6 +913,12 @@ export function applyCircuitPatchToPlan(plan, circuitId, patchObj) {
       existingDays.sort((a, b) => (Number(a.dayNumber) || 0) - (Number(b.dayNumber) || 0));
       target.days = existingDays;
     }
+    const hasDetails = (Array.isArray(target.days) ? target.days : []).some(
+      (d) => (Array.isArray(d.activities) && d.activities.length > 0) || (Array.isArray(d.accommodationOptions) && d.accommodationOptions.length > 0)
+    );
+    if (hasDetails) {
+      target.isOverviewOnly = false;
+    }
   }
 
   const normalized = validateAndNormalizePlan(merged);
@@ -918,6 +929,203 @@ export function applyCircuitPatchToPlan(plan, circuitId, patchObj) {
     changeSummary: patchObj.changeSummary || 'Circuit mis à jour avec succès.',
     newDurationDays: updatedCircuit?.days?.length || null
   };
+}
+
+/**
+ * Mode 2 temps (Phase 1) : génère uniquement l'aperçu léger des 3 circuits
+ * (sans le détail des hôtels, restaurants ni activités) afin de réduire le JSON par ~3.
+ */
+export function buildTwoStepOverviewPrompt(criteria) {
+  const basePrompt = buildTravelPrompt(criteria);
+  return `${basePrompt}
+
+MODE GÉNÉRATION EN 2 TEMPS (PHASE 1 — APERÇU LÉGER UNIQUEMENT) :
+Pour rendre la réponse beaucoup plus rapide, légère et fiable, NE GÉNÈRE PAS encore le détail des hôtels, restaurants, activités ni pièges à éviter :
+- Renseigne normalement : seasonSummary, countryRisks, organizedToursComparison, eventsAndFestivals, advanceBookingAlerts, majorDisruptiveEvents et checklist.
+- Pour chacun des 3 circuits, mets "isOverviewOnly": true, renseigne title, tagline, highlights, totalDistanceKm, pace, weatherBadge, flightPlan (complet avec transportBreakdown et flightChoiceRationale) et budgetEstimateEur.
+- Pour days[] de chaque circuit, renseigne UNIQUEMENT : dayNumber, locationName, title, summary (1–2 phrases), travelTime, transferFromPrev ({ mode, label }) et coordinates ({ lat, lng }). Laisse activities: [], accommodationOptions: [], meals: { lunch: [], dinner: [] }, toAvoid: [].
+
+Respecte EXACTEMENT les noms de clés racines ci-dessous (en particulier le tableau "circuits" contenant les 3 propositions) et réponds UNIQUEMENT avec un bloc de code JSON valide (\`\`\`json ... \`\`\`), sans aucun texte avant ni après :
+
+\`\`\`json
+{
+  "destination": "${criteria.destination}",
+  "seasonSummary": {
+    "periodLabel": "Mois / Saison",
+    "avgTempC": "18°C - 24°C",
+    "weatherSummary": "Résumé météo en 1 phrase.",
+    "crowdLevel": "Modérée",
+    "weatherVerdict": "favorable | mitige | deconseille",
+    "weatherAlertTitle": "Période favorable (ou Période déconseillée — ...)",
+    "weatherAlertDetail": "Explication concrète.",
+    "bestPeriodRecommendation": "Mois idéaux recommandés"
+  },
+  "countryRisks": {
+    "overallRiskLevel": "faible | modere | eleve | deconseille",
+    "summary": "Synthèse factuelle en 1 phrase.",
+    "security": ["Point sécurité 1"],
+    "health": ["Vaccins / santé"],
+    "naturalAndRoads": ["Risques naturels / routes"],
+    "practicalRules": ["Visa / formalités"],
+    "officialAdvisoryUrl": ""
+  },
+  "organizedToursComparison": [
+    {
+      "operatorName": "Nom réel du voyagiste",
+      "operatorOrigin": "france | local",
+      "operatorCountry": "France (ou pays local)",
+      "tourTitle": "Titre du circuit",
+      "tourFormat": "Privatif / Sur mesure | Petit groupe | Groupe accompagné | Autotour / Liberté | Trek / Aventure",
+      "durationDays": ${criteria.durationDays},
+      "estimatedPricePerPersonEur": 2890,
+      "isQuoteOnly": false,
+      "datesMatch": "exact | flexible | other_dates",
+      "datesNote": "Disponibilités",
+      "includes": "Vols, hébergements, transferts",
+      "excludes": "Repas libres",
+      "styleNote": "Style du circuit",
+      "url": ""
+    }
+  ],
+  "circuits": [
+    {
+      "id": "classique",
+      "style": "Classique / Incontournable",
+      "title": "Titre du circuit",
+      "tagline": "Phrase d'accroche courte",
+      "isOverviewOnly": true,
+      "highlights": ["Point fort 1", "Point fort 2", "Point fort 3"],
+      "totalDistanceKm": 1200,
+      "pace": "${criteria.pace}",
+      "weatherBadge": "20°C moy. • Ensoleillé",
+      "flightPlan": {
+        "isOpenJaw": false,
+        "arrivalAirport": { "iata": "XXX", "name": "Nom aéroport", "city": "Ville" },
+        "departureAirport": { "iata": "XXX", "name": "Nom aéroport", "city": "Ville" },
+        "airlines": ["Air France"],
+        "airlineDetails": [{ "name": "Air France", "url": "https://www.airfrance.fr/" }],
+        "domesticFlights": [],
+        "transportBreakdown": [
+          {
+            "mode": "flight",
+            "label": "Avion",
+            "role": "Vol international A/R",
+            "routes": ["CDG → XXX (aller-retour)"],
+            "operators": [{ "name": "Air France", "url": "https://www.airfrance.fr/" }],
+            "estimatedBudgetEur": 700,
+            "tips": "Conseil court."
+          }
+        ],
+        "typicalStops": "Direct ou 1 escale",
+        "avgFlightDuration": "3h30 - 5h00",
+        "estimatedPricePerPersonEur": { "min": 250, "max": 450 },
+        "flightChoiceRationale": "Explication en 2 phrases du choix des aéroports et compagnies.",
+        "bookingTip": "Conseil court sur les billets d'avion."
+      },
+      "budgetEstimateEur": {
+        "flightsTotal": 700,
+        "accommodationTotal": 1200,
+        "localTransportTotal": 450,
+        "activitiesAndFoodTotal": 850,
+        "grandTotal": 3200
+      },
+      "days": [
+        {
+          "dayNumber": 1,
+          "title": "Titre de la journée",
+          "locationName": "Ville / Étape",
+          "summary": "Résumé de l'étape en 1 à 2 phrases.",
+          "coordinates": { "lat": 45.7640, "lng": 4.8357 },
+          "travelTime": "1h30 (110 km)",
+          "transferFromPrev": { "mode": "flight | train | car | ferry", "label": "Vol / Train / Voiture" },
+          "activities": [],
+          "toAvoid": [],
+          "meals": { "lunch": [], "dinner": [] },
+          "accommodationOptions": []
+        }
+      ]
+    }
+  ],
+  "checklist": [
+    { "category": "Documents & Logistique", "items": ["Élément 1", "Élément 2"] }
+  ],
+  "eventsAndFestivals": [],
+  "advanceBookingAlerts": [],
+  "majorDisruptiveEvents": []
+}
+\`\`\`
+
+Vérifie bien que "circuits" contient 3 objets complets et que chaque circuit contient ${criteria.durationDays} jours dans "days" avec de vraies coordonnées GPS numériques (lat, lng).`;
+}
+
+/**
+ * Mode 2 temps (Phase 2) : génère le détail complet jour par jour UNIQUEMENT pour le circuit choisi.
+ */
+export function buildCircuitDetailExpansionPrompt(criteria, circuit) {
+  const daysOutline = (circuit?.days || [])
+    .map((d) => `J${d.dayNumber} — ${d.locationName} : ${d.title} (${d.summary || ''})`)
+    .join('\n');
+  const hotelStandingsText =
+    Array.isArray(criteria?.hotelStandings) && criteria.hotelStandings.length > 0
+      ? criteria.hotelStandings.join(', ')
+      : 'Confort (3★)';
+  const accomTypes = Array.isArray(criteria?.accommodations) && criteria.accommodations.length > 0
+    ? criteria.accommodations.join(', ')
+    : 'Hôtel, Gîte / Appartement';
+  const diningStylesText =
+    Array.isArray(criteria?.diningStyles) && criteria.diningStyles.length > 0
+      ? criteria.diningStyles.join(', ')
+      : 'Cuisine familiale / Bistrot';
+
+  return `Tu es un expert en création de voyages sur mesure.
+Complète MAINTENANT le détail jour par jour (activités, hébergements, restaurants et conseils) UNIQUEMENT pour le circuit choisi ci-dessous :
+- Destination : ${criteria?.destination || ''}
+- Circuit choisi : "${circuit?.title || ''}" (${circuit?.style || ''}, id="${circuit?.id || 'classique'}")
+- Dates : du ${formatDateFr(criteria?.startDate)} au ${formatDateFr(criteria?.endDate)} (${circuit?.days?.length || criteria?.durationDays || 10} jours)
+- Voyageurs : ${criteria?.adults || 2} adulte(s)${criteria?.childrenAges?.length ? ` + ${criteria.childrenAges.length} enfant(s)` : ''}
+- Hébergements souhaités : ${accomTypes} (Gamme : ${hotelStandingsText})
+- Restauration souhaitée : ${diningStylesText}
+
+ÉTAPES FIXÉES DU CIRCUIT (conserve ces dayNumber, locationName, coordinates et transferFromPrev) :
+${daysOutline}
+
+RÈGLES ANTI-INVENTION :
+- Propose 3 à 4 vrais hébergements par nuitée (sauf le dernier jour retour), des activités concrètes (avec isPaid, estimatedPricePerPersonEur, providerName, providerUrl, photoQuery), et 2 à 3 vrais restaurants pour midi et soir.
+- Laisse rating: "", reviewSnippet: "" et url: "" si tu n'as pas vérifié l'information en ligne (NE JAMAIS INVENTER).
+- Laisse toAvoid: [] s'il n'y a aucun piège notable ce jour-là (0 à 2 max).
+
+IMPORTANT : Réponds UNIQUEMENT avec un bloc JSON valide (\`\`\`json ... \`\`\`) respectant EXACTEMENT cette structure :
+\`\`\`json
+{
+  "circuitId": "${circuit?.id || 'classique'}",
+  "changeSummary": "Détail complet jour par jour généré pour ${circuit?.title || 'ce circuit'}",
+  "circuitPatch": {
+    "days": [
+      {
+        "dayNumber": 1,
+        "locationName": "Ville étape",
+        "title": "Titre du jour",
+        "summary": "Résumé détaillé",
+        "travelTime": "2h00 (140 km)",
+        "transferFromPrev": { "mode": "flight | train | car | ferry", "label": "Vol / TGV / Voiture" },
+        "coordinates": { "lat": 0.0, "lng": 0.0 },
+        "logisticsTip": "Conseil pratique",
+        "activities": [
+          { "title": "Nom visite", "isPaid": true, "isMajorExpense": false, "estimatedPricePerPersonEur": 20, "providerName": "", "providerUrl": "", "providers": [], "rating": "", "reviewSnippet": "", "photoQuery": "Site" }
+        ],
+        "toAvoid": [],
+        "meals": {
+          "lunch": [{ "name": "Restaurant", "cuisine": "Locale", "priceRangeEur": "15–25 €/pers", "url": "", "rating": "", "reviewSnippet": "" }],
+          "dinner": [{ "name": "Restaurant", "cuisine": "Locale", "priceRangeEur": "20–35 €/pers", "url": "", "rating": "", "reviewSnippet": "" }]
+        },
+        "accommodationOptions": [
+          { "name": "Nom Hôtel", "type": "Hôtel", "standing": "3★", "roomConfig": "1 chambre double", "estimatedNightEur": 120, "websiteUrl": "", "rating": "", "reviewSnippet": "" }
+        ]
+      }
+    ]
+  }
+}
+\`\`\``;
 }
 
 /**

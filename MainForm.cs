@@ -1149,6 +1149,25 @@ public sealed class MainForm : Form
                 return;
             }
 
+            if (msgType == "check_urls_batch")
+            {
+                requestId = root.TryGetProperty("requestId", out var reqIdProp) ? reqIdProp.GetString() ?? string.Empty : string.Empty;
+                var urlList = new List<string>();
+                if (root.TryGetProperty("urls", out var urlsProp) && urlsProp.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var item in urlsProp.EnumerateArray())
+                    {
+                        var u = item.GetString();
+                        if (!string.IsNullOrWhiteSpace(u) && urlList.Count < 40)
+                        {
+                            urlList.Add(u.Trim());
+                        }
+                    }
+                }
+                await HandleCheckUrlsBatchAsync(core, requestId, urlList);
+                return;
+            }
+
             if (msgType != "http_proxy")
             {
                 return;
@@ -1226,7 +1245,7 @@ public sealed class MainForm : Form
                 openFolder = true,
                 appUpdate = true,
                 manualPath = _userManualPath,
-                version = "2.9.1"
+                version = "2.11.2"
             }));
         }
         catch
@@ -1260,7 +1279,7 @@ public sealed class MainForm : Form
 
     private async Task HandleCheckAppUpdateAsync(CoreWebView2 core, string requestId)
     {
-        const string currentVersion = "2.9.1";
+        const string currentVersion = "2.11.2";
         const string latestUrl = "https://github.com/adon-lab/cap_escales_windows/releases/latest";
         try
         {
@@ -1407,7 +1426,7 @@ public sealed class MainForm : Form
             var tempExe = currentExe + ".new";
             using (var dlClient = new HttpClient { Timeout = TimeSpan.FromMinutes(5) })
             {
-                dlClient.DefaultRequestHeaders.UserAgent.ParseAdd("CapEtEscales-Windows/2.9.1");
+                dlClient.DefaultRequestHeaders.UserAgent.ParseAdd("CapEtEscales-Windows/2.11.2");
                 using var resp = await dlClient.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead);
                 resp.EnsureSuccessStatusCode();
                 await using var src = await resp.Content.ReadAsStreamAsync();
@@ -1451,6 +1470,70 @@ public sealed class MainForm : Form
                 error = ex.Message
             }));
         }
+    }
+
+    private static async Task HandleCheckUrlsBatchAsync(CoreWebView2 core, string requestId, List<string> urls)
+    {
+        var results = new System.Collections.Concurrent.ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        using var checkClient = new HttpClient { Timeout = TimeSpan.FromSeconds(6) };
+        checkClient.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) CapEtEscales/2.11.2");
+        using var sem = new SemaphoreSlim(6);
+
+        var tasks = urls.Distinct(StringComparer.OrdinalIgnoreCase).Take(40).Select(async url =>
+        {
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+                (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+            {
+                results[url] = "dead";
+                return;
+            }
+            await sem.WaitAsync();
+            try
+            {
+                using var req = new HttpRequestMessage(HttpMethod.Head, uri);
+                using var resp = await checkClient.SendAsync(req, HttpCompletionOption.ResponseHeadersRead);
+                var code = (int)resp.StatusCode;
+                if (code == 405)
+                {
+                    using var getReq = new HttpRequestMessage(HttpMethod.Get, uri);
+                    using var getResp = await checkClient.SendAsync(getReq, HttpCompletionOption.ResponseHeadersRead);
+                    code = (int)getResp.StatusCode;
+                }
+                if (code >= 200 && code < 400)
+                {
+                    results[url] = "ok";
+                }
+                else if (code == 404 || code == 410)
+                {
+                    results[url] = "dead";
+                }
+                else
+                {
+                    results[url] = "unverified";
+                }
+            }
+            catch (HttpRequestException hre) when (hre.InnerException is System.Net.Sockets.SocketException se && se.SocketErrorCode == System.Net.Sockets.SocketError.HostNotFound)
+            {
+                results[url] = "dead";
+            }
+            catch
+            {
+                results[url] = "unverified";
+            }
+            finally
+            {
+                sem.Release();
+            }
+        });
+
+        await Task.WhenAll(tasks);
+        core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+        {
+            type = "check_urls_batch_result",
+            requestId,
+            ok = true,
+            results
+        }));
     }
 
     private static string EnsureUserManualDocxNextToExecutable()

@@ -18,6 +18,48 @@ function haversineKm(a, b) {
 
 const OSRM_ROUTE_CACHE = new Map();
 
+function classifySegmentMode(fromDay, toDay, distKm) {
+  const mode = String(toDay?.transferFromPrev?.mode || '').trim().toLowerCase();
+  const text = `${toDay?.transferFromPrev?.label || ''} ${toDay?.travelTime || ''} ${toDay?.title || ''}`.toLowerCase();
+  if (mode === 'flight' || mode === 'plane' || mode === 'air' || /\b(vol|avion|aérien|aerien)\b/.test(text) || distKm > 1500) {
+    return 'flight';
+  }
+  if (mode === 'train' || mode === 'rail' || /\b(tgv|train|shinkansen|eurostar|thalys|ferroviaire)\b/.test(text)) {
+    return 'train';
+  }
+  if (mode === 'ferry' || mode === 'boat' || mode === 'cruise' || /\b(ferry|bateau|traversée|traversee|croisière|croisiere|navire)\b/.test(text)) {
+    return 'ferry';
+  }
+  return 'road';
+}
+
+function buildCurvedArcCoords(from, to, steps = 28) {
+  const lat1 = from[0];
+  const lng1 = from[1];
+  const lat2 = to[0];
+  const lng2 = to[1];
+  const dLat = lat2 - lat1;
+  const dLng = lng2 - lng1;
+  const dist = Math.hypot(dLat, dLng) || 1;
+  // Courbure proportionnelle à la distance (perpendiculaire au segment)
+  const curveOffset = Math.min(4.5, dist * 0.18);
+  const nx = -dLng / dist;
+  const ny = dLat / dist;
+  const midLat = (lat1 + lat2) / 2 + nx * curveOffset;
+  const midLng = (lng1 + lng2) / 2 + ny * curveOffset;
+
+  const coords = [];
+  for (let i = 0; i <= steps; i += 1) {
+    const t = i / steps;
+    const inv = 1 - t;
+    coords.push([
+      inv * inv * lat1 + 2 * inv * t * midLat + t * t * lat2,
+      inv * inv * lng1 + 2 * inv * t * midLng + t * t * lng2
+    ]);
+  }
+  return coords;
+}
+
 const DAY_ROUTE_COLORS = [
   '#0b6e99',
   '#e05a47',
@@ -38,7 +80,7 @@ export class MapController {
     this.containerId = containerId;
     this.map = null;
     this.baseLayers = null;
-    this.activeProvider = 'osm';
+    this.activeProvider = 'google';
     this.onProviderChange = null;
     this.layerGroup = null;
     this.routeLayerGroup = null;
@@ -130,6 +172,11 @@ export class MapController {
       maxZoom: 17
     });
 
+    const cartoVoyager = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; CARTO',
+      maxZoom: 19
+    });
+
     const googlePlan = L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&hl=fr&x={x}&y={y}&z={z}', {
       subdomains: ['0', '1', '2', '3'],
       attribution: '&copy; Google Maps',
@@ -145,6 +192,7 @@ export class MapController {
     this.baseLayers = {
       osm: osmStandard,
       osmFrance,
+      cartoVoyager,
       openTopo,
       google: googlePlan,
       googleSat
@@ -159,11 +207,12 @@ export class MapController {
     L.control
       .layers(
         {
+          'Google Maps (Plan FR)': googlePlan,
+          'Google Maps (Satellite)': googleSat,
+          'CartoDB Voyager': cartoVoyager,
           'OpenStreetMap': osmStandard,
           'OSM France (clair)': osmFrance,
-          'Relief (Topo)': openTopo,
-          'Google Maps (Plan)': googlePlan,
-          'Google Maps (Satellite)': googleSat
+          'Relief (Topo)': openTopo
         },
         null,
         { position: 'topright' }
@@ -247,59 +296,99 @@ export class MapController {
       const latLng = [lat, lng];
       const dayColor = DAY_ROUTE_COLORS[idx % DAY_ROUTE_COLORS.length];
       validPoints.push(latLng);
-      validDays.push({ ...day, latLng, color: dayColor });
+      validDays.push({ ...day, latLng, color: dayColor, isEndpoint: idx === 0 || idx === days.length - 1 });
+    });
 
-      const isEndpoint = idx === 0 || idx === days.length - 1;
+    // Regrouper les nuits consécutives au même endroit (< 1.5 km) pour éviter l'empilement des marqueurs
+    const clusters = [];
+    validDays.forEach((day) => {
+      const prevCluster = clusters[clusters.length - 1];
+      if (prevCluster && haversineKm(prevCluster.latLng, day.latLng) < 1.5) {
+        prevCluster.days.push(day);
+        if (day.isEndpoint) prevCluster.isEndpoint = true;
+      } else {
+        clusters.push({
+          days: [day],
+          latLng: day.latLng,
+          color: day.color,
+          isEndpoint: day.isEndpoint
+        });
+      }
+    });
+
+    clusters.forEach((cluster) => {
+      const firstDay = cluster.days[0];
+      const lastDay = cluster.days[cluster.days.length - 1];
+      const isRange = cluster.days.length > 1;
+      const pinText = isRange ? `${firstDay.dayNumber}–${lastDay.dayNumber}` : `${firstDay.dayNumber}`;
+      const iconWidth = isRange ? Math.max(36, 20 + pinText.length * 7) : 30;
       const icon = L.divIcon({
         className: 'custom-map-pin-wrapper',
-        html: `<div class="custom-map-pin ${isEndpoint ? 'custom-map-pin--airport' : ''}" style="background:${dayColor};border-color:#ffffff;">${day.dayNumber}</div>`,
-        iconSize: [30, 30],
-        iconAnchor: [15, 15],
+        html: `<div class="custom-map-pin ${cluster.isEndpoint ? 'custom-map-pin--airport' : ''} ${isRange ? 'custom-map-pin--range' : ''}" style="background:${cluster.color};border-color:#ffffff;">${pinText}</div>`,
+        iconSize: [iconWidth, 30],
+        iconAnchor: [Math.round(iconWidth / 2), 15],
         popupAnchor: [0, -14]
       });
 
-      const marker = L.marker(latLng, { icon });
+      const marker = L.marker(cluster.latLng, { icon });
+      const popupRows = cluster.days
+        .map(
+          (d) => `
+          <div style="padding:3px 0;border-bottom:1px solid #edf2f7;">
+            <div style="font-size:11px;font-weight:700;color:${d.color};text-transform:uppercase;">Jour ${d.dayNumber} • ${escapeHtml(d.locationName)}</div>
+            <div style="font-weight:700;font-size:12.5px;color:#152530;">${escapeHtml(d.title)}</div>
+          </div>`
+        )
+        .join('');
       const popupHtml = `
-        <div style="min-width:210px;font-family:Inter,Segoe UI,sans-serif;">
-          <div style="font-size:11px;font-weight:700;color:${dayColor};text-transform:uppercase;">Jour ${day.dayNumber} • ${escapeHtml(day.locationName)}</div>
-          <div style="font-weight:700;font-size:13px;margin:3px 0;color:#152530;">${escapeHtml(day.title)}</div>
-          <div style="font-size:12px;color:#4a5e6d;">Trajet : ${escapeHtml(day.travelTime)}</div>
+        <div style="min-width:215px;max-height:220px;overflow-y:auto;font-family:Inter,Segoe UI,sans-serif;">
+          ${popupRows}
+          <div style="font-size:11.5px;color:#4a5e6d;margin-top:4px;">Trajet : ${escapeHtml(firstDay.travelTime)}</div>
         </div>
       `;
       marker.bindPopup(popupHtml);
 
       if (typeof onMarkerClick === 'function') {
-        marker.on('click', () => onMarkerClick(day.dayNumber));
+        marker.on('click', () => onMarkerClick(firstDay.dayNumber));
       }
 
       marker.addTo(this.layerGroup);
-      this.markersByDay.set(day.dayNumber, marker);
+      cluster.days.forEach((d) => {
+        this.markersByDay.set(d.dayNumber, marker);
+      });
     });
 
     this.currentDays = validDays;
     this.renderDayLegend(validDays);
 
-    // Tracé initial immédiat (0 latence) avec une couleur distincte par jour
+    // Tracé initial immédiat (0 latence) différencié selon le mode (vol / train / ferry / route)
     if (validDays.length >= 2) {
       for (let i = 0; i < validDays.length - 1; i += 1) {
         const a = validDays[i];
         const b = validDays[i + 1];
-        const color = DAY_ROUTE_COLORS[i % DAY_ROUTE_COLORS.length];
-        const halo = L.polyline([a.latLng, b.latLng], {
+        const distKm = haversineKm(a.latLng, b.latLng);
+        if (distKm < 0.3) continue;
+        const segMode = classifySegmentMode(a, b, distKm);
+        const coords = segMode === 'flight' ? buildCurvedArcCoords(a.latLng, b.latLng) : [a.latLng, b.latLng];
+        const color = segMode === 'flight' ? '#e86a50' : segMode === 'train' ? '#7c3aed' : segMode === 'ferry' ? '#0284c7' : DAY_ROUTE_COLORS[i % DAY_ROUTE_COLORS.length];
+        const dashArray = segMode === 'flight' ? '6, 8' : segMode === 'train' ? '10, 6' : segMode === 'ferry' ? '3, 7' : '8, 7';
+        const modePrefix = segMode === 'flight' ? '✈️ Vol' : segMode === 'train' ? '🚆 Train' : segMode === 'ferry' ? '⛴️ Bateau' : '🚗 Route';
+
+        const halo = L.polyline(coords, {
           color: '#ffffff',
           weight: 6.5,
           opacity: 0.72
         }).addTo(this.routeLayerGroup);
-        const fallbackLine = L.polyline([a.latLng, b.latLng], {
+        const fallbackLine = L.polyline(coords, {
           color,
           weight: 3.5,
           opacity: 0.88,
-          dashArray: '8, 7'
+          dashArray
         }).addTo(this.routeLayerGroup);
-        fallbackLine.bindTooltip(`J${a.dayNumber} → J${b.dayNumber} : ${a.locationName} → ${b.locationName}`, {
+        fallbackLine.bindTooltip(`${modePrefix} J${a.dayNumber} → J${b.dayNumber} : ${a.locationName} → ${b.locationName}`, {
           sticky: true
         });
-        this.currentRoutePolylines.push({ line: fallbackLine, halo, isAir: false });
+        this.currentRoutePolylines.push({ line: fallbackLine, halo, isAir: segMode === 'flight' });
       }
     }
 
@@ -314,15 +403,14 @@ export class MapController {
   }
 
   /**
-   * Charge en arrière-plan le vrai tracé routier via OSRM pour chaque bloc routier (< 1800 km),
-   * tout en conservant un tracé aérien en pointillés corail pour les grands sauts.
+   * Charge en arrière-plan le vrai tracé routier via OSRM uniquement pour les étapes routières,
+   * et conserve un arc courbé pour les vols et des pointillés distincts pour trains/ferries.
    */
   async loadDetailedRoadGeometryAsync(validDays) {
     if (!this.map || !Array.isArray(validDays) || validDays.length < 2) return;
     const L = window.L;
     const seq = ++this.routeSeq;
 
-    // Découpe les points en segments routiers vs sauts aériens (> 1800 km)
     const segments = [];
     for (let i = 0; i < validDays.length - 1; i += 1) {
       const fromDay = validDays[i];
@@ -330,12 +418,14 @@ export class MapController {
       const from = fromDay.latLng;
       const to = toDay.latLng;
       const distKm = haversineKm(from, to);
-      if (distKm < 0.3) continue; // même ville
+      if (distKm < 0.3) continue;
+      const segMode = classifySegmentMode(fromDay, toDay, distKm);
       segments.push({
         from,
         to,
-        isAir: distKm > 1800,
-        color: DAY_ROUTE_COLORS[i % DAY_ROUTE_COLORS.length],
+        segMode,
+        isAir: segMode === 'flight',
+        color: segMode === 'flight' ? '#e86a50' : segMode === 'train' ? '#7c3aed' : segMode === 'ferry' ? '#0284c7' : DAY_ROUTE_COLORS[i % DAY_ROUTE_COLORS.length],
         fromDay: fromDay.dayNumber,
         toDay: toDay.dayNumber,
         fromName: fromDay.locationName || '',
@@ -346,13 +436,21 @@ export class MapController {
 
     const resolvedPolylines = [];
     for (const seg of segments) {
-      if (seg.isAir) {
-        resolvedPolylines.push({ ...seg, coords: [seg.from, seg.to], isAir: true });
+      if (seg.segMode === 'flight') {
+        resolvedPolylines.push({ ...seg, coords: buildCurvedArcCoords(seg.from, seg.to), dashArray: '6, 8' });
+        continue;
+      }
+      if (seg.segMode === 'train') {
+        resolvedPolylines.push({ ...seg, coords: [seg.from, seg.to], dashArray: '10, 6' });
+        continue;
+      }
+      if (seg.segMode === 'ferry') {
+        resolvedPolylines.push({ ...seg, coords: [seg.from, seg.to], dashArray: '3, 7' });
         continue;
       }
       const cacheKey = `${seg.from[0].toFixed(4)},${seg.from[1].toFixed(4)}->${seg.to[0].toFixed(4)},${seg.to[1].toFixed(4)}`;
       if (OSRM_ROUTE_CACHE.has(cacheKey)) {
-        resolvedPolylines.push({ ...seg, coords: OSRM_ROUTE_CACHE.get(cacheKey), isAir: false });
+        resolvedPolylines.push({ ...seg, coords: OSRM_ROUTE_CACHE.get(cacheKey), dashArray: null });
         continue;
       }
       try {
@@ -364,13 +462,13 @@ export class MapController {
         if (Array.isArray(rawCoords) && rawCoords.length >= 2) {
           const latLngs = rawCoords.map(([lng, lat]) => [lat, lng]);
           OSRM_ROUTE_CACHE.set(cacheKey, latLngs);
-          resolvedPolylines.push({ ...seg, coords: latLngs, isAir: false });
+          resolvedPolylines.push({ ...seg, coords: latLngs, dashArray: null });
           continue;
         }
       } catch {
         // Repli silencieux sur ligne droite si hors ligne ou île sans route
       }
-      resolvedPolylines.push({ ...seg, coords: [seg.from, seg.to], isAir: false, dashed: true });
+      resolvedPolylines.push({ ...seg, coords: [seg.from, seg.to], dashArray: '8, 7' });
     }
 
     if (seq !== this.routeSeq || !this.map) return;
@@ -381,19 +479,20 @@ export class MapController {
     const roadWeight = zoom >= 10 ? 5 : 3.5;
 
     resolvedPolylines.forEach((seg) => {
-      const baseWeight = seg.isAir ? 3 : roadWeight;
+      const baseWeight = seg.segMode === 'road' ? roadWeight : 3.2;
+      const modePrefix = seg.segMode === 'flight' ? '✈️ Vol' : seg.segMode === 'train' ? '🚆 Train' : seg.segMode === 'ferry' ? '⛴️ Bateau' : '🚗 Route';
       const halo = L.polyline(seg.coords, {
         color: '#ffffff',
         weight: baseWeight + 3,
         opacity: 0.78
       }).addTo(this.routeLayerGroup);
       const line = L.polyline(seg.coords, {
-        color: seg.color || (seg.isAir ? '#e86a50' : '#0b6e99'),
+        color: seg.color || '#0b6e99',
         weight: baseWeight,
         opacity: 0.92,
-        dashArray: seg.isAir ? '6, 8' : seg.dashed ? '8, 7' : null
+        dashArray: seg.dashArray
       }).addTo(this.routeLayerGroup);
-      line.bindTooltip(`J${seg.fromDay} → J${seg.toDay} : ${seg.fromName} → ${seg.toName}`, {
+      line.bindTooltip(`${modePrefix} J${seg.fromDay} → J${seg.toDay} : ${seg.fromName} → ${seg.toName}`, {
         sticky: true
       });
       this.currentRoutePolylines.push({ line, halo, isAir: seg.isAir });

@@ -41,11 +41,12 @@ export function validateTripCriteria(criteria) {
       errors.push('La date de départ ne peut pas être antérieure à aujourd\'hui.');
     }
 
-    const duration = diffDaysIso(criteria.startDate, criteria.endDate);
-    if (duration < 2) {
-      errors.push('La date de retour doit être au moins 2 jours après la date de départ.');
-    } else if (duration > 45) {
-      errors.push('La durée maximale prise en charge est de 45 jours.');
+    const nights = diffDaysIso(criteria.startDate, criteria.endDate);
+    const duration = nights + 1;
+    if (nights < 1) {
+      errors.push('La date de retour doit être postérieure à la date de départ.');
+    } else if (duration > 46) {
+      errors.push('La durée maximale prise en charge est de 46 jours.');
     }
   }
 
@@ -269,11 +270,55 @@ export function validateAndNormalizePlan(rawPlan) {
     throw new Error('La réponse générée est vide ou invalide.');
   }
 
-  if (!Array.isArray(rawPlan.circuits) || rawPlan.circuits.length === 0) {
+  let sourcePlan = rawPlan;
+  const pickCircuitsArray = (obj) => {
+    if (!obj || typeof obj !== 'object') return null;
+    if (Array.isArray(obj.circuits) && obj.circuits.length > 0) return obj.circuits;
+    const aliases = ['itineraries', 'trips', 'propositions', 'voyages', 'options', 'routes'];
+    for (const key of aliases) {
+      const candidate = obj[key];
+      if (
+        Array.isArray(candidate) &&
+        candidate.length > 0 &&
+        candidate.some((c) => c && typeof c === 'object' && (Array.isArray(c.days) || c.title))
+      ) {
+        return candidate;
+      }
+    }
+    return null;
+  };
+
+  let rawCircuits = null;
+  if (Array.isArray(rawPlan)) {
+    if (rawPlan.some((c) => c && typeof c === 'object' && (Array.isArray(c.days) || c.title))) {
+      rawCircuits = rawPlan;
+      sourcePlan = { circuits: rawCircuits };
+    }
+  } else {
+    rawCircuits = pickCircuitsArray(sourcePlan);
+    if (!rawCircuits) {
+      const wrappers = ['plan', 'tripPlan', 'voyage', 'data', 'result', 'response'];
+      for (const w of wrappers) {
+        const sub = rawPlan[w];
+        if (sub && typeof sub === 'object' && !Array.isArray(sub)) {
+          const found = pickCircuitsArray(sub);
+          if (found) {
+            sourcePlan = sub;
+            rawCircuits = found;
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  if (!Array.isArray(rawCircuits) || rawCircuits.length === 0) {
     throw new Error('Aucun circuit n\'a été trouvé dans la réponse.');
   }
 
-  const circuits = rawPlan.circuits.map((circuit, index) => {
+  rawPlan = sourcePlan;
+
+  const circuits = rawCircuits.map((circuit, index) => {
     const days = Array.isArray(circuit.days) ? circuit.days : [];
     if (days.length === 0) {
       throw new Error(`Le circuit "${circuit.title || index + 1}" ne contient aucune journée détaillée.`);
@@ -285,11 +330,19 @@ export function validateAndNormalizePlan(rawPlan) {
         dayNumber: Number(day.dayNumber) || dIdx + 1,
         title: day.title || `Jour ${dIdx + 1}`,
         locationName: day.locationName || rawPlan.destination || 'Étape',
+        summary: String(day.summary || '').trim(),
         coordinates: {
           lat: Number(day.coordinates?.lat) || 0,
           lng: Number(day.coordinates?.lng) || 0
         },
         travelTime: day.travelTime || 'Sur place',
+        transferFromPrev:
+          day.transferFromPrev && typeof day.transferFromPrev === 'object'
+            ? {
+                mode: String(day.transferFromPrev.mode || '').trim().toLowerCase(),
+                label: String(day.transferFromPrev.label || '').trim()
+              }
+            : null,
         activities: Array.isArray(day.activities) ? day.activities.map(normalizeActivityItem) : [],
         toAvoid: normalizeToAvoidList(day.toAvoid || day.avoidList),
         meals: {
@@ -355,6 +408,9 @@ export function validateAndNormalizePlan(rawPlan) {
       style: circuit.style || `Option ${index + 1}`,
       title: circuit.title || `Circuit ${index + 1}`,
       tagline: circuit.tagline || '',
+      isOverviewOnly:
+        normalizedDays.length > 0 &&
+        normalizedDays.every((d) => d.activities.length === 0 && d.accommodationOptions.length === 0),
       highlights: Array.isArray(circuit.highlights) ? circuit.highlights : [],
       totalDistanceKm: Math.max(0, Number(circuit.totalDistanceKm) || 0),
       pace: circuit.pace || 'Équilibré',
@@ -381,6 +437,7 @@ export function validateAndNormalizePlan(rawPlan) {
           min: Math.max(0, Number(circuit.flightPlan?.estimatedPricePerPersonEur?.min) || 0),
           max: Math.max(0, Number(circuit.flightPlan?.estimatedPricePerPersonEur?.max) || 0)
         },
+        flightChoiceRationale: String(circuit.flightPlan?.flightChoiceRationale || '').trim(),
         bookingTip: circuit.flightPlan?.bookingTip || ''
       },
       budgetEstimateEur: {

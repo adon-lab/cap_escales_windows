@@ -23,12 +23,26 @@ import {
   resolveTourOperatorUrl,
   sanitizeExternalUrl
 } from '../services/bookingLinks.js';
-import { buildDeepToursSearchPrompt } from '../services/geminiApi.js';
+import {
+  applyCircuitPatchToPlan,
+  buildCircuitDetailExpansionPrompt,
+  buildDeepToursSearchPrompt,
+  parseCircuitPatchJson
+} from '../services/geminiApi.js';
 import { getWebAiAssistant, store } from '../state/store.js';
 import { escapeHtml, formatDateFr, formatEur, formatTravelersSummary } from '../utils/formatters.js';
 import { parseDeepToursJson } from '../utils/validators.js';
 
 const STYLE_TAG_CLASSES = ['tag-ocean', 'tag-lagoon', 'tag-coral'];
+
+function isCircuitOverviewOnly(circuit) {
+  if (!circuit || !Array.isArray(circuit.days) || circuit.days.length === 0) return false;
+  return circuit.days.every(
+    (d) =>
+      (!Array.isArray(d.activities) || d.activities.length === 0) &&
+      (!Array.isArray(d.accommodationOptions) || d.accommodationOptions.length === 0)
+  );
+}
 
 const EXTERNAL_LINK_SVG = `<svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>`;
 
@@ -664,8 +678,8 @@ export function renderOrganizedToursComparison(
 function renderVerifiedReviewBlock(item, placeName, locationName, destination, category = 'activity') {
   const rev = buildVerifiedReviewsLinks(placeName, locationName, destination, category);
   const ratingHtml = item?.rating
-    ? `<span class="review-rating-pill" title="Note basée sur des avis de voyageurs validés (> 50 avis)">★ ${escapeHtml(item.rating)}</span>`
-    : '';
+    ? `<span class="review-rating-pill" title="Note basée sur des avis de voyageurs validés">★ ${escapeHtml(item.rating)}</span>`
+    : `<span class="review-unverified-pill" title="Note non vérifiée automatiquement — consultez les avis réels via les liens à droite">Avis non vérifié</span>`;
   const snippetHtml = item?.reviewSnippet ? `<span class="review-snippet-text">« ${escapeHtml(item.reviewSnippet)} »</span>` : '';
   return `
     <div class="verified-reviews-row">
@@ -1079,7 +1093,9 @@ export function renderCircuitsTab({
   onOpenCustomBookingForDay,
   onEditCustomBooking,
   onDeleteCustomBooking,
-  onPreviewAttachment
+  onPreviewAttachment,
+  onCircuitExpanded = null,
+  onToast = () => {}
 }) {
   const totalTravelers = Math.max(1, criteria.adults + criteria.childrenAges.length);
 
@@ -1089,6 +1105,7 @@ export function renderCircuitsTab({
       const isSelected = circuit.id === selectedCircuit.id;
       const tagClass = STYLE_TAG_CLASSES[idx % STYLE_TAG_CLASSES.length];
       const perPerson = circuit.budgetEstimateEur.grandTotal / totalTravelers;
+      const cardIsOverview = isCircuitOverviewOnly(circuit);
 
       return `
         <article class="circuit-card ${isSelected ? 'selected' : ''}" data-circuit-id="${escapeHtml(circuit.id)}" data-circuit-idx="${idx % 4}" tabindex="0" role="button" aria-pressed="${isSelected}">
@@ -1119,6 +1136,17 @@ export function renderCircuitsTab({
               <strong>${escapeHtml(circuit.weatherBadge)}</strong>
             </div>
           </div>
+          ${
+            cardIsOverview
+              ? `
+            <div class="circuit-card-expand-wrap no-print">
+              <button type="button" class="btn btn-coral btn-sm btn-full js-card-expand-circuit" data-circuit-id="${escapeHtml(circuit.id)}">
+                🔍 Rechercher le détail de ce circuit
+              </button>
+            </div>
+          `
+              : ''
+          }
         </article>
       `;
     })
@@ -1132,6 +1160,24 @@ export function renderCircuitsTab({
         e.preventDefault();
         activate();
       }
+    });
+  });
+
+  cardsContainer.querySelectorAll('.js-card-expand-circuit').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const targetId = btn.dataset.circuitId;
+      if (targetId && targetId !== selectedCircuit.id) {
+        onSelectCircuit(targetId);
+      }
+      requestAnimationFrame(() => {
+        const expandEl = document.getElementById('overviewExpandCard');
+        if (expandEl) {
+          expandEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          expandEl.classList.add('is-highlighted');
+          setTimeout(() => expandEl.classList.remove('is-highlighted'), 1400);
+        }
+      });
     });
   });
 
@@ -1329,7 +1375,34 @@ export function renderCircuitsTab({
     }
 
     // 3b. Liste d'étapes en accordéon libre (Vue détaillée avec tiroirs escamotables)
-    timelineContainer.innerHTML = days
+    const selectedIsOverview = isCircuitOverviewOnly(selectedCircuit);
+    const expandBannerHtml = selectedIsOverview
+      ? `
+        <div id="overviewExpandCard" class="card overview-expand-card no-print">
+          <div class="overview-expand-head">
+            <span class="tag tag-ocean">Mode 2 temps — Aperçu léger</span>
+            <h4>⚡ Générer le détail complet uniquement pour ce circuit</h4>
+            <p class="field-meta">Les 3 circuits ont été générés en version légère pour plus de rapidité. Générez maintenant les hôtels, restaurants et visites jour par jour pour <strong>« ${escapeHtml(selectedCircuit.title)} »</strong>.</p>
+          </div>
+          <div class="deep-tours-actions-row">
+            <button type="button" id="btnLaunchExpandCircuit" class="btn btn-coral btn-sm">🚀 1. Générer le détail jour par jour dans mon IA</button>
+          </div>
+          <div id="expandCircuitStatus" class="field-meta" style="display:none;"></div>
+          <div class="personal-note-field" style="margin-top:8px;">
+            <label class="personal-note-field-label" for="textareaExpandCircuitImport">2. Collez ici la réponse de votre assistant IA</label>
+            <textarea id="textareaExpandCircuitImport" rows="4" placeholder="Collez ici la réponse générée par votre assistant IA pour ce circuit…"></textarea>
+          </div>
+          <div class="deep-tours-actions-row">
+            <button type="button" id="btnPasteExpandCircuit" class="btn btn-outline btn-sm">📋 Coller</button>
+            <button type="button" id="btnApplyExpandCircuit" class="btn btn-primary btn-sm">✅ Appliquer le détail au circuit</button>
+          </div>
+        </div>
+      `
+      : '';
+
+    timelineContainer.innerHTML =
+      expandBannerHtml +
+      days
       .map((day) => {
         const isActive = day.dayNumber === activeDayNum;
         const isExpanded = store.expandAllDays || store.expandedDays.has(day.dayNumber);
@@ -1420,10 +1493,14 @@ export function renderCircuitsTab({
 
             <div class="day-card-body">
               <div class="day-photos-strip no-print" data-photo-day="${day.dayNumber}" hidden></div>
-              <ul class="activity-list">
-                ${activitiesHtml}
-              </ul>
+              ${day.summary ? `<p class="day-overview-summary">${escapeHtml(day.summary)}</p>` : ''}
+              ${activitiesHtml ? `<ul class="activity-list">${activitiesHtml}</ul>` : ''}
               ${detailedDrawersHtml}
+              ${
+                selectedIsOverview && !activitiesHtml && !avoidDrawer && !mealsDrawer && !accomDrawer
+                  ? `<p class="day-overview-empty-hint no-print">Aperçu léger — cliquez sur <strong>« 🔍 Rechercher le détail de ce circuit »</strong> ci-dessus pour charger les visites, restaurants et hébergements.</p>`
+                  : ''
+              }
               <div class="day-quick-edit-bar no-print">
                 <button type="button" class="btn btn-outline btn-xs js-add-custom-booking-day" data-day-number="${day.dayNumber}" title="Ajouter directement sur cette journée : hébergement, restaurant, idée de visite, sortie ou chose à éviter">
                   + Ajouter sur ce jour (Hôtel, Resto, Visite, À éviter)
@@ -1567,6 +1644,66 @@ export function renderCircuitsTab({
           activeEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
       }
+    }
+
+    if (selectedIsOverview) {
+      const launchExpBtn = timelineContainer.querySelector('#btnLaunchExpandCircuit');
+      const statusExpEl = timelineContainer.querySelector('#expandCircuitStatus');
+      const textareaExpEl = timelineContainer.querySelector('#textareaExpandCircuitImport');
+      const pasteExpBtn = timelineContainer.querySelector('#btnPasteExpandCircuit');
+      const applyExpBtn = timelineContainer.querySelector('#btnApplyExpandCircuit');
+
+      launchExpBtn?.addEventListener('click', async () => {
+        const promptText = buildCircuitDetailExpansionPrompt(criteria, selectedCircuit);
+        const ai = getWebAiAssistant(store.settings?.preferredWebAi || 'gemini');
+        try {
+          await navigator.clipboard.writeText(promptText);
+        } catch {
+          // ignore
+        }
+        window.dispatchEvent(
+          new CustomEvent('cap:patch-ai-prompt-ready', {
+            detail: { prompt: promptText, providerId: ai.id }
+          })
+        );
+        if (!document.documentElement.classList.contains('is-android-app')) {
+          window.open(ai.url, '_blank', 'noopener,noreferrer');
+        }
+        if (statusExpEl) {
+          statusExpEl.style.display = 'block';
+          statusExpEl.textContent = `Demande copiée ! Collez-la dans ${ai.shortName} (Ctrl+V), puis collez la réponse ci-dessous.`;
+        }
+        onToast(`Demande de détail copiée ! ${ai.shortName} ouvert.`, 'success');
+      });
+
+      pasteExpBtn?.addEventListener('click', async () => {
+        try {
+          const clip = await navigator.clipboard.readText();
+          if (clip && textareaExpEl) {
+            textareaExpEl.value = clip;
+            onToast('Réponse collée depuis le presse-papiers.', 'info');
+          }
+        } catch {
+          textareaExpEl?.focus();
+        }
+      });
+
+      applyExpBtn?.addEventListener('click', () => {
+        try {
+          const patchObj = parseCircuitPatchJson(textareaExpEl?.value || '');
+          const { plan: updatedPlan } = applyCircuitPatchToPlan(plan, selectedCircuit.id, patchObj);
+          onToast('Détail complet appliqué au circuit !', 'success');
+          if (typeof onCircuitExpanded === 'function') {
+            onCircuitExpanded(updatedPlan);
+          }
+        } catch (err) {
+          if (statusExpEl) {
+            statusExpEl.style.display = 'block';
+            statusExpEl.textContent = err.message;
+          }
+          onToast(err.message, 'error');
+        }
+      });
     }
   };
 
