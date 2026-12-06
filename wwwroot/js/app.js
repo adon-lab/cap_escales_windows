@@ -193,6 +193,9 @@ class VacancesApp {
     this.syncTripTabsAvailability();
     this.switchTab('prepare', { scrollTop: false });
     this.notifyHostTripState();
+    this.latestUpdateInfo = null;
+    window.__capCheckAppUpdate = () => this.checkAppUpdate(false);
+    setTimeout(() => this.checkAppUpdate(true), 3500);
   }
 
   bindStickyHeaderHeightObserver() {
@@ -699,7 +702,9 @@ class VacancesApp {
             msg.type === 'save_pdf_file_result' ||
             msg.type === 'pick_folder_result' ||
             msg.type === 'open_folder_result' ||
-            msg.type === 'open_user_manual_result') &&
+            msg.type === 'open_user_manual_result' ||
+            msg.type === 'check_app_update_result' ||
+            msg.type === 'install_app_update_result') &&
           msg.requestId
         ) {
           const pending = this.pendingHostFileRequests.get(msg.requestId);
@@ -749,6 +754,77 @@ class VacancesApp {
         done({ ready: true, fileDialogs: false, htmlSave: false });
       }, timeoutMs);
     });
+  }
+
+  async checkAppUpdate(silent = false) {
+    const statusEl = document.getElementById('appUpdateStatus');
+    const bannerEl = document.getElementById('appUpdateBanner');
+    const bannerMsgEl = document.getElementById('appUpdateBannerMsg');
+    if (!silent && statusEl) {
+      statusEl.textContent = 'Recherche de mise à jour en cours…';
+    }
+    if (!window.chrome?.webview?.postMessage) {
+      if (!silent && statusEl) {
+        statusEl.textContent = 'Vérification disponible uniquement dans l’application installée.';
+      }
+      return;
+    }
+    const res = await this.requestHostFileAction({ type: 'check_app_update' });
+    if (!res || !res.ok) {
+      if (!silent) {
+        const errTxt = `Impossible de vérifier les mises à jour (${res?.error || 'hors ligne'}).`;
+        if (statusEl) statusEl.textContent = errTxt;
+        this.modalController.showToast(errTxt, 'warning');
+      }
+      return;
+    }
+    if (res.updateAvailable) {
+      this.latestUpdateInfo = res;
+      const msg = `La version v${res.latestVersion} est disponible (actuelle : v${res.currentVersion}).`;
+      if (bannerMsgEl) bannerMsgEl.textContent = msg;
+      if (bannerEl) bannerEl.hidden = false;
+      if (statusEl) {
+        statusEl.innerHTML = `<span>✨ <strong>v${res.latestVersion}</strong> disponible !</span>`;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn-primary btn-xs';
+        btn.textContent = '⬇️ Mettre à jour';
+        btn.addEventListener('click', () => this.installAppUpdate(res));
+        statusEl.appendChild(btn);
+      }
+      if (!silent) {
+        this.modalController.showToast(msg, 'info');
+      }
+    } else if (!silent) {
+      const upToDateMsg = `✅ Vous utilisez la dernière version (v${res.currentVersion}).`;
+      if (statusEl) statusEl.textContent = upToDateMsg;
+      this.modalController.showToast(upToDateMsg, 'success');
+    }
+  }
+
+  async installAppUpdate(info) {
+    if (!info) return;
+    const statusEl = document.getElementById('appUpdateStatus');
+    if (statusEl) {
+      statusEl.textContent = 'Téléchargement de la mise à jour en cours…';
+    }
+    this.modalController.showToast('Téléchargement de la mise à jour en cours…', 'info');
+    const res = await this.requestHostFileAction({
+      type: 'install_app_update',
+      downloadUrl: info.downloadUrl || '',
+      releaseUrl: info.releaseUrl || ''
+    });
+    if (!res || !res.ok) {
+      const errTxt = `Échec de la mise à jour : ${res?.error || 'erreur inconnue'}`;
+      if (statusEl) statusEl.textContent = errTxt;
+      this.modalController.showToast(errTxt, 'error');
+      return;
+    }
+    if (res.restarting) {
+      this.modalController.showToast('Mise à jour prête — redémarrage en cours…', 'success');
+    } else if (res.installing) {
+      this.modalController.showToast('Ouverture de l’installeur Android…', 'success');
+    }
   }
 
   requestHostFileAction(payload) {
@@ -1320,6 +1396,21 @@ class VacancesApp {
 
     document.getElementById('btnOpenHelp').addEventListener('click', () => {
       this.modalController.openHelpModal('start');
+    });
+
+    document.getElementById('btnCheckAppUpdate')?.addEventListener('click', () => {
+      this.checkAppUpdate(false);
+    });
+
+    document.getElementById('btnBannerInstallUpdate')?.addEventListener('click', () => {
+      if (this.latestUpdateInfo) {
+        this.installAppUpdate(this.latestUpdateInfo);
+      }
+    });
+
+    document.getElementById('btnBannerDismissUpdate')?.addEventListener('click', () => {
+      const banner = document.getElementById('appUpdateBanner');
+      if (banner) banner.hidden = true;
     });
 
     document.getElementById('btnOpenUserManualDocx')?.addEventListener('click', () => {

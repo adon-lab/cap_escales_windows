@@ -68,6 +68,7 @@ public final class ShareFileProvider extends ContentProvider {
         if (name.endsWith(".html") || name.endsWith(".htm")) return "text/html";
         if (name.endsWith(".docx")) return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
         if (name.endsWith(".pdf")) return "application/pdf";
+        if (name.endsWith(".apk")) return "application/vnd.android.package-archive";
         if (name.endsWith(".capescales") || name.endsWith(".json")) return "application/json";
         return "application/octet-stream";
     }

@@ -7828,6 +7828,75 @@ textarea.form-textarea:focus {
   border-color: #2c3a46;
 }
 
+/* ==========================================================================
+   Vérification & installation des mises à jour (GitHub Releases)
+   ========================================================================== */
+.app-update-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, #e6f4fb 0%, #f2f9fd 100%);
+  border: 1.5px solid var(--ocean-400);
+  color: var(--ocean-900);
+  box-shadow: var(--shadow-sm);
+}
+
+.app-update-banner-text {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.app-update-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--ocean-700);
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.app-update-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.help-update-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border-subtle);
+}
+
+.help-update-status {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+[data-theme="dark"] .app-update-banner {
+  background: linear-gradient(135deg, rgba(11, 110, 153, 0.28) 0%, #17232d 100%);
+  border-color: var(--ocean-500);
+  color: #e6f1f8;
+}
+
 .planning-day-info {
   display: flex;
   align-items: center;

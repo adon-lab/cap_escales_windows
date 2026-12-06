@@ -1133,6 +1133,22 @@ public sealed class MainForm : Form
                 return;
             }
 
+            if (msgType == "check_app_update")
+            {
+                requestId = root.TryGetProperty("requestId", out var reqIdProp) ? reqIdProp.GetString() ?? string.Empty : string.Empty;
+                await HandleCheckAppUpdateAsync(core, requestId);
+                return;
+            }
+
+            if (msgType == "install_app_update")
+            {
+                requestId = root.TryGetProperty("requestId", out var reqIdProp) ? reqIdProp.GetString() ?? string.Empty : string.Empty;
+                var downloadUrl = root.TryGetProperty("downloadUrl", out var dlProp) ? dlProp.GetString() ?? string.Empty : string.Empty;
+                var releaseUrl = root.TryGetProperty("releaseUrl", out var relProp) ? relProp.GetString() ?? string.Empty : string.Empty;
+                await HandleInstallAppUpdateAsync(core, requestId, downloadUrl, releaseUrl);
+                return;
+            }
+
             if (msgType != "http_proxy")
             {
                 return;
@@ -1208,13 +1224,220 @@ public sealed class MainForm : Form
                 pdfExport = true,
                 folderPicker = true,
                 openFolder = true,
+                appUpdate = true,
                 manualPath = _userManualPath,
-                version = "2.7.3"
+                version = "2.8.0"
             }));
         }
         catch
         {
             // Ignore si la WebView est déjà fermée
+        }
+    }
+
+    private static int CompareSemVer(string? a, string? b)
+    {
+        static int[] ParseParts(string? s)
+        {
+            if (string.IsNullOrWhiteSpace(s)) return new[] { 0, 0, 0 };
+            var clean = s.Trim().TrimStart('v', 'V').Split('-', '+')[0];
+            var segs = clean.Split('.');
+            var res = new int[3];
+            for (var i = 0; i < 3 && i < segs.Length; i++)
+            {
+                int.TryParse(segs[i], out res[i]);
+            }
+            return res;
+        }
+        var pa = ParseParts(a);
+        var pb = ParseParts(b);
+        for (var i = 0; i < 3; i++)
+        {
+            if (pa[i] != pb[i]) return pa[i].CompareTo(pb[i]);
+        }
+        return 0;
+    }
+
+    private async Task HandleCheckAppUpdateAsync(CoreWebView2 core, string requestId)
+    {
+        const string currentVersion = "2.8.0";
+        const string apiUrl = "https://api.github.com/repos/adon-lab/cap_escales_windows/releases/latest";
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Get, apiUrl);
+            req.Headers.UserAgent.ParseAdd($"CapEtEscales-Windows/{currentVersion}");
+            req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
+
+            using var resp = await SharedHttpClient.SendAsync(req);
+            if (resp.StatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                {
+                    type = "check_app_update_result",
+                    requestId,
+                    ok = true,
+                    currentVersion,
+                    latestVersion = currentVersion,
+                    updateAvailable = false,
+                    noReleaseYet = true
+                }));
+                return;
+            }
+
+            var json = await resp.Content.ReadAsStringAsync();
+            if (!resp.IsSuccessStatusCode)
+            {
+                core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                {
+                    type = "check_app_update_result",
+                    requestId,
+                    ok = false,
+                    currentVersion,
+                    error = $"HTTP {(int)resp.StatusCode}"
+                }));
+                return;
+            }
+
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            var tagName = root.TryGetProperty("tag_name", out var tagProp) ? tagProp.GetString() ?? currentVersion : currentVersion;
+            var latestVersion = tagName.TrimStart('v', 'V');
+            var releaseUrl = root.TryGetProperty("html_url", out var htmlProp) ? htmlProp.GetString() ?? string.Empty : string.Empty;
+            var releaseNotes = root.TryGetProperty("body", out var bodyProp) ? bodyProp.GetString() ?? string.Empty : string.Empty;
+
+            var downloadUrl = string.Empty;
+            var assetName = string.Empty;
+            if (root.TryGetProperty("assets", out var assetsProp) && assetsProp.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var asset in assetsProp.EnumerateArray())
+                {
+                    var name = asset.TryGetProperty("name", out var nameProp) ? nameProp.GetString() ?? string.Empty : string.Empty;
+                    if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                    {
+                        assetName = name;
+                        downloadUrl = asset.TryGetProperty("browser_download_url", out var urlProp) ? urlProp.GetString() ?? string.Empty : string.Empty;
+                        break;
+                    }
+                }
+            }
+
+            var updateAvailable = CompareSemVer(latestVersion, currentVersion) > 0;
+            core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+            {
+                type = "check_app_update_result",
+                requestId,
+                ok = true,
+                currentVersion,
+                latestVersion,
+                updateAvailable,
+                releaseUrl,
+                downloadUrl,
+                assetName,
+                releaseNotes
+            }));
+        }
+        catch (Exception ex)
+        {
+            core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+            {
+                type = "check_app_update_result",
+                requestId,
+                ok = false,
+                currentVersion,
+                error = ex.Message
+            }));
+        }
+    }
+
+    private async Task HandleInstallAppUpdateAsync(CoreWebView2 core, string requestId, string downloadUrl, string releaseUrl)
+    {
+        try
+        {
+            static bool IsAllowedGitHubUrl(string url) =>
+                !string.IsNullOrWhiteSpace(url) &&
+                (url.StartsWith("https://github.com/adon-lab/cap_escales_windows/", StringComparison.OrdinalIgnoreCase) ||
+                 url.StartsWith("https://objects.githubusercontent.com/", StringComparison.OrdinalIgnoreCase));
+
+            if (string.IsNullOrWhiteSpace(downloadUrl))
+            {
+                var targetPage = IsAllowedGitHubUrl(releaseUrl)
+                    ? releaseUrl
+                    : "https://github.com/adon-lab/cap_escales_windows/releases";
+                Process.Start(new ProcessStartInfo(targetPage) { UseShellExecute = true });
+                core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                {
+                    type = "install_app_update_result",
+                    requestId,
+                    ok = true,
+                    openedBrowser = true
+                }));
+                return;
+            }
+
+            if (!IsAllowedGitHubUrl(downloadUrl))
+            {
+                core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                {
+                    type = "install_app_update_result",
+                    requestId,
+                    ok = false,
+                    error = "URL de téléchargement non autorisée."
+                }));
+                return;
+            }
+
+            var currentExe = Environment.ProcessPath;
+            if (string.IsNullOrWhiteSpace(currentExe) || !File.Exists(currentExe))
+            {
+                throw new InvalidOperationException("Chemin de l'exécutable introuvable.");
+            }
+
+            var tempExe = currentExe + ".new";
+            using (var dlClient = new HttpClient { Timeout = TimeSpan.FromMinutes(5) })
+            {
+                dlClient.DefaultRequestHeaders.UserAgent.ParseAdd("CapEtEscales-Windows/2.8.0");
+                using var resp = await dlClient.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead);
+                resp.EnsureSuccessStatusCode();
+                await using var src = await resp.Content.ReadAsStreamAsync();
+                await using var dst = new FileStream(tempExe, FileMode.Create, FileAccess.Write, FileShare.None);
+                await src.CopyToAsync(dst);
+            }
+
+            var scriptPath = Path.Combine(Path.GetTempPath(), $"cap_update_{Guid.NewGuid():N}.cmd");
+            var scriptBody =
+                "@echo off\r\n" +
+                "timeout /t 2 /nobreak >nul\r\n" +
+                $"move /Y \"{tempExe}\" \"{currentExe}\" >nul\r\n" +
+                $"start \"\" \"{currentExe}\"\r\n" +
+                "del \"%~f0\"\r\n";
+            await File.WriteAllTextAsync(scriptPath, scriptBody, Encoding.Default);
+
+            Process.Start(new ProcessStartInfo("cmd.exe", $"/c \"{scriptPath}\"")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true
+            });
+
+            core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+            {
+                type = "install_app_update_result",
+                requestId,
+                ok = true,
+                restarting = true
+            }));
+
+            _allowCloseWithoutPrompt = true;
+            BeginInvoke(() => Close());
+        }
+        catch (Exception ex)
+        {
+            core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+            {
+                type = "install_app_update_result",
+                requestId,
+                ok = false,
+                error = ex.Message
+            }));
         }
     }
 

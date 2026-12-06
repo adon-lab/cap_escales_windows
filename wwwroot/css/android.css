@@ -509,6 +509,7 @@ main.app-shell {
 html[data-android-tab="prepare"] #headerTripStrip,
 html[data-android-tab="prepare"] #activeTripJumpBar,
 html[data-android-tab="prepare"] #androidActiveTripBar,
+html[data-android-tab="customize"] #headerTripStrip,
 html[data-android-tab="tours"] #headerTripStrip,
 html[data-android-tab="flights"] #headerTripStrip,
 html[data-android-tab="summary"] #headerTripStrip,

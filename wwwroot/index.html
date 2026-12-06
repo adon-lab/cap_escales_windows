@@ -47,7 +47,7 @@
           </svg>
         </div>
         <div class="splash-titles">
-          <span class="splash-version-pill">Version 2.7.3 • Application Bureau Windows</span>
+          <span class="splash-version-pill">Version 2.8.0 • Application Bureau Windows</span>
           <h1 id="splashTitle">Cap &amp; Escales</h1>
           <p class="splash-tagline">Assistant de planification de vacances, circuits IA &amp; recherche de transports</p>
           <p class="splash-author">Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés</p>
@@ -278,6 +278,17 @@
 
   <!-- Conteneur principal pleine largeur organisé en 5 onglets logiques -->
   <main class="app-shell">
+    <!-- Bandeau discret de mise à jour disponible -->
+    <div id="appUpdateBanner" class="app-update-banner no-print" hidden role="status" aria-live="polite">
+      <div class="app-update-banner-text">
+        <span class="app-update-badge">Nouvelle version</span>
+        <span id="appUpdateBannerMsg">Une mise à jour est disponible.</span>
+      </div>
+      <div class="app-update-actions">
+        <button type="button" id="btnBannerInstallUpdate" class="btn btn-primary btn-sm">⬇️ Mettre à jour</button>
+        <button type="button" id="btnBannerDismissUpdate" class="btn btn-ghost btn-sm" aria-label="Fermer">&times;</button>
+      </div>
+    </div>
 
     <!-- ======================================================================
          ONGLET 1 : Préparation logique & Génération du voyage (pleine largeur)
@@ -1976,8 +1987,12 @@
         <!-- Rubrique 6 : Mentions légales -->
         <div class="help-tab-panel" data-help-panel="legal" hidden>
           <div class="help-callout-box">
-            <strong>Cap &amp; Escales — Version 2.7.3 • Application Bureau Windows</strong>
+            <strong>Cap &amp; Escales — Version 2.8.0 • Application Bureau Windows</strong>
             <p>Conçu et édité par <strong>Arnaud Donne</strong> • © 2026 Arnaud Donne — Tous droits réservés.</p>
+            <div class="help-update-row">
+              <button type="button" id="btnCheckAppUpdate" class="btn btn-outline btn-sm">🔄 Vérifier les mises à jour</button>
+              <div id="appUpdateStatus" class="help-update-status" aria-live="polite"></div>
+            </div>
           </div>
           <div class="help-guide-grid">
             <div class="help-guide-card">

@@ -6,6 +6,21 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [2.8.0] — 2026-12-06
+### Nouveautés & Correctifs (Mise à jour automatique GitHub, CI/CD & Correctifs APK Android)
+- **Vérification et installation des mises à jour dans Windows & Android** (`MainForm.cs`, `MainActivity.java`, `ShareFileProvider.java`, `AndroidManifest.xml`, `LocalAssetServer.java`, `index.html`, `app.js`, `components.css`) :
+  - Vérification automatique discrète au démarrage via `api.github.com/repos/adon-lab/cap_escales_windows/releases/latest` (sans bloquer l'usage hors-ligne) et affichage d'un bandeau *Nouvelle version* si une mise à jour est disponible.
+  - Ajout d'un bouton **« 🔄 Vérifier les mises à jour »** dans *Aide → Mentions légales* (Windows & Android) et dans le menu unifié Android.
+  - Téléchargement et installation directe : remplacement automatique de `CapEtEscales.exe` + redémarrage sur Windows, téléchargement et ouverture de l'installeur Android sur APK.
+- **Automatisation GitHub (`AGENTS.md` & `.github/workflows/release.yml`)** :
+  - Ajout du push automatique vers `origin main --follow-tags` après chaque commit/tag.
+  - Ajout d'un workflow GitHub Actions publiant automatiquement la Release GitHub avec `CapEtEscales.exe` à chaque tag `v*.*.*`.
+- **Correctifs APK Android** (`android.css`, `LocalAssetServer.java`, `circuitsView.js`) :
+  - Masquage du grand encart `#headerTripStrip` dans l'onglet *Adapter* pour ne garder que la petite barre colorée en haut.
+  - Positionnement automatique de la carte du jour dépliée juste sous la barre colorée dans *Programme* (clic sur un jour, *Précédent*, *Suivant* ou pilules `J1..Jn`).
+
+---
+
 ## [2.7.3] — 2026-12-04
 ### Améliorations & Correctifs (Sous-onglets Voyage en bas, Boutons Personnaliser, Retrait Export PDF & Conseil véhicule)
 - **Sous-onglets de l'onglet Voyage en bas sur Windows** (`index.html`, `components.css`) :

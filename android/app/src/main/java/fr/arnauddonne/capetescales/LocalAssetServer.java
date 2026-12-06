@@ -258,9 +258,10 @@ public final class LocalAssetServer {
         "    }\n" +
         "    const scrollBelowAndroidHeader = (el) => {\n" +
         "      if (!el) return;\n" +
-        "      const hdrH = document.querySelector('.app-header')?.getBoundingClientRect().height || 0;\n" +
-        "      const y = el.getBoundingClientRect().top + window.scrollY - hdrH - 8;\n" +
-        "      window.scrollTo({ top: Math.max(0, y), behavior: 'auto' });\n" +
+        "      const hdr = document.querySelector('.app-header');\n" +
+        "      const hdrBottom = hdr ? hdr.getBoundingClientRect().bottom : 0;\n" +
+        "      const y = Math.max(0, Math.round(window.scrollY + el.getBoundingClientRect().top - hdrBottom - 6));\n" +
+        "      window.scrollTo({ top: y, behavior: 'auto' });\n" +
         "    };\n" +
         "    document.addEventListener('toggle', (e) => {\n" +
         "      const el = e.target;\n" +
@@ -531,6 +532,7 @@ public final class LocalAssetServer {
         "            <button type=\"button\" class=\"btn btn-secondary android-menu-item\" id=\"btnAndroidMenuOpenFolder\">📂 Voir le dossier des exports</button>\n" +
         "            <div class=\"android-menu-folder-path\" id=\"androidMenuExportFolderLabel\">Dossier : Dossier par défaut du téléphone</div>\n" +
         "            <button type=\"button\" class=\"btn btn-ghost android-menu-item\" data-proxy-btn=\"btnOpenHelp\">❓ Aide &amp; Manuel utilisateur</button>\n" +
+        "            <button type=\"button\" class=\"btn btn-ghost android-menu-item\" id=\"btnAndroidMenuCheckUpdate\">🔄 Vérifier les mises à jour</button>\n" +
         "            <div class=\"android-menu-theme-row\">\n" +
         "              <span>Thème :</span>\n" +
         "              <div class=\"android-menu-theme-btns\">\n" +
@@ -572,6 +574,14 @@ public final class LocalAssetServer {
         "      });\n" +
         "      document.getElementById('btnAndroidMenuOpenFolder')?.addEventListener('click', () => {\n" +
         "        window.chrome.webview.postMessage({ type: 'open_folder', requestId: 'menu_of_' + Date.now() });\n" +
+        "      });\n" +
+        "      document.getElementById('btnAndroidMenuCheckUpdate')?.addEventListener('click', () => {\n" +
+        "        closeMenu();\n" +
+        "        if (typeof window.__capCheckAppUpdate === 'function') {\n" +
+        "          window.__capCheckAppUpdate();\n" +
+        "        } else {\n" +
+        "          document.getElementById('btnCheckAppUpdate')?.click();\n" +
+        "        }\n" +
         "      });\n" +
         "      window.chrome.webview.addEventListener('message', (evt) => {\n" +
         "        const d = evt && evt.data;\n" +

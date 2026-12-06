@@ -737,6 +737,18 @@ public class MainActivity extends Activity {
                     break;
                 }
 
+                case "check_app_update": {
+                    executeCheckAppUpdate(requestId);
+                    break;
+                }
+
+                case "install_app_update": {
+                    final String downloadUrl = root.optString("downloadUrl", "");
+                    final String releaseUrl = root.optString("releaseUrl", "");
+                    executeInstallAppUpdate(requestId, downloadUrl, releaseUrl);
+                    break;
+                }
+
                 default:
                     break;
             }
@@ -821,11 +833,234 @@ public class MainActivity extends Activity {
             obj.put("folderPicker", true);
             obj.put("openFolder", true);
             obj.put("defaultFolder", getSavedFolderDisplayPath());
+            obj.put("appUpdate", true);
             obj.put("platform", "android");
-            obj.put("version", "2.7.3");
+            obj.put("version", "2.8.0");
             deliverToWeb(obj);
         } catch (JSONException ignored) {
         }
+    }
+
+    private static int compareSemVer(String a, String b) {
+        int[] pa = parseSemVerParts(a);
+        int[] pb = parseSemVerParts(b);
+        for (int i = 0; i < 3; i++) {
+            if (pa[i] != pb[i]) return Integer.compare(pa[i], pb[i]);
+        }
+        return 0;
+    }
+
+    private static int[] parseSemVerParts(String s) {
+        int[] res = new int[] { 0, 0, 0 };
+        if (s == null) return res;
+        String clean = s.trim();
+        if (clean.startsWith("v") || clean.startsWith("V")) clean = clean.substring(1);
+        int dash = clean.indexOf('-');
+        if (dash >= 0) clean = clean.substring(0, dash);
+        String[] segs = clean.split("\\.");
+        for (int i = 0; i < 3 && i < segs.length; i++) {
+            try {
+                res[i] = Integer.parseInt(segs[i].trim());
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return res;
+    }
+
+    private static boolean isAllowedGitHubUpdateUrl(String url) {
+        if (url == null || url.trim().isEmpty()) return false;
+        String lower = url.trim().toLowerCase(Locale.ROOT);
+        return lower.startsWith("https://github.com/adon-lab/cap_escales_windows/")
+            || lower.startsWith("https://objects.githubusercontent.com/");
+    }
+
+    private void executeCheckAppUpdate(final String requestId) {
+        final String currentVersion = "2.8.0";
+        final String apiUrl = "https://api.github.com/repos/adon-lab/cap_escales_windows/releases/latest";
+        networkExecutor.execute(() -> {
+            HttpsURLConnection conn = null;
+            try {
+                conn = (HttpsURLConnection) new URL(apiUrl).openConnection();
+                conn.setRequestMethod("GET");
+                conn.setConnectTimeout(15000);
+                conn.setReadTimeout(20000);
+                conn.setRequestProperty("User-Agent", "CapEtEscales-Android/" + currentVersion);
+                conn.setRequestProperty("Accept", "application/vnd.github+json");
+
+                int status = conn.getResponseCode();
+                if (status == 404) {
+                    JSONObject res = new JSONObject();
+                    res.put("type", "check_app_update_result");
+                    res.put("requestId", requestId);
+                    res.put("ok", true);
+                    res.put("currentVersion", currentVersion);
+                    res.put("latestVersion", currentVersion);
+                    res.put("updateAvailable", false);
+                    res.put("noReleaseYet", true);
+                    deliverToWeb(res);
+                    return;
+                }
+
+                InputStream stream = (status >= 200 && status < 400) ? conn.getInputStream() : conn.getErrorStream();
+                String respText = stream != null ? new String(readAllBytes(stream), StandardCharsets.UTF_8) : "";
+                if (status < 200 || status >= 300) {
+                    JSONObject res = new JSONObject();
+                    res.put("type", "check_app_update_result");
+                    res.put("requestId", requestId);
+                    res.put("ok", false);
+                    res.put("currentVersion", currentVersion);
+                    res.put("error", "HTTP " + status);
+                    deliverToWeb(res);
+                    return;
+                }
+
+                JSONObject root = new JSONObject(respText);
+                String tagName = root.optString("tag_name", currentVersion);
+                String latestVersion = (tagName.startsWith("v") || tagName.startsWith("V")) ? tagName.substring(1) : tagName;
+                String releaseUrl = root.optString("html_url", "");
+                String releaseNotes = root.optString("body", "");
+                String downloadUrl = "";
+                String assetName = "";
+                org.json.JSONArray assets = root.optJSONArray("assets");
+                if (assets != null) {
+                    for (int i = 0; i < assets.length(); i++) {
+                        JSONObject asset = assets.optJSONObject(i);
+                        if (asset == null) continue;
+                        String name = asset.optString("name", "");
+                        if (name.toLowerCase(Locale.ROOT).endsWith(".apk")) {
+                            assetName = name;
+                            downloadUrl = asset.optString("browser_download_url", "");
+                            break;
+                        }
+                    }
+                }
+
+                JSONObject res = new JSONObject();
+                res.put("type", "check_app_update_result");
+                res.put("requestId", requestId);
+                res.put("ok", true);
+                res.put("currentVersion", currentVersion);
+                res.put("latestVersion", latestVersion);
+                res.put("updateAvailable", compareSemVer(latestVersion, currentVersion) > 0);
+                res.put("releaseUrl", releaseUrl);
+                res.put("downloadUrl", downloadUrl);
+                res.put("assetName", assetName);
+                res.put("releaseNotes", releaseNotes);
+                deliverToWeb(res);
+            } catch (Exception ex) {
+                try {
+                    JSONObject res = new JSONObject();
+                    res.put("type", "check_app_update_result");
+                    res.put("requestId", requestId);
+                    res.put("ok", false);
+                    res.put("currentVersion", currentVersion);
+                    res.put("error", ex.getMessage() != null ? ex.getMessage() : "Erreur réseau");
+                    deliverToWeb(res);
+                } catch (JSONException ignored) {
+                }
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        });
+    }
+
+    private void executeInstallAppUpdate(final String requestId, final String downloadUrl, final String releaseUrl) {
+        networkExecutor.execute(() -> {
+            HttpsURLConnection conn = null;
+            try {
+                if (downloadUrl == null || downloadUrl.trim().isEmpty()) {
+                    final String target = isAllowedGitHubUpdateUrl(releaseUrl)
+                        ? releaseUrl
+                        : "https://github.com/adon-lab/cap_escales_windows/releases";
+                    runOnUiThread(() -> {
+                        try {
+                            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(target)));
+                        } catch (Exception ignored) {
+                        }
+                    });
+                    JSONObject res = new JSONObject();
+                    res.put("type", "install_app_update_result");
+                    res.put("requestId", requestId);
+                    res.put("ok", true);
+                    res.put("openedBrowser", true);
+                    deliverToWeb(res);
+                    return;
+                }
+
+                if (!isAllowedGitHubUpdateUrl(downloadUrl)) {
+                    JSONObject res = new JSONObject();
+                    res.put("type", "install_app_update_result");
+                    res.put("requestId", requestId);
+                    res.put("ok", false);
+                    res.put("error", "URL de téléchargement non autorisée.");
+                    deliverToWeb(res);
+                    return;
+                }
+
+                String currentUrl = downloadUrl.trim();
+                for (int hop = 0; hop < 5; hop++) {
+                    if (conn != null) conn.disconnect();
+                    conn = (HttpsURLConnection) new URL(currentUrl).openConnection();
+                    conn.setInstanceFollowRedirects(false);
+                    conn.setRequestMethod("GET");
+                    conn.setConnectTimeout(20000);
+                    conn.setReadTimeout(60000);
+                    conn.setRequestProperty("User-Agent", "CapEtEscales-Android/2.8.0");
+                    int code = conn.getResponseCode();
+                    if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                        String loc = conn.getHeaderField("Location");
+                        if (loc == null || loc.isEmpty()) break;
+                        currentUrl = loc;
+                        continue;
+                    }
+                    break;
+                }
+
+                if (conn == null || conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) {
+                    throw new IOException("Échec du téléchargement de la mise à jour (HTTP " + (conn != null ? conn.getResponseCode() : 0) + ")");
+                }
+
+                java.io.File exportsDir = new java.io.File(getFilesDir(), "exports");
+                if (!exportsDir.exists()) exportsDir.mkdirs();
+                final String apkFileName = "CapEtEscales-update.apk";
+                java.io.File outFile = new java.io.File(exportsDir, apkFileName);
+                try (InputStream in = conn.getInputStream();
+                     java.io.FileOutputStream fos = new java.io.FileOutputStream(outFile)) {
+                    byte[] buf = new byte[8192];
+                    int n;
+                    while ((n = in.read(buf)) >= 0) {
+                        if (n > 0) fos.write(buf, 0, n);
+                    }
+                }
+
+                final Uri apkUri = ShareFileProvider.buildUri(apkFileName);
+                runOnUiThread(() -> {
+                    Intent installIntent = new Intent(Intent.ACTION_VIEW);
+                    installIntent.setDataAndType(apkUri, "application/vnd.android.package-archive");
+                    installIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(installIntent);
+                });
+
+                JSONObject res = new JSONObject();
+                res.put("type", "install_app_update_result");
+                res.put("requestId", requestId);
+                res.put("ok", true);
+                res.put("installing", true);
+                deliverToWeb(res);
+            } catch (Exception ex) {
+                try {
+                    JSONObject res = new JSONObject();
+                    res.put("type", "install_app_update_result");
+                    res.put("requestId", requestId);
+                    res.put("ok", false);
+                    res.put("error", ex.getMessage() != null ? ex.getMessage() : "Erreur d'installation");
+                    deliverToWeb(res);
+                } catch (JSONException ignored) {
+                }
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        });
     }
 
     private void deliverToWeb(JSONObject obj) {

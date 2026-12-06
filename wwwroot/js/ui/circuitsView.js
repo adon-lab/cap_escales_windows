@@ -997,6 +997,21 @@ export function renderCircuitsTab({
     store.expandedDays = new Set([store.activeDayNumber]);
   }
 
+  const isAndroidApp = document.documentElement.classList.contains('is-android-app');
+  const scrollDayCardBelowHeader = (dayNum) => {
+    const card = timelineContainer.querySelector(`.day-card[data-day-number="${dayNum}"]`);
+    if (!card) return;
+    const hdr = document.querySelector('.app-header');
+    const hdrBottom = hdr ? hdr.getBoundingClientRect().bottom : 0;
+    const targetY = Math.max(0, Math.round(window.scrollY + card.getBoundingClientRect().top - hdrBottom - 6));
+    window.scrollTo({ top: targetY, behavior: 'auto' });
+  };
+  const scheduleAndroidDayScroll = (dayNum) => {
+    if (!isAndroidApp) return;
+    requestAnimationFrame(() => requestAnimationFrame(() => scrollDayCardBelowHeader(dayNum)));
+    setTimeout(() => scrollDayCardBelowHeader(dayNum), 120);
+  };
+
   const renderStepsAndNavigator = (scrollToActive = false) => {
     const activeDayNum = store.activeDayNumber;
     const activeIdx = Math.max(0, days.findIndex((d) => d.dayNumber === activeDayNum));
@@ -1051,7 +1066,12 @@ export function renderCircuitsTab({
           if (activeIdx > 0) {
             const targetDay = days[activeIdx - 1].dayNumber;
             store.activeDayNumber = targetDay;
-            store.expandedDays.add(targetDay);
+            if (isAndroidApp) {
+              store.expandAllDays = false;
+              store.expandedDays = new Set([targetDay]);
+            } else {
+              store.expandedDays.add(targetDay);
+            }
             renderStepsAndNavigator(true);
             onFocusDay(targetDay);
           }
@@ -1063,7 +1083,12 @@ export function renderCircuitsTab({
           if (activeIdx < days.length - 1) {
             const targetDay = days[activeIdx + 1].dayNumber;
             store.activeDayNumber = targetDay;
-            store.expandedDays.add(targetDay);
+            if (isAndroidApp) {
+              store.expandAllDays = false;
+              store.expandedDays = new Set([targetDay]);
+            } else {
+              store.expandedDays.add(targetDay);
+            }
             renderStepsAndNavigator(true);
             onFocusDay(targetDay);
           }
@@ -1084,7 +1109,12 @@ export function renderCircuitsTab({
         btn.addEventListener('click', () => {
           const targetDay = Number(btn.dataset.jumpDay);
           store.activeDayNumber = targetDay;
-          store.expandedDays.add(targetDay);
+          if (isAndroidApp) {
+            store.expandAllDays = false;
+            store.expandedDays = new Set([targetDay]);
+          } else {
+            store.expandedDays.add(targetDay);
+          }
           renderStepsAndNavigator(true);
           onFocusDay(targetDay);
         });
@@ -1232,7 +1262,6 @@ export function renderCircuitsTab({
       btn.addEventListener('click', () => {
         const clickedDay = Number(btn.dataset.dayNumber);
         const wasExpanded = store.expandAllDays || store.expandedDays.has(clickedDay);
-        const isAndroid = document.documentElement.classList.contains('is-android-app');
 
         if (wasExpanded) {
           // Réduire cette journée (même si "Tout déplier" était actif)
@@ -1245,7 +1274,7 @@ export function renderCircuitsTab({
           renderStepsAndNavigator(false);
         } else {
           // Agrandir cette journée (accordéon exclusif sur Android) et centrer la carte dessus
-          if (isAndroid) {
+          if (isAndroidApp) {
             store.expandAllDays = false;
             store.expandedDays = new Set([clickedDay]);
           } else {
@@ -1254,17 +1283,7 @@ export function renderCircuitsTab({
           store.activeDayNumber = clickedDay;
           renderStepsAndNavigator(false);
           onFocusDay(clickedDay);
-          if (isAndroid) {
-            const scrollDayIntoView = () => {
-              const card = timelineContainer.querySelector(`.day-card[data-day-number="${clickedDay}"]`);
-              if (!card) return;
-              const hdrH = document.querySelector('.app-header')?.getBoundingClientRect().height || 0;
-              const y = card.getBoundingClientRect().top + window.scrollY - hdrH - 8;
-              window.scrollTo({ top: Math.max(0, y), behavior: 'auto' });
-            };
-            requestAnimationFrame(scrollDayIntoView);
-            setTimeout(scrollDayIntoView, 60);
-          }
+          scheduleAndroidDayScroll(clickedDay);
         }
       });
     });
@@ -1333,9 +1352,13 @@ export function renderCircuitsTab({
     });
 
     if (scrollToActive) {
-      const activeEl = timelineContainer.querySelector(`.day-card[data-day-number="${activeDayNum}"]`);
-      if (activeEl) {
-        activeEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      if (isAndroidApp) {
+        scheduleAndroidDayScroll(activeDayNum);
+      } else {
+        const activeEl = timelineContainer.querySelector(`.day-card[data-day-number="${activeDayNum}"]`);
+        if (activeEl) {
+          activeEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
       }
     }
   };
