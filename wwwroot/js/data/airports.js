@@ -279,10 +279,10 @@ export async function geocodeHomeCityAsync(cityName) {
   const norm = normalizeText(cityName);
   if (!norm || norm.length < 2) return null;
 
-  // 1. API Adresse officielle de l'État français (35 000+ communes FR, très rapide)
+  // 1. API Adresse officielle de l'État français (adresse exacte ou commune, très rapide)
   try {
     const frResp = await fetch(
-      `https://api-adresse.data.gouv.fr/search/?q=${encodeURIComponent(cityName.trim())}&type=municipality&limit=1`
+      `https://api-adresse.data.gouv.fr/search/?q=${encodeURIComponent(cityName.trim())}&limit=1`
     );
     if (frResp.ok) {
       const frData = await frResp.json();
@@ -290,7 +290,8 @@ export async function geocodeHomeCityAsync(cityName) {
       const coords = feat?.geometry?.coordinates;
       if (Array.isArray(coords) && coords.length >= 2) {
         const result = {
-          name: feat.properties?.city || feat.properties?.label || cityName.trim(),
+          name: feat.properties?.label || feat.properties?.city || cityName.trim(),
+          city: feat.properties?.city || '',
           lat: Number(coords[1]),
           lng: Number(coords[0])
         };

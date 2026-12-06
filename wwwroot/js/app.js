@@ -1851,11 +1851,16 @@ class VacancesApp {
     const formCriteria = this.formController.getCriteria();
     const durationDays = plan.circuits?.[0]?.days?.length || formCriteria.durationDays || 10;
     const startDate = formCriteria.startDate || toIsoDate(new Date(Date.now() + 45 * 86400_000));
+    const hasFlight = Array.isArray(formCriteria.selectedPrimaryTransports)
+      ? formCriteria.selectedPrimaryTransports.includes('flight')
+      : (formCriteria.transportMode || 'flight') === 'flight';
     const criteria = {
       ...formCriteria,
       destination: plan.destination || formCriteria.destination || 'Voyage importé',
-      originIata: formCriteria.originIata || DEFAULT_ORIGIN_IATA,
-      originLabel: formCriteria.originLabel || 'LYS — Lyon-Saint Exupéry',
+      originIata: hasFlight ? (formCriteria.originIata || DEFAULT_ORIGIN_IATA) : '',
+      originLabel: hasFlight
+        ? (formCriteria.originLabel || 'LYS — Lyon-Saint Exupéry')
+        : (formCriteria.originLabel || formCriteria.trainDepartureStation || formCriteria.carRentalCity || formCriteria.homeCity || ''),
       startDate,
       endDate: addDaysToIso(startDate, durationDays),
       durationDays
@@ -1890,11 +1895,16 @@ class VacancesApp {
     const formCriteria = this.formController.getCriteria();
     const durationDays = plan?.circuits?.[0]?.days?.length || formCriteria.durationDays || 10;
     const startDate = formCriteria.startDate || toIsoDate(new Date(Date.now() + 45 * 86400_000));
+    const hasFlight = Array.isArray(formCriteria.selectedPrimaryTransports)
+      ? formCriteria.selectedPrimaryTransports.includes('flight')
+      : (formCriteria.transportMode || 'flight') === 'flight';
     return {
       ...formCriteria,
       destination: plan?.destination || formCriteria.destination || 'Voyage',
-      originIata: formCriteria.originIata || DEFAULT_ORIGIN_IATA,
-      originLabel: formCriteria.originLabel || 'LYS — Lyon-Saint Exupéry',
+      originIata: hasFlight ? (formCriteria.originIata || DEFAULT_ORIGIN_IATA) : '',
+      originLabel: hasFlight
+        ? (formCriteria.originLabel || 'LYS — Lyon-Saint Exupéry')
+        : (formCriteria.originLabel || formCriteria.trainDepartureStation || formCriteria.carRentalCity || formCriteria.homeCity || ''),
       startDate,
       endDate: addDaysToIso(startDate, durationDays),
       durationDays
@@ -2370,7 +2380,7 @@ class VacancesApp {
     requestAnimationFrame(() => {
       this.mapController.renderCircuit(selectedCircuit, (dayNumber) => {
         highlightDayCard(this.els.daysTimeline, this.els.stepNavigatorBar, dayNumber);
-      });
+      }, store.criteria);
     });
 
     // Onglet 2 : Vols & Liaison aérienne

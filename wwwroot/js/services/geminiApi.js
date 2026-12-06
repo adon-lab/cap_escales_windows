@@ -34,14 +34,21 @@ function buildTravelPrompt(criteria) {
 
   const transportMode = criteria.transportMode || 'flight';
   const otherTransportDesc = (criteria.otherTransportDescription || '').trim();
+  const selectedPrimary = Array.isArray(criteria.selectedPrimaryTransports) && criteria.selectedPrimaryTransports.length > 0
+    ? criteria.selectedPrimaryTransports
+    : [transportMode === 'mixed' ? 'flight' : transportMode];
+  const hasFlight = selectedPrimary.includes('flight') || transportMode === 'flight';
+  const homeCityName = (criteria.homeCity || '').trim();
   const originDisplay = transportMode === 'other'
     ? (otherTransportDesc || 'Selon moyen de transport libre')
-    : (criteria.originLabel || criteria.originIata || 'Lyon');
+    : hasFlight
+      ? (criteria.originLabel || criteria.originIata || homeCityName || 'Lyon')
+      : (criteria.trainDepartureStation || criteria.carRentalCity || homeCityName || criteria.originLabel || 'Départ');
   const arrivalCityText =
     transportMode === 'car'
       ? criteria.arrivalCity?.trim()
         ? `\n- Ville d'arrivée finale (route) : ${criteria.arrivalCity.trim()} (itinéraire linéaire de ${originDisplay} jusqu'à ${criteria.arrivalCity.trim()})`
-        : `\n- Ville d'arrivée finale (route) : ${originDisplay} (boucle aller-retour)`
+        : `\n- Ville d'arrivée finale (route) : ${homeCityName || originDisplay} (boucle aller-retour avec retour complet inclus)`
       : '';
 
   const nearbyAirportsList =
@@ -115,7 +122,7 @@ function buildTravelPrompt(criteria) {
         : 'Choisis librement entre un Aller-Retour classique (même aéroport : isOpenJaw: false) ou un vol multi-destinations (aéroport retour différent : isOpenJaw: true) selon ce qui est le plus pertinent pour chaque circuit.';
 
   const returnAirportSummaryLine =
-    (transportMode === 'flight' || transportMode === 'mixed')
+    hasFlight
       ? `\n- Aéroport du vol retour : ${returnMode === 'same' ? 'MÊME aéroport que l\'arrivée (Aller-Retour boucle obligatoire)' : returnMode === 'different' ? 'Aéroport DIFFÉRENT de l\'arrivée (Multi-destinations / Open-Jaw privilégié)' : 'Au mieux (Aller-Retour ou Multi-destinations selon le circuit)'}`
       : '';
 
@@ -132,27 +139,57 @@ function buildTravelPrompt(criteria) {
     first: 'Première Classe (First)'
   };
   const flightPrefsLine =
-    (transportMode === 'flight' || transportMode === 'mixed')
+    hasFlight
       ? `\n- Préférences de vol : ${flightStopsMap[criteria.flightStopsFilter || 'any'] || flightStopsMap.any} • ${cabinMap[criteria.flightCabinClass || 'economy'] || cabinMap.economy} (adapter les estimations de tarifs aériens à cette classe)`
       : '';
 
+  const homeCoordsText = criteria.homeCoords && Number.isFinite(criteria.homeCoords.lat) && Number.isFinite(criteria.homeCoords.lng)
+    ? ` (GPS : ${Number(criteria.homeCoords.lat).toFixed(5)}, ${Number(criteria.homeCoords.lng).toFixed(5)})`
+    : '';
+  const homeAddressInstruction = homeCityName
+    ? `\n- Adresse exacte de résidence (point de départ ET de retour) : ${homeCityName}${homeCoordsText}`
+    : '';
+  const returnTarget = criteria.arrivalCity?.trim() || homeCityName || originDisplay;
+  const nonFlightReturnRule = !hasFlight && transportMode !== 'other' && returnTarget
+    ? `\n- RETOUR OBLIGATOIRE À L'ADRESSE EXACT DE DÉPART (SANS AVION) : le voyage ne comporte pas d'avion ; la planification DOIT partir de l'adresse exacte "${homeCityName || originDisplay}"${homeCoordsText} au Jour 1 (trajet domicile → gare/route inclus) et inclure le trajet de retour complet jusqu'à "${returnTarget}"${homeCoordsText}${selectedPrimary.includes('train') && criteria.trainDepartureStation ? ` (arrivée en gare de ${criteria.trainDepartureStation} puis retour à l'adresse)` : ''} lors du dernier jour (Jour ${criteria.durationDays}), avec ses coordonnées GPS exactes, sa durée, sa distance dans totalDistanceKm et son coût dans budgetEstimateEur.`
+    : '';
+
+  const multiTransportParts = [];
+  if (selectedPrimary.includes('flight')) {
+    multiTransportParts.push(`✈️ AVION : départ principal ${criteria.originIata || originDisplay}${nearbyAirportsList ? ` (autres aéroports dans un rayon de ${criteria.maxAirportDistanceKm || 500} km autour de ${criteria.homeCity || 'la ville de résidence'} : ${nearbyAirportsList})` : ''}. ${returnAirportInstruction} Liste les compagnies dans airlineDetails et les éventuels vols intérieurs dans domesticFlights.`);
+  }
+  if (selectedPrimary.includes('train')) {
+    const trainOrigin = criteria.trainDepartureStation || criteria.homeCity || originDisplay;
+    multiTransportParts.push(`🚆 TRAIN / TGV : départ depuis "${trainOrigin}". Inclus OBLIGATOIREMENT la gare TGV la plus proche de "${criteria.homeCity || trainOrigin}" dans la recherche, utilise des gares réelles (SNCF Connect, Trenitalia, DB, Eurostar, etc.), renseigne transferFromPrev.mode="train" sur les trajets ferroviaires et détaille les liaisons + opérateurs dans transportBreakdown / airlineDetails.`);
+  }
+  if (selectedPrimary.includes('car')) {
+    const rentalCity = criteria.carRentalCity || criteria.homeCity || originDisplay;
+    multiTransportParts.push(`🚗 VOITURE (personnelle ou location) : pour la location de voiture, recherche de VRAIS loueurs (Sixt, Europcar, Hertz, Avis, Enterprise, ADA…) à proximité de "${rentalCity}" ainsi que dans les gares les plus proches (notamment les gares TGV voisines)${criteria.arrivalCity?.trim() ? `, arrivée route : ${criteria.arrivalCity.trim()}` : ''}. Renseigne transferFromPrev.mode="car" sur les trajets routiers et détaille loueurs / budget carburant+péages dans transportBreakdown.`);
+  }
+
+  const combinedMultiChoiceInstruction =
+    multiTransportParts.length > 1
+      ? `MOYENS DE TRANSPORT SÉLECTIONNÉS (${selectedPrimary.join(' + ')}) :
+${multiTransportParts.map((p) => `- ${p}`).join('\n')}
+- Propose des circuits qui combinent ces modes OU comparent directement ces options (par ex. si Train + Voiture sont cochés, propose au moins un circuit en TGV/Train et un circuit en Voiture).`
+      : (multiTransportParts[0] || '');
+
   const transportInstructionsByMode = {
-    flight: `Moyen de transport principal : AVION (départ principal : ${criteria.originIata}${nearbyAirportsList ? ` ; autres aéroports dans un rayon de ${criteria.maxAirportDistanceKm || 200} km autour de ${criteria.homeCity || 'la ville de résidence'} : ${nearbyAirportsList}` : ''}).
-Pour flightPlan :
-- ${returnAirportInstruction}
-- Recommande les meilleurs aéroports d'arrivée/départ (codes IATA 3 lettres réels) et indique dans bookingTip quel aéroport de départ parmi ceux du rayon offre les meilleurs vols directs ou les meilleurs tarifs avec escales.
-- Renseigne dans airlineDetails au moins 4 à 6 compagnies variées (régulières + low-cost, directs et avec escales) avec leur nom et URL officielle exacte.
-- VOLS INTÉRIEURS (domesticFlights) : si le circuit inclut ou bénéficie d'un ou plusieurs vols intérieurs (ex. Arusha → Zanzibar, San José → Drake Bay, Tokyo → Okinawa, etc.), liste-les OBLIGATOIREMENT dans domesticFlights avec dayNumber, fromIata, fromCity, toIata, toCity, airlineName, airlineUrl, duration, estimatedPricePerPersonEur et reason (sinon tableau vide []).`,
-    train: `Moyen de transport principal : TRAIN (au départ de ${originDisplay} — voyage bas-carbone en train !).
+    flight: combinedMultiChoiceInstruction,
+    train: selectedPrimary.length > 1
+      ? `${combinedMultiChoiceInstruction}${nonFlightReturnRule}`
+      : `Moyen de transport principal : TRAIN (départ : ${criteria.trainDepartureStation || homeCityName || originDisplay} — inclus la gare TGV la plus proche de ${homeCityName || originDisplay}).${nonFlightReturnRule}
 Conçois des itinéraires 100 % réalisables en train (TGV, trains régionaux, trains panoramiques, trains de nuit, Shinkansen/Interrail selon la zone) sans avion !
-Pour flightPlan : indique dans arrivalAirport / departureAirport les gares principales (ex: iata="GARE" ou code court 3 lettres de la ville, name="Nom exact de la gare", city="Ville"), dans airlineDetails les vraies compagnies ferroviaires (SNCF Connect, Trenitalia, SBB, DB, Eurostar, Renfe, JR Pass...) avec leurs sites officiels, et le budget billets de train aller-retour dans flightsTotal.`,
-    car: `Moyen de transport principal : VOITURE / ROAD-TRIP / VAN (départ : ${originDisplay}${criteria.arrivalCity?.trim() ? `, arrivée finale : ${criteria.arrivalCity.trim()}` : ', retour au point de départ en boucle'}).
-Conçois un vrai road-trip routier depuis ${originDisplay}${criteria.arrivalCity?.trim() ? ` se terminant à ${criteria.arrivalCity.trim()}` : ''} avec des étapes de conduite réalistes, des hébergements avec parking ou campings/aires.
-Pour flightPlan : indique dans arrivalAirport la ville de départ/entrée et dans departureAirport la ville d'arrivée finale (${criteria.arrivalCity?.trim() || originDisplay}), dans airlineDetails les outils/loueurs utiles (ViaMichelin, Sixt, Yescapa...) ou ferries éventuels avec leurs sites officiels, et mets l'estimation carburant + péages dans flightsTotal (et dépenses route locales dans localTransportTotal).`,
-    cruise: `Moyen de transport principal : CROISIÈRE MARITIME / FLUVIALE ou FERRY (au départ de ${originDisplay}).
+Pour flightPlan : mets OBLIGATOIREMENT dans arrivalAirport la gare/ville de DESTINATION PRINCIPALE (ex: iata="PAR", name="Paris Gare de Lyon", city="Paris" — JAMAIS la ville de départ ni un aéroport !) et dans departureAirport la gare de DÉPART/RETOUR (ex: name="${criteria.trainDepartureStation || homeCityName || originDisplay}", city="${homeCityName || originDisplay}"), dans airlineDetails les vraies compagnies ferroviaires (SNCF Connect, Trenitalia, SBB, DB, Eurostar, Renfe, JR Pass...) avec leurs sites officiels, et le budget billets de train aller-retour dans flightsTotal.`,
+    car: selectedPrimary.length > 1
+      ? `${combinedMultiChoiceInstruction}${nonFlightReturnRule}`
+      : `Moyen de transport principal : VOITURE / ROAD-TRIP / VAN (ville loueur / départ : ${criteria.carRentalCity || homeCityName || originDisplay}${criteria.arrivalCity?.trim() ? `, arrivée finale : ${criteria.arrivalCity.trim()}` : `, retour complet à ${homeCityName || originDisplay} inclus le dernier jour`}).${nonFlightReturnRule}
+Conçois un vrai road-trip routier (voiture personnelle ou location auprès de loueurs proches de ${criteria.carRentalCity || homeCityName || originDisplay} et des gares TGV voisines) avec des étapes de conduite réalistes et des hébergements avec parking.
+Pour flightPlan : mets OBLIGATOIREMENT dans arrivalAirport la destination principale du road-trip (city="${criteria.destination}", name="${criteria.destination}") et dans departureAirport le point de départ/retour (${criteria.arrivalCity?.trim() || homeCityName || originDisplay}), dans airlineDetails les loueurs/outils utiles (Sixt, Europcar, Hertz, Avis, ViaMichelin…) avec leurs sites officiels, et mets l'estimation location + carburant + péages dans flightsTotal (et dépenses route locales dans localTransportTotal).`,
+    cruise: `Moyen de transport principal : CROISIÈRE MARITIME / FLUVIALE ou FERRY (au départ de ${originDisplay}).${nonFlightReturnRule}
 Conçois 3 propositions de croisières ou voyages maritimes/ferry réalistes (ports d'escale réels, temps de navigation et excursions à terre jour par jour).
 Pour flightPlan : indique dans arrivalAirport / departureAirport les ports d'embarquement et de débarquement (name="Port de ...", city="Ville"), dans airlineDetails les VRAIES compagnies de croisière ou ferry opérant cette route (MSC Croisières, Costa, Ponant, Hurtigruten, CroisiEurope, Corsica Ferries, Brittany Ferries...) avec leurs URLs officielles, et le coût des cabines/traversées dans flightsTotal.`,
-    mixed: `Moyen de transport principal : PERSONNALISÉ (au départ de ${originDisplay} — combine intelligemment les modes adaptés).
+    mixed: (combinedMultiChoiceInstruction ? `${combinedMultiChoiceInstruction}${nonFlightReturnRule}` : '') || `Moyen de transport principal : PERSONNALISÉ (au départ de ${originDisplay} — combine intelligemment les modes adaptés).${nonFlightReturnRule}
 - ${returnAirportInstruction}
 Précise clairement dans chaque journée et dans flightPlan la combinaison de transports choisie et renseigne les sites officiels de tous les opérateurs dans airlineDetails.`,
     other: `Moyen de transport principal : AUTRE (décrit librement par le voyageur : """${otherTransportDesc || 'Transport personnalisé'}""").
@@ -331,7 +368,7 @@ Conçois exactement 3 propositions de circuits DISTINCTS et complémentaires en 
 
 - Destination(s) : ${criteria.destination}
 - Mode de transport principal : ${transportMode === 'other' ? `AUTRE (libre) — ${otherTransportDesc || 'Transport personnalisé'}` : `${transportMode.toUpperCase()}${combinedTransportLine}`}
-${transportMode === 'other' ? '' : `- Point de départ : ${originDisplay}${arrivalCityText}${returnAirportSummaryLine}${flightPrefsLine}\n`}
+${transportMode === 'other' ? '' : `- Point de départ : ${originDisplay}${homeAddressInstruction}${arrivalCityText}${returnAirportSummaryLine}${flightPrefsLine}\n`}
 - Dates : du ${formatDateFr(criteria.startDate)} au ${formatDateFr(criteria.endDate)} (${criteria.durationDays} jours)
 - Voyageurs : ${travelersDesc}
 - Profil des voyageurs : ${travelerProfileMeta.label}
@@ -374,7 +411,9 @@ Consignes impératives :
      • datesMatch : "exact" | "flexible" | "other_dates",
      • datesNote : courte précision sur les dates (ex: "Dates flexibles toute l'année" ou "Départs programmés à d'autres dates : juin à sept."),
      • url : URL réelle vérifiée sur le site officiel du voyagiste.
-5. Chaque circuit sur mesure comporte exactement ${criteria.durationDays} jours (dayNumber de 1 à ${criteria.durationDays}), avec de vraies coordonnées GPS (lat, lng).
+5. Chaque circuit sur mesure comporte exactement ${criteria.durationDays} jours (dayNumber de 1 à ${criteria.durationDays}), avec de vraies coordonnées GPS exactes (lat, lng) du lieu d'arrivée/nuitée du jour (ex : Uchon près du Creusot ≈ 46.813, 4.253 — JAMAIS les coordonnées d'une autre ville !).
+   - Si une journée démarre dans un lieu A et se termine dans un lieu B (ou combine voiture + train), renseigne "startLocation": { "name": "Lieu de départ du jour", "lat": 0.0, "lng": 0.0 } et "routeLegs": [{ "mode": "car|train|flight|ferry|bus", "fromName": "Départ ou Gare exacte", "fromCoords": { "lat": 0.0, "lng": 0.0 }, "toName": "Arrivée ou Gare exacte", "toCoords": { "lat": 0.0, "lng": 0.0 }, "label": "ex: TGV Le Creusot TGV → Paris Gare de Lyon" }].
+   - Renseigne "transferFromPrev": { "mode": "car|train|flight|ferry|bus", "label": "...", "fromStation": "Gare départ si train", "toStation": "Gare arrivée si train" }.${!hasFlight && transportMode !== 'other' && returnTarget ? `\n   - Le dernier jour (Jour ${criteria.durationDays}) DOIT inclure le trajet de retour complet jusqu'à "${returnTarget}".` : ''}
 6. TRANSPORT : ${transportInstructionsByMode[transportMode] || transportInstructionsByMode.flight}
 7. HÉBERGEMENTS RÉELS (accommodationOptions) : sur chaque nuitée (sauf le dernier jour retour où estimatedNightEur = 0 ; en croisière indique le navire/catégorie de cabine ou l'hôtel d'étape), propose 3 à 4 VRAIS établissements existants et réputés dans la ville/zone d'étape correspondant aux types souhaités (${criteria.accommodations.join(', ')}) ET à la gamme demandée (${hotelStandingsText}${accomOptionsText} — varie les adresses pour refléter ces gammes ; privilégie les options cochées comme Insolite, Écologique, Piscine ou Spa lorsqu'elles sont demandées), avec roomConfig adaptée au groupe, estimatedNightEur réaliste, websiteUrl officielle si vérifiée (sinon ""), rating et reviewSnippet UNIQUEMENT si tu as pu les vérifier en ligne (sinon laisse rating: "" et reviewSnippet: "" — NE JAMAIS INVENTER de note ni de nombre d'avis).
 8. ACTIVITÉS & PRESTATAIRES MULTIPLES (activities) : pour CHAQUE visite ou activité payante (musées, parcs nationaux, bains, excursions croisière, ferries, ET frais importants comme vol en hélicoptère, survol en avion, train panoramique payant, excursion guidée...), renseigne obligatoirement :
@@ -529,7 +568,10 @@ IMPORTANT : Réponds UNIQUEMENT avec un bloc de code JSON valide (\`\`\`json ...
           "title": "Titre de la journée",
           "locationName": "Ville / Étape",
           "coordinates": { "lat": 45.7640, "lng": 4.8357 },
+          "startLocation": { "name": "Point de départ du jour", "lat": 45.7640, "lng": 4.8357 },
           "travelTime": "1h30 (110 km)",
+          "transferFromPrev": { "mode": "car | train | flight | ferry", "label": "Voiture / TGV", "fromStation": "", "toStation": "" },
+          "routeLegs": [],
           "activities": [
             {
               "title": "Visite libre ou balade panoramique",
@@ -980,7 +1022,7 @@ MODE GÉNÉRATION EN 2 TEMPS (PHASE 1 — APERÇU LÉGER UNIQUEMENT) :
 Pour rendre la réponse beaucoup plus rapide, légère et fiable, NE GÉNÈRE PAS encore le détail des hôtels, restaurants, activités ni pièges à éviter :
 - Renseigne normalement : seasonSummary, countryRisks, organizedToursComparison, eventsAndFestivals, advanceBookingAlerts, majorDisruptiveEvents et checklist.
 - Pour chacun des 3 circuits, mets "isOverviewOnly": true, renseigne title, tagline, highlights, totalDistanceKm, pace, weatherBadge, flightPlan (complet avec transportBreakdown et flightChoiceRationale) et budgetEstimateEur.
-- Pour days[] de chaque circuit, renseigne UNIQUEMENT : dayNumber, locationName, title, summary (1–2 phrases), travelTime, transferFromPrev ({ mode, label }) et coordinates ({ lat, lng }). Laisse activities: [], accommodationOptions: [], meals: { lunch: [], dinner: [] }, toAvoid: [].
+- Pour days[] de chaque circuit, renseigne UNIQUEMENT : dayNumber, locationName, title, summary (1–2 phrases), travelTime, transferFromPrev ({ mode, label, fromStation, toStation }), startLocation ({ name, lat, lng } si départ différent), routeLegs (si multi-tronçons voiture/train) et coordinates ({ lat, lng }). Laisse activities: [], accommodationOptions: [], meals: { lunch: [], dinner: [] }, toAvoid: [].
 
 Respecte EXACTEMENT les noms de clés racines ci-dessous (en particulier le tableau "circuits" contenant les 3 propositions) et réponds UNIQUEMENT avec un bloc de code JSON valide (\`\`\`json ... \`\`\`), sans aucun texte avant ni après :
 
@@ -1073,8 +1115,10 @@ Respecte EXACTEMENT les noms de clés racines ci-dessous (en particulier le tabl
           "locationName": "Ville / Étape",
           "summary": "Résumé de l'étape en 1 à 2 phrases.",
           "coordinates": { "lat": 45.7640, "lng": 4.8357 },
+          "startLocation": { "name": "Point de départ du jour", "lat": 45.7640, "lng": 4.8357 },
           "travelTime": "1h30 (110 km)",
-          "transferFromPrev": { "mode": "flight | train | car | ferry", "label": "Vol / Train / Voiture" },
+          "transferFromPrev": { "mode": "flight | train | car | ferry", "label": "Vol / Train / Voiture", "fromStation": "", "toStation": "" },
+          "routeLegs": [],
           "activities": [],
           "toAvoid": [],
           "meals": { "lunch": [], "dinner": [] },
@@ -1125,17 +1169,21 @@ export function buildCircuitDetailExpansionPrompt(criteria, circuit) {
       ? criteria.organizedTourFormats
       : ['private', 'small_group', 'group', 'self_drive', 'adventure'];
   const organizedFormatsText = selectedTourFormats.map((f) => tourFormatLabelsMap[f] || f).join(', ');
-  const nearbyAirportsList =
-    Array.isArray(criteria?.nearbyAirports) && criteria.nearbyAirports.length > 0
-      ? criteria.nearbyAirports.slice(0, 8).map((a) => `${a.iata} (${a.city}, ${a.distanceKm} km)`).join(', ')
-      : (criteria?.originLabel || criteria?.originIata || 'LYS');
+  const hasFlightInExpansion = Array.isArray(criteria?.selectedPrimaryTransports)
+    ? criteria.selectedPrimaryTransports.includes('flight')
+    : (criteria?.transportMode || 'flight') === 'flight';
+  const nearbyAirportsList = hasFlightInExpansion
+    ? (Array.isArray(criteria?.nearbyAirports) && criteria.nearbyAirports.length > 0
+        ? criteria.nearbyAirports.slice(0, 8).map((a) => `${a.iata} (${a.city}, ${a.distanceKm} km)`).join(', ')
+        : (criteria?.originLabel || criteria?.originIata || 'LYS'))
+    : '';
 
   return `Tu es un expert en création de voyages sur mesure et en recherche web.
 Génère MAINTENANT le DOSSIER COMPLET (même niveau d'exigence et de richesse qu'une génération complète : étapes jour par jour, transports détaillés, budget affiné ET comparatif approfondi d'agences/voyagistes) UNIQUEMENT pour le circuit sélectionné ci-dessous :
 - Destination : ${criteria?.destination || ''}
 - Circuit choisi : "${circuit?.title || ''}" (${circuit?.style || ''}, id="${circuit?.id || 'classique'}")
 - Dates : du ${formatDateFr(criteria?.startDate)} au ${formatDateFr(criteria?.endDate)} (${circuit?.days?.length || criteria?.durationDays || 10} jours)
-- Départ / résidence : ${criteria?.homeCity || ''} — Aéroports proches : ${nearbyAirportsList}
+- Départ / résidence : ${criteria?.homeCity || ''} — Transports choisis : ${(criteria?.selectedPrimaryTransports || [criteria?.transportMode || 'flight']).join(' + ')}${criteria?.trainDepartureStation ? ` • Gare : ${criteria.trainDepartureStation} (inclure gare TGV la plus proche)` : ''}${criteria?.carRentalCity ? ` • Loueur voiture : ${criteria.carRentalCity} (et gares TGV proches)` : ''}${hasFlightInExpansion ? ` — Aéroports proches : ${nearbyAirportsList}` : ` — Retour obligatoire inclus jusqu'à ${criteria?.arrivalCity?.trim() || criteria?.homeCity || 'la ville de départ'}` }
 - Voyageurs : ${criteria?.adults || 2} adulte(s)${criteria?.childrenAges?.length ? ` + ${criteria.childrenAges.length} enfant(s) (${criteria.childrenAges.join(', ')} ans)` : ''}
 - Hébergements souhaités : ${accomTypes} (Gamme : ${hotelStandingsText})
 - Restauration souhaitée : ${diningStylesText}

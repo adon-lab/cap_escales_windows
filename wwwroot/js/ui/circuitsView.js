@@ -59,7 +59,17 @@ export function renderOverviewBanner(
 ) {
   const travelers = formatTravelersSummary(criteria.adults, criteria.childrenAges);
   const modeMeta = getTransportModeMeta(criteria.transportMode || 'flight');
-  const originDisplay = criteria.transportMode === 'other' ? '' : (criteria.originLabel || criteria.originIata || '');
+  const hasFlightInBanner = Array.isArray(criteria.selectedPrimaryTransports)
+    ? criteria.selectedPrimaryTransports.includes('flight')
+    : (criteria.transportMode || 'flight') === 'flight';
+  const rawOriginLabel = String(criteria.originLabel || '').trim();
+  const nonIataOrigin = /^[A-Z]{3}\s*[—-]/i.test(rawOriginLabel) || /^[A-Z]{3}$/.test(rawOriginLabel) ? '' : rawOriginLabel;
+  const originDisplay =
+    criteria.transportMode === 'other'
+      ? ''
+      : hasFlightInBanner
+        ? (criteria.originLabel || criteria.originIata || '')
+        : (criteria.trainDepartureStation || nonIataOrigin || criteria.carRentalCity || criteria.homeCity || '');
   const otherTransportChip =
     criteria.transportMode === 'other' && criteria.otherTransportDescription
       ? `${criteria.otherTransportDescription.slice(0, 38)}${criteria.otherTransportDescription.length > 38 ? '…' : ''}`

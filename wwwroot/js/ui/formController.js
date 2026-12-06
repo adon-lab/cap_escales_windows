@@ -140,6 +140,51 @@ const TRANSPORT_COMBO_LABELS = {
   bike: 'Vélo'
 };
 
+// Principales gares TGV / grandes lignes pour suggérer automatiquement la gare la plus proche
+const FRENCH_TGV_STATIONS = [
+  { name: 'Le Creusot TGV', city: 'Le Creusot', lat: 46.7647, lng: 4.4981 },
+  { name: 'Mâcon Loché TGV', city: 'Mâcon', lat: 46.2836, lng: 4.7839 },
+  { name: 'Lyon Part-Dieu', city: 'Lyon', lat: 45.7606, lng: 4.8594 },
+  { name: 'Lyon Saint-Exupéry TGV', city: 'Lyon', lat: 45.7211, lng: 5.0750 },
+  { name: 'Dijon-Ville', city: 'Dijon', lat: 47.3233, lng: 5.0272 },
+  { name: 'Paris Gare de Lyon', city: 'Paris', lat: 48.8443, lng: 2.3744 },
+  { name: 'Paris Montparnasse', city: 'Paris', lat: 48.8414, lng: 2.3204 },
+  { name: 'Paris Gare du Nord', city: 'Paris', lat: 48.8809, lng: 2.3553 },
+  { name: 'Paris Gare de l\'Est', city: 'Paris', lat: 48.8763, lng: 2.3584 },
+  { name: 'Marseille Saint-Charles', city: 'Marseille', lat: 43.3027, lng: 5.3806 },
+  { name: 'Aix-en-Provence TGV', city: 'Aix-en-Provence', lat: 43.4553, lng: 5.3175 },
+  { name: 'Avignon TGV', city: 'Avignon', lat: 43.9219, lng: 4.7861 },
+  { name: 'Valence TGV', city: 'Valence', lat: 44.9919, lng: 4.9786 },
+  { name: 'Grenoble', city: 'Grenoble', lat: 45.1914, lng: 5.7144 },
+  { name: 'Chambéry Challes-les-Eaux', city: 'Chambéry', lat: 45.5711, lng: 5.9194 },
+  { name: 'Annecy', city: 'Annecy', lat: 45.9022, lng: 6.1219 },
+  { name: 'Genève Cornavin', city: 'Genève', lat: 46.2102, lng: 6.1424 },
+  { name: 'Bordeaux Saint-Jean', city: 'Bordeaux', lat: 44.8258, lng: -0.5567 },
+  { name: 'Toulouse Matabiau', city: 'Toulouse', lat: 43.6111, lng: 1.4536 },
+  { name: 'Nantes', city: 'Nantes', lat: 47.2172, lng: -1.5419 },
+  { name: 'Rennes', city: 'Rennes', lat: 48.1036, lng: -1.6725 },
+  { name: 'Lille Europe', city: 'Lille', lat: 50.6394, lng: 3.0756 },
+  { name: 'Strasbourg', city: 'Strasbourg', lat: 48.5850, lng: 7.7344 },
+  { name: 'Nancy-Ville', city: 'Nancy', lat: 48.6897, lng: 6.1744 },
+  { name: 'Lorraine TGV', city: 'Metz / Nancy', lat: 48.9475, lng: 6.1694 },
+  { name: 'Nice-Ville', city: 'Nice', lat: 43.7047, lng: 7.2619 },
+  { name: 'Montpellier Saint-Roch', city: 'Montpellier', lat: 43.6047, lng: 3.8806 },
+  { name: 'Clermont-Ferrand', city: 'Clermont-Ferrand', lat: 45.7789, lng: 3.1008 },
+  { name: 'Saint-Pierre-des-Corps (Tours TGV)', city: 'Tours', lat: 47.3861, lng: 0.7236 },
+  { name: 'Besançon Franche-Comté TGV', city: 'Besançon', lat: 47.3072, lng: 5.9536 },
+  { name: 'Belfort-Montbéliard TGV', city: 'Belfort', lat: 47.5850, lng: 6.8975 },
+  { name: 'Champagne-Ardenne TGV', city: 'Reims', lat: 49.2147, lng: 3.9947 }
+];
+
+function haversineKmForm(lat1, lng1, lat2, lng2) {
+  const toRad = (d) => (d * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lng2 - lng1);
+  const s = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(s));
+}
+
 const HIKING_LEVEL_META = {
   none: {
     label: 'Aucune randonnée (< 2 km)',
@@ -179,6 +224,7 @@ export class FormController {
     this.childrenAges = [];
     this.majorStops = [];
     this.nearbyAirports = [];
+    this.homeCoords = null;
     this.geocodeDebounceTimer = null;
     this.geocodeRequestSeq = 0;
 
@@ -257,6 +303,13 @@ export class FormController {
       organizedTourFormatsControl: document.getElementById('organizedTourFormatsControl'),
       generationModeControl: document.getElementById('generationModeControl'),
       generationModeHint: document.getElementById('generationModeHint'),
+      flightAirportPanel: document.getElementById('flightAirportPanel'),
+      trainStationPanel: document.getElementById('trainStationPanel'),
+      inputTrainStation: document.getElementById('inputTrainStation'),
+      quickTrainStations: document.getElementById('quickTrainStations'),
+      trainStationMeta: document.getElementById('trainStationMeta'),
+      carRentalPanel: document.getElementById('carRentalPanel'),
+      inputCarRentalCity: document.getElementById('inputCarRentalCity'),
       formCoherenceWarning: document.getElementById('formCoherenceWarning'),
       formErrorBox: document.getElementById('formErrorBox'),
       prepLiveSummary: document.getElementById('prepLiveSummary'),
@@ -293,13 +346,12 @@ export class FormController {
 
   initDefaultDates() {
     const today = new Date();
-    const defaultStart = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 45);
-    const startIso = toIsoDate(defaultStart);
+    const todayIso = toIsoDate(today);
 
-    this.els.startDate.min = toIsoDate(today);
-    this.els.startDate.value = startIso;
-    this.els.duration.value = 10;
-    this.els.endDate.value = addDaysToIso(startIso, 9);
+    this.els.startDate.min = todayIso;
+    this.els.startDate.value = todayIso;
+    this.els.duration.value = '';
+    this.els.endDate.value = '';
     this.updateDateSummary();
   }
 
@@ -321,11 +373,11 @@ export class FormController {
       this.clearErrors();
     });
 
-    // Sélecteur de mode de transport principal (Avion / Train / Voiture / Croisière / Mixte)
+    // Sélecteur multi-choix des moyens de transport (Avion / Train / Voiture cumulables ; Croisière / Autre exclusifs)
     this.els.transportModeControl.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-transport]');
       if (!btn) return;
-      this.setTransportMode(btn.dataset.transport, true);
+      this.togglePrimaryTransportMode(btn.dataset.transport);
       this.clearErrors();
     });
 
@@ -336,9 +388,33 @@ export class FormController {
       });
     }
 
-    // Ville d'origine & distance max vers les aéroports
+    // Ville d'origine : actualise les aéroports proches, les gares TGV proches et la ville de location
     if (this.els.homeCity) {
-      this.els.homeCity.addEventListener('input', () => this.refreshNearbyAirports(true));
+      this.els.homeCity.addEventListener('input', () => {
+        this.homeCoords = null;
+        this.refreshNearbyAirports(true);
+        this.refreshNearbyTrainStations(true);
+        if (this.els.inputCarRentalCity && !this._carCityManuallyEdited) {
+          this.els.inputCarRentalCity.value = this.els.homeCity.value.trim();
+        }
+      });
+    }
+    if (this.els.inputCarRentalCity) {
+      this.els.inputCarRentalCity.addEventListener('input', () => {
+        this._carCityManuallyEdited = Boolean(this.els.inputCarRentalCity.value.trim());
+      });
+    }
+    if (this.els.quickTrainStations) {
+      this.els.quickTrainStations.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-station]');
+        if (!btn || !this.els.inputTrainStation) return;
+        this.els.inputTrainStation.value = btn.dataset.station;
+        this.syncTrainQuickChips();
+        this.updateLiveSummary();
+      });
+    }
+    if (this.els.inputTrainStation) {
+      this.els.inputTrainStation.addEventListener('input', () => this.syncTrainQuickChips());
     }
     if (this.els.maxAirportDistance) {
       this.els.maxAirportDistance.addEventListener('input', () => {
@@ -390,18 +466,25 @@ export class FormController {
     // Synchronisation dates (durée inclusive : 30/07 -> 14/08 = 16 jours / 15 nuits)
     this.els.startDate.addEventListener('change', () => {
       if (this.dateMode === 'duration') {
-        const dur = Math.max(2, Number(this.els.duration.value) || 10);
-        this.els.endDate.value = addDaysToIso(this.els.startDate.value, dur - 1);
-      } else if (this.els.endDate.value <= this.els.startDate.value) {
-        this.els.endDate.value = addDaysToIso(this.els.startDate.value, 6);
+        const rawDur = Number(this.els.duration.value);
+        if (Number.isFinite(rawDur) && rawDur > 0 && this.els.startDate.value) {
+          this.els.endDate.value = addDaysToIso(this.els.startDate.value, Math.max(0, Math.round(rawDur) - 1));
+        } else {
+          this.els.endDate.value = '';
+        }
+      } else if (this.els.endDate.value && this.els.startDate.value && this.els.endDate.value < this.els.startDate.value) {
+        this.els.endDate.value = '';
       }
       this.updateDateSummary();
     });
 
     this.els.duration.addEventListener('input', () => {
-      const dur = Math.min(45, Math.max(2, Number(this.els.duration.value) || 10));
-      if (this.els.startDate.value) {
+      const rawDur = Number(this.els.duration.value);
+      if (Number.isFinite(rawDur) && rawDur > 0 && this.els.startDate.value) {
+        const dur = Math.min(45, Math.max(1, Math.round(rawDur)));
         this.els.endDate.value = addDaysToIso(this.els.startDate.value, dur - 1);
+      } else {
+        this.els.endDate.value = '';
       }
       this.updateDateSummary();
     });
@@ -795,6 +878,148 @@ export class FormController {
     return this.els.generationModeControl?.querySelector('[data-gen-mode].active')?.dataset.genMode || 'all_at_once';
   }
 
+  getSelectedPrimaryTransports() {
+    if (!this.els.transportModeControl) return [this.transportMode || 'flight'];
+    const active = Array.from(
+      this.els.transportModeControl.querySelectorAll('[data-transport].active')
+    ).map((b) => b.dataset.transport);
+    return active.length > 0 ? active : ['flight'];
+  }
+
+  togglePrimaryTransportMode(mode) {
+    const valid = mode in TRANSPORT_PRESETS ? mode : 'flight';
+    if (valid === 'other' || valid === 'cruise') {
+      this.setSelectedPrimaryTransports([valid], true);
+      return;
+    }
+    const current = this.getSelectedPrimaryTransports().filter((m) => m !== 'other' && m !== 'cruise');
+    const exists = current.includes(valid);
+    let next;
+    if (exists) {
+      if (current.length <= 1) return; // garde au moins 1 transport actif
+      next = current.filter((m) => m !== valid);
+    } else {
+      next = [...current, valid];
+    }
+    this.setSelectedPrimaryTransports(next, true);
+  }
+
+  setSelectedPrimaryTransports(modes = ['flight'], syncCombo = true) {
+    const clean = (Array.isArray(modes) ? modes : [modes])
+      .map((m) => (m === 'mixed' ? 'other' : m))
+      .filter((m) => m in TRANSPORT_PRESETS);
+    const activeModes = clean.length > 0 ? clean : ['flight'];
+
+    this.els.transportModeControl?.querySelectorAll('[data-transport]').forEach((btn) => {
+      btn.classList.toggle('active', activeModes.includes(btn.dataset.transport));
+    });
+
+    if (activeModes.includes('other')) {
+      this.transportMode = 'other';
+    } else if (activeModes.includes('cruise')) {
+      this.transportMode = 'cruise';
+    } else if (activeModes.length === 1) {
+      this.transportMode = activeModes[0];
+    } else if (activeModes.includes('flight')) {
+      this.transportMode = 'flight';
+    } else {
+      this.transportMode = activeModes[0];
+    }
+
+    this.syncTransportPanelsVisibility(activeModes);
+
+    if (syncCombo && this.els.transportComboCheckboxes) {
+      const boxes = Array.from(this.els.transportComboCheckboxes.querySelectorAll('input[type="checkbox"]'));
+      boxes.forEach((b) => {
+        if (b.value === 'flight') b.checked = activeModes.includes('flight');
+        if (b.value === 'train') b.checked = activeModes.includes('train');
+        if (b.value === 'car') b.checked = activeModes.includes('car');
+        if (b.value === 'ferry') b.checked = activeModes.includes('cruise');
+      });
+      if (!boxes.some((b) => b.checked)) {
+        const fallback = boxes.find((b) => b.value === 'flight');
+        if (fallback) fallback.checked = true;
+      }
+      this.updateTransportComboHint();
+    }
+    this.updateLiveSummary();
+  }
+
+  syncTransportPanelsVisibility(activeModes = this.getSelectedPrimaryTransports()) {
+    const isOther = activeModes.includes('other');
+    const hasFlight = !isOther && activeModes.includes('flight');
+    const hasTrain = !isOther && activeModes.includes('train');
+    const hasCar = !isOther && activeModes.includes('car');
+
+    if (this.els.transportStandardFields) {
+      this.els.transportStandardFields.hidden = isOther;
+    }
+    if (this.els.otherTransportFieldGroup) {
+      this.els.otherTransportFieldGroup.hidden = !isOther;
+    }
+    if (this.els.flightAirportPanel) {
+      this.els.flightAirportPanel.hidden = !hasFlight;
+    }
+    if (this.els.originAirport) {
+      this.els.originAirport.required = hasFlight;
+    }
+    if (this.els.trainStationPanel) {
+      this.els.trainStationPanel.hidden = !hasTrain;
+    }
+    if (this.els.carRentalPanel) {
+      this.els.carRentalPanel.hidden = !hasCar;
+    }
+    if (this.els.carArrivalFieldGroup) {
+      this.els.carArrivalFieldGroup.hidden = !hasCar;
+    }
+    if (hasFlight) {
+      this.refreshNearbyAirports(false);
+    }
+    if (hasTrain) {
+      this.refreshNearbyTrainStations(!this.els.inputTrainStation?.value.trim());
+    }
+    if (hasCar && this.els.inputCarRentalCity && !this.els.inputCarRentalCity.value.trim()) {
+      this.els.inputCarRentalCity.value = this.els.homeCity?.value.trim() || '';
+    }
+  }
+
+  async refreshNearbyTrainStations(autoSelectClosest = false) {
+    const homeCity = this.els.homeCity?.value.trim() || '';
+    const knownCity = HOME_CITIES.find((c) => c.name.toLowerCase() === homeCity.toLowerCase());
+    let coords = knownCity ? { lat: knownCity.lat, lng: knownCity.lng, name: knownCity.name } : null;
+    if (!coords && homeCity.length >= 2) {
+      coords = await geocodeHomeCityAsync(homeCity);
+    }
+    if (!coords) return;
+    this.homeCoords = { lat: coords.lat, lng: coords.lng, label: coords.name || homeCity, city: coords.city || '' };
+
+    const nearest = FRENCH_TGV_STATIONS
+      .map((st) => ({ ...st, distanceKm: Math.round(haversineKmForm(coords.lat, coords.lng, st.lat, st.lng)) }))
+      .sort((a, b) => a.distanceKm - b.distanceKm)
+      .slice(0, 4);
+
+    if (this.els.quickTrainStations) {
+      this.els.quickTrainStations.innerHTML = nearest
+        .map((st) => `<button type="button" class="mini-chip" data-station="${escapeHtml(st.name)}">${escapeHtml(st.name)} (${st.distanceKm} km)</button>`)
+        .join('');
+    }
+    if (autoSelectClosest && nearest[0] && this.els.inputTrainStation) {
+      this.els.inputTrainStation.value = nearest[0].name;
+    }
+    if (this.els.trainStationMeta && nearest[0]) {
+      this.els.trainStationMeta.textContent = `Gare TGV la plus proche détectée : ${nearest[0].name} (~${nearest[0].distanceKm} km) — incluse automatiquement dans la recherche.`;
+    }
+    this.syncTrainQuickChips();
+  }
+
+  syncTrainQuickChips() {
+    if (!this.els.quickTrainStations || !this.els.inputTrainStation) return;
+    const cur = this.els.inputTrainStation.value.trim().toLowerCase();
+    this.els.quickTrainStations.querySelectorAll('[data-station]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.station.toLowerCase() === cur);
+    });
+  }
+
   setGenerationMode(mode = 'all_at_once') {
     const valid = mode === 'two_step' ? 'two_step' : 'all_at_once';
     if (this.els.generationModeControl) {
@@ -848,11 +1073,21 @@ export class FormController {
     const profileLabel = profileLabels.length > 0 ? profileLabels.join(' + ') : 'En couple';
     const travelers = `${c.adults} adulte${c.adults > 1 ? 's' : ''}${c.childrenAges.length > 0 ? ` + ${c.childrenAges.length} enfant${c.childrenAges.length > 1 ? 's' : ''}` : ''}`;
 
-    const parts = [dest, `${c.durationDays} jours`, `${profileLabel} (${travelers})`];
+    const parts = [dest, c.durationDays > 0 ? `${c.durationDays} jour${c.durationDays > 1 ? 's' : ''}` : 'Durée à définir', `${profileLabel} (${travelers})`];
 
-    const originShort = c.originIata || c.originLabel || c.homeCity;
-    if (originShort) {
-      parts.push(`Départ ${originShort}`);
+    const primaryModes = this.getSelectedPrimaryTransports();
+    const modeBadges = primaryModes.map((m) => (m === 'flight' ? '✈️ Avion' : m === 'train' ? '🚆 Train' : m === 'car' ? '🚗 Voiture' : m === 'cruise' ? '⛴️ Croisière' : 'Autre'));
+    parts.push(modeBadges.join(' + '));
+
+    if (primaryModes.includes('flight')) {
+      const originShort = c.originIata || c.originLabel || c.homeCity;
+      if (originShort) parts.push(`Aéroport ${originShort}`);
+    }
+    if (primaryModes.includes('train') && c.trainDepartureStation) {
+      parts.push(`Gare ${c.trainDepartureStation}`);
+    }
+    if (primaryModes.includes('car') && c.carRentalCity) {
+      parts.push(`Loueur ${c.carRentalCity}`);
     }
 
     if (c.budgetCapEur) {
@@ -867,7 +1102,9 @@ export class FormController {
         c.transportMode === 'other'
           ? (c.otherTransportDescription ? `Autre : ${c.otherTransportDescription.slice(0, 40)}${c.otherTransportDescription.length > 40 ? '…' : ''}` : 'Autre transport')
           : (comboNames.length > 0 ? comboNames.join(' + ') : 'Avion');
-      parts.push(modeText);
+      if (modeText && !modeBadges.join(' + ').includes(modeText)) {
+        parts.push(modeText);
+      }
 
       if (c.adventureProfile && c.adventureProfile !== 'balanced') {
         parts.push(ADVENTURE_PROFILE_META[c.adventureProfile]?.label || '');
@@ -1004,83 +1241,11 @@ export class FormController {
   }
 
   setTransportMode(mode, resetOriginToDefault = false) {
-    const prevMapped = this.transportMode === 'cruise' ? 'ferry' : this.transportMode;
     const normalizedMode = mode === 'mixed' ? 'other' : mode;
-    const preset = TRANSPORT_PRESETS[normalizedMode] || TRANSPORT_PRESETS.flight;
-    this.transportMode = normalizedMode in TRANSPORT_PRESETS ? normalizedMode : 'flight';
-    const isOther = this.transportMode === 'other';
-
-    this.els.transportModeControl.querySelectorAll('[data-transport]').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.transport === this.transportMode);
-    });
-
-    if (this.els.transportStandardFields) {
-      this.els.transportStandardFields.hidden = isOther;
-    }
-    if (this.els.otherTransportFieldGroup) {
-      this.els.otherTransportFieldGroup.hidden = !isOther;
-    }
-    if (this.els.originAirport) {
-      this.els.originAirport.required = !isOther;
-    }
-    if (isOther) {
-      this.updateLiveSummary();
-      return;
-    }
-
-    this.els.originFieldLabel.textContent = preset.label;
-    if (this.els.originFieldIcon) {
-      this.els.originFieldIcon.innerHTML = getTransportIconSvg(this.transportMode, 'icon-origin-svg');
-    }
-    this.els.originAirport.placeholder = preset.placeholder;
-    if (this.els.carArrivalFieldGroup) {
-      this.els.carArrivalFieldGroup.hidden = this.transportMode !== 'car';
-    }
-    if (this.els.homeRadiusFieldGroup) {
-      this.els.homeRadiusFieldGroup.hidden = this.transportMode !== 'flight';
-    }
-    if (this.els.flightReturnAirportGroup) {
-      this.els.flightReturnAirportGroup.hidden = this.transportMode !== 'flight';
-    }
-    if (this.els.flightOptionsGroup) {
-      this.els.flightOptionsGroup.hidden = this.transportMode !== 'flight';
-    }
-    if (this.transportMode === 'flight') {
-      this.els.originAirport.setAttribute('list', 'airportsList');
-    } else {
-      this.els.originAirport.removeAttribute('list');
-    }
-
-    if (resetOriginToDefault) {
+    this.setSelectedPrimaryTransports([normalizedMode], true);
+    if (resetOriginToDefault && this.els.originAirport) {
+      const preset = TRANSPORT_PRESETS[normalizedMode] || TRANSPORT_PRESETS.flight;
       this.els.originAirport.value = preset.defaultValue;
-    }
-
-    if (this.transportMode === 'flight') {
-      this.refreshNearbyAirports(false);
-    } else {
-      this.els.quickAirports.innerHTML = preset.chips
-        .map(
-          (c) =>
-            `<button type="button" class="mini-chip" data-value="${c.value}" ${c.iata ? `data-iata="${c.iata}"` : ''}>${c.label}</button>`
-        )
-        .join('');
-      this.syncOriginQuickChips();
-    }
-
-    if (this.els.transportComboCheckboxes) {
-      const boxes = Array.from(this.els.transportComboCheckboxes.querySelectorAll('input[type="checkbox"]'));
-      const mappedVal = this.transportMode === 'cruise' ? 'ferry' : this.transportMode;
-      if (prevMapped && prevMapped !== mappedVal) {
-        const prevBox = boxes.find((b) => b.value === prevMapped);
-        if (prevBox) prevBox.checked = false;
-      }
-      if (this.transportMode !== 'flight' && this.transportMode !== 'mixed') {
-        const flightBox = boxes.find((b) => b.value === 'flight');
-        if (flightBox) flightBox.checked = false;
-      }
-      const targetBox = boxes.find((b) => b.value === mappedVal);
-      if (targetBox) targetBox.checked = true;
-      this.updateTransportComboHint();
     }
   }
 
@@ -1138,6 +1303,7 @@ export class FormController {
         return;
       }
 
+      this.homeCoords = { lat: coords.lat, lng: coords.lng, label: coords.name || homeCity, city: coords.city || '' };
       const found = findAirportsWithinRadiusByCoords(coords, maxKm);
       this.applyNearbyAirportsResult(found, coords.name || homeCity, maxKm, autoSelectClosest);
     }, 320);
@@ -1200,22 +1366,28 @@ export class FormController {
   updateDateSummary() {
     const start = this.els.startDate.value;
     const end = this.els.endDate.value;
-    if (!start || !end) {
-      this.els.dateSummaryMeta.textContent = 'Sélectionnez vos dates de départ et retour.';
+    const hasDuration = this.dateMode === 'duration' && Number(this.els.duration.value) > 0;
+    if (!start || (this.dateMode === 'duration' ? !hasDuration : !end)) {
+      this.els.dateSummaryMeta.textContent = 'Indiquez la durée ou la date de retour souhaitée.';
+      this.updateMajorStopsMeta();
       return;
     }
 
-    const nights = diffDaysIso(start, end);
+    const effectiveEnd =
+      this.dateMode === 'duration'
+        ? addDaysToIso(start, Math.max(0, Number(this.els.duration.value) - 1))
+        : end;
+    const nights = diffDaysIso(start, effectiveEnd);
     const days = nights + 1;
-    if (nights < 1) {
+    if (nights < 0) {
       this.els.dateSummaryMeta.textContent = 'La date de retour doit être postérieure au départ.';
       return;
     }
 
     if (this.dateMode === 'duration') {
-      this.els.dateSummaryMeta.textContent = `Retour estimé le ${formatDateFr(end, true)} (${days} jours / ${nights} nuits)`;
+      this.els.dateSummaryMeta.textContent = `Retour estimé le ${formatDateFr(effectiveEnd, true)} (${days} jour${days > 1 ? 's' : ''} / ${nights} nuit${nights > 1 ? 's' : ''})`;
     } else {
-      this.els.dateSummaryMeta.textContent = `Durée du séjour : ${days} jours (${nights} nuits)`;
+      this.els.dateSummaryMeta.textContent = `Durée du séjour : ${days} jour${days > 1 ? 's' : ''} (${nights} nuit${nights > 1 ? 's' : ''})`;
     }
     this.updateMajorStopsMeta();
   }
@@ -1305,17 +1477,18 @@ export class FormController {
       return acc + (Number.isFinite(n) && n > 0 ? n : 0);
     }, 0);
 
+    const rawDur = Number(this.els.duration.value);
     const tripDuration = this.dateMode === 'duration'
-      ? Number(this.els.duration.value) || 10
-      : (diffDaysIso(this.els.startDate.value, this.els.endDate.value) + 1) || 10;
+      ? (Number.isFinite(rawDur) && rawDur > 0 ? rawDur : 0)
+      : (this.els.startDate.value && this.els.endDate.value ? diffDaysIso(this.els.startDate.value, this.els.endDate.value) + 1 : 0);
 
-    if (totalAssignedDays > tripDuration) {
+    if (tripDuration > 0 && totalAssignedDays > tripDuration) {
       this.els.majorStopsMeta.classList.add('meta-warning');
       this.els.majorStopsMeta.textContent = `Attention : ${totalAssignedDays} j assignés aux étapes pour un séjour de ${tripDuration} j.`;
     } else {
       this.els.majorStopsMeta.classList.remove('meta-warning');
       this.els.majorStopsMeta.textContent =
-        totalAssignedDays > 0
+        totalAssignedDays > 0 && tripDuration > 0
           ? `${filled.length} étape(s) • ${totalAssignedDays} j assignés sur ${tripDuration} j de voyage.`
           : `${filled.length} étape(s) renseignée(s) (durée répartie automatiquement).`;
     }
@@ -1363,12 +1536,15 @@ export class FormController {
   getCriteria() {
     const startDate = this.els.startDate.value;
     let endDate = this.els.endDate.value;
-    let durationDays = Number(this.els.duration.value) || 10;
+    const rawDur = Number(this.els.duration.value);
+    let durationDays = Number.isFinite(rawDur) && rawDur > 0 ? Math.round(rawDur) : 0;
 
-    if (this.dateMode === 'duration' && startDate) {
-      endDate = addDaysToIso(startDate, Math.max(1, durationDays - 1));
+    if (this.dateMode === 'duration') {
+      endDate = startDate && durationDays > 0 ? addDaysToIso(startDate, Math.max(0, durationDays - 1)) : '';
     } else if (startDate && endDate) {
       durationDays = diffDaysIso(startDate, endDate) + 1;
+    } else {
+      durationDays = 0;
     }
 
     const accommodations = Array.from(
@@ -1397,9 +1573,29 @@ export class FormController {
     const rawCap = this.els.budgetCap.value.trim();
 
     const isOtherTransport = this.transportMode === 'other';
+    const selectedPrimary = this.getSelectedPrimaryTransports();
+    const hasFlight = !isOtherTransport && (selectedPrimary.includes('flight') || this.transportMode === 'flight');
     const otherTransportDescription = isOtherTransport ? (this.els.otherTransportInput?.value.trim() || '') : '';
-    const originLabel = isOtherTransport ? '' : this.els.originAirport.value.trim();
-    const resolvedIata = isOtherTransport ? '' : resolveAirportIata(originLabel);
+    const homeCity = this.els.homeCity?.value.trim() || '';
+    const trainStation = this.els.inputTrainStation?.value.trim() || '';
+    const carRentalCity = this.els.inputCarRentalCity?.value.trim() || '';
+
+    // N'associe un aéroport (ex: LYS) que lorsque l'avion est sélectionné ; sinon utilise gare/ville de départ.
+    let originLabel = '';
+    let resolvedIata = '';
+    if (!isOtherTransport) {
+      if (hasFlight) {
+        originLabel = this.els.originAirport.value.trim();
+        resolvedIata = resolveAirportIata(originLabel);
+      } else if (selectedPrimary.includes('train')) {
+        originLabel = trainStation || homeCity;
+      } else if (selectedPrimary.includes('car')) {
+        originLabel = carRentalCity || homeCity;
+      } else {
+        originLabel = homeCity || this.els.originAirport.value.trim();
+      }
+    }
+
     const arrivalCity = this.transportMode === 'car' ? (this.els.carArrivalCity?.value.trim() || '') : '';
     const majorStops = this.majorStops
       .map((s) => ({
@@ -1408,10 +1604,9 @@ export class FormController {
       }))
       .filter((s) => s.city.length > 0);
 
-    const homeCity = this.els.homeCity?.value.trim() || 'Lyon';
     const maxAirportDistanceKm = Number(this.els.maxAirportDistance?.value) || 500;
     const nearbyAirports =
-      this.transportMode === 'flight'
+      hasFlight
         ? (this.nearbyAirports.length > 0
             ? this.nearbyAirports
             : findAirportsWithinRadius(homeCity, maxAirportDistanceKm)
@@ -1443,9 +1638,10 @@ export class FormController {
       localGuideMode,
       ecoResponsible: Boolean(this.els.chkEcoResponsible?.checked),
       homeCity,
+      homeCoords: this.homeCoords ? { ...this.homeCoords } : null,
       maxAirportDistanceKm,
       nearbyAirports,
-      originIata: resolvedIata || (this.transportMode === 'flight' ? '' : originLabel),
+      originIata: hasFlight ? resolvedIata : '',
       originLabel,
       arrivalCity,
       majorStops,
@@ -1471,6 +1667,9 @@ export class FormController {
       budgetCapEur: rawCap ? Number(rawCap) : null,
       compareMultiBudgets: true,
       generationMode: this.getGenerationMode(),
+      selectedPrimaryTransports: this.getSelectedPrimaryTransports(),
+      trainDepartureStation: this.els.inputTrainStation?.value.trim() || '',
+      carRentalCity: this.els.inputCarRentalCity?.value.trim() || '',
       organizedTourFormats: this.getOrganizedTourFormats(),
       organizedBudgetScales: ['eco', 'mid', 'comfort', 'luxury', 'quote']
     };
@@ -1482,10 +1681,19 @@ export class FormController {
   applyCriteria(criteria) {
     if (!criteria) return;
     this.isResetState = false;
-    if (criteria.transportMode) {
+    if (Array.isArray(criteria.selectedPrimaryTransports) && criteria.selectedPrimaryTransports.length > 0) {
+      this.setSelectedPrimaryTransports(criteria.selectedPrimaryTransports, false);
+    } else if (criteria.transportMode) {
       this.setTransportMode(criteria.transportMode, false);
     } else {
-      this.setTransportMode('flight', false);
+      this.setSelectedPrimaryTransports(['flight'], false);
+    }
+    if (this.els.inputTrainStation) {
+      this.els.inputTrainStation.value = criteria.trainDepartureStation || '';
+    }
+    if (this.els.inputCarRentalCity) {
+      this.els.inputCarRentalCity.value = criteria.carRentalCity || '';
+      this._carCityManuallyEdited = Boolean(criteria.carRentalCity);
     }
     this.setReturnAirportMode(criteria.returnAirportMode || 'auto');
     this.setFlightStopsPref(criteria.flightStopsFilter || 'any');
@@ -1496,22 +1704,37 @@ export class FormController {
     this.els.destination.value = criteria.destination || '';
     if (this.els.wishes) this.els.wishes.value = criteria.wishes || '';
     if (this.els.homeCity) {
-      this.els.homeCity.value = criteria.homeCity || 'Lyon';
+      this.els.homeCity.value = criteria.homeCity || '';
+      this.homeCoords = criteria.homeCoords || null;
     }
     if (this.els.maxAirportDistance) {
       this.els.maxAirportDistance.value = String(criteria.maxAirportDistanceKm || 500);
       this.syncRadiusChips();
     }
     this.refreshNearbyAirports(false);
-    if (criteria.originLabel) {
-      this.els.originAirport.value = criteria.originLabel;
-      this.syncOriginQuickChips();
-    } else if (criteria.originIata) {
-      const airport = findAirportByIata(criteria.originIata);
-      this.els.originAirport.value = formatAirportLabel(airport);
-      this.syncOriginQuickChips();
+    const restoredPrimary = this.getSelectedPrimaryTransports();
+    const restoredHasFlight = restoredPrimary.includes('flight') || criteria.transportMode === 'flight';
+    if (restoredHasFlight) {
+      if (criteria.originLabel) {
+        this.els.originAirport.value = criteria.originLabel;
+        this.syncOriginQuickChips();
+      } else if (criteria.originIata) {
+        const airport = findAirportByIata(criteria.originIata);
+        this.els.originAirport.value = formatAirportLabel(airport);
+        this.syncOriginQuickChips();
+      } else {
+        this.els.originAirport.value = '';
+        this.syncOriginQuickChips();
+      }
     } else {
-      this.els.originAirport.value = '';
+      if (
+        this.els.inputTrainStation &&
+        !this.els.inputTrainStation.value.trim() &&
+        criteria.originLabel &&
+        !/^[A-Z]{3}\s*[—-]/i.test(criteria.originLabel.trim())
+      ) {
+        this.els.inputTrainStation.value = criteria.originLabel;
+      }
       this.syncOriginQuickChips();
     }
     if (this.els.carArrivalCity) {
@@ -1671,7 +1894,8 @@ export class FormController {
     if (this.els.otherTransportInput) this.els.otherTransportInput.value = '';
     this.els.destination.value = '';
     if (this.els.wishes) this.els.wishes.value = '';
-    if (this.els.homeCity) this.els.homeCity.value = 'Lyon';
+    if (this.els.homeCity) this.els.homeCity.value = '';
+    this.homeCoords = null;
     if (this.els.maxAirportDistance) {
       this.els.maxAirportDistance.value = '500';
       this.syncRadiusChips();
@@ -1754,6 +1978,12 @@ export class FormController {
       });
     }
     this.els.budgetCap.value = '';
+    this.setSelectedPrimaryTransports(['flight'], true);
+    if (this.els.inputTrainStation) this.els.inputTrainStation.value = '';
+    if (this.els.inputCarRentalCity) {
+      this.els.inputCarRentalCity.value = '';
+      this._carCityManuallyEdited = false;
+    }
     this.setGenerationMode('all_at_once');
     this.setOrganizedTourFormats(['private', 'small_group', 'group', 'self_drive', 'adventure']);
     this.updateDateSummary();

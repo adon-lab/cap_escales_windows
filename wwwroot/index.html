@@ -420,6 +420,9 @@
                   <button type="button" class="mini-chip" data-dest="Japon">Japon</button>
                   <button type="button" class="mini-chip" data-dest="Norvège">Norvège</button>
                 </div>
+                <p class="field-meta magic-only" id="magicDestinationHint">
+                  Astuce : pour un voyage local, vous pouvez indiquer plusieurs villes et les jours souhaités (ex : Le Creusot 1 j, Paris 2 j).
+                </p>
               </div>
 
               <div class="field-group">
@@ -439,7 +442,7 @@
 
                   <div class="sub-field" id="durationFieldWrapper">
                     <label for="inputDuration">Durée (jours)</label>
-                    <input type="number" id="inputDuration" name="duration" min="3" max="45" value="10" required />
+                    <input type="number" id="inputDuration" name="duration" min="1" max="45" value="" placeholder="Ex : 7" required />
                   </div>
 
                   <div class="sub-field" id="endDateFieldWrapper" hidden>
@@ -447,7 +450,7 @@
                     <input type="date" id="inputEndDate" name="endDate" />
                   </div>
                 </div>
-                <p class="field-meta" id="dateSummaryMeta">Retour estimé le ...</p>
+                <p class="field-meta" id="dateSummaryMeta">Indiquez la durée ou la date de retour souhaitée.</p>
               </div>
 
               <!-- Villes / Étapes majeures à inclure (équilibre la colonne gauche) -->
@@ -578,10 +581,10 @@
             </div>
           </div>
 
-          <!-- Sélecteur horizontal des 5 modes de transport -->
-          <div class="field-group boss-only">
-            <span class="field-label">Moyen de transport principal (pour rejoindre la destination)</span>
-            <div class="transport-modes-grid transport-modes-grid--wide" id="transportModeControl" role="radiogroup" aria-label="Moyen de transport principal">
+          <!-- Sélecteur multi-choix des moyens de transport (visible en mode Magie et Patron) -->
+          <div class="field-group">
+            <span class="field-label">Moyens de transport souhaités <span class="optional-tag">choix multiple</span></span>
+            <div class="transport-modes-grid transport-modes-grid--wide" id="transportModeControl" role="group" aria-label="Moyens de transport souhaités">
               <button type="button" class="transport-btn active" data-transport="flight">
                 <svg class="transport-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />
@@ -609,7 +612,7 @@
                 </svg>
                 <span>Voiture</span>
               </button>
-              <button type="button" class="transport-btn" data-transport="cruise">
+              <button type="button" class="transport-btn boss-only" data-transport="cruise">
                 <svg class="transport-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M2 20c1.5 1 3 1 4.5 0s3-1 4.5 0 3 1 4.5 0 3-1 4.5 0" />
                   <path d="M4 17 2.5 11.5 12 8l9.5 3.5L20 17" />
@@ -618,7 +621,7 @@
                 </svg>
                 <span>Croisière</span>
               </button>
-              <button type="button" class="transport-btn" data-transport="other">
+              <button type="button" class="transport-btn boss-only" data-transport="other">
                 <svg class="transport-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M12 20h9" />
                   <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
@@ -647,113 +650,174 @@
           </div>
 
           <div class="prep-grid-2" id="transportStandardFields">
-            <!-- Colonne gauche : Départ, rayon aéroports & retour -->
+            <!-- Colonne gauche : Ville de résidence + panneaux conditionnels (Avion / Train / Voiture) -->
             <div class="prep-col">
               <div class="field-group" id="homeRadiusFieldGroup">
-                <span class="field-label">Où habitez-vous ? (aéroports dans un rayon de 500 km)</span>
-                <div class="dates-grid">
-                  <div class="sub-field">
-                    <label for="inputHomeCity">Où habitez-vous ?</label>
-                    <input
-                      type="text"
-                      id="inputHomeCity"
-                      name="homeCity"
-                      list="homeCitiesList"
-                      value="Lyon"
-                      placeholder="Ex : Lyon, Grenoble, Annecy..."
-                      autocomplete="off"
-                    />
-                    <datalist id="homeCitiesList"></datalist>
-                  </div>
-                  <div class="sub-field">
-                    <label for="inputMaxAirportDistance">Rayon max (km)</label>
-                    <input type="number" id="inputMaxAirportDistance" name="maxAirportDistanceKm" min="30" max="1000" step="25" value="500" />
-                  </div>
-                </div>
-                <div class="quick-chips" id="quickRadiusChips" aria-label="Rayons rapides">
-                  <button type="button" class="mini-chip" data-radius="100">100 km</button>
-                  <button type="button" class="mini-chip" data-radius="200">200 km</button>
-                  <button type="button" class="mini-chip" data-radius="350">350 km</button>
-                  <button type="button" class="mini-chip active" data-radius="500">500 km</button>
-                </div>
-                <p class="field-meta" id="nearbyAirportsMeta">Aéroports détectés dans un rayon de 500 km…</p>
-              </div>
-
-              <div class="field-group">
-                <label for="inputOriginAirport" id="originFieldLabel" class="field-label">Aéroport de départ</label>
-                <div class="input-with-icon">
-                  <span id="originFieldIcon" class="input-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />
-                    </svg>
-                  </span>
-                  <input
-                    type="text"
-                    id="inputOriginAirport"
-                    name="originAirport"
-                    list="airportsList"
-                    value="LYS — Lyon-Saint Exupéry"
-                    placeholder="Code IATA ou ville (ex : LYS, CDG)"
-                    autocomplete="off"
-                    required
-                  />
-                  <datalist id="airportsList"></datalist>
-                </div>
-                <div class="quick-chips" id="quickAirports" aria-label="Points de départ fréquents">
-                  <button type="button" class="mini-chip active" data-iata="LYS">LYS</button>
-                  <button type="button" class="mini-chip" data-iata="CDG">CDG</button>
-                  <button type="button" class="mini-chip" data-iata="ORY">ORY</button>
-                  <button type="button" class="mini-chip" data-iata="MRS">MRS</button>
-                  <button type="button" class="mini-chip" data-iata="NCE">NCE</button>
-                  <button type="button" class="mini-chip" data-iata="GVA">GVA</button>
-                </div>
-              </div>
-
-              <div class="field-group boss-only" id="flightReturnAirportGroup">
-                <span class="field-label">Aéroport du vol retour</span>
-                <div class="segmented-control" id="returnAirportModeControl" role="group" aria-label="Choix de l'aéroport de retour">
-                  <button type="button" class="seg-btn active" data-return-mode="auto">Au mieux</button>
-                  <button type="button" class="seg-btn" data-return-mode="same">Même aéroport</button>
-                  <button type="button" class="seg-btn" data-return-mode="different">Aéroport différent</button>
-                </div>
-                <p class="field-meta" id="flightReturnModeHint">
-                  L'assistant choisit librement entre un Aller-Retour classique ou un vol multi-destinations selon le circuit.
-                </p>
-              </div>
-
-              <div class="field-group boss-only" id="flightOptionsGroup">
-                <span class="field-label">Escales &amp; classe de vol souhaitées</span>
-                <div class="chips-grid" id="flightStopsPrefControl" role="radiogroup" aria-label="Préférence d'escales">
-                  <button type="button" class="choice-chip active" data-flight-stops="any">Indifférent</button>
-                  <button type="button" class="choice-chip" data-flight-stops="direct">Vols directs</button>
-                  <button type="button" class="choice-chip" data-flight-stops="one_stop">Avec 1 escale</button>
-                  <button type="button" class="choice-chip" data-flight-stops="two_plus_stops">Plus d'1 escale</button>
-                </div>
-                <div class="chips-grid" id="flightCabinClassControl" role="radiogroup" aria-label="Classe de vol" style="margin-top:6px;">
-                  <button type="button" class="choice-chip active" data-cabin-class="economy">Économique</button>
-                  <button type="button" class="choice-chip" data-cabin-class="premium_economy">Éco Premium</button>
-                  <button type="button" class="choice-chip" data-cabin-class="business">Affaires</button>
-                  <button type="button" class="choice-chip" data-cabin-class="first">Première</button>
-                </div>
-              </div>
-
-              <div class="field-group boss-only" id="carArrivalFieldGroup" hidden>
-                <label for="inputCarArrivalCity" class="field-label">
-                  Ville d'arrivée (route)
-                  <span class="optional-tag">optionnel — vide = boucle retour</span>
-                </label>
+                <label for="inputHomeCity" class="field-label">Où habitez-vous ? <span class="optional-tag">adresse exacte</span></label>
                 <div class="input-with-icon">
                   <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
-                    <line x1="4" y1="22" x2="4" y2="15" />
+                    <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                    <polyline points="9 22 9 12 15 12 15 22" />
                   </svg>
                   <input
                     type="text"
-                    id="inputCarArrivalCity"
-                    name="arrivalCity"
-                    placeholder="Ex : Nice, Venise, Barcelone (laisser vide = retour au départ)"
+                    id="inputHomeCity"
+                    name="homeCity"
+                    list="homeCitiesList"
+                    value=""
+                    placeholder="Ex : 12 rue de la République, 71200 Le Creusot"
                     autocomplete="off"
                   />
+                  <datalist id="homeCitiesList"></datalist>
+                </div>
+                <p class="field-meta">Renseignez votre adresse exacte : elle est utilisée pour calculer précisément le départ et le retour.</p>
+              </div>
+
+              <!-- Panneau Avion (affiché uniquement si Avion est sélectionné) -->
+              <div id="flightAirportPanel">
+                <div class="field-group">
+                  <div class="dates-grid">
+                    <div class="sub-field">
+                      <label for="inputMaxAirportDistance">Rayon aéroports (km)</label>
+                      <input type="number" id="inputMaxAirportDistance" name="maxAirportDistanceKm" min="30" max="1000" step="25" value="500" />
+                    </div>
+                    <div class="sub-field">
+                      <span class="sub-label" style="display:block;margin-bottom:4px;">Rayon rapide</span>
+                      <div class="quick-chips" id="quickRadiusChips" aria-label="Rayons rapides">
+                        <button type="button" class="mini-chip" data-radius="100">100 km</button>
+                        <button type="button" class="mini-chip" data-radius="200">200 km</button>
+                        <button type="button" class="mini-chip" data-radius="350">350 km</button>
+                        <button type="button" class="mini-chip active" data-radius="500">500 km</button>
+                      </div>
+                    </div>
+                  </div>
+                  <p class="field-meta" id="nearbyAirportsMeta">Indiquez votre ville ou commune pour détecter les aéroports proches.</p>
+                </div>
+
+                <div class="field-group">
+                  <label for="inputOriginAirport" id="originFieldLabel" class="field-label">Aéroport de départ</label>
+                  <div class="input-with-icon">
+                    <span id="originFieldIcon" class="input-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />
+                      </svg>
+                    </span>
+                    <input
+                      type="text"
+                      id="inputOriginAirport"
+                      name="originAirport"
+                      list="airportsList"
+                      value=""
+                      placeholder="Code IATA ou ville (ex : LYS, CDG)"
+                      autocomplete="off"
+                      required
+                    />
+                    <datalist id="airportsList"></datalist>
+                  </div>
+                  <div class="quick-chips" id="quickAirports" aria-label="Points de départ fréquents">
+                    <button type="button" class="mini-chip" data-iata="LYS">LYS</button>
+                    <button type="button" class="mini-chip" data-iata="CDG">CDG</button>
+                    <button type="button" class="mini-chip" data-iata="ORY">ORY</button>
+                    <button type="button" class="mini-chip" data-iata="MRS">MRS</button>
+                    <button type="button" class="mini-chip" data-iata="NCE">NCE</button>
+                    <button type="button" class="mini-chip" data-iata="GVA">GVA</button>
+                  </div>
+                </div>
+
+                <div class="field-group boss-only" id="flightReturnAirportGroup">
+                  <span class="field-label">Aéroport du vol retour</span>
+                  <div class="segmented-control" id="returnAirportModeControl" role="group" aria-label="Choix de l'aéroport de retour">
+                    <button type="button" class="seg-btn active" data-return-mode="auto">Au mieux</button>
+                    <button type="button" class="seg-btn" data-return-mode="same">Même aéroport</button>
+                    <button type="button" class="seg-btn" data-return-mode="different">Aéroport différent</button>
+                  </div>
+                  <p class="field-meta" id="flightReturnModeHint">
+                    L'assistant choisit librement entre un Aller-Retour classique ou un vol multi-destinations selon le circuit.
+                  </p>
+                </div>
+
+                <div class="field-group boss-only" id="flightOptionsGroup">
+                  <span class="field-label">Escales &amp; classe de vol souhaitées</span>
+                  <div class="chips-grid" id="flightStopsPrefControl" role="radiogroup" aria-label="Préférence d'escales">
+                    <button type="button" class="choice-chip active" data-flight-stops="any">Indifférent</button>
+                    <button type="button" class="choice-chip" data-flight-stops="direct">Vols directs</button>
+                    <button type="button" class="choice-chip" data-flight-stops="one_stop">Avec 1 escale</button>
+                    <button type="button" class="choice-chip" data-flight-stops="two_plus_stops">Plus d'1 escale</button>
+                  </div>
+                  <div class="chips-grid" id="flightCabinClassControl" role="radiogroup" aria-label="Classe de vol" style="margin-top:6px;">
+                    <button type="button" class="choice-chip active" data-cabin-class="economy">Économique</button>
+                    <button type="button" class="choice-chip" data-cabin-class="premium_economy">Éco Premium</button>
+                    <button type="button" class="choice-chip" data-cabin-class="business">Affaires</button>
+                    <button type="button" class="choice-chip" data-cabin-class="first">Première</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Panneau Train (affiché uniquement si Train est sélectionné) -->
+              <div id="trainStationPanel" hidden>
+                <div class="field-group">
+                  <label for="inputTrainStation" class="field-label">Gare de départ</label>
+                  <div class="input-with-icon">
+                    <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="4" y="3" width="16" height="14" rx="3" />
+                      <path d="M4 11h16" />
+                      <path d="M12 3v8" />
+                      <path d="m8 19-2 3" />
+                      <path d="m16 19 2 3" />
+                    </svg>
+                    <input
+                      type="text"
+                      id="inputTrainStation"
+                      name="trainStation"
+                      placeholder="Ex : Le Creusot TGV, Lyon Part-Dieu, Paris Gare de Lyon…"
+                      autocomplete="off"
+                    />
+                  </div>
+                  <div class="quick-chips" id="quickTrainStations" aria-label="Gares TGV proches"></div>
+                  <p class="field-meta" id="trainStationMeta">La gare TGV la plus proche de votre ville de départ est automatiquement incluse dans la recherche.</p>
+                </div>
+              </div>
+
+              <!-- Panneau Voiture (affiché uniquement si Voiture est sélectionné) -->
+              <div id="carRentalPanel" hidden>
+                <div class="field-group">
+                  <label for="inputCarRentalCity" class="field-label">Ville où chercher un loueur de voiture</label>
+                  <div class="input-with-icon">
+                    <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9L18 10l-2-4H8L6 10l-2.5 1.1C2.7 11.3 2 12.1 2 13v3c0 .6.4 1 1 1h2" />
+                      <circle cx="7" cy="17" r="2" />
+                      <path d="M9 17h6" />
+                      <circle cx="17" cy="17" r="2" />
+                    </svg>
+                    <input
+                      type="text"
+                      id="inputCarRentalCity"
+                      name="carRentalCity"
+                      placeholder="Ex : Lyon, Le Creusot, Dijon… (ou voiture personnelle)"
+                      autocomplete="off"
+                    />
+                  </div>
+                  <p class="field-meta">Indiquez la ville de prise en charge souhaitée (laisser votre ville ou précisez une autre ville).</p>
+                </div>
+
+                <div class="field-group boss-only" id="carArrivalFieldGroup" hidden>
+                  <label for="inputCarArrivalCity" class="field-label">
+                    Ville d'arrivée (route)
+                    <span class="optional-tag">optionnel — vide = boucle retour</span>
+                  </label>
+                  <div class="input-with-icon">
+                    <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+                      <line x1="4" y1="22" x2="4" y2="15" />
+                    </svg>
+                    <input
+                      type="text"
+                      id="inputCarArrivalCity"
+                      name="arrivalCity"
+                      placeholder="Ex : Nice, Venise, Barcelone (laisser vide = retour au départ)"
+                      autocomplete="off"
+                    />
+                  </div>
                 </div>
               </div>
             </div>
@@ -1312,14 +1376,9 @@
                     <p id="mapSubtitle">Cliquez sur un marqueur ou un jour</p>
                   </div>
                   <div class="map-header-actions">
-                    <div id="mapProviderSwitch" class="map-provider-switch" role="group" aria-label="Fond de carte">
-                      <button type="button" class="map-switch-btn" data-map-provider="osm" title="Afficher le fond de carte OpenStreetMap">🗺️ OpenStreetMap</button>
-                      <button type="button" class="map-switch-btn active" data-map-provider="google" title="Afficher le fond de carte Google Maps en français">📍 Google Maps (FR)</button>
-                    </div>
                     <button type="button" id="btnRecenterMap" class="btn btn-ghost btn-sm" title="Recentrer sur tout le parcours">Recentrer</button>
                     <button type="button" id="btnMapFullscreen" class="btn btn-outline btn-sm" title="Afficher la carte en plein écran">⛶ Plein écran</button>
                     <button type="button" id="btnMapOpenTab" class="btn btn-secondary btn-sm" title="Ouvrir la carte dans une fenêtre / onglet séparé">↗ Onglet séparé</button>
-                    <a id="btnMapGoogleMaps" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" title="Ouvrir l'itinéraire complet sur Google Maps">📍 Voir sur Google Maps ↗</a>
                   </div>
                 </div>
                 <div id="itineraryMap" class="leaflet-map-container" aria-label="Carte de l'itinéraire"></div>

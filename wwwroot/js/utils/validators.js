@@ -33,8 +33,10 @@ export function validateTripCriteria(criteria) {
     }
   }
 
-  if (!criteria.startDate || !criteria.endDate) {
-    errors.push('Veuillez sélectionner des dates de voyage valides.');
+  if (!criteria.startDate) {
+    errors.push('Veuillez sélectionner une date de départ.');
+  } else if (!criteria.endDate || !criteria.durationDays || criteria.durationDays < 1) {
+    errors.push('Veuillez indiquer la durée du séjour ou une date de retour.');
   } else {
     const todayIso = toIsoDate(new Date());
     if (criteria.startDate < todayIso) {
@@ -43,8 +45,8 @@ export function validateTripCriteria(criteria) {
 
     const nights = diffDaysIso(criteria.startDate, criteria.endDate);
     const duration = nights + 1;
-    if (nights < 1) {
-      errors.push('La date de retour doit être postérieure à la date de départ.');
+    if (nights < 0) {
+      errors.push('La date de retour doit être postérieure ou égale à la date de départ.');
     } else if (duration > 46) {
       errors.push('La durée maximale prise en charge est de 46 jours.');
     }
@@ -346,14 +348,60 @@ export function validateAndNormalizePlan(rawPlan) {
           lat: Number(day.coordinates?.lat) || 0,
           lng: Number(day.coordinates?.lng) || 0
         },
+        startLocation:
+          day.startLocation &&
+          Number.isFinite(Number(day.startLocation.lat)) &&
+          Number.isFinite(Number(day.startLocation.lng)) &&
+          !(Number(day.startLocation.lat) === 0 && Number(day.startLocation.lng) === 0)
+            ? {
+                name: String(day.startLocation.name || '').trim(),
+                lat: Number(day.startLocation.lat),
+                lng: Number(day.startLocation.lng)
+              }
+            : null,
         travelTime: day.travelTime || 'Sur place',
         transferFromPrev:
           day.transferFromPrev && typeof day.transferFromPrev === 'object'
             ? {
                 mode: String(day.transferFromPrev.mode || '').trim().toLowerCase(),
-                label: String(day.transferFromPrev.label || '').trim()
+                label: String(day.transferFromPrev.label || '').trim(),
+                fromStation: String(day.transferFromPrev.fromStation || '').trim(),
+                toStation: String(day.transferFromPrev.toStation || '').trim(),
+                fromCoords:
+                  day.transferFromPrev.fromCoords &&
+                  Number.isFinite(Number(day.transferFromPrev.fromCoords.lat)) &&
+                  Number.isFinite(Number(day.transferFromPrev.fromCoords.lng))
+                    ? { lat: Number(day.transferFromPrev.fromCoords.lat), lng: Number(day.transferFromPrev.fromCoords.lng) }
+                    : null,
+                toCoords:
+                  day.transferFromPrev.toCoords &&
+                  Number.isFinite(Number(day.transferFromPrev.toCoords.lat)) &&
+                  Number.isFinite(Number(day.transferFromPrev.toCoords.lng))
+                    ? { lat: Number(day.transferFromPrev.toCoords.lat), lng: Number(day.transferFromPrev.toCoords.lng) }
+                    : null
               }
             : null,
+        routeLegs: Array.isArray(day.routeLegs)
+          ? day.routeLegs
+              .filter(
+                (leg) =>
+                  leg &&
+                  leg.fromCoords &&
+                  leg.toCoords &&
+                  Number.isFinite(Number(leg.fromCoords.lat)) &&
+                  Number.isFinite(Number(leg.fromCoords.lng)) &&
+                  Number.isFinite(Number(leg.toCoords.lat)) &&
+                  Number.isFinite(Number(leg.toCoords.lng))
+              )
+              .map((leg) => ({
+                mode: String(leg.mode || 'car').trim().toLowerCase(),
+                fromName: String(leg.fromName || '').trim(),
+                toName: String(leg.toName || '').trim(),
+                fromCoords: { lat: Number(leg.fromCoords.lat), lng: Number(leg.fromCoords.lng) },
+                toCoords: { lat: Number(leg.toCoords.lat), lng: Number(leg.toCoords.lng) },
+                label: String(leg.label || '').trim()
+              }))
+          : [],
         activities: Array.isArray(day.activities) ? day.activities.map(normalizeActivityItem) : [],
         toAvoid: normalizeToAvoidList(day.toAvoid || day.avoidList),
         meals: {

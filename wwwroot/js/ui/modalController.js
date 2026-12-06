@@ -1000,7 +1000,7 @@ export class ModalController {
     this.renderWebAiPickers();
     this.syncWebAiLabels();
     const travelers = formatTravelersSummary(criteria.adults, criteria.childrenAges);
-    this.els.geminiWebCriteriaSummary.textContent = `${criteria.destination} • ${formatDateFr(criteria.startDate, true)} → ${formatDateFr(criteria.endDate, true)} (${criteria.durationDays} j) • Départ ${criteria.originIata} • ${travelers}`;
+    this.els.geminiWebCriteriaSummary.textContent = `${criteria.destination} • ${formatDateFr(criteria.startDate, true)} → ${formatDateFr(criteria.endDate, true)} (${criteria.durationDays} j) • Départ ${criteria.originLabel || criteria.originIata || criteria.homeCity || '—'} • ${travelers}`;
     const promptText = buildGeminiWebPrompt(criteria);
     this.els.textareaGeminiWebPrompt.value = promptText;
     this.els.textareaGeminiWebResponse.value = '';
@@ -1069,7 +1069,7 @@ export class ModalController {
             <div>
               <strong>${escapeHtml(displayTitle)}</strong>
               <div class="saved-trip-meta">
-                ${escapeHtml(period)} • Départ ${escapeHtml(t.criteria?.originIata || '—')} • Sauvegardé le ${savedDate}
+                ${escapeHtml(period)} • Départ ${escapeHtml(t.criteria?.originLabel || t.criteria?.originIata || t.criteria?.homeCity || '—')} • Sauvegardé le ${savedDate}
               </div>
             </div>
             <div class="saved-trip-actions">

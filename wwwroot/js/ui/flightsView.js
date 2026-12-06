@@ -46,6 +46,37 @@ function hasValidIata(code) {
   return /^[A-Z]{3}$/.test(String(code || '').toUpperCase());
 }
 
+function normalizeCompareName(str) {
+  return String(str || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\b(gare|tgv|ville|station|centre|aeroport|airport)\b/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+/**
+ * Résout le point de départ pertinent hors avion (gare, ville loueur ou ville de résidence),
+ * en ignorant tout libellé d'aéroport IATA résiduel (ex: "LYS — Lyon-Saint Exupéry").
+ */
+function resolveNonFlightOrigin(criteria, mode) {
+  const rawLabel = String(criteria?.originLabel || '').trim();
+  const isIataLabel = /^[A-Z]{3}\s*[—-]/i.test(rawLabel) || /^[A-Z]{3}$/.test(rawLabel);
+  const nonIataOrigin = isIataLabel ? '' : rawLabel;
+  const homeCity = String(criteria?.homeCity || '').trim();
+  const trainStation = String(criteria?.trainDepartureStation || '').trim();
+  const carCity = String(criteria?.carRentalCity || '').trim();
+
+  if (mode === 'train') {
+    return trainStation || nonIataOrigin || homeCity || 'Départ';
+  }
+  if (mode === 'car') {
+    return carCity || homeCity || nonIataOrigin || 'Départ';
+  }
+  return trainStation || homeCity || nonIataOrigin || carCity || 'Départ';
+}
+
 /**
  * Formate une durée ou un détail d'escales potentiellement long (séparé par « ; »)
  * en liste lisible ou paragraphe aéré.
@@ -81,12 +112,16 @@ export function renderFlightsTab(container, { criteria, circuit, onOpenSettings,
 
   const activeOriginIata = (store.activeDepartureIata || criteria.originIata || '').toUpperCase();
   const selectedComboModes = Array.isArray(criteria.transportModes) ? criteria.transportModes : [];
+  const selectedPrimaryTransports = Array.isArray(criteria.selectedPrimaryTransports) ? criteria.selectedPrimaryTransports : [];
+  const explicitlyExcludesFlight =
+    selectedPrimaryTransports.length > 0 && !selectedPrimaryTransports.includes('flight') && mode !== 'flight';
   const isAirCapable =
-    mode === 'flight' ||
-    (mode !== 'other' &&
-      (mode === 'mixed' || selectedComboModes.includes('flight')) &&
-      hasValidIata(activeOriginIata) &&
-      hasValidIata(fp.arrivalAirport.iata));
+    !explicitlyExcludesFlight &&
+    (mode === 'flight' ||
+      (mode !== 'other' &&
+        (mode === 'mixed' || selectedComboModes.includes('flight')) &&
+        hasValidIata(activeOriginIata) &&
+        hasValidIata(fp.arrivalAirport.iata)));
 
   if (!isAirCapable) {
     renderNonFlightTransport(container, { criteria, circuit, mode, modeMeta, fp, airlineEntries, totalTravelers, onToast });
@@ -1250,15 +1285,38 @@ function renderDetailedCarItinerarySection(plan) {
  * Rendu dédié pour les modes Train, Voiture / Road-trip, Croisière / Ferry et Mixte sans avion.
  */
 function renderNonFlightTransport(container, { criteria, circuit, mode, modeMeta, fp, airlineEntries, totalTravelers, onToast }) {
-  const originName = criteria.originLabel || criteria.originIata || 'Départ';
-  const arrivalCity =
+  const originName = resolveNonFlightOrigin(criteria, mode);
+  const normOrigin = normalizeCompareName(originName);
+  const normHome = normalizeCompareName(criteria.homeCity || '');
+  const isSameAsOrigin = (candidate) => {
+    const n = normalizeCompareName(candidate);
+    if (!n) return true;
+    return (normOrigin && (n === normOrigin || n.includes(normOrigin) || normOrigin.includes(n))) ||
+      (normHome && (n === normHome || n.includes(normHome) || normHome.includes(n)));
+  };
+
+  let arrivalCity =
     mode === 'car' && criteria.arrivalCity?.trim()
       ? criteria.arrivalCity.trim()
       : fp.arrivalAirport?.city || criteria.destination;
-  const arrivalHub =
+
+  // Si l'IA a inversé arrivalAirport avec la ville de départ (ex: Le Creusot), retrouver la vraie destination
+  if (!(mode === 'car' && criteria.arrivalCity?.trim()) && isSameAsOrigin(arrivalCity)) {
+    const distinctDay = (circuit.days || []).find((d) => d?.locationName && !isSameAsOrigin(d.locationName));
+    arrivalCity = distinctDay?.locationName || criteria.destination || arrivalCity;
+  }
+
+  let arrivalHub =
     mode === 'car' && criteria.arrivalCity?.trim()
       ? 'Ville d\'arrivée finale (route)'
       : fp.arrivalAirport?.name || fp.arrivalAirport?.city || circuit.days?.[0]?.locationName || criteria.destination;
+
+  if (
+    !(mode === 'car' && criteria.arrivalCity?.trim()) &&
+    (isSameAsOrigin(arrivalHub) || (/lyon/i.test(arrivalHub) && !/lyon/i.test(arrivalCity)))
+  ) {
+    arrivalHub = mode === 'train' ? `Gare / étape principale : ${arrivalCity}` : arrivalCity;
+  }
   const firstStop = circuit.days?.[0]?.locationName || criteria.destination;
 
   const carPlan =
@@ -1585,7 +1643,7 @@ function renderCombinedTransportDetailsSection({ criteria, circuit, fp }) {
   });
   if (orderedKeys.length === 0) return '';
 
-  const originName = criteria.originLabel || criteria.originIata || 'Départ';
+  const defaultOriginName = resolveNonFlightOrigin(criteria, criteria.transportMode || 'mixed');
   const firstStop = circuit.days?.[0]?.locationName || criteria.destination;
 
   return `
@@ -1603,8 +1661,16 @@ function renderCombinedTransportDetailsSection({ criteria, circuit, fp }) {
           .map((modeKey) => {
             const meta = COMBINABLE_TRANSPORT_META[modeKey] || { label: modeKey, badge: 'Transport', icon: '🚦' };
             const aiEntry = breakdown.find((b) => b.mode === modeKey) || null;
+            const modeOriginName =
+              modeKey === 'train'
+                ? resolveNonFlightOrigin(criteria, 'train')
+                : modeKey === 'car' || modeKey === 'van'
+                  ? resolveNonFlightOrigin(criteria, 'car')
+                  : modeKey === 'flight'
+                    ? (criteria.originLabel || criteria.originIata || defaultOriginName)
+                    : defaultOriginName;
             const localInfo = buildLinksForTransportMode(modeKey, {
-              origin: originName,
+              origin: modeOriginName,
               destination: criteria.destination,
               arrivalCity: criteria.arrivalCity || '',
               startDate: criteria.startDate || '',
@@ -1664,7 +1730,7 @@ function renderCombinedTransportDetailsSection({ criteria, circuit, fp }) {
 }
 
 function renderMixedComplementaryLinks(criteria, circuit) {
-  const originName = criteria.originLabel || criteria.originIata || 'Lyon';
+  const originName = resolveNonFlightOrigin(criteria, criteria.transportMode || 'mixed');
   const firstStop = circuit.days?.[0]?.locationName || criteria.destination;
   const trainLink = buildTrainSearchLinks({ origin: originName, destination: criteria.destination, startDate: criteria.startDate, endDate: criteria.endDate })[0];
   const carLinks = buildCarRouteLinks({
