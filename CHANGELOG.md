@@ -6,6 +6,17 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [2.12.12] — 2026-12-07
+### Ergonomie & Interface
+- **Bandeau de synthèse compact (1 à 2 lignes max)** (`circuitsView.js`, `components.css`) :
+  - Regroupement du titre, des pastilles essentielles et du bouton *Effacer* sur la première ligne, et des infos secondaires + bascule entre circuits sur la seconde ligne.
+- **Mode Plein écran pour petits écrans** (`index.html`, `MainForm.cs`, `app.js`) :
+  - Ajout du bouton **« ⛶ Plein écran »** dans l'en-tête (et raccourci clavier `F11` / `Échap` pour quitter), repliant automatiquement la barre supérieure en plein écran.
+- **Contraste renforcé des onglets *Magie* et *C'est moi le patron*** (`components.css`) :
+  - Couleurs pleines très contrastées à l'état actif (océan profond pour *Magie*, terracotta pour *Patron*) et fond teinté lisible à l'état inactif, sans changer leur taille.
+
+---
+
 ## [2.12.11] — 2026-12-06
 ### Correctifs & Ergonomie
 - **Vérification de mise à jour instantanée sans rate-limit** (`MainForm.cs`, `app.js`) :

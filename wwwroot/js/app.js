@@ -256,6 +256,47 @@ class VacancesApp {
     this._syncHeaderVisibilityFromSettings = syncFromSettings;
     syncFromSettings();
 
+    this._applyHeaderCollapseState = applyHeaderCollapseState;
+
+    const btnAppFs = document.getElementById('btnToggleAppFullscreen');
+    const syncFullscreenUi = (isFs) => {
+      document.body.classList.toggle('is-app-fullscreen', Boolean(isFs));
+      if (btnAppFs) {
+        btnAppFs.setAttribute('aria-pressed', isFs ? 'true' : 'false');
+        btnAppFs.classList.toggle('active', Boolean(isFs));
+        const span = btnAppFs.querySelector('span');
+        if (span) span.textContent = isFs ? '🗗 Quitter plein écran' : '⛶ Plein écran';
+      }
+      if (isFs) {
+        applyHeaderCollapseState(true);
+      } else {
+        syncFromSettings();
+      }
+    };
+    this._syncAppFullscreenUi = syncFullscreenUi;
+
+    const toggleAppFullscreen = () => {
+      if (window.chrome?.webview?.postMessage) {
+        window.chrome.webview.postMessage({ type: 'toggle_app_fullscreen' });
+      } else if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.().then(() => syncFullscreenUi(true)).catch(() => {});
+      } else {
+        document.exitFullscreen?.().then(() => syncFullscreenUi(false)).catch(() => {});
+      }
+    };
+    btnAppFs?.addEventListener('click', toggleAppFullscreen);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'F11') {
+        e.preventDefault();
+        toggleAppFullscreen();
+      }
+    });
+    document.addEventListener('fullscreenchange', () => {
+      if (!window.chrome?.webview?.postMessage) {
+        syncFullscreenUi(Boolean(document.fullscreenElement));
+      }
+    });
+
     btnHide?.addEventListener('click', () => {
       store.updateSettings({ headerTopHidden: true });
       syncFromSettings();
@@ -673,6 +714,10 @@ class VacancesApp {
       window.chrome.webview.addEventListener('message', (event) => {
         const msg = event?.data;
         if (!msg) return;
+        if (msg.type === 'app_fullscreen_state') {
+          this._syncAppFullscreenUi?.(Boolean(msg.isFullscreen));
+          return;
+        }
         if (msg.type === 'host_capabilities') {
           this.hostCapabilities = {
             ready: true,

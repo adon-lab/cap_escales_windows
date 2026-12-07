@@ -38,6 +38,10 @@ public sealed class MainForm : Form
     private string _lastRightClickText = string.Empty;
     private DateTime _lastRightClickUtc = DateTime.MinValue;
     private string _userManualPath = string.Empty;
+    private bool _isAppFullscreen;
+    private FormBorderStyle _prevBorderStyle = FormBorderStyle.Sizable;
+    private FormWindowState _prevWindowState = FormWindowState.Normal;
+    private Rectangle _prevBounds;
 
     public MainForm(SplashForm? splash = null)
     {
@@ -1204,6 +1208,18 @@ public sealed class MainForm : Form
                 return;
             }
 
+            if (msgType == "toggle_app_fullscreen")
+            {
+                bool? explicitState = root.TryGetProperty("enable", out var enProp) && (enProp.ValueKind == JsonValueKind.True || enProp.ValueKind == JsonValueKind.False)
+                    ? enProp.GetBoolean()
+                    : null;
+                if (!IsDisposed && IsHandleCreated)
+                {
+                    BeginInvoke(new Action(() => SetAppFullscreen(explicitState ?? !_isAppFullscreen, core)));
+                }
+                return;
+            }
+
             if (msgType == "check_app_update")
             {
                 requestId = root.TryGetProperty("requestId", out var reqIdProp) ? reqIdProp.GetString() ?? string.Empty : string.Empty;
@@ -1349,9 +1365,54 @@ public sealed class MainForm : Form
         return 0;
     }
 
+    private void SetAppFullscreen(bool enable, CoreWebView2? core = null)
+    {
+        if (enable == _isAppFullscreen) return;
+        if (enable)
+        {
+            _prevBorderStyle = FormBorderStyle;
+            _prevWindowState = WindowState;
+            _prevBounds = Bounds;
+            FormBorderStyle = FormBorderStyle.None;
+            WindowState = FormWindowState.Normal;
+            WindowState = FormWindowState.Maximized;
+            _isAppFullscreen = true;
+        }
+        else
+        {
+            FormBorderStyle = _prevBorderStyle;
+            WindowState = _prevWindowState;
+            if (_prevWindowState == FormWindowState.Normal && _prevBounds.Width > 200 && _prevBounds.Height > 200)
+            {
+                Bounds = _prevBounds;
+            }
+            _isAppFullscreen = false;
+        }
+        core?.PostWebMessageAsJson(JsonSerializer.Serialize(new
+        {
+            type = "app_fullscreen_state",
+            isFullscreen = _isAppFullscreen
+        }));
+    }
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (keyData == Keys.F11)
+        {
+            SetAppFullscreen(!_isAppFullscreen, _webView.CoreWebView2);
+            return true;
+        }
+        if (keyData == Keys.Escape && _isAppFullscreen)
+        {
+            SetAppFullscreen(false, _webView.CoreWebView2);
+            return true;
+        }
+        return base.ProcessCmdKey(ref msg, keyData);
+    }
+
     private async Task HandleCheckAppUpdateAsync(CoreWebView2 core, string requestId)
     {
-        const string currentVersion = "2.12.11";
+        const string currentVersion = "2.12.12";
         const string webLatestUrl = "https://github.com/adon-lab/cap_escales_windows/releases/latest";
         const string apiLatestUrl = "https://api.github.com/repos/adon-lab/cap_escales_windows/releases/latest";
         try
@@ -1576,7 +1637,7 @@ public sealed class MainForm : Form
             var tempExe = currentExe + ".new";
             using (var dlClient = new HttpClient { Timeout = TimeSpan.FromMinutes(5) })
             {
-                dlClient.DefaultRequestHeaders.UserAgent.ParseAdd("CapEtEscales-Windows/2.12.11");
+                dlClient.DefaultRequestHeaders.UserAgent.ParseAdd("CapEtEscales-Windows/2.12.12");
                 using var resp = await dlClient.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead);
                 resp.EnsureSuccessStatusCode();
                 await using var src = await resp.Content.ReadAsStreamAsync();
@@ -1590,7 +1651,7 @@ public sealed class MainForm : Form
             try
             {
                 using var shaClient = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
-                shaClient.DefaultRequestHeaders.UserAgent.ParseAdd("CapEtEscales-Windows/2.12.11");
+                shaClient.DefaultRequestHeaders.UserAgent.ParseAdd("CapEtEscales-Windows/2.12.12");
                 var shaText = await shaClient.GetStringAsync(shaUrl);
                 var expectedHash = shaText.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.Trim() ?? string.Empty;
                 if (expectedHash.Length == 64)
@@ -1671,7 +1732,7 @@ public sealed class MainForm : Form
     {
         var results = new System.Collections.Concurrent.ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         using var checkClient = new HttpClient { Timeout = TimeSpan.FromSeconds(6) };
-        checkClient.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) CapEtEscales/2.12.11");
+        checkClient.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) CapEtEscales/2.12.12");
         using var sem = new SemaphoreSlim(6);
 
         var tasks = urls.Distinct(StringComparer.OrdinalIgnoreCase).Take(40).Select(async url =>

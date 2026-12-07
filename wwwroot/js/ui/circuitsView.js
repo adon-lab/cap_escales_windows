@@ -104,39 +104,36 @@ export function renderOverviewBanner(
   const switcherHtmlFor = (targetCircuit) =>
     (plan.circuits || []).length > 1
       ? `
-      <div class="overview-circuit-switcher no-print">
-        <span class="overview-switcher-label">Passer d'un voyage à l'autre :</span>
-        <div class="overview-switcher-pills">
-          ${(plan.circuits || [])
-            .map((c, idx) => {
-              const isAct = c.id === targetCircuit?.id;
-              const isOv = isCircuitOverviewOnly(c);
-              return `
-                <button
-                  type="button"
-                  class="overview-circuit-pill ${isAct ? 'active' : ''}"
-                  data-circuit-idx="${idx % 4}"
-                  data-switch-circuit="${escapeHtml(c.id)}"
-                  title="${escapeHtml(c.title)}${isOv ? ' (aperçu léger)' : ''}"
-                >
-                  <span class="overview-circuit-dot" aria-hidden="true"></span>
-                  <span>${isOv ? '⚡ ' : ''}${escapeHtml(c.style || `Option ${idx + 1}`)}</span>
-                </button>
-              `;
-            })
-            .join('')}
-        </div>
+      <div class="overview-switcher-pills no-print">
+        ${(plan.circuits || [])
+          .map((c, idx) => {
+            const isAct = c.id === targetCircuit?.id;
+            const isOv = isCircuitOverviewOnly(c);
+            return `
+              <button
+                type="button"
+                class="overview-circuit-pill ${isAct ? 'active' : ''}"
+                data-circuit-idx="${idx % 4}"
+                data-switch-circuit="${escapeHtml(c.id)}"
+                title="${escapeHtml(c.title)}${isOv ? ' (aperçu léger)' : ''}"
+              >
+                <span class="overview-circuit-dot" aria-hidden="true"></span>
+                <span>${isOv ? '⚡ ' : ''}${escapeHtml(c.style || `Option ${idx + 1}`)}</span>
+              </button>
+            `;
+          })
+          .join('')}
       </div>
     `
       : '';
 
   const buildOverviewInnerHtml = (targetCircuit, targetIdx) => `
-    <div class="overview-main">
-      <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:6px;">
+    <div class="overview-row-top">
+      <h2 title="${escapeHtml(plan.destination)} — ${escapeHtml(targetCircuit?.title || '')}">${escapeHtml(plan.destination)} — ${escapeHtml(targetCircuit?.title || `${plan.circuits.length} propositions`)}</h2>
+      <div class="overview-pills-inline">
         <span class="overview-active-type-pill">
-          ✦ Voyage ${targetIdx + 1}/${plan.circuits.length} • ${escapeHtml(targetCircuit?.style || 'Circuit sur mesure')}
+          ✦ ${targetIdx + 1}/${plan.circuits.length}
         </span>
-        <span class="overview-meta-pill">${escapeHtml(modeLabel)}</span>
         <span class="overview-meta-pill">${modeMeta.icon} ${escapeHtml(otherTransportChip || comboModes || modeMeta.label)}</span>
         <span class="overview-meta-pill">
           ${escapeHtml(formatDateFr(criteria.startDate, true))} → ${escapeHtml(formatDateFr(criteria.endDate, true))} (${criteria.durationDays} j)
@@ -152,15 +149,16 @@ export function renderOverviewBanner(
           class="btn-clear-active-search js-clear-active-search no-print"
           title="Effacer cette recherche et retirer le bandeau pour démarrer un nouveau voyage"
         >
-          ✕ Effacer cette recherche
+          ✕ Effacer
         </button>
       </div>
-      <h2>${escapeHtml(plan.destination)} — ${escapeHtml(targetCircuit?.title || `${plan.circuits.length} propositions`)}</h2>
-      <p class="overview-subtitle">
-        ${originDisplay ? `Départ ${escapeHtml(originDisplay)}${criteria.transportMode === 'car' && criteria.arrivalCity ? ` → Arrivée ${escapeHtml(criteria.arrivalCity)}` : ''} • ` : ''}${escapeHtml(travelers)} • Rythme ${escapeHtml(targetCircuit?.pace || criteria.pace)} • ${escapeHtml(criteria.accommodations.join(', '))}
-      </p>
     </div>
-    ${switcherHtmlFor(targetCircuit)}
+    <div class="overview-row-bottom">
+      <p class="overview-subtitle">
+        ${escapeHtml(modeLabel)} • ${originDisplay ? `Départ ${escapeHtml(originDisplay)}${criteria.transportMode === 'car' && criteria.arrivalCity ? ` → Arrivée ${escapeHtml(criteria.arrivalCity)}` : ''} • ` : ''}${escapeHtml(travelers)} • Rythme ${escapeHtml(targetCircuit?.pace || criteria.pace)} • ${escapeHtml(criteria.accommodations.join(', '))}
+      </p>
+      ${switcherHtmlFor(targetCircuit)}
+    </div>
   `;
 
   container.innerHTML = buildOverviewInnerHtml(activeCircuit, activeIdx);
