@@ -6,6 +6,19 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [2.12.14] — 2026-12-07
+### Correctifs & Exports
+- **Fiabilisation complète de l'export Microsoft Word (`.docx`)** (`exporter.js`) :
+  - Correction des erreurs de structure XML (`<w:tblGrid>`, `<w:tcW>`, validation des couleurs/tailles, gestion des sauts de ligne `<w:br/>`, suppression des surrogates UTF-16 orphelins et caractères de contrôle XML interdits).
+  - Validation et encodage strict des URLs dans `word/_rels/document.xml.rels` et correction de l'inversion d'arguments sur les liens d'événements et de réservations anticipées.
+  - Sécurisation des champs optionnels pour éviter toute erreur JS lors de la génération.
+- **Contenu exhaustif des voyages détaillés dans le document Word** (`exporter.js`) :
+  - Ajout complet des sections : visites à réserver très longtemps à l'avance, événements/festivals, alertes majeures, justification des vols, itinéraire routier en mode voiture, résumé de journée et liaisons, avis/notes/liens sur chaque activité/restaurant/hébergement, et encadrés **« À éviter »** par étape + récapitulatif consolidé en fin de circuit.
+- **Correction du fond de carte dans l'export HTML** (`exporter.js`) :
+  - Remplacement des tuiles OpenStreetMap bloquées (`403 Access blocked` en ouverture locale `file://`) par CartoDB Voyager (Plan) et Esri World Imagery (Satellite).
+
+---
+
 ## [2.12.13] — 2026-12-07
 ### Ergonomie & Correctifs
 - **Bandeau voyage resserré sur 2 lignes** (`circuitsView.js`, `components.css`, `layout.css`) :

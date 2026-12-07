@@ -1,5 +1,5 @@
 #ifndef AppVersion
-  #define AppVersion "2.12.13"
+  #define AppVersion "2.12.14"
 #endif
 #ifndef SourceExe
   #define SourceExe "..\Portable\CapEtEscales.exe"

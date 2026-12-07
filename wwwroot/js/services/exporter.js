@@ -168,8 +168,11 @@ function buildZipUint8Array(filesMap) {
    Helpers OpenXML WordprocessingML (.docx)
    ========================================================================== */
 function xmlEsc(str) {
-  return String(str ?? '')
-    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '')
+  let s = String(str ?? '');
+  // Supprime les caractères interdits en XML 1.0 (contrôle, DEL, FFFE/FFFF) et les surrogates UTF-16 orphelins
+  s = s.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F\uFFFE\uFFFF]/g, '');
+  s = s.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '');
+  return s
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -177,8 +180,20 @@ function xmlEsc(str) {
     .replace(/'/g, '&apos;');
 }
 
+function safeHexColor(val, fallback = '1E2F3B') {
+  const s = String(val ?? '').trim().replace(/^#/, '');
+  return /^[0-9A-Fa-f]{6}$/.test(s) ? s.toUpperCase() : fallback;
+}
+
 function wRun(text, { bold = false, italic = false, color = '1E2F3B', size = 20 } = {}) {
-  return `<w:r><w:rPr><w:rFonts w:ascii="Segoe UI" w:hAnsi="Segoe UI" w:cs="Segoe UI"/>${bold ? '<w:b/>' : ''}${italic ? '<w:i/>' : ''}<w:color w:val="${color}"/><w:sz w:val="${size}"/></w:rPr><w:t xml:space="preserve">${xmlEsc(text)}</w:t></w:r>`;
+  const safeColor = safeHexColor(color, '1E2F3B');
+  const safeSize = Math.max(12, Math.round(Number(size) || 20));
+  const rPr = `<w:rPr><w:rFonts w:ascii="Segoe UI" w:hAnsi="Segoe UI" w:cs="Segoe UI"/>${bold ? '<w:b/>' : ''}${italic ? '<w:i/>' : ''}<w:color w:val="${safeColor}"/><w:sz w:val="${safeSize}"/></w:rPr>`;
+  const lines = String(text ?? '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
+  const contentXml = lines
+    .map((line, idx) => `${idx > 0 ? '<w:br/>' : ''}<w:t xml:space="preserve">${xmlEsc(line)}</w:t>`)
+    .join('');
+  return `<w:r>${rPr}${contentXml}</w:r>`;
 }
 
 function wTitle(title, subtitle) {
@@ -236,8 +251,10 @@ function wBullet(boldPrefix, text, bulletColor = 'E86A50') {
 }
 
 function wCallout(title, lines, fillHex = 'E5F3F9', borderHex = '0B6E99') {
+  const safeFill = safeHexColor(fillHex, 'E5F3F9');
+  const safeBorder = safeHexColor(borderHex, '0B6E99');
   const bodyParas = (Array.isArray(lines) ? lines : [lines])
-    .filter(Boolean)
+    .filter((l) => l !== null && l !== undefined && String(l).trim() !== '')
     .map(
       (line) =>
         `<w:p><w:pPr><w:spacing w:before="20" w:after="40" w:line="252" w:lineRule="auto"/></w:pPr>${wRun(line, { size: 19 })}</w:p>`
@@ -249,19 +266,20 @@ function wCallout(title, lines, fillHex = 'E5F3F9', borderHex = '0B6E99') {
       <w:tblPr>
         <w:tblW w:w="9360" w:type="dxa"/>
         <w:tblBorders>
-          <w:top w:val="single" w:sz="4" w:space="0" w:color="${borderHex}"/>
-          <w:left w:val="single" w:sz="24" w:space="0" w:color="${borderHex}"/>
-          <w:bottom w:val="single" w:sz="4" w:space="0" w:color="${borderHex}"/>
-          <w:right w:val="single" w:sz="4" w:space="0" w:color="${borderHex}"/>
+          <w:top w:val="single" w:sz="4" w:space="0" w:color="${safeBorder}"/>
+          <w:left w:val="single" w:sz="24" w:space="0" w:color="${safeBorder}"/>
+          <w:bottom w:val="single" w:sz="4" w:space="0" w:color="${safeBorder}"/>
+          <w:right w:val="single" w:sz="4" w:space="0" w:color="${safeBorder}"/>
         </w:tblBorders>
         <w:tblCellMar>
           <w:top w:w="100" w:type="dxa"/><w:left w:w="160" w:type="dxa"/>
           <w:bottom w:w="100" w:type="dxa"/><w:right w:w="140" w:type="dxa"/>
         </w:tblCellMar>
       </w:tblPr>
+      <w:tblGrid><w:gridCol w:w="9360"/></w:tblGrid>
       <w:tr>
         <w:tc>
-          <w:tcPr><w:shd w:val="clear" w:color="auto" w:fill="${fillHex}"/></w:tcPr>
+          <w:tcPr><w:tcW w:w="9360" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="${safeFill}"/></w:tcPr>
           <w:p><w:pPr><w:spacing w:before="0" w:after="40"/></w:pPr>${wRun(title, { bold: true, color: '064E70', size: 20 })}</w:p>
           ${bodyParas}
         </w:tc>
@@ -272,18 +290,27 @@ function wCallout(title, lines, fillHex = 'E5F3F9', borderHex = '0B6E99') {
 }
 
 function wTable(headers, rows, colWidths) {
-  const headerCells = headers
+  const safeHeaders = Array.isArray(headers) ? headers : [];
+  const colCount = safeHeaders.length;
+  if (colCount === 0) return '';
+  const safeWidths = safeHeaders.map((_, idx) => Math.max(400, Math.round(Number(colWidths?.[idx]) || 1500)));
+  const totalWidth = safeWidths.reduce((a, b) => a + b, 0);
+  const gridColsXml = safeWidths.map((w) => `<w:gridCol w:w="${w}"/>`).join('');
+
+  const headerCells = safeHeaders
     .map(
       (h, idx) =>
-        `<w:tc><w:tcPr><w:tcW w:w="${colWidths[idx]}" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="064E70"/></w:tcPr><w:p><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr>${wRun(h, { bold: true, color: 'FFFFFF', size: 18 })}</w:p></w:tc>`
+        `<w:tc><w:tcPr><w:tcW w:w="${safeWidths[idx]}" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="064E70"/></w:tcPr><w:p><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr>${wRun(h, { bold: true, color: 'FFFFFF', size: 18 })}</w:p></w:tc>`
     )
     .join('');
 
-  const bodyRows = rows
+  const safeRows = Array.isArray(rows) ? rows : [];
+  const bodyRows = safeRows
     .map((row, rIdx) => {
       const fill = rIdx % 2 === 1 ? 'F8F5F0' : 'FFFFFF';
-      const isTotal = Boolean(row._isTotal);
-      const cellsArr = Array.isArray(row) ? row : row.cells;
+      const isTotal = Boolean(row?._isTotal);
+      const rawCells = Array.isArray(row) ? row : (Array.isArray(row?.cells) ? row.cells : []);
+      const cellsArr = safeHeaders.map((_, idx) => (idx < rawCells.length ? rawCells[idx] : ''));
       const cells = cellsArr
         .map((val, idx) => {
           const bold = isTotal || idx === 0;
@@ -292,8 +319,8 @@ function wTable(headers, rows, colWidths) {
           const cellContent =
             val && typeof val === 'object' && typeof val.rawXml === 'string'
               ? val.rawXml
-              : wRun(val, { bold, color, size: 18 });
-          return `<w:tc><w:tcPr><w:tcW w:w="${colWidths[idx]}" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="${bg}"/></w:tcPr><w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>${cellContent}</w:p></w:tc>`;
+              : wRun(val ?? '', { bold, color, size: 18 });
+          return `<w:tc><w:tcPr><w:tcW w:w="${safeWidths[idx]}" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="${bg}"/></w:tcPr><w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>${cellContent}</w:p></w:tc>`;
         })
         .join('');
       return `<w:tr>${cells}</w:tr>`;
@@ -303,7 +330,7 @@ function wTable(headers, rows, colWidths) {
   return `
     <w:tbl>
       <w:tblPr>
-        <w:tblW w:w="9360" w:type="dxa"/>
+        <w:tblW w:w="${totalWidth}" w:type="dxa"/>
         <w:tblBorders>
           <w:top w:val="single" w:sz="6" w:space="0" w:color="064E70"/>
           <w:bottom w:val="single" w:sz="6" w:space="0" w:color="064E70"/>
@@ -316,6 +343,7 @@ function wTable(headers, rows, colWidths) {
           <w:bottom w:w="70" w:type="dxa"/><w:right w:w="100" w:type="dxa"/>
         </w:tblCellMar>
       </w:tblPr>
+      <w:tblGrid>${gridColsXml}</w:tblGrid>
       <w:tr><w:trPr><w:tblHeader/></w:trPr>${headerCells}</w:tr>
       ${bodyRows}
     </w:tbl>
@@ -401,27 +429,41 @@ export function buildGlobalTripSaveFileName(plan, criteria) {
  * Construit un vrai fichier Microsoft Word (.docx) complet avec liens hypertexte cliquables
  * pour le voyage sélectionné ou pour l'ensemble des solutions proposées.
  */
-export function buildTripDocxBytes({ criteria, plan, circuit, circuits = null, checklistState = {}, customChecklistItems = [], personalNotes = [] }) {
-  const targetCircuits = Array.isArray(circuits) && circuits.length > 0 ? circuits : [circuit];
+export function buildTripDocxBytes({ criteria: rawCriteria, plan: rawPlan, circuit, circuits = null, checklistState = {}, customChecklistItems = [], personalNotes = [] }) {
+  const criteria = rawCriteria || {};
+  const plan = rawPlan || {};
+  const targetCircuits = (Array.isArray(circuits) && circuits.length > 0 ? circuits : [circuit]).filter(Boolean);
   const isMulti = targetCircuits.length > 1;
-  const primaryCircuit = targetCircuits[0] || circuit;
+  const primaryCircuit = targetCircuits[0] || circuit || {};
 
-  const travelers = formatTravelersSummary(criteria.adults, criteria.childrenAges);
-  const totalTravelers = Math.max(1, criteria.adults + criteria.childrenAges.length);
+  const adults = Math.max(1, Number(criteria.adults) || 2);
+  const childrenAges = Array.isArray(criteria.childrenAges) ? criteria.childrenAges : [];
+  const accommodationsList = Array.isArray(criteria.accommodations) ? criteria.accommodations : [];
+  const travelers = formatTravelersSummary(adults, childrenAges);
+  const totalTravelers = Math.max(1, adults + childrenAges.length);
   const modeMeta = getTransportModeMeta(criteria.transportMode || 'flight');
   const isFlightMode = (criteria.transportMode || 'flight') === 'flight' || (criteria.transportMode !== 'other' && /^[A-Z]{3}$/.test(criteria.originIata || ''));
 
   const hyperlinkRels = [];
   const hyperlinkIdByUrl = new Map();
   const registerHyperlink = (rawUrl) => {
-    const clean =
+    const candidate =
       sanitizeExternalUrl(rawUrl) ||
       (typeof rawUrl === 'string' && /^https?:\/\//i.test(rawUrl.trim()) ? rawUrl.trim() : '');
-    if (!clean) return null;
-    if (hyperlinkIdByUrl.has(clean)) return hyperlinkIdByUrl.get(clean);
+    if (!candidate || candidate.length > 2000 || /[\x00-\x1F\x7F]/.test(candidate)) return null;
+    let normalized = '';
+    try {
+      const parsed = new URL(candidate);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+      normalized = parsed.href;
+    } catch {
+      return null;
+    }
+    if (!normalized || normalized.length > 2000) return null;
+    if (hyperlinkIdByUrl.has(normalized)) return hyperlinkIdByUrl.get(normalized);
     const rId = `rId${hyperlinkRels.length + 2}`;
-    hyperlinkIdByUrl.set(clean, rId);
-    hyperlinkRels.push({ id: rId, url: clean });
+    hyperlinkIdByUrl.set(normalized, rId);
+    hyperlinkRels.push({ id: rId, url: normalized });
     return rId;
   };
 
@@ -453,15 +495,16 @@ export function buildTripDocxBytes({ criteria, plan, circuit, circuits = null, c
   };
 
   const parts = [];
+  const destLabel = plan.destination || criteria.destination || 'Voyage';
   const docTitle = isMulti
-    ? `${plan.destination} — Comparatif des ${targetCircuits.length} solutions`
-    : `${plan.destination} — ${primaryCircuit.title}`;
+    ? `${destLabel} — Comparatif des ${targetCircuits.length} solutions`
+    : `${destLabel} — ${primaryCircuit.title || 'Itinéraire'}`;
 
   // 1. Titre & synthèse
   parts.push(
     wTitle(
       docTitle,
-      `${isMulti ? `${targetCircuits.length} propositions personnalisées` : primaryCircuit.style} • Du ${formatDateFr(criteria.startDate)} au ${formatDateFr(criteria.endDate)} (${criteria.durationDays} jours)`
+      `${isMulti ? `${targetCircuits.length} propositions personnalisées` : (primaryCircuit.style || 'Circuit sur mesure')} • Du ${formatDateFr(criteria.startDate)} au ${formatDateFr(criteria.endDate)} (${criteria.durationDays || primaryCircuit.days?.length || 1} jours)`
     )
   );
 
@@ -489,9 +532,9 @@ export function buildTripDocxBytes({ criteria, plan, circuit, circuits = null, c
   const hikingStr = HIKING_LABELS[criteria.hikingLevel || 'moderate'] || HIKING_LABELS.moderate;
 
   const summaryLines = [
-    `Transports : ${comboModesList} • Départ : ${criteria.originLabel || criteria.originIata}${criteria.transportMode === 'car' && criteria.arrivalCity ? ` → Arrivée : ${criteria.arrivalCity}` : ''}`,
-    `Voyageurs : ${travelers}${profileStr ? ` (${profileStr})` : ''} • Tempérament : ${adventureStr} • Randonnées : ${hikingStr}${!isMulti && primaryCircuit ? ` • Rythme : ${primaryCircuit.pace} • Distance : ${primaryCircuit.totalDistanceKm} km` : ''}`,
-    `Hébergement : ${(criteria.accommodations || []).join(', ')}${hotelStandingsStr}${accomOptionsStr}${diningStr}`,
+    `Transports : ${comboModesList} • Départ : ${criteria.originLabel || criteria.originIata || '—'}${criteria.transportMode === 'car' && criteria.arrivalCity ? ` → Arrivée : ${criteria.arrivalCity}` : ''}`,
+    `Voyageurs : ${travelers}${profileStr ? ` (${profileStr})` : ''} • Tempérament : ${adventureStr} • Randonnées : ${hikingStr}${!isMulti && primaryCircuit ? ` • Rythme : ${primaryCircuit.pace || '—'} • Distance : ${primaryCircuit.totalDistanceKm || 0} km` : ''}`,
+    `Hébergement : ${accommodationsList.join(', ') || '—'}${hotelStandingsStr}${accomOptionsStr}${diningStr}`,
     `Planning : ${detailLabels[Number(criteria.planningDetailLevel) || 3]} • Guide : ${guideLabels[criteria.localGuideMode || 'none']}${criteria.ecoResponsible ? ' • Option : Voyage éco-responsable' : ''}`,
     `Attentes parcours : ${magicText}`
   ];
@@ -546,42 +589,54 @@ export function buildTripDocxBytes({ criteria, plan, circuit, circuits = null, c
   const evList = Array.isArray(plan.eventsAndFestivals) ? plan.eventsAndFestivals : [];
   const advList = Array.isArray(plan.advanceBookingAlerts) ? plan.advanceBookingAlerts : [];
   const majList = Array.isArray(plan.majorDisruptiveEvents) ? plan.majorDisruptiveEvents : [];
-  if (evList.length > 0 || advList.length > 0 || majList.length > 0) {
-    parts.push(wH1('Événements, réservations anticipées & alertes majeures'));
-    evList.forEach((ev) => {
-      const recur = ev.isRecurringAnnual ? ' [Récurrent chaque année]' : '';
-      const priceStr = ev.priceEstimate ? ` • Tarif : ${ev.priceEstimate}` : '';
-      const evUrl = sanitizeExternalUrl(ev.bookingUrl || ev.url);
-      const baseText = `${ev.dates ? `${ev.dates} • ` : ''}${ev.location || ''}${recur}${priceStr}${ev.description ? ` — ${ev.description}` : ''}${ev.bookingTip ? ` (${ev.bookingTip})` : ''}`;
-      if (evUrl) {
-        parts.push(wRichBullet(`${ev.name || 'Événement'} : `, wLink(evUrl, 'Réserver / Infos') + wRun(` — ${baseText}`), '0B6E99'));
-      } else {
-        parts.push(wBullet(`${ev.name || 'Événement'} : `, baseText, '0B6E99'));
-      }
-    });
-    advList.forEach((ab) => {
-      const abUrl = sanitizeExternalUrl(ab.bookingUrl);
-      const baseText = `[Réserver ${ab.leadTime || 'très en avance'}]${ab.location ? ` • ${ab.location}` : ''}${ab.reason ? ` — ${ab.reason}` : ''}${ab.tip ? ` (${ab.tip})` : ''}`;
-      if (abUrl) {
-        parts.push(wRichBullet(`⏳ ${ab.name || 'Visite à anticiper'} : `, wLink(abUrl, 'Billetterie officielle') + wRun(` — ${baseText}`), 'C47D17'));
-      } else {
-        parts.push(wBullet(`⏳ ${ab.name || 'Visite à anticiper'} : `, baseText, 'C47D17'));
-      }
-    });
-    majList.forEach((m) => {
-      parts.push(
-        wCallout(
-          `⚠️ Événement majeur (${m.severity || 'info'}) : ${m.name || ''}`,
-          [
-            `${m.dates || ''} ${m.affectedArea ? `• Zone : ${m.affectedArea}` : ''}`.trim(),
-            m.impact || '',
-            m.advice ? `Conseil : ${m.advice}` : ''
-          ],
-          m.severity === 'eleve' ? 'FDEEEE' : 'FEF6E6',
-          m.severity === 'eleve' ? 'C93B3B' : 'C47D17'
-        )
-      );
-    });
+  if (advList.length > 0 || evList.length > 0 || majList.length > 0) {
+    parts.push(wH1('Réservations à anticiper, événements & alertes majeures'));
+    if (advList.length > 0) {
+      parts.push(wH2('⏳ Visites, musées & sites à réserver très longtemps à l\'avance'));
+      advList.forEach((ab) => {
+        if (!ab) return;
+        const abUrl = sanitizeExternalUrl(ab.bookingUrl);
+        const baseText = `[Réserver ${ab.leadTime || 'très en avance'}]${ab.location ? ` • ${ab.location}` : ''}${ab.reason ? ` — ${ab.reason}` : ''}${ab.tip ? ` (Conseil : ${ab.tip})` : ''}`;
+        if (abUrl) {
+          parts.push(wRichBullet(`⏳ ${ab.name || 'Visite à anticiper'} : `, wLink('Billetterie officielle', abUrl) + wRun(` — ${baseText}`), 'C47D17'));
+        } else {
+          parts.push(wBullet(`⏳ ${ab.name || 'Visite à anticiper'} : `, baseText, 'C47D17'));
+        }
+      });
+    }
+    if (evList.length > 0) {
+      parts.push(wH2('🎭 Événements, spectacles & festivals sur votre période'));
+      evList.forEach((ev) => {
+        if (!ev) return;
+        const recur = ev.isRecurringAnnual ? ' [Récurrent chaque année]' : '';
+        const priceStr = ev.priceEstimate ? ` • Tarif : ${ev.priceEstimate}` : '';
+        const evUrl = sanitizeExternalUrl(ev.bookingUrl || ev.url);
+        const baseText = `${ev.dates ? `${ev.dates} • ` : ''}${ev.location || ''}${recur}${priceStr}${ev.description ? ` — ${ev.description}` : ''}${ev.bookingTip ? ` (${ev.bookingTip})` : ''}`;
+        if (evUrl) {
+          parts.push(wRichBullet(`${ev.name || 'Événement'} : `, wLink('Réserver / Infos', evUrl) + wRun(` — ${baseText}`), '0B6E99'));
+        } else {
+          parts.push(wBullet(`${ev.name || 'Événement'} : `, baseText, '0B6E99'));
+        }
+      });
+    }
+    if (majList.length > 0) {
+      parts.push(wH2('⚠️ Alertes événements majeurs perturbateurs'));
+      majList.forEach((m) => {
+        if (!m) return;
+        parts.push(
+          wCallout(
+            `⚠️ Événement majeur (${m.severity || 'info'}) : ${m.name || ''}`,
+            [
+              `${m.dates || ''} ${m.affectedArea ? `• Zone : ${m.affectedArea}` : ''}`.trim(),
+              m.impact || '',
+              m.advice ? `Conseil : ${m.advice}` : ''
+            ],
+            m.severity === 'eleve' ? 'FDEEEE' : 'FEF6E6',
+            m.severity === 'eleve' ? 'C93B3B' : 'C47D17'
+          )
+        );
+      });
+    }
   }
 
   if (isMulti) {
@@ -608,6 +663,7 @@ export function buildTripDocxBytes({ criteria, plan, circuit, circuits = null, c
   }
 
   const appendCircuitDetails = (curCircuit, solIdx = null) => {
+    if (!curCircuit) return;
     const fp = curCircuit.flightPlan || {};
     const flightLinks = isFlightMode
       ? generateAllFlightLinks({
@@ -616,26 +672,29 @@ export function buildTripDocxBytes({ criteria, plan, circuit, circuits = null, c
           departureIata: fp.departureAirport?.iata,
           startDate: criteria.startDate,
           endDate: criteria.endDate,
-          adults: criteria.adults,
-          childrenAges: criteria.childrenAges
+          adults,
+          childrenAges
         })
       : {
           isOpenJaw: false,
-          routeLabel: `${criteria.originLabel || criteria.originIata} ⇄ ${plan.destination}`,
+          routeLabel: `${criteria.originLabel || criteria.originIata || 'Départ'} ⇄ ${destLabel}`,
           providers: []
         };
 
     const airlineEntries = (fp.airlineDetails?.length
       ? fp.airlineDetails
       : (fp.airlines || []).map((name) => ({ name, url: '' }))
-    ).map((a) => ({ name: a.name, ...resolveAirlineUrl(a.name, a.url) }));
+    ).map((a) => ({ name: a.name || '', ...resolveAirlineUrl(a.name, a.url) }));
 
     if (solIdx !== null) {
       parts.push(wPageBreak());
-      parts.push(wH1(`Solution ${solIdx + 1}/${targetCircuits.length} — ${curCircuit.style || 'Circuit'} : ${curCircuit.title}`));
-      if (curCircuit.tagline) {
-        parts.push(wPara(curCircuit.tagline, '', { italic: true, color: '4A5E6D' }));
-      }
+      parts.push(wH1(`Solution ${solIdx + 1}/${targetCircuits.length} — ${curCircuit.style || 'Circuit'} : ${curCircuit.title || ''}`));
+    }
+    if (curCircuit.tagline) {
+      parts.push(wPara(curCircuit.tagline, '', { italic: true, color: '4A5E6D' }));
+    }
+    if (curCircuit.weatherBadge) {
+      parts.push(wPara(curCircuit.weatherBadge, 'Météo / Vol du circuit : ', { color: '064E70' }));
     }
 
     // Points forts
@@ -671,6 +730,9 @@ export function buildTripDocxBytes({ criteria, plan, circuit, circuits = null, c
           )
         );
       }
+      if (fp.flightChoiceRationale) {
+        parts.push(wPara(fp.flightChoiceRationale, 'Logique des vols & aéroports : '));
+      }
       if (fp.bookingTip) {
         parts.push(wPara(fp.bookingTip, 'Conseil réservation : ', { italic: true }));
       }
@@ -678,36 +740,37 @@ export function buildTripDocxBytes({ criteria, plan, circuit, circuits = null, c
       if ((fp.domesticFlights || []).length > 0) {
         parts.push(wH2('Vols intérieurs inclus dans le circuit'));
         const domRows = fp.domesticFlights.map((df) => {
-          const fDate = criteria.startDate ? addDaysToIso(criteria.startDate, Math.max(0, df.dayNumber - 1)) : '—';
+          const fDate = criteria.startDate ? addDaysToIso(criteria.startDate, Math.max(0, (Number(df.dayNumber) || 1) - 1)) : '—';
           return [
-            `Jour ${df.dayNumber} (${fDate})`,
-            `${df.fromCity} (${df.fromIata}) → ${df.toCity} (${df.toIata})`,
-            `${df.airlineName} (${df.duration})`,
-            `~${formatEur(df.estimatedPricePerPersonEur)} / pers.`
+            `Jour ${df.dayNumber || '?'} (${fDate})`,
+            `${df.fromCity || ''} (${df.fromIata || ''}) → ${df.toCity || ''} (${df.toIata || ''})${df.reason ? ` — ${df.reason}` : ''}`,
+            `${df.airlineName || '—'} (${df.duration || '—'})`,
+            `~${formatEur(df.estimatedPricePerPersonEur || 0)} / pers.`
           ];
         });
-        parts.push(wTable(['Jour', 'Trajet', 'Compagnie', 'Tarif estimé'], domRows, [1800, 3360, 2400, 1800]));
+        parts.push(wTable(['Jour', 'Trajet & motif', 'Compagnie', 'Tarif estimé'], domRows, [1700, 3660, 2300, 1700]));
       }
 
       const pk = getAirportParkingInfo(criteria.originIata, criteria.durationDays, criteria.startDate, criteria.endDate);
       parts.push(wH2(`Parkings à ${pk.airportName} (${pk.durationDays} jours)`));
-      pk.official.forEach((p) =>
+      (pk.official || []).forEach((p) =>
         parts.push(
           wRichBullet(
             'Officiel : ',
-            wLink(p.name, p.url, { bold: true }) + wRun(` (${p.type}) • ~${formatEur(p.estimatedTotalEur)}`)
+            wLink(p.name, p.url, { bold: true }) + wRun(` (${p.type || ''}) • ~${formatEur(p.estimatedTotalEur || 0)}`)
           )
         )
       );
-      pk.nearbyTopRated.forEach((p) =>
+      (pk.nearbyTopRated || []).forEach((p) => {
+        const ratingStr = typeof p.rating === 'number' ? p.rating.toFixed(1) : String(p.rating || '');
         parts.push(
           wRichBullet(
-            `Proche (★ ${p.rating.toFixed(1)}/5) : `,
-            wLink(p.name, p.url, { bold: true }) + wRun(` (${p.access}) • ~${formatEur(p.estimatedTotalEur)}`),
+            `Proche${ratingStr ? ` (★ ${ratingStr}/5)` : ''} : `,
+            wLink(p.name, p.url, { bold: true }) + wRun(` (${p.access || ''}) • ~${formatEur(p.estimatedTotalEur || 0)}`),
             '1F8A70'
           )
-        )
-      );
+        );
+      });
 
       const carInfo = buildArrivalCarRentalInfo({
         arrivalIata: fp.arrivalAirport.iata,
@@ -739,9 +802,32 @@ export function buildTripDocxBytes({ criteria, plan, circuit, circuits = null, c
         );
       }
     } else {
-      parts.push(wPara(`${criteria.originLabel || criteria.originIata} → ${criteria.arrivalCity || plan.destination}`, 'Trajet principal : '));
+      parts.push(wPara(`${criteria.originLabel || criteria.originIata || 'Départ'} → ${criteria.arrivalCity || destLabel}`, 'Trajet principal : '));
       if (fp.avgFlightDuration) parts.push(wPara(fp.avgFlightDuration, 'Durée / distance : '));
+      if (fp.flightChoiceRationale) parts.push(wPara(fp.flightChoiceRationale, 'Logique du trajet : '));
       if (fp.bookingTip) parts.push(wPara(fp.bookingTip, 'Conseil transport : ', { italic: true }));
+    }
+
+    const comboModes = Array.isArray(criteria.transportModes) ? criteria.transportModes : [];
+    if (criteria.transportMode === 'car' || comboModes.includes('car') || comboModes.includes('van')) {
+      const daysArr = Array.isArray(curCircuit.days) ? curCircuit.days : [];
+      const carPlan = buildDetailedCarItinerary({
+        origin: criteria.originLabel || criteria.originIata || '',
+        destination: destLabel,
+        arrivalCity: criteria.arrivalCity || '',
+        majorStops: criteria.majorStops || [],
+        days: daysArr,
+        startDate: criteria.startDate || '',
+        firstStopName: daysArr[0]?.locationName || destLabel
+      });
+      if (Array.isArray(carPlan?.stages) && carPlan.stages.length >= 2) {
+        parts.push(
+          wRichPara(
+            wRun(`Itinéraire routier (${carPlan.stages.length} étapes) : `, { bold: true, color: '064E70' }) +
+              wLink('Ouvrir le trajet complet dans Google Maps', carPlan.fullGoogleMapsUrl)
+          )
+        );
+      }
     }
 
     if ((fp.transportBreakdown || []).length > 0) {
@@ -756,34 +842,62 @@ export function buildTripDocxBytes({ criteria, plan, circuit, circuits = null, c
     }
 
     // Itinéraire jour par jour
+    const avoidSummaryLines = [];
+    const avoidCatLabels = {
+      visite: 'Visite à éviter',
+      activite: 'Activité déconseillée',
+      prestataire: 'Prestataire mal noté',
+      restaurant: 'Resto déconseillé',
+      piege: 'Piège à touristes'
+    };
+
     parts.push(wH1(solIdx !== null ? 'Itinéraire détaillé jour par jour' : '3. Itinéraire détaillé jour par jour'));
     (curCircuit.days || []).forEach((day) => {
-      const dayDate = criteria.startDate ? formatDateFr(addDaysToIso(criteria.startDate, Math.max(0, day.dayNumber - 1)), true) : '';
-      parts.push(wH2(`Jour ${day.dayNumber}${dayDate ? ` (${dayDate})` : ''} — ${day.title}`));
-      parts.push(wPara(`${day.locationName} • Trajet : ${day.travelTime || '—'}`, 'Étape : '));
+      if (!day) return;
+      const dayNum = Number(day.dayNumber) || 1;
+      const dayDate = criteria.startDate ? formatDateFr(addDaysToIso(criteria.startDate, Math.max(0, dayNum - 1)), true) : '';
+      parts.push(wH2(`Jour ${dayNum}${dayDate ? ` (${dayDate})` : ''} — ${day.title || ''}`));
+      parts.push(wPara(`${day.locationName || '—'} • Trajet : ${day.travelTime || '—'}`, 'Étape : '));
+      if (day.transferFromPrev?.label) {
+        const stationInfo =
+          day.transferFromPrev.fromStation || day.transferFromPrev.toStation
+            ? ` (${day.transferFromPrev.fromStation || 'Départ'} → ${day.transferFromPrev.toStation || 'Arrivée'})`
+            : '';
+        parts.push(wPara(`${day.transferFromPrev.label}${stationInfo}`, 'Liaison depuis l\'étape précédente : '));
+      }
+      if (day.summary) {
+        parts.push(wPara(day.summary));
+      }
 
       (day.activities || []).forEach((act) => {
+        if (!act) return;
         if (typeof act === 'string') {
           parts.push(wBullet('', act));
         } else if (act.isPaid) {
-          const prov = resolveProviderUrl(act.providerName, act.title, plan.destination, act.providerUrl);
+          const prov = resolveProviderUrl(act.providerName, act.title, destLabel, act.providerUrl);
           const timeTag = act.timeLabel ? `[${act.timeLabel}] ` : '';
+          const customTag = act.isVisitIdea ? '[Idée perso] ' : act.isUserCustom ? '[Votre choix] ' : '';
           const majorTag = act.isMajorExpense ? '[Frais important] ' : '';
-          const priceStr = act.estimatedPricePerPersonEur > 0 ? ` (~${formatEur(act.estimatedPricePerPersonEur)}/pers)` : ' (Payant)';
+          const perPers = Number(act.estimatedPricePerPersonEur) || 0;
+          const groupStr = perPers > 0 && totalTravelers > 1 ? ` / ~${formatEur(perPers * totalTravelers)} groupe` : '';
+          const priceStr = perPers > 0 ? ` (~${formatEur(perPers)}/pers${groupStr})` : ' (Payant)';
+          const revStr = `${act.rating ? ` • ★ ${act.rating}` : ''}${act.reviewSnippet ? ` — « ${act.reviewSnippet} »` : ''}`;
+          const noteStr = act.note ? ` — Note : ${act.note}` : '';
           parts.push(
             wRichBullet(
-              `${timeTag}${majorTag}`,
-              wRun(`${act.title}${priceStr} — `) + wLink(act.providerName || 'Site officiel', prov.url)
+              `${timeTag}${customTag}${majorTag}`,
+              wRun(`${act.title || 'Activité'}${priceStr}${revStr}${noteStr} — `) + wLink(act.providerName || 'Site officiel', prov.url)
             )
           );
           if (Array.isArray(act.providers) && act.providers.length >= 2) {
             act.providers.forEach((p, pIdx) => {
-              const pUrl = resolveProviderUrl(p.name, act.title, plan.destination, p.url).url;
+              if (!p) return;
+              const pUrl = resolveProviderUrl(p.name, act.title, destLabel, p.url).url;
               const meta = `${p.rating ? ` (★ ${p.rating})` : ''}${p.estimatedPricePerPersonEur > 0 ? ` • ~${formatEur(p.estimatedPricePerPersonEur)}/pers` : ''}${p.highlight ? ` — ${p.highlight}` : ''}`;
               parts.push(
                 wRichBullet(
                   `  Prestataire #${pIdx + 1} : `,
-                  wLink(p.name, pUrl, { bold: true }) + wRun(meta),
+                  wLink(p.name || 'Prestataire', pUrl, { bold: true }) + wRun(meta),
                   '0B6E99'
                 )
               );
@@ -791,22 +905,39 @@ export function buildTripDocxBytes({ criteria, plan, circuit, circuits = null, c
           }
         } else {
           const timeTag = act.timeLabel ? `[${act.timeLabel}] ` : '';
-          parts.push(wBullet(timeTag, `${act.title}${act.isScheduleMarker ? '' : ' (accès libre)'}`, '1F8A70'));
+          const customTag = act.isVisitIdea ? '[Idée perso] ' : act.isUserCustom ? '[Votre choix] ' : '';
+          const statusTag = act.isScheduleMarker ? ' (horaire réservé)' : act.isVisitIdea ? '' : ' (accès libre)';
+          const revStr = `${act.rating ? ` • ★ ${act.rating}` : ''}${act.reviewSnippet ? ` — « ${act.reviewSnippet} »` : ''}`;
+          const noteStr = act.note ? ` — ${act.note}` : '';
+          const freeUrl = sanitizeExternalUrl(act.providerUrl);
+          if (freeUrl) {
+            parts.push(
+              wRichBullet(
+                `${timeTag}${customTag}`,
+                wRun(`${act.title || ''}${statusTag}${revStr}${noteStr} — `) + wLink('Voir le lien', freeUrl),
+                '1F8A70'
+              )
+            );
+          } else {
+            parts.push(wBullet(`${timeTag}${customTag}`, `${act.title || ''}${statusTag}${revStr}${noteStr}`, '1F8A70'));
+          }
         }
       });
 
       if (Array.isArray(day.toAvoid) && day.toAvoid.length > 0) {
+        const avoidLines = [];
         day.toAvoid.forEach((item) => {
           if (!item?.name) return;
+          const catLabel = avoidCatLabels[item.category] || 'À éviter';
+          const userTag = item.isUserCustom ? ' [Ajouté par vous]' : '';
           const alt = item.betterAlternative ? ` → Mieux vaut : ${item.betterAlternative}` : '';
-          parts.push(
-            wBullet(
-              'À éviter : ',
-              `${item.name}${item.rating ? ` (★ ${item.rating})` : ''}${item.reason ? ` — ${item.reason}` : ''}${alt}`,
-              'C0392B'
-            )
-          );
+          const line = `[${catLabel}]${userTag} ${item.name}${item.rating ? ` (★ ${item.rating})` : ''}${item.reason ? ` — ${item.reason}` : ''}${alt}`;
+          avoidLines.push(line);
+          avoidSummaryLines.push(`Jour ${dayNum} (${day.locationName || '—'}) — ${line}`);
         });
+        if (avoidLines.length > 0) {
+          parts.push(wCallout('⚠️ À éviter sur cette étape', avoidLines, 'FDEEEE', 'C0392B'));
+        }
       }
 
       if (day.logisticsTip) {
@@ -815,40 +946,64 @@ export function buildTripDocxBytes({ criteria, plan, circuit, circuits = null, c
 
       const lunch = day.meals?.lunch || [];
       const dinner = day.meals?.dinner || [];
+      const renderMealBullet = (slotLabel, m) => {
+        if (!m) return;
+        const tTag = m.timeLabel ? ` (${m.timeLabel})` : '';
+        const customTag = m.isUserCustom ? '[Votre choix] ' : '';
+        const accomTag = m.atAccommodation ? '[À l\'hébergement] ' : '';
+        const meta = `${m.cuisine || ''}${m.priceRangeEur ? ` • ${m.priceRangeEur}` : ''}${m.rating ? ` • ★ ${m.rating}` : ''}${m.reviewSnippet ? ` — « ${m.reviewSnippet} »` : ''}${m.note ? ` (${m.note})` : ''}`;
+        if (m.atAccommodation) {
+          const customUrl = sanitizeExternalUrl(m.url);
+          parts.push(
+            wRichBullet(
+              `${slotLabel}${tTag} : ${customTag}${accomTag}`,
+              (customUrl ? wLink(m.name || 'Repas', customUrl, { bold: true }) : wRun(m.name || 'Repas', { bold: true, color: '064E70' })) +
+                wRun(meta ? ` (${meta})` : ''),
+              'C47D17'
+            )
+          );
+          return;
+        }
+        const l = resolveRestaurantUrl(m.name, day.locationName, destLabel, m.url);
+        parts.push(
+          wRichBullet(
+            `${slotLabel}${tTag} : ${customTag}`,
+            wLink(m.name || 'Restaurant', l.url, { bold: true }) + wRun(meta ? ` (${meta})` : ''),
+            'C47D17'
+          )
+        );
+      };
       if (lunch.length > 0 || dinner.length > 0) {
-        lunch.forEach((m) => {
-          const l = resolveRestaurantUrl(m.name, day.locationName, plan.destination, m.url);
-          const tTag = m.timeLabel ? ` (${m.timeLabel})` : '';
-          parts.push(
-            wRichBullet(`Midi${tTag} : `, wLink(m.name, l.url, { bold: true }) + wRun(` (${m.cuisine} • ${m.priceRangeEur})`), 'C47D17')
-          );
-        });
-        dinner.forEach((m) => {
-          const l = resolveRestaurantUrl(m.name, day.locationName, plan.destination, m.url);
-          const tTag = m.timeLabel ? ` (${m.timeLabel})` : '';
-          parts.push(
-            wRichBullet(`Soir${tTag} : `, wLink(m.name, l.url, { bold: true }) + wRun(` (${m.cuisine} • ${m.priceRangeEur})`), 'C47D17')
-          );
-        });
+        lunch.forEach((m) => renderMealBullet('Midi', m));
+        dinner.forEach((m) => renderMealBullet('Soir', m));
       }
 
       const accoms = (day.accommodationOptions || []).filter((a) => a && (a.isUserCustom || a.estimatedNightEur > 0));
       if (accoms.length > 0) {
-        const { checkIn, checkOut } = getStepStayDates(criteria.startDate, day.dayNumber);
+        const { checkIn, checkOut } = getStepStayDates(criteria.startDate, dayNum);
         accoms.forEach((opt) => {
           const site = sanitizeExternalUrl(opt.websiteUrl);
-          const nameRun = site ? wLink(opt.name, site, { bold: true }) : wRun(opt.name, { bold: true, color: '166C57' });
+          const nameRun = site ? wLink(opt.name || 'Hébergement', site, { bold: true }) : wRun(opt.name || 'Hébergement', { bold: true, color: '166C57' });
           const tTag = opt.timeLabel ? ` • ${opt.timeLabel}` : '';
+          const customTag = opt.isUserCustom ? '[Votre choix] ' : '';
+          const standingStr = opt.standing ? ` ${opt.standing}` : '';
+          const priceLabel = opt.isUserCustom && !(opt.estimatedNightEur > 0) ? 'Inclus / déjà réglé' : `~${formatEur(opt.estimatedNightEur)}/nuit`;
+          const revStr = `${opt.rating ? ` • ★ ${opt.rating}` : ''}${opt.reviewSnippet ? ` — « ${opt.reviewSnippet} »` : ''}`;
+          const noteStr = opt.note ? ` — ${opt.note}` : '';
           parts.push(
             wRichBullet(
-              `Hébergement (${checkIn} → ${checkOut}${tTag}) : `,
-              nameRun + wRun(` (${opt.type} — ${opt.roomConfig}) • ~${formatEur(opt.estimatedNightEur)}/nuit`),
+              `Hébergement (${checkIn} → ${checkOut}${tTag}) : ${customTag}`,
+              nameRun + wRun(` (${opt.type || 'Hébergement'}${standingStr} — ${opt.roomConfig || '—'}) • ${priceLabel}${revStr}${noteStr}`),
               '166C57'
             )
           );
         });
       }
     });
+
+    if (avoidSummaryLines.length > 0) {
+      parts.push(wCallout('⚠️ Récapitulatif des choses à éviter sur ce circuit', avoidSummaryLines, 'FDEEEE', 'C0392B'));
+    }
 
     // Budget de la solution
     const b = curCircuit.budgetEstimateEur || { flightsTotal: 0, accommodationTotal: 0, localTransportTotal: 0, activitiesAndFoodTotal: 0, grandTotal: 0 };
@@ -883,31 +1038,34 @@ export function buildTripDocxBytes({ criteria, plan, circuit, circuits = null, c
   }
 
   // Comparatif voyagistes (fiches directes vérifiées uniquement)
-  const verifiedTours = filterVerifiedOrganizedTours(plan.organizedToursComparison || [], plan.destination);
+  const verifiedTours = filterVerifiedOrganizedTours(plan.organizedToursComparison || [], destLabel);
   if (verifiedTours.length > 0) {
     parts.push(wH1(isMulti ? 'Comparatif avec des circuits organisés existants' : '4. Comparatif avec des circuits organisés existants'));
     const tourRows = verifiedTours.map((t) => {
-      const link = resolveTourOperatorUrl(t.operatorName, t.tourTitle, plan.destination, t.url);
+      const link = resolveTourOperatorUrl(t.operatorName, t.tourTitle, destLabel, t.url);
+      const incl = Array.isArray(t.includes) ? t.includes.join(', ') : (t.includes || '');
+      const extraNotes = [t.styleNote, t.datesNote].filter(Boolean).join(' • ');
       return [
-        t.operatorName,
-        { rawXml: wLink(t.tourTitle, link.url, { size: 18 }) },
-        `${t.durationDays} j`,
-        formatEur(t.estimatedPricePerPersonEur),
-        t.includes
+        t.operatorName || '—',
+        { rawXml: wLink(t.tourTitle || 'Voir le circuit', link.url, { size: 18 }) },
+        `${t.durationDays || '—'} j`,
+        formatEur(t.estimatedPricePerPersonEur || 0),
+        extraNotes ? `${incl}${incl ? ' — ' : ''}${extraNotes}` : incl
       ];
     });
-    parts.push(wTable(['Voyagiste', 'Circuit', 'Durée', 'Tarif / pers.', 'Inclus'], tourRows, [1500, 2960, 800, 1200, 2900]));
+    parts.push(wTable(['Voyagiste', 'Circuit', 'Durée', 'Tarif / pers.', 'Inclus & détails'], tourRows, [1500, 2960, 800, 1200, 2900]));
   }
 
   // Checklist
   parts.push(wH1(isMulti ? 'Checklist de préparation' : '6. Checklist de préparation'));
-  const allCategories = [...(plan.checklist || [])];
-  if (customChecklistItems.length > 0) {
+  const allCategories = [...(Array.isArray(plan.checklist) ? plan.checklist : [])];
+  if (Array.isArray(customChecklistItems) && customChecklistItems.length > 0) {
     allCategories.push({ category: 'Ajouts personnels', items: customChecklistItems });
   }
   allCategories.forEach((cat, cIdx) => {
-    parts.push(wH2(cat.category));
-    cat.items.forEach((item, iIdx) => {
+    if (!cat) return;
+    parts.push(wH2(cat.category || 'Préparation'));
+    (Array.isArray(cat.items) ? cat.items : []).forEach((item, iIdx) => {
       const key = `${cIdx}:${iIdx}:${item}`;
       const checked = Boolean(checklistState[key]);
       parts.push(wBullet(checked ? '☑  ' : '☐  ', item, checked ? '1F8A70' : '708391'));
@@ -2188,7 +2346,7 @@ export function buildMobileRoadbookHtml({
         </a>
         <div class="map-toolbar">
           <div class="provider-switch" role="group" aria-label="Vue Google Maps">
-            <button type="button" class="provider-btn active" data-rb-gmap-layer="m">🗺️ Google Plan</button>
+            <button type="button" class="provider-btn active" data-rb-gmap-layer="m">🗺️ Plan</button>
             <button type="button" class="provider-btn" data-rb-gmap-layer="y">🛰️ Satellite</button>
           </div>
           <button type="button" id="rbBtnRecenter" class="mini-btn">Recentrer la carte</button>
@@ -2389,8 +2547,8 @@ export function buildMobileRoadbookHtml({
         var L = window.L;
         canvas.innerHTML = '';
         map = L.map(canvas, { zoomControl: true }).setView([46.5, 2.5], 4);
-        googlePlanLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap contributors', maxZoom: 19 });
-        googleSatLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { attribution: '&copy; OpenStreetMap &copy; CARTO', maxZoom: 19 });
+        googlePlanLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { subdomains: 'abcd', attribution: '&copy; OpenStreetMap &copy; CARTO', maxZoom: 19 });
+        googleSatLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles &copy; Esri', maxZoom: 18 });
         googlePlanLayer.addTo(map);
         routeGroup = L.layerGroup().addTo(map);
         markerGroup = L.layerGroup().addTo(map);
