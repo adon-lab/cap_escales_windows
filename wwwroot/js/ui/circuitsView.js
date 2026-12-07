@@ -162,32 +162,7 @@ export function renderOverviewBanner(
   `;
 
   container.innerHTML = buildOverviewInnerHtml(activeCircuit, activeIdx);
-
-  // Calcule la hauteur maximale parmi les circuits pour garder un bandeau supérieur de taille constante
-  if ((plan.circuits || []).length > 1) {
-    const measuredWidth =
-      container.getBoundingClientRect().width ||
-      container.parentElement?.getBoundingClientRect().width ||
-      Math.min(window.innerWidth - 48, 1412);
-    const probe = document.createElement('div');
-    probe.className = container.className;
-    probe.style.cssText = `position:fixed;left:-99999px;top:0;visibility:hidden;pointer-events:none;width:${measuredWidth}px;min-height:0;box-sizing:border-box;`;
-    document.body.appendChild(probe);
-
-    let maxHeight = 0;
-    (plan.circuits || []).forEach((c, idx) => {
-      probe.innerHTML = buildOverviewInnerHtml(c, idx);
-      const h = probe.getBoundingClientRect().height;
-      if (h > maxHeight) maxHeight = h;
-    });
-
-    document.body.removeChild(probe);
-    if (maxHeight > 0) {
-      container.style.minHeight = `${Math.ceil(maxHeight)}px`;
-    }
-  } else {
-    container.style.minHeight = '';
-  }
+  container.style.minHeight = '';
 
   if (typeof onSelectCircuit === 'function') {
     container.querySelectorAll('[data-switch-circuit]').forEach((btn) => {

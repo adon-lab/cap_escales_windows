@@ -6,6 +6,15 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ---
 
+## [2.12.13] — 2026-12-07
+### Ergonomie & Correctifs
+- **Bandeau voyage resserré sur 2 lignes** (`circuitsView.js`, `components.css`, `layout.css`) :
+  - Suppression du calcul de hauteur minimale qui ajoutait des espaces vides au-dessus et en dessous du bandeau, et resserrage des marges internes pour n'afficher que les 2 lignes utiles.
+- **Sortie du mode plein écran par `Échap`** (`app.js`) :
+  - Appuyer sur la touche `Échap` quitte désormais le mode plein écran (sauf si une fenêtre modale ou la carte plein écran est ouverte).
+
+---
+
 ## [2.12.12] — 2026-12-07
 ### Ergonomie & Interface
 - **Bandeau de synthèse compact (1 à 2 lignes max)** (`circuitsView.js`, `components.css`) :

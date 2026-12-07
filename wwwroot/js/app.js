@@ -289,6 +289,22 @@ class VacancesApp {
       if (e.key === 'F11') {
         e.preventDefault();
         toggleAppFullscreen();
+        return;
+      }
+      if (e.key === 'Escape' && document.body.classList.contains('is-app-fullscreen')) {
+        const hasOpenOverlay =
+          Boolean(document.querySelector('.modal-overlay:not([hidden]), .modal:not([hidden])')) ||
+          document.body.classList.contains('map-fullscreen-open');
+        if (!hasOpenOverlay) {
+          e.preventDefault();
+          if (window.chrome?.webview?.postMessage) {
+            window.chrome.webview.postMessage({ type: 'toggle_app_fullscreen', enable: false });
+          } else if (document.fullscreenElement) {
+            document.exitFullscreen?.().then(() => syncFullscreenUi(false)).catch(() => {});
+          } else {
+            syncFullscreenUi(false);
+          }
+        }
       }
     });
     document.addEventListener('fullscreenchange', () => {

@@ -1186,9 +1186,10 @@ textarea.form-textarea:focus {
 .overview-banner {
   width: 100%;
   max-width: 100%;
+  min-height: 0;
   box-sizing: border-box;
   flex-shrink: 0;
-  padding: 7px 14px;
+  padding: 5px 12px;
   background: linear-gradient(135deg, var(--trip-surface, var(--ocean-50)) 0%, var(--white) 100%);
   color: var(--text-primary);
   border: 2px solid var(--trip-border, var(--ocean-700));
@@ -1197,7 +1198,7 @@ textarea.form-textarea:focus {
   flex-direction: column;
   align-items: stretch;
   justify-content: center;
-  gap: 5px;
+  gap: 3px;
 }
 
 .overview-row-top,
@@ -1292,7 +1293,8 @@ textarea.form-textarea:focus {
 .overview-subtitle {
   color: var(--text-secondary);
   font-size: 0.78rem;
-  margin-top: 2px;
+  margin: 0;
+  line-height: 1.2;
 }
 
 .overview-circuit-switcher {
